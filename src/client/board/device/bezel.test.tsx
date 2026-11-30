@@ -24,11 +24,15 @@ function Framed({
   turn,
   colors,
   theme,
+  hoverRing,
+  hovered = false,
 }: {
   device: Device
   width: number
   height: number
   zoom?: number
+  hoverRing?: boolean
+  hovered?: boolean
   pose?: Pose
   island?: Island
   turn?: Turn
@@ -40,7 +44,11 @@ function Framed({
       className="absolute top-0 left-0 origin-top-left"
       style={{ transform: `scale(${zoom})` }}
     >
-      <div className="absolute" style={{ left: 100, top: 100, width, height }}>
+      <div
+        className="absolute"
+        data-label-hover={hovered ? '' : undefined}
+        style={{ left: 100, top: 100, width, height }}
+      >
         <Bezel
           device={device}
           width={width}
@@ -50,6 +58,7 @@ function Framed({
           turn={turn}
           colors={colors}
           theme={theme}
+          hoverRing={hoverRing}
         />
       </div>
     </div>
@@ -771,5 +780,100 @@ describe('Bezel', () => {
     )
 
     expect(getComputedStyle(bezelOf(container)).pointerEvents).toBe('none')
+  })
+
+  describe('hover ring', () => {
+    function ringOf(container: HTMLElement): HTMLElement | null {
+      return container.querySelector<HTMLElement>('[data-bezel-hover-ring]')
+    }
+
+    it.each([
+      ['phone', 'upright', 16, '78px'],
+      ['phone', 'left', 16, '78px'],
+      ['tablet', 'right', 32, '50px'],
+      ['foldable', 'left', 20, '68px'],
+    ] as const)(
+      'rings a hovered %s held %s on its body, %i past the box with %s corners',
+      (device, turn, reach, radius) => {
+        const { container } = render(
+          <Framed
+            device={device}
+            turn={turn}
+            width={390}
+            height={844}
+            hoverRing
+            hovered
+          />,
+        )
+
+        const ring = ringOf(container)
+        if (!ring) throw new Error('No ring drawn.')
+        const style = getComputedStyle(ring)
+
+        expect(ring).toBeVisible()
+        expect(style.top).toBe(`${-reach}px`)
+        expect(style.left).toBe(`${-reach}px`)
+        expect(style.bottom).toBe(`${-reach}px`)
+        expect(style.right).toBe(`${-reach}px`)
+        expect(style.borderTopLeftRadius).toBe(radius)
+        expect(style.borderBottomRightRadius).toBe(radius)
+      },
+    )
+
+    it("rings a laptop's lid and chin, square under the chin and short of the base", () => {
+      const { container } = render(
+        <Framed device="laptop" width={1440} height={900} hoverRing hovered />,
+      )
+
+      const ring = ringOf(container)
+      if (!ring) throw new Error('No ring drawn.')
+      const style = getComputedStyle(ring)
+
+      expect(style.top).toBe('-20px')
+      expect(style.bottom).toBe('-28px')
+      expect(style.borderTopLeftRadius).toBe('30px')
+      expect(style.borderBottomLeftRadius).toBe('0px')
+    })
+
+    it('draws one screen pixel two past the body edge', () => {
+      const { container } = render(
+        <Framed device="phone" width={390} height={844} hoverRing hovered />,
+      )
+
+      const ring = ringOf(container)
+      if (!ring) throw new Error('No ring drawn.')
+      const style = getComputedStyle(ring)
+
+      expect(style.outlineStyle).toBe('solid')
+      expect(style.outlineWidth).toBe('1px')
+      expect(style.outlineOffset).toBe('3px')
+    })
+
+    it('hides the ring while the frame is not under the pointer', () => {
+      const { container } = render(
+        <Framed device="phone" width={390} height={844} hoverRing />,
+      )
+
+      expect(ringOf(container)).not.toBeVisible()
+    })
+
+    it('draws no ring where the frame takes none, in Edit or entered', () => {
+      const { container } = render(
+        <Framed device="phone" width={390} height={844} hovered />,
+      )
+
+      expect(ringOf(container)).toBeNull()
+    })
+
+    it('takes no pointer events, so a click reaches the frame', () => {
+      const { container } = render(
+        <Framed device="phone" width={390} height={844} hoverRing hovered />,
+      )
+
+      const ring = ringOf(container)
+      if (!ring) throw new Error('No ring drawn.')
+
+      expect(getComputedStyle(ring).pointerEvents).toBe('none')
+    })
   })
 })

@@ -186,6 +186,49 @@ describe('Frame in Play', () => {
     await expect.poll(() => enteredStore.getState().ref).toBeNull()
   })
 
+  describe('under the pointer', () => {
+    function hovered(record: FrameRecord) {
+      const view = render(<Frame frame={record} live={false} version={0} />)
+      const root = view.container.querySelector<HTMLElement>('[data-frame]')
+      if (!root) throw new Error('no frame root')
+      root.setAttribute('data-label-hover', '')
+      return { ...view, root }
+    }
+
+    it('outlines a bare frame on its box', () => {
+      act(() => modeStore.setState({ mode: 'play' }))
+
+      const { root } = hovered(frame('a'))
+
+      expect(getComputedStyle(root).outlineStyle).toBe('solid')
+    })
+
+    it("rings a device frame's body rather than its box", () => {
+      act(() => modeStore.setState({ mode: 'play' }))
+
+      const { root, container } = hovered({ ...frame('a'), device: 'phone' })
+
+      expect(getComputedStyle(root).outlineStyle).toBe('none')
+      expect(container.querySelector('[data-bezel-hover-ring]')).toBeVisible()
+    })
+
+    it('drops the ring once the device frame is entered', () => {
+      act(() => modeStore.setState({ mode: 'play' }))
+      act(() => enterFrame('studio/home/a'))
+      cleanups.push(() => act(() => leaveFrame()))
+
+      const { container } = hovered({ ...frame('a'), device: 'phone' })
+
+      expect(container.querySelector('[data-bezel-hover-ring]')).toBeNull()
+    })
+
+    it('draws no ring in Edit', () => {
+      const { container } = hovered({ ...frame('a'), device: 'phone' })
+
+      expect(container.querySelector('[data-bezel-hover-ring]')).toBeNull()
+    })
+  })
+
   it('stands the entered tag below a laptop base rather than on its chin', () => {
     act(() => modeStore.setState({ mode: 'play' }))
     act(() => enterFrame('studio/home/a'))

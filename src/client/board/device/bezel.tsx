@@ -4,6 +4,7 @@ import {
   BEZEL_COLORS,
   BEZELS,
   bezelShadow,
+  bodyOutline,
   bodyParts,
   BUTTON_DEPTH,
   CAMERA,
@@ -49,6 +50,7 @@ export function Bezel({
   turn = 'upright',
   colors,
   theme,
+  hoverRing = false,
 }: {
   device: Device
   /** The frame's box, which a laptop's chin and base span. */
@@ -64,6 +66,8 @@ export function Bezel({
   colors?: PageColors | null
   /** The frame's theme, which a page painting no fill shows through the status bar. */
   theme?: Theme
+  /** Whether the body rings while its frame is under the pointer, as a frame not entered in Play does. */
+  hoverRing?: boolean
 }) {
   const laptop = device === 'laptop'
   const turned = isTurned(device, turn)
@@ -91,6 +95,7 @@ export function Bezel({
         </>
       ) : null}
       {laptop ? <LaptopBody width={width} height={height} /> : null}
+      {hoverRing ? <HoverRing device={device} /> : null}
       <BodyParts device={device} turn={turn} />
       {device === 'foldable' ? (
         <>
@@ -418,6 +423,28 @@ function IslandTimer() {
         ))}
       </span>
     </>
+  )
+}
+
+/**
+ * The ring a frame under the pointer shows on its body, one screen pixel two
+ * past the body's edge at any zoom, shown while the frame root carries
+ * `data-label-hover`, so the pointer marks the device rather than its screen.
+ */
+function HoverRing({ device }: { device: Device }) {
+  const { top, right, bottom, left, corners } = bodyOutline(device)
+  return (
+    <span
+      data-bezel-hover-ring
+      className="absolute hidden [outline:calc(1px/var(--zoom,1))_solid_color-mix(in_srgb,var(--primary)_45%,transparent)] [outline-offset:calc(3px/var(--zoom,1))] [[data-label-hover]_&]:block"
+      style={{
+        top: -top,
+        right: -right,
+        bottom: -bottom,
+        left: -left,
+        borderRadius: corners,
+      }}
+    />
   )
 }
 
