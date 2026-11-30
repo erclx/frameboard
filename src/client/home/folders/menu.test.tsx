@@ -151,18 +151,22 @@ describe('FolderMenu', () => {
     expect(room).toBeGreaterThanOrEqual(3)
   })
 
-  it('keeps the open folder cards 2 px inside the panel content edge', async () => {
+  it('insets the open folder cards as far from the scrollbar gutter as from the left border', async () => {
     renderHome()
     await userEvent.click(item(await openMenu(), 'Open'))
     const panel = await openPanel()
-    const edge =
-      panel.getBoundingClientRect().left +
-      panel.clientLeft +
-      Number.parseFloat(getComputedStyle(panel).paddingLeft)
+    const list = within(panel).getByRole('list')
+    const border = panel.getBoundingClientRect().left + panel.clientLeft
+    const gutter =
+      list.getBoundingClientRect().left + list.clientLeft + list.clientWidth
 
-    const card = firstCard(panel).getBoundingClientRect()
+    const cards = within(panel).getAllByRole('link')
+    const first = cards[0]?.getBoundingClientRect()
+    const last = cards.at(-1)?.getBoundingClientRect()
 
-    expect(card.left - edge).toBeCloseTo(2)
+    expect(first && last && gutter - last.right).toBeCloseTo(
+      first ? first.left - border : Number.NaN,
+    )
   })
 
   it('fades the card ⋯ once a pointer closes its menu off the card', async () => {

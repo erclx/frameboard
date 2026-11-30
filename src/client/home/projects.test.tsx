@@ -1483,6 +1483,7 @@ describe('folders', () => {
       pendingRename: null,
       focusTarget: null,
     })
+    localStorage.removeItem('frameboard.home.sort')
   })
 
   it('draws no folder glyph on a folder card', () => {
@@ -1530,6 +1531,40 @@ describe('folders', () => {
     expect(
       within(menu).getByRole('menuitem', { name: 'Ungroup' }),
     ).not.toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it("puts home's sort menu in the panel header", async () => {
+    renderLive(CLIENT, server().calls)
+
+    await userEvent.click(folderCard('Client A'))
+    const panel = await screen.findByRole('dialog', { name: 'Client A' })
+
+    expect(
+      within(panel).getByRole('button', { name: 'Sort: Last edited' }),
+    ).toBeVisible()
+  })
+
+  it('re-sorts the panel and home as one order from the panel', async () => {
+    renderLive(CLIENT, server().calls)
+    await userEvent.click(folderCard('Client A'))
+    const panel = await screen.findByRole('dialog', { name: 'Client A' })
+
+    await userEvent.click(
+      within(panel).getByRole('button', { name: 'Sort: Last edited' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'Name' }),
+    )
+
+    expect(
+      within(panel)
+        .getAllByRole('link')
+        .map((link) => link.querySelector('[title]')?.getAttribute('title')),
+    ).toEqual(['app', 'email', 'web'])
+    await userEvent.keyboard('{Escape}')
+    expect(
+      await screen.findByRole('button', { name: 'Sort: Name' }),
+    ).toBeVisible()
   })
 
   it('returns focus to the folder card when Esc closes the panel', async () => {

@@ -15,6 +15,7 @@ import { addProjectIn, projectStore } from '@/client/projects/actions'
 import { usePins } from '../pins'
 import { type Captures, ProjectCard } from '../project-card'
 import { roveFocus } from '../rove'
+import { SortMenu } from '../sort-menu'
 import { countOf, type HomeFolder } from './entries'
 import { FolderMore } from './menu'
 import { FolderName, FolderPen } from './name'
@@ -30,7 +31,8 @@ export interface PanelProps {
 
 /**
  * The open folder over home per `folders-menu-inline-720`, its ⋯ focusing the
- * folder as it opens, so its actions never land on a focused member.
+ * folder as it opens, so its actions never land on a focused member. Its sort
+ * and spacing are home's, per `folder-panel-room-640`, so one order holds.
  */
 export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
   const unseen = useUnseen((state) => state.unseen)
@@ -43,9 +45,9 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
   return (
     <DialogContent
       showCloseButton={false}
-      className="gap-3 p-4 sm:max-w-[560px]"
+      className="flex flex-col gap-5 overflow-hidden p-6 sm:max-w-[560px]"
     >
-      <div className="group flex min-w-0 items-center gap-3">
+      <div className="group flex min-w-0 shrink-0 flex-wrap items-center gap-3">
         {/* The title hugs the name so the pen sits beside it, and fills the header while the field is open. */}
         <DialogTitle
           render={<div />}
@@ -64,6 +66,7 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
           {countOf(folder)}
         </DialogDescription>
         <span className="ml-auto flex items-center gap-2">
+          <SortMenu />
           <Button
             variant="outline"
             size="sm"
@@ -76,10 +79,14 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
           <FolderMore folder={folder} open={false} />
         </span>
       </div>
-      {/* Padding twice the card's 2 px ring, since the centered dialog can sit on a half pixel and clip an exact fit, with the margin keeping the cards in place. */}
+      {/*
+        Padding past the card's 2 px ring with a margin keeping the cards in
+        place, the right side running to the border so the scrollbar holds a
+        gutter there and the cards sit 24 px from it as from the left border.
+      */}
       <ul
         onKeyDown={(event) => roveFocus(event, 'grid')}
-        className="-m-0.5 grid max-h-[70vh] grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 overflow-y-auto p-1"
+        className="-m-1 -mr-6 grid min-h-0 grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5 overflow-y-auto p-1 pr-6 [scrollbar-gutter:stable]"
       >
         {folder.projects.map((project) => (
           <li key={project.name}>
