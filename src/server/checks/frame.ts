@@ -17,6 +17,7 @@ import {
   type Sheet,
 } from './frame-source'
 import { checkLinks } from './links'
+import { checkMiddleDot } from './middle-dot'
 import { withoutOff } from './rule'
 import {
   checkMalformedTags,
@@ -65,6 +66,7 @@ export function checkFrameIn(
       ...checkTheme(source),
       ...checkUnknownTokens(source, tokens),
       ...(config.noUppercase ? checkUppercase(source, cascade) : []),
+      ...(config.noMiddleDots ? checkMiddleDot(source) : []),
     ],
     config.off,
   )
@@ -115,6 +117,9 @@ export function readConfig(root: string, project: string): ProjectChecks {
   }
   if (typeof checks.noUppercase === 'boolean') {
     config.noUppercase = checks.noUppercase
+  }
+  if (typeof checks.noMiddleDots === 'boolean') {
+    config.noMiddleDots = checks.noMiddleDots
   }
   if (typeof checks.minFontSize === 'number' && checks.minFontSize > 0) {
     config.minFontSize = checks.minFontSize

@@ -12,6 +12,7 @@
     "theme",
     "allowed-fonts",
     "uppercase",
+    "middle-dot",
     "clipped",
     "scrollbar",
     "viewport",
@@ -23,6 +24,7 @@
       "Geist"
     ],
     "noUppercase": true,
+    "noMiddleDots": true,
     "minFontSize": 12,
     "minContrast": 4.5
   }

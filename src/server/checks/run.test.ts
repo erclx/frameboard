@@ -27,13 +27,14 @@ const FAILING: [string, string][] = [
   ['rules/theme/fail', 'theme'],
   ['rules/allowed-fonts/fail', 'allowed-fonts'],
   ['rules/uppercase/fail', 'uppercase'],
+  ['rules/middle-dot/fail', 'middle-dot'],
 ]
 
 describe('checkProject', () => {
   it('checks every frame on every page', async () => {
     const { checked } = await checkProject(ROOT, 'rules')
 
-    expect(checked).toBe(32)
+    expect(checked).toBe(34)
   })
 
   it('reports each fail frame for its own rule and nothing else', async () => {

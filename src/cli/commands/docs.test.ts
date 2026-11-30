@@ -332,6 +332,9 @@ describe('docs', () => {
     expect(checks.rules).toContainEqual(
       expect.objectContaining({ id: 'uppercase', configKey: 'noUppercase' }),
     )
+    expect(checks.rules).toContainEqual(
+      expect.objectContaining({ id: 'middle-dot', configKey: 'noMiddleDots' }),
+    )
   })
 
   it('gives every check rule a level', async () => {
