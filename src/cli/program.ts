@@ -26,6 +26,7 @@ import { registerReferences } from './commands/references'
 import { registerRemove } from './commands/remove'
 import { registerSelection } from './commands/selection'
 import { registerServe } from './commands/serve'
+import { registerServers } from './commands/servers'
 import { registerShow } from './commands/show'
 import { resolveFacesDir } from './faces-dir'
 
@@ -171,6 +172,7 @@ export function createProgram(context: ProgramContext): Command {
   registerServe(program, faced)
   registerShow(program, context)
   registerOpen(program, context)
+  registerServers(program, context)
   registerPreview(program, context)
   registerSelection(program, context)
   registerList(program, context)
