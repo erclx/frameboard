@@ -1308,6 +1308,7 @@ describe('Canvas', () => {
       name: 'onboarding',
       box: { x: -40, y: -40, width: 600, height: 400 },
       order: 0,
+      tone: null,
       frames: ['hero'],
     }
     const withSection = () =>
@@ -1350,6 +1351,76 @@ describe('Canvas', () => {
       const { container } = renderCanvas(withSection())
 
       expect(container.querySelector('[data-section-corner]')).toBeNull()
+    })
+
+    it('draws no ribbon and leaves its frames undimmed with no tone', () => {
+      const { container } = renderCanvas(withSection())
+      const layer = layerOf(container)
+
+      expect([
+        layer.querySelector('[data-section-tone]'),
+        layer.querySelector('[data-muted]'),
+      ]).toEqual([null, null])
+    })
+
+    it.each([
+      ['picked', 'Picked', 'var(--primary-fill)'],
+      ['current', 'Current', null],
+      ['muted', 'Muted', null],
+    ] as const)(
+      'draws a %s ribbon carrying the tone then the name, in place of the label',
+      (tone, word, fill) => {
+        const { container } = renderCanvas(
+          page(
+            'studio/home',
+            [frame('hero', { x: 0, y: 0, width: 200, height: 200 })],
+            { sections: [{ ...onboarding, tone }] },
+          ),
+        )
+        const box = layerOf(container).querySelector(
+          '[data-section="onboarding"]',
+        )
+        const ribbon = box?.querySelector<HTMLElement>(
+          `[data-section-tone="${tone}"]`,
+        )
+
+        expect([
+          ribbon?.textContent,
+          box?.querySelectorAll('[data-section-label]').length,
+          ribbon?.dataset.sectionLabel,
+        ]).toEqual([`${word}onboarding`, 1, 'onboarding'])
+        if (fill) {
+          const probe = document.createElement('div')
+          probe.style.background = fill
+          container.append(probe)
+          expect(getComputedStyle(ribbon as Element).backgroundColor).toBe(
+            getComputedStyle(probe).backgroundColor,
+          )
+        }
+      },
+    )
+
+    it('dims the frames a muted section holds, keeping their labels', () => {
+      const { container } = renderCanvas(
+        page(
+          'studio/home',
+          [
+            frame('hero', { x: 0, y: 0, width: 200, height: 200 }),
+            frame('away', { x: 2000, y: 0, width: 200, height: 200 }),
+          ],
+          { sections: [{ ...onboarding, tone: 'muted' }] },
+        ),
+      )
+      const layer = layerOf(container)
+      const body = (ref: string) =>
+        layer.querySelector(`[data-frame="${ref}"] > [data-placeholder]`)
+      const label = layer.querySelector('[data-frame="studio/home/hero"] > div')
+
+      expect([
+        getComputedStyle(body('studio/home/hero') as Element).opacity,
+        getComputedStyle(body('studio/home/away') as Element).opacity,
+        getComputedStyle(label as Element).opacity,
+      ]).toEqual(['0.45', '1', '1'])
     })
   })
 
@@ -1746,6 +1817,7 @@ describe('Canvas on a previewed frame', () => {
           name: 'section',
           box: { x: 0, y: 0, width: 800, height: 600 },
           order: 0,
+          tone: null,
           frames: [],
         }
       },

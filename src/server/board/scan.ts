@@ -43,6 +43,7 @@ import {
   type ProjectFile,
   projectFileSchema,
   type SectionEntry,
+  sectionToneOf,
   speakerNotesOf,
 } from '@/shared/records/board'
 import type {
@@ -476,10 +477,11 @@ export function sectionRecords(
   frames: readonly FrameRecord[],
 ): SectionRecord[] {
   const sections = Object.entries(entries).map(
-    ([name, { x, y, width, height, order }]) => ({
+    ([name, { x, y, width, height, order, tone }]) => ({
       name,
       box: { x, y, width, height },
       order,
+      tone: sectionToneOf(tone),
     }),
   )
   const members = membersOf(sections, frames)

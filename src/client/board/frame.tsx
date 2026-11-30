@@ -93,6 +93,8 @@ interface FrameProps {
   claim?: Claim
   /** An agent changed the frame since the developer last looked. */
   unseen?: boolean
+  /** A muted section holds the frame, so Edit dims its page and body. */
+  muted?: boolean
 }
 
 /**
@@ -106,6 +108,7 @@ export const Frame = memo(function Frame({
   findings,
   claim,
   unseen = false,
+  muted = false,
 }: FrameProps) {
   // A released move holds until the board carries it, and a preview touches no box.
   const { x, y, width, height } = useDrawnBox(frame)
@@ -302,7 +305,12 @@ export const Frame = memo(function Frame({
           !entered &&
           !frame.device &&
           'data-label-hover:[outline:calc(1px/var(--zoom,1))_solid_color-mix(in_srgb,var(--primary)_45%,transparent)]',
+        // The label and the selection outline stay full strength, as Play shows frames as they ship.
+        muted &&
+          !playing &&
+          '[&>[data-bezel]]:opacity-45 [&>[data-loading-block]]:opacity-45 [&>[data-placeholder]]:opacity-45 [&>iframe]:opacity-45',
       )}
+      data-muted={(muted && !playing) || undefined}
       style={{
         left: x,
         top: y,

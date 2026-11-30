@@ -24,6 +24,7 @@ import { registerPreview } from './commands/preview'
 import { registerProject } from './commands/project'
 import { registerReferences } from './commands/references'
 import { registerRemove } from './commands/remove'
+import { registerSection } from './commands/section'
 import { registerSelection } from './commands/selection'
 import { registerServe } from './commands/serve'
 import { registerServers } from './commands/servers'
@@ -182,6 +183,7 @@ export function createProgram(context: ProgramContext): Command {
   registerModel(program, context)
   registerFont(program, context)
   registerPage(program, context)
+  registerSection(program, context)
   registerFrame(program, faced)
   registerEdit(program, context)
   registerRemove(program, context)

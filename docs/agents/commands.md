@@ -9,7 +9,7 @@ The commands a coding agent runs against the board, with every flag one `framebo
 
 ## Editing and inspecting
 
-The `project`, `page`, and `frame` commands manage the board on disk, and `list` shows it. `show` marks several frames, or a page, for the toast to step through and points the open board at the first, or offers Go while you are mid-action or presenting, or it sits in another project.
+The `project`, `page`, `section`, and `frame` commands manage the board on disk, and `list` shows it. `show` marks several frames, or a page, for the toast to step through and points the open board at the first, or offers Go while you are mid-action or presenting, or it sits in another project.
 
 - `edit` changes one style, attribute, or text on one element without touching another byte, and `--drop-attr` removes an attribute, such as a boolean `muted`, that `--attr` can only set
 - `remove` takes one element and everything inside it out of a frame, given the `--index` and `--hash` that `inspect` reports, and refuses with exit 7 once the file has changed
@@ -18,6 +18,8 @@ The `project`, `page`, and `frame` commands manage the board on disk, and `list`
 - `frameboard docs` prints every command, flag, record shape, and exit code
 
 `project title <name> <title>` gives a project a name a person reads, in any characters, and moves its folder to a safe name made from it. Name the folder `list --json` reports as `name` in the next command.
+
+`section add <page-ref> --around <frames...>` wraps frames in a named section, as the board's Wrap in section does. `--tone`, or a later `section tone`, marks it picked, current, or muted, and the board draws that as a ribbon across the section's top.
 
 ## Capturing
 
