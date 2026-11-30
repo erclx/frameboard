@@ -40,6 +40,8 @@ const BOARD = [
   project('drawings', '2026-10-14T09:00:00.000Z', null),
   project('app', '2026-10-13T09:00:00.000Z'),
   project('email', '2026-10-12T09:00:00.000Z'),
+  project('zine', '2026-10-11T09:00:00.000Z', 'Client B'),
+  project('blog', '2026-10-10T09:00:00.000Z', 'Client B'),
 ]
 
 function renderHome() {
@@ -57,9 +59,11 @@ function renderHome() {
   )
 }
 
-async function openPanel() {
-  await userEvent.click(screen.getByRole('button', { name: /^Client A/ }))
-  const panel = await screen.findByRole('dialog', { name: 'Client A' })
+async function openPanel(folder = 'Client A') {
+  await userEvent.click(
+    screen.getByRole('button', { name: new RegExp(`^${folder}`) }),
+  )
+  const panel = await screen.findByRole('dialog', { name: folder })
   await Promise.all(panel.getAnimations().map((motion) => motion.finished))
   return panel
 }
@@ -76,10 +80,11 @@ afterEach(() => {
     projectStore.setState({ focused: null, folder: null, openFolder: null })
   })
   localStorage.removeItem('frameboard.home.sort')
+  localStorage.removeItem('frameboard.home.folderSort')
 })
 
 describe('FolderPanel sort', () => {
-  it("puts home's sort menu in the panel header", async () => {
+  it('puts a sort menu in the panel header', async () => {
     renderHome()
 
     const panel = await openPanel()
@@ -103,7 +108,7 @@ describe('FolderPanel sort', () => {
     expect(memberNames(panel)).toEqual(['app', 'email', 'web'])
   })
 
-  it("carries the panel's order to home's own sort menu", async () => {
+  it("leaves home's own order as it was", async () => {
     renderHome()
     const panel = await openPanel()
     await userEvent.click(
@@ -116,7 +121,39 @@ describe('FolderPanel sort', () => {
     await userEvent.keyboard('{Escape}')
 
     expect(
-      await screen.findByRole('button', { name: 'Sort: Name' }),
+      await screen.findByRole('button', { name: 'Sort: Last edited' }),
     ).toBeVisible()
+  })
+
+  it("keeps each folder's order apart", async () => {
+    renderHome()
+    const first = await openPanel()
+    await userEvent.click(
+      within(first).getByRole('button', { name: 'Sort: Last edited' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'Name' }),
+    )
+    await userEvent.keyboard('{Escape}')
+
+    const second = await openPanel('Client B')
+
+    expect(memberNames(second)).toEqual(['zine', 'blog'])
+  })
+
+  it('opens a folder on the order it was last given', async () => {
+    renderHome()
+    const panel = await openPanel()
+    await userEvent.click(
+      within(panel).getByRole('button', { name: 'Sort: Last edited' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'Name' }),
+    )
+    await userEvent.keyboard('{Escape}')
+
+    const again = await openPanel()
+
+    expect(memberNames(again)).toEqual(['app', 'email', 'web'])
   })
 })

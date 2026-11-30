@@ -15,10 +15,12 @@ import { addProjectIn, projectStore } from '@/client/projects/actions'
 import { usePins } from '../pins'
 import { type Captures, ProjectCard } from '../project-card'
 import { roveFocus } from '../rove'
-import { SortMenu } from '../sort-menu'
+import { NATURAL, orderProjects } from '../sort'
+import { SortControl } from '../sort-menu'
 import { countOf, type HomeFolder } from './entries'
 import { FolderMore } from './menu'
 import { FolderName, FolderPen } from './name'
+import { useFolderSort } from './sort'
 
 export interface PanelProps {
   folder: HomeFolder
@@ -31,17 +33,25 @@ export interface PanelProps {
 
 /**
  * The open folder over home per `folders-menu-inline-720`, its ⋯ focusing the
- * folder as it opens, so its actions never land on a focused member. Its sort
- * and spacing are home's, per `folder-panel-room-640`, so one order holds.
+ * folder as it opens, so its actions never land on a focused member. Its
+ * spacing is home's, per `folder-panel-room-640`, and its sort orders this
+ * folder's members alone, kept per folder and apart from home's.
  */
 export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
   const unseen = useUnseen((state) => state.unseen)
   const focused = useStore(projectStore, (state) => state.focused)
   const pins = usePins()
   const canWrite = useLive((state) => state.canWrite)
-  const rover = folder.projects.some((project) => project.name === focused)
+  const [order, setOrder] = useFolderSort(folder.key)
+  const members = orderProjects(
+    folder.projects,
+    order.by,
+    pins,
+    order.direction,
+  )
+  const rover = members.some((project) => project.name === focused)
     ? focused
-    : folder.projects[0]?.name
+    : members[0]?.name
   return (
     <DialogContent
       showCloseButton={false}
@@ -66,7 +76,16 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
           {countOf(folder)}
         </DialogDescription>
         <span className="ml-auto flex items-center gap-2">
-          <SortMenu />
+          <SortControl
+            order={order}
+            onPick={(by) => setOrder({ by, direction: NATURAL[by] })}
+            onReverse={() =>
+              setOrder({
+                by: order.by,
+                direction: order.direction === 'asc' ? 'desc' : 'asc',
+              })
+            }
+          />
           <Button
             variant="outline"
             size="sm"
@@ -88,7 +107,7 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
         onKeyDown={(event) => roveFocus(event, 'grid')}
         className="-m-1 -mr-6 grid min-h-0 grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5 overflow-y-auto p-1 pr-6 [scrollbar-gutter:stable]"
       >
-        {folder.projects.map((project) => (
+        {members.map((project) => (
           <li key={project.name}>
             <ProjectCard
               project={project}
