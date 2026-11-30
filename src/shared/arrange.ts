@@ -6,7 +6,8 @@ export interface Box {
   height: number
 }
 
-function boundsOf(boxes: readonly Box[]): Box | null {
+/** The smallest box holding every box given, null for none. */
+export function boundsOf(boxes: readonly Box[]): Box | null {
   if (boxes.length === 0) return null
   const left = Math.min(...boxes.map((box) => box.x))
   const top = Math.min(...boxes.map((box) => box.y))

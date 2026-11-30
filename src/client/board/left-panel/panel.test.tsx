@@ -1652,6 +1652,7 @@ describe('LeftPanel', () => {
               name: 'flow',
               box: { x: 0, y: 0, width: 900, height: 900 },
               order: 0,
+              tone: null,
               frames: ['back', 'front'],
             },
           ],
