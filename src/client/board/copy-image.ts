@@ -1,3 +1,4 @@
+import { isPublishedCopy } from '@/client/live/published'
 import { writeBoard } from '@/client/live/write'
 import type { Theme } from '@/shared/theme'
 
@@ -163,6 +164,11 @@ export async function readClipboardBackend(
 ): Promise<void> {
   const read = ++reads
   let next: string | null = null
+  // A published copy has no server, so no backend, and a copy stitches.
+  if (isPublishedCopy()) {
+    backend = null
+    return
+  }
   try {
     const response = await send('/api/health')
     const health = (await response.json()) as { clipboard?: unknown }

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 
+import { isPublishedCopy } from '@/client/live/published'
 import { liveStore, receiveThumbnails, useLive } from '@/client/live/store'
 import { useShownTheme } from '@/client/theme/store'
 import { cardFrames } from '@/shared/card-frames'
@@ -49,6 +50,8 @@ export function useThumbnails(send: typeof fetch = fetch): void {
 }
 
 async function askStamps(send: typeof fetch, theme: Theme): Promise<void> {
+  // A published copy's snapshot holds every stamp, and no route answers.
+  if (isPublishedCopy()) return
   try {
     const response = await send(`/api/thumbnails?theme=${theme}`)
     const body = (await response.json()) as {

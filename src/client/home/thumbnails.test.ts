@@ -111,6 +111,21 @@ describe('useThumbnails', () => {
     })
   })
 
+  it('asks nothing in a published copy, whose snapshot already holds the stamps', async () => {
+    const marker = document.createElement('meta')
+    marker.name = 'frameboard-static'
+    document.head.append(marker)
+    receiveBoard(liveStore, boardOf(frameAt('hero')))
+    liveStore.setState({ connected: true })
+    const route = server()
+
+    renderHook(() => useThumbnails(route.send))
+    await settle()
+
+    expect(route.asked).toEqual([])
+    marker.remove()
+  })
+
   it('asks nothing while the socket is closed', async () => {
     receiveBoard(liveStore, boardOf(frameAt('hero')))
     const route = server()
