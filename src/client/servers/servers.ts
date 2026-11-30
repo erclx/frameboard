@@ -106,23 +106,23 @@ function refused(title: string, error: unknown): void {
 /** The palette's nested list of running boards, open to open one or to stop one. */
 export type BoardList = 'open' | 'stop'
 
-const listStore = createStore<{ list: BoardList | null }>()(() => ({
+export const boardListStore = createStore<{ list: BoardList | null }>()(() => ({
   list: null,
 }))
 
 export function useBoardList(): BoardList | null {
-  return useStore(listStore, (state) => state.list)
+  return useStore(boardListStore, (state) => state.list)
 }
 
 /** Opens the palette on one of its running boards lists, as the project menu does. */
 export function showBoardList(list: BoardList): void {
-  listStore.setState({ list })
+  boardListStore.setState({ list })
   openOverlay('commands')
 }
 
 /** Leaves the list for the palette's root, or clears it as the palette closes. */
 export function leaveBoardList(): void {
-  listStore.setState({ list: null })
+  boardListStore.setState({ list: null })
 }
 
 /**
