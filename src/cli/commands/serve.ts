@@ -12,6 +12,7 @@ import {
 import { resolveBoard, startBoard } from '@/server/board/root'
 import { openBoard } from '@/server/live/open-board'
 import { DISPATCH_ENV } from '@/server/notes/dispatch'
+import { removeServerEntry, writeServerEntry } from '@/server/servers/registry'
 import { startServer } from '@/server/start'
 import { FrameboardError } from '@/shared/errors'
 
@@ -140,10 +141,15 @@ export function registerServe(
       tokens,
     })
     await writeAddress(root, address)
+    await writeServerEntry(address, io.env)
     server.authorize(address.token)
     io.signal?.addEventListener(
       'abort',
-      () => void removeAddress(root, address.token).finally(server.close),
+      () =>
+        void Promise.all([
+          removeAddress(root, address.token),
+          removeServerEntry(address.pid, io.env),
+        ]).finally(server.close),
       { once: true },
     )
 

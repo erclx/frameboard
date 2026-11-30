@@ -39,6 +39,8 @@ export interface CliIo {
   signal?: AbortSignal
   /** The network for a verb reaching outside the machine, the global `fetch` when absent. */
   fetch?: typeof fetch
+  /** The environment the machine-wide servers folder resolves from, `process.env` when absent. */
+  env?: NodeJS.ProcessEnv
 }
 
 /** The flags every verb takes, and `--project` where a project applies. */

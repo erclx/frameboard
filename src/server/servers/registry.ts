@@ -1,0 +1,113 @@
+import { mkdir, readdir, rm } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+import { z } from 'zod'
+
+import type { AddressFile } from '@/shared/records/address'
+
+import { findLiveServer } from '../address'
+import { isCode, readRecord, writeRecord } from '../board/json-record'
+
+/**
+ * One running server as the machine-wide folder records it. It never carries
+ * the token, which stays in the board's own address file at mode 0600.
+ */
+export const serverEntrySchema = z.looseObject({
+  version: z.literal(1),
+  url: z.string(),
+  root: z.string(),
+  pid: z.int().min(1),
+  startedAt: z.iso.datetime(),
+  frameboard: z.string(),
+})
+
+export type ServerEntry = z.infer<typeof serverEntrySchema>
+
+/** Finds the live server for a board root, which a test replaces. */
+export type FindLive = (root: string) => Promise<AddressFile | null>
+
+const ENTRY_NAME = /^\d+\.json$/
+
+/** `$XDG_STATE_HOME/frameboard/servers`, else `~/.local/state/frameboard/servers`, on macOS and Linux alike. */
+export function serversDir(env: NodeJS.ProcessEnv = process.env): string {
+  const base = env.XDG_STATE_HOME?.startsWith('/')
+    ? env.XDG_STATE_HOME
+    : join(env.HOME || homedir(), '.local', 'state')
+  return join(base, 'frameboard', 'servers')
+}
+
+/** The entry for a server's address, leaving out the token and everything else. */
+export function entryOf(address: AddressFile): ServerEntry {
+  return {
+    version: 1,
+    url: address.url,
+    root: address.root,
+    pid: address.pid,
+    startedAt: address.startedAt,
+    frameboard: address.frameboard,
+  }
+}
+
+/** Records a server just bound as `<pid>.json`, the only file it ever writes there. */
+export async function writeServerEntry(
+  address: AddressFile,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  const folder = serversDir(env)
+  await mkdir(folder, { recursive: true })
+  await writeRecord(join(folder, `${address.pid}.json`), entryOf(address))
+}
+
+/** Removes a server's entry, quietly when it is already gone. */
+export async function removeServerEntry(
+  pid: number,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  await rm(join(serversDir(env), `${pid}.json`), { force: true })
+}
+
+/**
+ * The servers that answer for their board, oldest first. An entry whose board
+ * no longer answers with the same pid is removed, so a server killed before
+ * its exit ran, or a pid reused by another process, never lists.
+ */
+export async function listServers({
+  env = process.env,
+  find = findLiveServer,
+}: { env?: NodeJS.ProcessEnv; find?: FindLive } = {}): Promise<ServerEntry[]> {
+  const folder = serversDir(env)
+  let names: string[]
+  try {
+    names = await readdir(folder)
+  } catch (error) {
+    if (isCode(error, 'ENOENT')) return []
+    throw error
+  }
+  const checked = await Promise.all(
+    names
+      .filter((name) => ENTRY_NAME.test(name))
+      .map(async (name) => {
+        const path = join(folder, name)
+        const entry = await readEntry(path)
+        const live = entry && (await find(entry.root))
+        if (entry && live?.pid === entry.pid) return entry
+        await rm(path, { force: true })
+        return null
+      }),
+  )
+  return checked
+    .filter((entry): entry is ServerEntry => entry !== null)
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+}
+
+async function readEntry(path: string): Promise<ServerEntry | null> {
+  try {
+    return await readRecord(path, {
+      schema: serverEntrySchema,
+      invalidCode: 'internal',
+    })
+  } catch {
+    return null
+  }
+}

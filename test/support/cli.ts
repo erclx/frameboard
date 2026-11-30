@@ -23,6 +23,12 @@ export interface CliRun {
 const STUB_CLIENT = mkdtempSync(join(tmpdir(), 'frameboard-stub-client-'))
 writeFileSync(join(STUB_CLIENT, 'index.html'), '<title>Frameboard</title>')
 
+// Every in-process `serve` records itself here, never in the developer's own state folder.
+const STUB_ENV = {
+  ...process.env,
+  XDG_STATE_HOME: mkdtempSync(join(tmpdir(), 'frameboard-stub-state-')),
+}
+
 /** Runs one command line in process, the way the bin does, collecting its output. */
 export async function cli(
   argv: string[],
@@ -31,11 +37,13 @@ export async function cli(
     signal,
     clientDir = STUB_CLIENT,
     fetch,
+    env = STUB_ENV,
   }: {
     cwd: string
     signal?: AbortSignal
     clientDir?: string
     fetch?: typeof globalThis.fetch
+    env?: NodeJS.ProcessEnv
   },
 ): Promise<CliRun> {
   let stdout = ''
@@ -50,6 +58,7 @@ export async function cli(
       openUrl: (url) => opened.push(url),
       signal,
       fetch,
+      env,
     },
     { clientDir },
   )
