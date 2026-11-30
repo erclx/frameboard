@@ -15,6 +15,7 @@ import { CUSTOM_PROPERTY_RULES } from './custom-properties'
 import { FONT_RULES } from './fonts'
 import { checkFrameIn, type ProjectContext, readProjectContext } from './frame'
 import { LINK_RULES } from './links'
+import { MIDDLE_DOT_RULES } from './middle-dot'
 import { OUTRANKED_RULES } from './outranked'
 import { type RuleDoc, withoutOff } from './rule'
 import { checkDotFolders, STRUCTURE_RULES } from './structure'
@@ -36,6 +37,7 @@ export const RULES: RuleDoc[] = [
   ...THEME_RULES,
   ...CUSTOM_PROPERTY_RULES,
   ...UPPERCASE_RULES,
+  ...MIDDLE_DOT_RULES,
   ...OUTRANKED_RULES,
   ...TRANSITION_FILE_RULES,
   ...LAYOUT_RULES,
