@@ -51,10 +51,9 @@ export async function renderThumbnails(
 }
 
 /**
- * Renders each card frame in both themes through `render` and writes it where
- * a published copy reads it, answering the stamps home reads. A browser that
- * does not launch stops the renders with one warning, and a frame that does
- * not render warns alone and leaves its card on its placeholder.
+ * Renders and writes each card frame in both themes, answering home's stamps.
+ * A browser that does not launch stops every render with one warning, and a
+ * frame that fails warns alone, its card left on the placeholder.
  */
 export async function writeThumbnails(
   board: ListResult,

@@ -16,11 +16,9 @@ const IMPORT =
 const REMOTE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
 
 /**
- * Inlines each `@import` of the sheet at `from` that resolves to a file beside
- * it, and drops each it cannot resolve, such as a bare package name a bundler
- * reads, since a static host answers it 404. A remote import is kept, moved
- * to the top, where a browser reads an `@import` alone. An import of a file
- * `served` names stays as written, since the copy serves it beside the sheet.
+ * Inlines each `@import` resolving to a file, keeps one `served` names or a
+ * remote one, hoisted, and drops one resolving to nothing, such as a bare
+ * package name, which a static host answers 404.
  */
 export async function inlineSheet(
   css: string,

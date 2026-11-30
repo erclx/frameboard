@@ -61,10 +61,9 @@ export interface PublishOptions {
 }
 
 /**
- * Writes a static view-only copy of the board's named projects into `out`,
- * being the client with its static marker, a snapshot, every project file
- * through the frame routes, the look the frames import, and no `404.html`,
- * so a host falls back to the client for a board route.
+ * Writes a static view-only copy of the named projects into `out` through the
+ * frame routes, with no `404.html`, so a host answers a board route with the
+ * client.
  */
 export async function publishSite(
   options: PublishOptions,
