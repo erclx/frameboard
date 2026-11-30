@@ -116,7 +116,7 @@ describe('ShortcutsSheet', () => {
           ':scope > [data-slot="kbd-group"] > kbd',
         ),
       ].map((chip) => chip.textContent)
-    expect(chips('Present page')[0]).toMatch(/^(?:Shift\+|⇧ )P$/)
+    expect(chips('Present page')[0]).toMatch(/^(?:Shift|⇧) P$/)
     expect(chips('Next slide')).toEqual(['→', 'Space'])
     expect(chips('Previous slide')).toEqual(['←'])
     expect(chips('Leave')).toEqual(['Esc'])
@@ -141,7 +141,7 @@ describe('ShortcutsSheet', () => {
     ]).toEqual(['\\', ']', '['])
     expect(
       row('Mark all agent changes seen').querySelector('kbd kbd')?.textContent,
-    ).toMatch(/^(?:Shift\+|⇧)\]$/)
+    ).toMatch(/^(?:Shift |⇧)\]$/)
   })
 
   describe('the Single-key shortcuts switch', () => {
@@ -218,7 +218,7 @@ describe('ShortcutsSheet', () => {
     await screen.findByRole('dialog')
 
     expect(row('Zoom to 100%').querySelector('kbd kbd')?.textContent).toMatch(
-      /^(⇧ 0|Shift\+0)$/,
+      /^(?:⇧|Shift) 0$/,
     )
   })
 
@@ -232,6 +232,53 @@ describe('ShortcutsSheet', () => {
     expect(row('Next frame').querySelector('kbd')?.textContent).toMatch(/Tab/)
   })
 
+  describe('the frame steps', () => {
+    const chips = (label: string) =>
+      [
+        ...row(label).querySelectorAll(
+          ':scope > [data-slot="kbd-group"] > kbd',
+        ),
+      ].map((chip) => chip.textContent)
+
+    async function openWithSteps() {
+      register(
+        action('frame.next', { keys: ['Tab', '$mod+Shift+ArrowRight'] }),
+        action('frame.previous', {
+          keys: ['Shift+Tab', '$mod+Shift+ArrowLeft'],
+        }),
+      )
+      renderOnBoard(<ShortcutsSheet />)
+      act(() => openOverlay('shortcuts'))
+      await screen.findByRole('dialog')
+    }
+
+    it('prints Next frame with Tab and the arrow key', async () => {
+      await openWithSteps()
+
+      expect(chips('Next frame')).toEqual([
+        'Tab',
+        expect.stringMatching(/^(?:Ctrl Shift|⇧ ⌘) →$/),
+      ])
+    })
+
+    it('prints Previous frame with Shift Tab and the arrow key', async () => {
+      await openWithSteps()
+
+      expect(chips('Previous frame')).toEqual([
+        expect.stringMatching(/^(?:Shift|⇧) Tab$/),
+        expect.stringMatching(/^(?:Ctrl Shift|⇧ ⌘) ←$/),
+      ])
+    })
+
+    it('keeps the Previous frame row inside its column', async () => {
+      await openWithSteps()
+
+      const line = row('Previous frame')
+
+      expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth)
+    })
+  })
+
   it('lists Find under Tools with its key', async () => {
     register(action('find.open', { keys: ['$mod+KeyF'] }))
     renderOnBoard(<ShortcutsSheet />)
@@ -240,7 +287,7 @@ describe('ShortcutsSheet', () => {
     await screen.findByRole('dialog')
 
     expect(row('Find').querySelector('kbd')?.textContent).toMatch(
-      /^(⌘ F|Ctrl\+F)$/,
+      /^(?:⌘|Ctrl) F$/,
     )
   })
 
@@ -312,7 +359,7 @@ describe('ShortcutsSheet', () => {
       await screen.findByRole('dialog')
 
       expect(row('All projects').querySelector('kbd kbd')?.textContent).toMatch(
-        /^(⌥ ↑|Alt\+↑)$/,
+        /^(?:⌥|Alt) ↑$/,
       )
     })
   })

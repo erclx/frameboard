@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bezelBox,
   bezelReach,
+  bodyOutline,
   deviceForWidth,
   DEVICES,
   FOLDABLE_ISLAND,
@@ -133,6 +134,42 @@ describe('bezelReach', () => {
 
   it('keeps the box with no device', () => {
     expect(bezelReach(frame, null, 'upright')).toEqual(frame)
+  })
+})
+
+describe('bodyOutline', () => {
+  it.each([
+    ['phone', 16, '78px'],
+    ['tablet', 32, '50px'],
+    ['foldable', 20, '68px'],
+  ] as const)(
+    'reaches a %s body %i past every side with %s corners',
+    (device, reach, corners) => {
+      expect(bodyOutline(device)).toEqual({
+        top: reach,
+        right: reach,
+        bottom: reach,
+        left: reach,
+        corners,
+      })
+    },
+  )
+
+  it("reaches a laptop's lid 20 past the top and sides and its chin 28 below, square under the chin", () => {
+    expect(bodyOutline('laptop')).toEqual({
+      top: 20,
+      right: 20,
+      bottom: 28,
+      left: 20,
+      corners: '30px 30px 0 0',
+    })
+  })
+
+  it("stops a laptop's outline short of its base", () => {
+    const box = { width: 1440, height: 900 }
+    const { base, chin } = laptopParts(box)
+    expect(box.height + bodyOutline('laptop').bottom).toBe(chin.y + chin.height)
+    expect(base.y).toBe(chin.y + chin.height)
   })
 })
 

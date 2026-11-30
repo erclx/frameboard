@@ -25,7 +25,7 @@ Owns the capture browser, the frame host, `fit`, and `inspect`, with flags and r
 
 ## Gotchas
 
-- Capture refuses `font-missing` when a first family is neither a loaded web face nor installed per `CSS.getPlatformFontsForNode`, and a stack opening with a generic asks for no face
+- `font-missing` refuses a first family neither loaded nor installed per `CSS.getPlatformFontsForNode`, which can name a weight's face `Noto Sans SemiBold`, and a generic-led stack asks none
 - Capture uses the pinned headless shell alone, since an installed Chrome rasterizes text differently, and without it refuses `browser-not-found`, downloading nothing
 - `openFrame` spends one 10 s budget on the load, faces, images, videos, and models, refusing `image-missing` and listing an unloaded video in `videos` and a model in `models`, since neither refuses
 - A seeked shot holds the clock and shoots with `animations: 'allow'`, since `disabled` fast-forwards, and no capture emulates reduced motion, so a frame shows its motion

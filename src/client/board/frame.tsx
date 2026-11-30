@@ -297,8 +297,10 @@ export const Frame = memo(function Frame({
         // The entered frame alone takes the pointer back from the shield.
         entered &&
           'pointer-events-auto [outline:calc(2px/var(--zoom,1))_solid_var(--primary)]',
+        // A device's body rings on hover through its bezel instead.
         playing &&
           !entered &&
+          !frame.device &&
           'data-label-hover:[outline:calc(1px/var(--zoom,1))_solid_color-mix(in_srgb,var(--primary)_45%,transparent)]',
       )}
       style={{
@@ -394,6 +396,7 @@ export const Frame = memo(function Frame({
           turn={frame.turn}
           colors={colors}
           theme={theme}
+          hoverRing={playing && !entered}
         />
       ) : null}
       {frame.device === 'foldable' &&

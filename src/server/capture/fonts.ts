@@ -64,6 +64,65 @@ export function requestedFamily(
   return first
 }
 
+/**
+ * The OpenType weight and width names, the abbreviations Noto's script faces
+ * use, and the two slopes, as Chromium names `Noto Sans SemiBold` at 600.
+ */
+const FACE_DESCRIPTORS = new Set(
+  [
+    'Thin',
+    'Hairline',
+    'ExtraLight',
+    'UltraLight',
+    'Light',
+    'Regular',
+    'Book',
+    'Medium',
+    'SemiBold',
+    'DemiBold',
+    'Bold',
+    'ExtraBold',
+    'UltraBold',
+    'Black',
+    'Heavy',
+    'UltraCondensed',
+    'ExtraCondensed',
+    'Condensed',
+    'SemiCondensed',
+    'SemiExpanded',
+    'Expanded',
+    'ExtraExpanded',
+    'UltraExpanded',
+    'ExtLt',
+    'Med',
+    'SemBd',
+    'ExtBd',
+    'Blk',
+    'Cond',
+    'Italic',
+    'Oblique',
+  ].map((word) => word.toLowerCase()),
+)
+
+/**
+ * Whether a rendered family is the requested one or one of its faces named
+ * for a weight, width, or slope, so Noto Sans Mono still fails Noto Sans.
+ */
+export function matchesRequestedFamily(
+  requested: string,
+  platform: string,
+): boolean {
+  const want = requested.toLowerCase()
+  const got = platform.toLowerCase()
+  if (got === want) return true
+  if (!got.startsWith(`${want} `)) return false
+  return got
+    .slice(want.length)
+    .trim()
+    .split(/\s+/)
+    .every((word) => FACE_DESCRIPTORS.has(word))
+}
+
 interface TextRead {
   elements: TextElement[]
   /** The computed `font-family` of an unstyled document in this browser. */
@@ -108,7 +167,10 @@ export async function assertFontsPresent(
     unloaded.map(([, element]) => element.domIndex),
   )
   for (const [key, element] of unloaded) {
-    if (platform.get(element.domIndex)?.has(key)) continue
+    const rendered = platform.get(element.domIndex) ?? new Set<string>()
+    if ([...rendered].some((name) => matchesRequestedFamily(key, name))) {
+      continue
+    }
     const family = requestedFamily(element.fontFamily, defaultFamily) ?? key
     throw new FrameboardError(
       'font-missing',
