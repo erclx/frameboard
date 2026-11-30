@@ -61,14 +61,14 @@ export function serversRoutes(
 ): Hono {
   const app = new Hono()
   app.onError(answerRefusal)
-  app.use('/api/servers', requireWriter(access))
   app.use('/api/servers/*', requireWriter(access))
 
   const others = async (): Promise<ServerEntry[]> =>
     (await listServers({ env, find })).filter((entry) => entry.root !== root)
 
   const home = env.HOME || homedir()
-  app.get('/api/servers', async (c) =>
+  // A POST, since a same-origin GET carries no Origin and the guard needs one.
+  app.post('/api/servers/list', async (c) =>
     c.json({
       ok: true,
       data: {

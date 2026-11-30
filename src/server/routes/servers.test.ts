@@ -117,12 +117,15 @@ describe('servers routes', () => {
     })
   }
 
-  describe('GET /api/servers', () => {
+  describe('POST /api/servers/list', () => {
     it('lists the other running boards by folder, leaving out this one', async () => {
       await runningBoard(OWN_ROOT)
       const compass = await runningBoard(COMPASS)
 
-      const response = await routes().request('/api/servers', { headers: TAB })
+      const response = await routes().request('/api/servers/list', {
+        method: 'POST',
+        headers: TAB,
+      })
 
       expect(await response.json()).toEqual({
         ok: true,
@@ -143,7 +146,8 @@ describe('servers routes', () => {
     })
 
     it('refuses a reading tab', async () => {
-      const response = await routes().request('/api/servers', {
+      const response = await routes().request('/api/servers/list', {
+        method: 'POST',
         headers: READER,
       })
 
