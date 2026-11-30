@@ -95,6 +95,7 @@ describe('selectSection', () => {
           name: 'onboarding',
           box: { x: 0, y: 0, width: 800, height: 800 },
           order: 0,
+          tone: null,
           frames: ['hero'],
         },
       ],

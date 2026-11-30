@@ -118,6 +118,11 @@ export function speakerNotesOf(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null
 }
 
+/** The marks a section's ribbon carries, a design round's pick, the one under work, or one set aside. */
+export const SECTION_TONES = ['picked', 'current', 'muted'] as const
+
+export type SectionTone = (typeof SECTION_TONES)[number]
+
 /** A named box grouping the frames whose center it holds, which it never lists. */
 export const sectionEntrySchema = z.looseObject({
   x: z.int(),
@@ -125,9 +130,17 @@ export const sectionEntrySchema = z.looseObject({
   width: z.int().min(1),
   height: z.int().min(1),
   order: z.int().min(0),
+  // The ribbon the board draws across the section's top, absent for none. A
+  // value no reader knows parses as written and reads as none.
+  tone: z.unknown().optional(),
 })
 
 export type SectionEntry = z.infer<typeof sectionEntrySchema>
+
+/** The tone a section entry's `tone` holds, null for none or a value no reader knows. */
+export function sectionToneOf(value: unknown): SectionTone | null {
+  return SECTION_TONES.find((tone) => tone === value) ?? null
+}
 
 export const layoutFileSchema = z.looseObject({
   version: z.literal(1),

@@ -926,6 +926,11 @@ export function Canvas({
             <ElementGhosts frames={frames} container={layer} />
             {frames.map((frame) => {
               const identity = identityOf(aliases, frame.ref)
+              const muted = page.sections.some(
+                (section) =>
+                  section.tone === 'muted' &&
+                  section.frames.includes(frame.name),
+              )
               const live = liveIdentities?.has(identity) ?? false
               const version = reloads[frame.ref] ?? 0
               return (
@@ -938,6 +943,7 @@ export function Canvas({
                     findings={findings?.[frame.ref]}
                     claim={claims?.[frame.ref]}
                     unseen={frame.ref in unseen}
+                    muted={muted}
                   />
                   <LinkedBoxes
                     frame={frame}
