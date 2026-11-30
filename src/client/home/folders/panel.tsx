@@ -32,10 +32,9 @@ export interface PanelProps {
 }
 
 /**
- * The open folder over home per `folders-menu-inline-720`, its ⋯ focusing the
- * folder as it opens, so its actions never land on a focused member. Its
- * spacing is home's, per `folder-panel-room-640`, and its sort orders this
- * folder's members alone, kept per folder and apart from home's.
+ * The open folder over home per `folder-panel-room-640`, its ⋯ focusing the
+ * folder as it opens so its actions never land on a member, and its sort
+ * ordering this folder's members alone, kept per folder apart from home's.
  */
 export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
   const unseen = useUnseen((state) => state.unseen)
