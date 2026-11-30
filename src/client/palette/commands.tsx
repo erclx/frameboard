@@ -31,7 +31,6 @@ import {
   leaveBoardList,
   type RunningBoard,
   servers,
-  showBoardList,
   useBoardList,
   useRunningBoards,
 } from '@/client/servers/servers'
@@ -100,7 +99,8 @@ function Palette() {
       ),
   )
   const canWrite = useLive((state) => state.canWrite)
-  const others = useRunningBoards(canWrite)
+  // Reads how many other boards run, for the hint on Open and Stop running board.
+  useRunningBoards(canWrite)
   const { frames, pages, projects } = board
     ? boardTargets(board, params?.project ?? null)
     : { frames: [], pages: [], projects: [] }
@@ -123,23 +123,6 @@ function Palette() {
     openOverlay(null)
     run()
   }
-  // Opening another board or stopping one is a write, so a reading tab has neither.
-  const boardRows = canWrite
-    ? [
-        <BoardListRow
-          key="open"
-          list="open"
-          label="Open running board…"
-          hint={others === null ? '' : runningHint(others.length)}
-        />,
-        <BoardListRow
-          key="stop"
-          list="stop"
-          label="Stop running board…"
-          hint={others === null ? '' : runningHint(others.length)}
-        />,
-      ]
-    : []
   const actionRows = (listed: Action[]) =>
     listed.map((action) => (
       <ActionRow key={action.id} action={action} choose={choose} />
@@ -188,9 +171,8 @@ function Palette() {
             {recent.length > 0 ? (
               <CommandGroup heading="Recent">{actionRows(recent)}</CommandGroup>
             ) : null}
-            {offered.length > 0 || (heading === null && canWrite) ? (
+            {offered.length > 0 ? (
               <CommandGroup heading={heading ?? 'Actions'}>
-                {heading === null ? boardRows : null}
                 {actionRows(offered)}
               </CommandGroup>
             ) : null}
@@ -212,9 +194,8 @@ function Palette() {
                 {targetRows(pages, <FileText />, jumpToPage, 'page')}
               </CommandGroup>
             ) : null}
-            {actions.length > 0 || canWrite ? (
+            {actions.length > 0 ? (
               <CommandGroup heading="Actions">
-                {boardRows}
                 {actionRows(actions)}
               </CommandGroup>
             ) : null}
@@ -264,36 +245,6 @@ function ActionRow({
       ) : null}
     </CommandItem>
   )
-}
-
-/** The root row opening one of the two running boards lists. */
-function BoardListRow({
-  list,
-  label,
-  hint,
-}: {
-  list: BoardList
-  label: string
-  hint: string
-}) {
-  return (
-    <CommandItem
-      value={`boards:${list}`}
-      keywords={[label, 'board', 'server', 'running']}
-      onSelect={() => showBoardList(list)}
-    >
-      {list === 'open' ? <LayoutDashboard /> : <Power />}
-      <span className="flex-1 truncate">{label}</span>
-      {hint ? (
-        <span className="truncate text-muted-foreground">{hint}</span>
-      ) : null}
-    </CommandItem>
-  )
-}
-
-function runningHint(count: number): string {
-  if (count === 0) return 'None running'
-  return count === 1 ? '1 other running' : `${count} others running`
 }
 
 /**

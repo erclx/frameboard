@@ -10,6 +10,7 @@ import {
   refreshActions,
   registerActions,
 } from '@/client/actions/registry'
+import { registerBoardListActions } from '@/client/servers/servers'
 
 import { openOverlay } from './overlay'
 
@@ -53,9 +54,11 @@ export function registerPaletteActions(): () => void {
     },
   ]
   const unregister = registerActions(actions)
+  const unregisterBoards = registerBoardListActions()
   const unsubscribe = characterKeysStore.subscribe(refreshActions)
   return () => {
     unsubscribe()
+    unregisterBoards()
     unregister()
   }
 }

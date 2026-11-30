@@ -16,6 +16,7 @@ import { liveStore, receiveBoard } from '@/client/live/store'
 import { createUnseenStore, receiveChanges } from '@/client/live/unseen'
 import {
   leaveBoardList,
+  registerBoardListActions,
   type RunningBoard,
   servers,
 } from '@/client/servers/servers'
@@ -608,6 +609,7 @@ describe('running boards', () => {
 
   beforeEach(() => {
     liveStore.setState({ canWrite: true })
+    cleanups.push(registerBoardListActions())
     vi.stubGlobal('fetch', async () =>
       Response.json({ ok: true, data: { servers: [COMPASS, CANON] } }),
     )
@@ -652,6 +654,22 @@ describe('running boards', () => {
         name: 'Stop running board… 2 others running',
       }),
     ).toBeInTheDocument()
+  })
+
+  it('keeps a list opened from the palette under Recent', async () => {
+    await openList(/^Stop running board/)
+    await userEvent.keyboard('{Escape}')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
+
+    await openPalette()
+
+    expect(headings()[0]).toBe('Recent')
+    expect(
+      screen
+        .getAllByRole('option')[0]
+        ?.textContent?.startsWith('Stop running board…'),
+    ).toBe(true)
   })
 
   it('offers neither list to a reading tab', async () => {

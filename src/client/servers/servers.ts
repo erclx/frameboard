@@ -1,8 +1,11 @@
+import { LayoutDashboard, Power } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
+import { refreshActions, registerActions } from '@/client/actions/registry'
 import { toast } from '@/client/components/ui/toast'
+import { liveStore } from '@/client/live/store'
 import { writeBoard } from '@/client/live/write'
 import { openOverlay } from '@/client/palette/overlay'
 
@@ -125,6 +128,11 @@ export function leaveBoardList(): void {
   boardListStore.setState({ list: null })
 }
 
+/** How many other boards the last read found, null before one answers, which the actions' hints read. */
+const runningCountStore = createStore<{ count: number | null }>()(() => ({
+  count: null,
+}))
+
 /**
  * The other running boards, read once when `enabled` turns on, null until
  * they answer and empty when the read is refused.
@@ -137,13 +145,65 @@ export function useRunningBoards(
   useEffect(() => {
     if (!enabled) return
     let current = true
-    calls.list().then(
-      (listed) => current && setBoards(listed),
-      () => current && setBoards([]),
-    )
+    const settle = (listed: RunningBoard[]) => {
+      if (!current) return
+      runningCountStore.setState({ count: listed.length })
+      setBoards(listed)
+    }
+    calls.list().then(settle, () => settle([]))
     return () => {
       current = false
     }
   }, [enabled, calls])
   return enabled ? boards : null
+}
+
+function runningHint(): string {
+  const { count } = runningCountStore.getState()
+  if (count === null) return ''
+  if (count === 0) return 'None running'
+  return count === 1 ? '1 other running' : `${count} others running`
+}
+
+/**
+ * Registers Open running board and Stop running board, each opening its list
+ * in the palette, for a writing tab alone, since both reach another board.
+ */
+export function registerBoardListActions(): () => void {
+  const keywords = ['board', 'server', 'running']
+  const unregister = registerActions([
+    {
+      id: 'boards.open',
+      label: 'Open running board',
+      group: 'boards',
+      enabled: () => liveStore.getState().canWrite,
+      run: () => showBoardList('open'),
+      command: {
+        label: 'Open running board…',
+        icon: LayoutDashboard,
+        hint: runningHint,
+        keywords,
+      },
+    },
+    {
+      id: 'boards.stop',
+      label: 'Stop running board',
+      group: 'boards',
+      enabled: () => liveStore.getState().canWrite,
+      run: () => showBoardList('stop'),
+      command: {
+        label: 'Stop running board…',
+        icon: Power,
+        hint: runningHint,
+        keywords,
+      },
+    },
+  ])
+  const unsubscribe = liveStore.subscribe((state, previous) => {
+    if (state.canWrite !== previous.canWrite) refreshActions()
+  })
+  return () => {
+    unsubscribe()
+    unregister()
+  }
 }
