@@ -188,6 +188,21 @@ describe('NewFolderDialog', () => {
     expect(dialog.getBoundingClientRect().top).toBe(before)
   })
 
+  it('keeps its footer flush with its bottom edge', async () => {
+    renderHome()
+    const dialog = await openDialog()
+    await Promise.all(dialog.getAnimations().map((motion) => motion.finished))
+    const footer = within(dialog)
+      .getByRole('button', { name: 'Cancel' })
+      .closest('[data-slot="dialog-footer"]')
+
+    const gap =
+      dialog.getBoundingClientRect().bottom -
+      (footer?.getBoundingClientRect().bottom ?? 0)
+
+    expect(gap).toBeCloseTo(1, 0)
+  })
+
   it('opens on the next free folder name', async () => {
     renderHome()
     const dialog = await openDialog()
