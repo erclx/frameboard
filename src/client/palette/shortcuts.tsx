@@ -193,7 +193,7 @@ export function ShortcutsSheet() {
     >
       <DialogContent
         showCloseButton={false}
-        className="top-[90px] translate-y-0 gap-0 p-0 sm:max-w-[760px]"
+        className="gap-0 p-0 sm:max-w-[760px]"
       >
         <div className="flex h-12 items-center gap-4 border-b border-border px-4 text-[14px]">
           <DialogTitle className="text-[14px] leading-none font-semibold">
@@ -204,8 +204,8 @@ export function ShortcutsSheet() {
         </div>
         <div
           className={cn(
-            // The sheet sits 90px down under a 48px header, so the body scrolls rather than running past the window.
-            'grid max-h-[calc(100dvh-158px)] gap-x-7 gap-y-[18px] overflow-y-auto px-5 pt-4 pb-5',
+            // The dialog's own cap less the 48px header, so the body scrolls rather than the whole sheet.
+            'grid max-h-[calc(100dvh-184px)] gap-x-7 gap-y-[18px] overflow-y-auto px-5 pt-4 pb-5',
             home ? 'grid-cols-[1.3fr_1fr_1fr]' : 'grid-cols-3',
           )}
         >

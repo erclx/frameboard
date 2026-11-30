@@ -12,7 +12,7 @@ import { cn } from '@/client/lib/cn'
 interface WideDialogProps {
   open: boolean
   onClose: () => void
-  /** The width and height it takes, the height capped by the window here. */
+  /** The width and height it takes, the height capped by the window below the dialog's resting line. */
   className: string
   /** What takes the focus on open, the first control when null. */
   focusFirst: (popup: HTMLElement) => HTMLElement | null
@@ -46,10 +46,7 @@ export function WideDialog({
           (popup.current ? focusFirst(popup.current) : null) ?? true
         }
         finalFocus={() => returnTo() ?? true}
-        className={cn(
-          'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0',
-          className,
-        )}
+        className={cn('flex flex-col gap-0 overflow-hidden p-0', className)}
       >
         {children}
       </DialogContent>
