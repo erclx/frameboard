@@ -13,7 +13,11 @@ import {
 } from '../../../test/support/headless-shell'
 import { installedFontFiles } from '../../../test/support/installed-font'
 import { type TempBoard, writeBoard } from '../../../test/support/temp-board'
-import { parseFontFamilies, requestedFamily } from './fonts'
+import {
+  matchesRequestedFamily,
+  parseFontFamilies,
+  requestedFamily,
+} from './fonts'
 import { type FrameHost, startFrameHost } from './host'
 import { openFrame } from './render'
 
@@ -79,6 +83,51 @@ describe('requestedFamily', () => {
 
   it('asks for the family when the browser default is unknown', () => {
     expect(requestedFamily('"Times New Roman"', '')).toBe('Times New Roman')
+  })
+})
+
+describe('matchesRequestedFamily', () => {
+  it('matches the family rendered under its own name', () => {
+    expect(matchesRequestedFamily('Noto Sans', 'Noto Sans')).toBe(true)
+  })
+
+  it.each(['Noto Sans Medium', 'Noto Sans SemiBold', 'Noto Sans Italic'])(
+    'matches the separately named face %s',
+    (platform) => {
+      expect(matchesRequestedFamily('Noto Sans', platform)).toBe(true)
+    },
+  )
+
+  it('matches a face naming both a width and a weight', () => {
+    expect(
+      matchesRequestedFamily('Noto Sans', 'Noto Sans SemiCondensed Light'),
+    ).toBe(true)
+  })
+
+  it('matches in any case', () => {
+    expect(matchesRequestedFamily('Noto Sans', 'noto sans semibold')).toBe(true)
+  })
+
+  it('refuses a different family sharing the prefix', () => {
+    expect(matchesRequestedFamily('Noto Sans', 'Noto Sans Mono')).toBe(false)
+  })
+
+  it('refuses a family whose extra word is no descriptor', () => {
+    expect(matchesRequestedFamily('Inter', 'Inter Display')).toBe(false)
+  })
+
+  it('matches the weights of a family whose own name ends in such a word', () => {
+    expect(matchesRequestedFamily('Inter Display', 'Inter Display Bold')).toBe(
+      true,
+    )
+  })
+
+  it('refuses a descriptor not separated by a space', () => {
+    expect(matchesRequestedFamily('Noto Sans', 'Noto SansBold')).toBe(false)
+  })
+
+  it('refuses an unrelated family', () => {
+    expect(matchesRequestedFamily('Noto Sans', 'DejaVu Sans')).toBe(false)
   })
 })
 
