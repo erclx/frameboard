@@ -514,6 +514,15 @@ describe('the layers search', () => {
     expect(rowNames()).toEqual(['Select chart', 'Select login'])
   })
 
+  it('lists no elements under a frame kept for its section alone', async () => {
+    renderRows([section('Charts', ['chart', 'login'])])
+
+    await search('charts')
+
+    expect(screen.queryByRole('list', { name: /^Elements of / })).toBeNull()
+    expect(screen.queryByText('Reading elements')).toBeNull()
+  })
+
   it('keeps a section holding a matching frame, with that frame alone', async () => {
     renderRows([section('Auth', ['chart', 'login'])])
 

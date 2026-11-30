@@ -186,7 +186,10 @@ export function LayersList({
     const open = isOpen(frame.ref)
     // A frame kept for its elements alone lists the matching ones under it.
     const byElements =
-      needle && !open && !frame.name.toLowerCase().includes(needle)
+      needle &&
+      !open &&
+      !frame.name.toLowerCase().includes(needle) &&
+      elementHits(frame).length > 0
     const holdsElement = element?.frame === frame.ref
     const frameSelected =
       !holdsElement &&
