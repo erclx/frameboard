@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.58.0](https://github.com/erclx/frameboard/compare/v0.57.0...v0.58.0) (2026-11-30)
+
+
+### Features
+
+* **home:** add New folder and place dialogs by how they size ([#522](https://github.com/erclx/frameboard/issues/522)) ([0a389c4](https://github.com/erclx/frameboard/commit/0a389c42092fb3d29885dfa58f2f2069d172749c))
+* **publish:** write a board as a static view-only copy ([#523](https://github.com/erclx/frameboard/issues/523)) ([4474397](https://github.com/erclx/frameboard/commit/447439723cb8a66d3889fbef2e54fd7292cc7f2f))
+
 ## [0.57.0](https://github.com/erclx/frameboard/compare/v0.56.1...v0.57.0) (2026-11-30)
 
 
