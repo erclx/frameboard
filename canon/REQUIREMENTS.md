@@ -2,7 +2,7 @@
 
 Developers working with coding agents need a local board where agents draw screens as plain HTML files they review and edit by hand.
 
-This record holds at most 650 words.
+This record holds at most 700 words.
 
 ## Goals
 
@@ -18,7 +18,7 @@ This record holds at most 650 words.
 
 - A board folder holds several projects of pages of frames, not repositories
 - A home view lists projects as cards or rows in folders, adds one, and leads between them
-- A command palette jumps to any project, page, or frame and runs board actions
+- A command palette jumps to any project, page, frame, or running board and runs board actions
 
 ### Hand edits
 

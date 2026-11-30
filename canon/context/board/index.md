@@ -20,4 +20,5 @@ The browser app, split into the shell, commands, agent work, the inspector, the 
 - [Placing elements](placing.md): The Text, Shape, and Image tools, where a new element lands in a frame, and the drop of an asset tile or an element dragged out
 - [Playback](playback.md): A frame's motion held in the board, Play mode, and presenting a page as slides
 - [Board server](server.md): Folder watcher, socket hub, claims record, write access, and the HTTP routes behind the board
+- [Running boards](servers.md): The machine-wide record of every running server, the servers verb, and the palette and project menu that open or stop another board
 - [Board shell](shell.md): The board screen and canvas, Edit and Play, the panels, sections, and the toolbar

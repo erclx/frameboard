@@ -18,6 +18,7 @@ import { registerHistoryActions } from './history/actions'
 import { connectLive } from './live/socket'
 import { liveStore } from './live/store'
 import { registerPaletteActions } from './palette/actions'
+import { registerBoardListActions } from './servers/servers'
 import { registerThemeActions } from './theme/actions'
 import { connectTheme, themeStore, windowThemeHost } from './theme/store'
 
@@ -39,6 +40,8 @@ connectLive(
     : { onShow: receiveShow, onDisconnect: cancelPendingShow },
 )
 connectTheme(themeStore, windowThemeHost(window))
+// First, so Open and Stop running board lead the palette's actions.
+registerBoardListActions()
 // Both the home and the board draw the toggle and undo, so the actions live as long as the app.
 registerThemeActions()
 registerHistoryActions()

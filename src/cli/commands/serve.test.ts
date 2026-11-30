@@ -60,6 +60,35 @@ describe('serve', () => {
     expect(existsSync(join(cwd, '.frameboard/.run/address.json'))).toBe(true)
   })
 
+  it('records itself machine-wide with no token, and removes the entry on stop', async () => {
+    const state = join(cwd, 'state')
+    const stop = new AbortController()
+    const run = await cli(['serve', '--json', '--port', '0', '--no-open'], {
+      cwd,
+      signal: stop.signal,
+      env: { ...process.env, XDG_STATE_HOME: state },
+    })
+    const { token, port } = JSON.parse(
+      readFileSync(join(cwd, '.frameboard/.run/address.json'), 'utf8'),
+    )
+    const entry = join(
+      state,
+      'frameboard/servers',
+      `${process.pid}-${port}.json`,
+    )
+
+    const text = readFileSync(entry, 'utf8')
+    stop.abort()
+
+    expect(JSON.parse(text)).toMatchObject({
+      url: (run.json().data as { url: string }).url,
+      root: join(cwd, '.frameboard'),
+      pid: process.pid,
+    })
+    expect(text).not.toContain(token)
+    await expect.poll(() => existsSync(entry)).toBe(false)
+  })
+
   it('refuses a client that is not built, before creating the board', async () => {
     const clientDir = join(cwd, 'no-client')
 
