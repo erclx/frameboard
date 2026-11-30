@@ -158,6 +158,31 @@ describe('publishSite', () => {
     expect(read('snapshot.json')).not.toContain(board.root)
   })
 
+  it("writes a project's own transitions where present mode reads them in the copy", async () => {
+    mkdirSync(join(board.root, 'other/assets/transitions'), {
+      recursive: true,
+    })
+    writeFileSync(
+      join(board.root, 'other/assets/transitions/wipe.css'),
+      '@keyframes enter { from { opacity: 0 } }',
+    )
+
+    await publish()
+
+    expect(JSON.parse(read('transitions/other.json'))).toEqual({
+      ok: true,
+      data: {
+        transitions: [
+          {
+            name: 'wipe',
+            css: '@keyframes fb-own-other--wipe-enter { from { opacity: 0 } }',
+          },
+        ],
+      },
+    })
+    expect(existsSync(join(out, 'transitions/my studio.json'))).toBe(false)
+  })
+
   it('publishes only the projects named', async () => {
     const result = await publish({ projects: ['other'] })
 

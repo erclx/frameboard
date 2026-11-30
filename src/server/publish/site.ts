@@ -5,6 +5,7 @@ import { dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import type { Hono } from 'hono'
 
 import { scanBoard } from '@/server/board/scan'
+import { listTransitions, ownKeyframes } from '@/server/board/transitions'
 import { boardSheetPath } from '@/server/checks/tokens'
 import { BRIDGE_URL } from '@/server/look/inject'
 import { BOARD_SHEET_URL } from '@/server/routes/frames'
@@ -15,8 +16,11 @@ import { FONT_SHEET } from '@/shared/fonts'
 import {
   PUBLISHED_META,
   PUBLISHED_THUMBNAILS,
+  PUBLISHED_TRANSITIONS,
+  publishedTransitionsPath,
   SNAPSHOT_PATH,
 } from '@/shared/publish'
+import type { TransitionKeyframesList } from '@/shared/records/assets'
 import type { ListResult, ProjectRecord } from '@/shared/records/list'
 import type {
   PublishedSnapshot,
@@ -29,7 +33,12 @@ import { limitWarnings, type WrittenFile } from './limits'
 import { inlineSheet } from './sheet'
 
 /** The top-level names a publish writes beside the client's own. */
-const OWN_ENTRIES = ['frames', 'frameboard', PUBLISHED_THUMBNAILS.slice(1)]
+const OWN_ENTRIES = [
+  'frames',
+  'frameboard',
+  PUBLISHED_THUMBNAILS.slice(1),
+  PUBLISHED_TRANSITIONS.slice(1),
+]
 
 /** Home's thumbnails as `publish` hands them to the writer, one stamp map per theme. */
 export interface PublishedThumbnails {
@@ -88,6 +97,7 @@ export async function publishSite(
   await copyClient(clientDir, write)
   for (const project of board.projects) {
     await copyProject(root, project.name, routes, write, warnings)
+    await copyTransitions(root, project.name, write)
   }
   await copyLook(root, facesDir, routes, write, warnings)
 
@@ -242,6 +252,30 @@ async function copyProject(
         : bytes,
     )
   }
+}
+
+/**
+ * Writes a project's own transitions as the transitions route answers them,
+ * since present mode reads them from a server a static host lacks.
+ */
+async function copyTransitions(
+  root: string,
+  project: string,
+  write: (path: string, bytes: Uint8Array) => Promise<void>,
+): Promise<void> {
+  const held = await listTransitions(join(root, project))
+  if (held.length === 0) return
+  const data: TransitionKeyframesList = {
+    transitions: held.map((transition) => ({
+      name: transition.name,
+      css: ownKeyframes(project, transition),
+    })),
+  }
+  const path = decodeURIComponent(publishedTransitionsPath(project).slice(1))
+  await write(
+    path,
+    new TextEncoder().encode(JSON.stringify({ ok: true, data })),
+  )
 }
 
 /** Copies the board's token sheet, the bridge, and every face under the running release. */
