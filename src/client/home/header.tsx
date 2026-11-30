@@ -1,7 +1,12 @@
-import { LayoutGrid, List, Moon, Plus, Sun } from 'lucide-react'
+import { ChevronDown, LayoutGrid, List, Moon, Plus, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { type Action, isEnabled, useActions } from '@/client/actions/registry'
+import { ActionMenuItem, ChromeMenuContent } from '@/client/board/chrome/menu'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from '@/client/components/ui/dropdown-menu'
 import { cn } from '@/client/lib/cn'
 
 const IDS = [
@@ -9,6 +14,7 @@ const IDS = [
   'home.layoutList',
   'project.new',
   'theme.toggle',
+  'folder.create',
 ] as const
 
 interface HomeHeaderProps {
@@ -22,7 +28,7 @@ interface HomeHeaderProps {
  * the theme wait on the rows that register `project.new` and `theme.toggle`.
  */
 export function HomeHeader({ hasProjects }: HomeHeaderProps) {
-  const [grid, list, newProject, theme] = useActions(IDS)
+  const [grid, list, newProject, theme, newFolder] = useActions(IDS)
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 sm:px-6">
       <span className="flex flex-1 cursor-default items-center gap-2 text-base font-semibold select-none">
@@ -43,7 +49,14 @@ export function HomeHeader({ hasProjects }: HomeHeaderProps) {
               <List aria-hidden className="size-3.5" />
             </LayoutButton>
           </div>
-          <NewProjectButton action={newProject} compact />
+          <div className="flex">
+            <NewProjectButton
+              action={newProject}
+              compact
+              className="relative rounded-r-none focus-visible:z-10"
+            />
+            <NewMenu newProject={newProject} newFolder={newFolder} />
+          </div>
         </>
       ) : null}
       <button
@@ -89,6 +102,33 @@ export function NewProjectButton({
         New project
       </span>
     </button>
+  )
+}
+
+interface NewMenuProps {
+  newProject: Action | undefined
+  newFolder: Action | undefined
+}
+
+/**
+ * The caret joined to New project per `new-folder-split-menu-960`, opening
+ * New project and New folder, the way the Frame tool holds Frame and Section.
+ * Its rows carry no key hint, since neither action binds a key.
+ */
+function NewMenu({ newProject, newFolder }: NewMenuProps) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="More to add"
+        className="relative grid h-[30px] w-[26px] place-items-center rounded-r-lg bg-primary-fill text-primary-foreground shadow-[inset_1px_0_0_color-mix(in_srgb,var(--background)_22%,transparent)] outline-none hover:bg-primary-fill-hover focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:bg-primary-fill-hover"
+      >
+        <ChevronDown aria-hidden className="size-3" strokeWidth={2.25} />
+      </DropdownMenuTrigger>
+      <ChromeMenuContent align="end" className="w-[190px]">
+        <ActionMenuItem action={newProject} label="New project" />
+        <ActionMenuItem action={newFolder} label="New folder" />
+      </ChromeMenuContent>
+    </DropdownMenu>
   )
 }
 
