@@ -37,6 +37,7 @@ This record holds at most 700 words.
 - A broken content rule is reported at once to its agent and the board, and projects add rules or turn one off
 - An agent screenshots a frame or page, and the developer exports a frame or element as PNG in either theme
 - One project's frames open read only on a same-network phone
+- Projects publish as a static read-only copy the developer hosts, keeping pan, zoom, pages, and Play
 
 ### Themes and tokens
 
@@ -52,8 +53,8 @@ This record holds at most 700 words.
 
 ### Never
 
-- Real-time collaboration, comments, teams, or sharing links
-- A hosted service, an MCP server, or non-PNG export
+- Real-time collaboration, comments, teams, or links into a live board
+- A hosted service, an MCP server, or export beyond PNG and a static read-only copy
 - Claude rules shipped with the tool
 - A plugin system
 
