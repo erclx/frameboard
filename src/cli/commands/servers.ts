@@ -70,7 +70,10 @@ export function registerServers(
       servers,
       'stop',
       'Stop a running Frameboard server, named by its board folder or its url',
-    ).argument('<board>', 'the board folder the server shows, or its url'),
+    ).argument(
+      '<board>',
+      'the board folder the server shows, the folder holding it, or its url',
+    ),
     context,
     async ([board = ''], _options) => {
       const entry = await findEntry(board, await listServers({ env: io.env }))
@@ -101,7 +104,14 @@ export function registerServers(
     }
     const path = resolve(io.cwd, board)
     const real = await realpath(path).catch(() => path)
-    return listed.find((entry) => entry.root === real)
+    // A repository folder names the board serve finds from it, as the palette shows it.
+    const found =
+      listed.find((entry) => entry.root === real) ??
+      (await resolveBoard({ cwd: real }).then(
+        (root) => listed.find((entry) => entry.root === root),
+        () => undefined,
+      ))
+    return found
   }
 }
 

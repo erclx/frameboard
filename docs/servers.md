@@ -19,7 +19,7 @@ Run `frameboard servers --help` for every flag.
 
 Each server prints its address and board folder, and the board the command ran in reads `(this board)`. Under `--json` the list is `{ servers: [{ url, root, pid, startedAt, version, self }] }`.
 
-`servers stop <board>` takes a board folder or an address such as `http://127.0.0.1:4174`, and prints `{ url, root, pid, stopped: true }` under `--json`. Restart a stopped board with `frameboard serve` in its folder.
+`servers stop <board>` takes a board folder, the folder holding it, or an address such as `http://127.0.0.1:4174`, and prints `{ url, root, pid, stopped: true }` under `--json`. Restart a stopped board with `frameboard serve` in its folder.
 
 - In the palette, Enter opens a board in this tab and Cmd or Ctrl with Enter opens it in a new one, each able to edit
 - The browser lists leave out the board you are on, and a tab that only reads has neither

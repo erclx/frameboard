@@ -107,6 +107,20 @@ describe('servers', { timeout: 15_000 }, () => {
       expect((await list()).map((server) => server.url)).toEqual([second.url])
     })
 
+    it('stops the board serve found in the repository folder named', async () => {
+      const served = await serve('one')
+
+      const run = await cli(['servers', 'stop', join(base, 'one'), '--json'], {
+        cwd: base,
+        env,
+      })
+
+      expect(run.json().data).toMatchObject({
+        root: served.root,
+        stopped: true,
+      })
+    })
+
     it('stops the server a url names', async () => {
       const served = await serve('one')
 
