@@ -2,7 +2,7 @@
 
 Developers working with coding agents need a local board where agents draw screens as plain HTML files they review and edit by hand.
 
-This record holds at most 650 words.
+This record holds at most 700 words.
 
 ## Goals
 
