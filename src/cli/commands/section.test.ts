@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { sectionRecordSchema } from '@/shared/records/list'
-import { wrapBox } from '@/shared/sections'
 
 import { cli } from '../../../test/support/cli'
 import {
@@ -13,8 +12,6 @@ import {
 } from '../../../test/support/fixture-board'
 
 const BOX = ['--x', '-40', '--y', '-40', '--width', '2000', '--height', '1000']
-const HERO = { x: 0, y: 0, width: 1440, height: 900 }
-const ABOUT = { x: 1520, y: 0, width: 390, height: 844 }
 
 describe('section', () => {
   let board: FixtureBoard
@@ -75,7 +72,8 @@ describe('section', () => {
       expect(result.json().error).toBeUndefined()
       expect(result.json().data).toMatchObject({
         name: 'section',
-        box: wrapBox([{ box: HERO }, { box: ABOUT }]),
+        // hero and about span 0 to 1910 by 0 to 900, padded 40, with 200 on top.
+        box: { x: -40, y: -200, width: 1990, height: 1140 },
         tone: 'picked',
         frames: ['hero', 'about'],
       })
