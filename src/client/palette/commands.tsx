@@ -3,6 +3,8 @@ import {
   EyeOff,
   FileText,
   Folder,
+  LayoutDashboard,
+  Power,
   Square,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -24,6 +26,15 @@ import {
 } from '@/client/components/ui/command'
 import { Kbd, KbdGroup } from '@/client/components/ui/kbd'
 import { useLive } from '@/client/live/store'
+import {
+  type BoardList,
+  leaveBoardList,
+  type RunningBoard,
+  servers,
+  showBoardList,
+  useBoardList,
+  useRunningBoards,
+} from '@/client/servers/servers'
 
 import { openOverlay, useOverlay } from './overlay'
 import { recordRecent, useRecent } from './recent'
@@ -56,14 +67,23 @@ const SELECTION_GROUPS: ReadonlySet<string> = new Set([
  */
 export function CommandPalette() {
   const open = useOverlay() === 'commands'
+  const list = useBoardList()
   return (
     <CommandDialog
       open={open}
-      onOpenChange={(next) => openOverlay(next ? 'commands' : null)}
+      onOpenChange={(next, details) => {
+        // Esc in a running boards list steps back to the palette's root.
+        if (!next && list !== null && details.reason === 'escape-key') {
+          leaveBoardList()
+          return
+        }
+        if (!next) leaveBoardList()
+        openOverlay(next ? 'commands' : null)
+      }}
       title="Command palette"
       description="Search for a frame, page, project, or action to run."
     >
-      <Palette />
+      {list === null ? <Palette /> : <BoardListPalette list={list} />}
     </CommandDialog>
   )
 }
@@ -80,6 +100,7 @@ function Palette() {
       ),
   )
   const canWrite = useLive((state) => state.canWrite)
+  const others = useRunningBoards(canWrite)
   const { frames, pages, projects } = board
     ? boardTargets(board, params?.project ?? null)
     : { frames: [], pages: [], projects: [] }
@@ -102,6 +123,23 @@ function Palette() {
     openOverlay(null)
     run()
   }
+  // Opening another board or stopping one is a write, so a reading tab has neither.
+  const boardRows = canWrite
+    ? [
+        <BoardListRow
+          key="open"
+          list="open"
+          label="Open running board…"
+          hint={others === null ? '' : runningHint(others.length)}
+        />,
+        <BoardListRow
+          key="stop"
+          list="stop"
+          label="Stop running board…"
+          hint={others === null ? '' : runningHint(others.length)}
+        />,
+      ]
+    : []
   const actionRows = (listed: Action[]) =>
     listed.map((action) => (
       <ActionRow key={action.id} action={action} choose={choose} />
@@ -140,6 +178,8 @@ function Palette() {
         value={query}
         onValueChange={setQuery}
         placeholder="Search frames, pages, and actions"
+        // Remounted on the way back from a running boards list, so it takes focus again.
+        autoFocus
       />
       <CommandList>
         <CommandEmpty>Nothing matches.</CommandEmpty>
@@ -148,8 +188,9 @@ function Palette() {
             {recent.length > 0 ? (
               <CommandGroup heading="Recent">{actionRows(recent)}</CommandGroup>
             ) : null}
-            {offered.length > 0 ? (
+            {offered.length > 0 || (heading === null && canWrite) ? (
               <CommandGroup heading={heading ?? 'Actions'}>
+                {heading === null ? boardRows : null}
                 {actionRows(offered)}
               </CommandGroup>
             ) : null}
@@ -171,8 +212,9 @@ function Palette() {
                 {targetRows(pages, <FileText />, jumpToPage, 'page')}
               </CommandGroup>
             ) : null}
-            {actions.length > 0 ? (
+            {actions.length > 0 || canWrite ? (
               <CommandGroup heading="Actions">
+                {boardRows}
                 {actionRows(actions)}
               </CommandGroup>
             ) : null}
@@ -221,6 +263,140 @@ function ActionRow({
         </KbdGroup>
       ) : null}
     </CommandItem>
+  )
+}
+
+/** The root row opening one of the two running boards lists. */
+function BoardListRow({
+  list,
+  label,
+  hint,
+}: {
+  list: BoardList
+  label: string
+  hint: string
+}) {
+  return (
+    <CommandItem
+      value={`boards:${list}`}
+      keywords={[label, 'board', 'server', 'running']}
+      onSelect={() => showBoardList(list)}
+    >
+      {list === 'open' ? <LayoutDashboard /> : <Power />}
+      <span className="flex-1 truncate">{label}</span>
+      {hint ? (
+        <span className="truncate text-muted-foreground">{hint}</span>
+      ) : null}
+    </CommandItem>
+  )
+}
+
+function runningHint(count: number): string {
+  if (count === 0) return 'None running'
+  return count === 1 ? '1 other running' : `${count} others running`
+}
+
+/**
+ * One running boards list, Enter opening a board here or stopping it, and
+ * Cmd or Ctrl with Enter opening it in a new tab, which keeps this one.
+ */
+function BoardListPalette({ list }: { list: BoardList }) {
+  const others = useRunningBoards(true)
+  const [query, setQuery] = useState('')
+  const [selected, setSelected] = useState('')
+  const opening = list === 'open'
+  const boardOf = (value: string) =>
+    others?.find((board) => boardValue(board) === value)
+
+  const choose = (board: RunningBoard, newTab = false) => {
+    openOverlay(null)
+    leaveBoardList()
+    if (opening) void servers.open(board, { newTab })
+    else void servers.stop(board)
+  }
+
+  return (
+    <Command
+      filter={matchScore}
+      value={selected}
+      onValueChange={setSelected}
+      onKeyDown={(event) => {
+        if (!opening || event.key !== 'Enter') return
+        if (!(event.metaKey || event.ctrlKey)) return
+        const board = boardOf(selected)
+        if (!board) return
+        event.preventDefault()
+        choose(board, true)
+      }}
+    >
+      <CommandInput
+        value={query}
+        onValueChange={setQuery}
+        chip={opening ? 'Open running board' : 'Stop running board'}
+        aria-label={
+          opening
+            ? 'Search running boards to open'
+            : 'Search running boards to stop'
+        }
+        placeholder="Search running boards"
+        autoFocus
+      />
+      <CommandList>
+        {others === null ? null : (
+          <CommandEmpty>
+            {others.length === 0
+              ? 'No other boards are running. Run frameboard serve in another folder to start one.'
+              : 'No running board matches.'}
+          </CommandEmpty>
+        )}
+        {others && others.length > 0 ? (
+          <CommandGroup>
+            {others.map((board) => (
+              <CommandItem
+                key={board.root}
+                value={boardValue(board)}
+                keywords={[board.name, board.folder]}
+                onSelect={() => choose(board)}
+              >
+                {opening ? <LayoutDashboard /> : <Power />}
+                <span className="flex-1 truncate">{board.name}</span>
+                <span className="truncate text-muted-foreground">
+                  {board.folder}, port {board.port}
+                </span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ) : null}
+      </CommandList>
+      <div className="flex justify-end gap-4 border-t border-border px-3.5 py-2 text-[11px] text-muted-foreground">
+        {opening ? (
+          <>
+            <KeyHint binding="Enter" label="open here" />
+            <KeyHint binding="$mod+Enter" label="new tab" />
+          </>
+        ) : (
+          <KeyHint binding="Enter" label="stop" />
+        )}
+        <KeyHint binding="Escape" label="back" />
+      </div>
+    </Command>
+  )
+}
+
+function boardValue(board: RunningBoard): string {
+  return `board:${board.root}`
+}
+
+function KeyHint({ binding, label }: { binding: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <KbdGroup>
+        {keyParts(binding).map((part) => (
+          <Kbd key={part}>{part}</Kbd>
+        ))}
+      </KbdGroup>
+      {label}
+    </span>
   )
 }
 

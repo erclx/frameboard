@@ -63,8 +63,12 @@ function CommandDialog({
 
 function CommandInput({
   className,
+  chip,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Input>) {
+}: React.ComponentProps<typeof CommandPrimitive.Input> & {
+  /** Names the nested list the field searches, drawn before the text. */
+  chip?: React.ReactNode
+}) {
   return (
     <div data-slot="command-input-wrapper">
       <InputGroup className="h-12 rounded-none! border-0 border-b border-border bg-transparent px-2 shadow-none! dark:bg-transparent *:data-[slot=input-group-addon]:pl-2!">
@@ -78,6 +82,14 @@ function CommandInput({
         />
         <InputGroupAddon>
           <SearchIcon className="size-4 shrink-0 opacity-50" />
+          {chip ? (
+            <span
+              data-slot="command-input-chip"
+              className="rounded-md bg-accent px-2 py-0.5 text-[11px] whitespace-nowrap text-foreground"
+            >
+              {chip}
+            </span>
+          ) : null}
         </InputGroupAddon>
       </InputGroup>
     </div>
