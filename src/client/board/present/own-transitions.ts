@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
+import { isPublishedCopy } from '@/client/live/published'
+import { publishedTransitionsPath } from '@/shared/publish'
 import type { TransitionKeyframesList } from '@/shared/records/assets'
 
 /** Reads a project's own transitions, null when the read is refused or fails. */
@@ -12,7 +14,9 @@ export type LoadTransitions = (
 export const fetchOwnTransitions: LoadTransitions = async (project) => {
   try {
     const response = await fetch(
-      `/api/projects/${encodeURIComponent(project)}/transitions`,
+      isPublishedCopy()
+        ? publishedTransitionsPath(project)
+        : `/api/projects/${encodeURIComponent(project)}/transitions`,
     )
     const body = (await response.json()) as
       | { ok: true; data: TransitionKeyframesList }

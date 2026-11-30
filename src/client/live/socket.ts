@@ -23,9 +23,12 @@ import {
   LIVE_PATH,
   type ServerMessage,
 } from '@/shared/live-messages'
+import { SNAPSHOT_PATH } from '@/shared/publish'
 import type { ListResult } from '@/shared/records/list'
+import type { PublishedSnapshot } from '@/shared/records/publish'
 
-import { otherLoopback } from './frame-url'
+import { otherLoopback, PUBLISHED_FRAME_HOST } from './frame-url'
+import { isPublishedCopy } from './published'
 import {
   type LiveStore,
   receiveAccess,
@@ -115,6 +118,12 @@ export function connectLive(
     pruneUnseen(unseen, board)
   }
 
+  if (isPublishedCopy()) {
+    void readSnapshot(store, takeBoard)
+    // A snapshot is read once and never pushes, so nothing stays open to close.
+    return () => {}
+  }
+
   const open = () => {
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
     socket = new WebSocket(`${scheme}://${location.host}${LIVE_PATH}`)
@@ -195,6 +204,31 @@ export function connectLive(
     clearTimeout(retry)
     socket?.close()
   }
+}
+
+/**
+ * Feeds the store a published copy's snapshot as a reading tab whose frames
+ * load beside it, in place of the socket's messages. A snapshot that does not
+ * load leaves the tab disconnected, as a board with no server would.
+ */
+async function readSnapshot(
+  store: LiveStore,
+  takeBoard: (board: ListResult) => void,
+): Promise<void> {
+  let snapshot: PublishedSnapshot
+  try {
+    const response = await fetch(SNAPSHOT_PATH)
+    if (!response.ok) return
+    snapshot = (await response.json()) as PublishedSnapshot
+  } catch {
+    return
+  }
+  store.setState({ connected: true })
+  receiveAccess(store, false)
+  receiveFrames(store, 0, PUBLISHED_FRAME_HOST)
+  receiveThumbnails(store, 'light', snapshot.thumbnails.light)
+  receiveThumbnails(store, 'dark', snapshot.thumbnails.dark)
+  takeBoard(snapshot.board)
 }
 
 /**

@@ -24,6 +24,7 @@ import {
 } from './list'
 import { listenerSchema, notesFileSchema } from './notes'
 import { previewStartSchema, previewStopSchema } from './preview'
+import { publishedSnapshotSchema, publishResultSchema } from './publish'
 import { referencesCheckSchema, referencesSyncSchema } from './references'
 import { selectionResultSchema } from './selection'
 import {
@@ -74,6 +75,8 @@ export const RECORDS: Record<string, z.core.$ZodType> = {
   referencesCheck: referencesCheckSchema,
   previewStart: previewStartSchema,
   previewStop: previewStopSchema,
+  publish: publishResultSchema,
+  publishedSnapshot: publishedSnapshotSchema,
   imageFind: imageFindSchema,
   savedImage: savedImageSchema,
   licenseFile: licenseFileSchema,

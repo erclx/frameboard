@@ -54,6 +54,21 @@ describe('ViewOnlyNotice', () => {
     expect(screen.getByRole('status')).toHaveTextContent(COPY)
   })
 
+  it('says a published copy is one, naming no command its visitor could run', () => {
+    const marker = document.createElement('meta')
+    marker.name = 'frameboard-static'
+    document.head.append(marker)
+    live({ connected: true, accessKnown: true, canWrite: false })
+
+    renderAt('/')
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Published copy. View only',
+    )
+    expect(screen.getByRole('status')).not.toHaveTextContent('frameboard open')
+    marker.remove()
+  })
+
   it('shows nothing before the first answer', () => {
     live({ connected: true, accessKnown: false, canWrite: false })
     renderAt('/')

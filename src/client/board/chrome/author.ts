@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
+import { isPublishedCopy } from '@/client/live/published'
 import { writeBoard } from '@/client/live/write'
 
 /** The initials of a name's first two words, such as `EL` for Eric Le. */
@@ -56,7 +57,11 @@ function subscribeAuthor(listener: () => void): () => void {
   listeners.add(listener)
   if (!requested) {
     requested = true
-    void fetch('/api/author')
+    // A published copy has no machine to sign for, so it reads no name.
+    const read = isPublishedCopy()
+      ? Promise.reject(new Error('published'))
+      : fetch('/api/author')
+    void read
       .then((response) => response.json() as Promise<AuthorBody>)
       .then((body): Author =>
         body.ok ? body.data : { name: null, source: null },
