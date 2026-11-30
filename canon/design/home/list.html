@@ -44,6 +44,22 @@
       :root:not([data-theme='dark']) [data-theme-only='dark'] {
         display: none !important;
       }
+      .split {
+        display: flex;
+      }
+      .split .btn.primary:first-child {
+        border-top-right-radius: 0;
+        border-bottom-right-radius: 0;
+      }
+      .split .chev {
+        width: 26px;
+        padding: 0;
+        justify-content: center;
+        border-top-left-radius: 0;
+        border-bottom-left-radius: 0;
+        box-shadow: inset 1px 0 0
+          color-mix(in srgb, var(--panel) 22%, transparent);
+      }
     </style>
     <meta charset="utf-8" />
     <title>home-list</title>
@@ -1418,20 +1434,35 @@
             </svg>
           </button>
         </div>
-        <button class="btn primary">
-          <svg
-            class="ic"
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M12 5v14M5 12h14" /></svg
-          >New project</button
+        <span class="split"
+          ><button class="btn primary">
+            <svg
+              class="ic"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 5v14M5 12h14" /></svg
+            >New project</button
+          ><button class="btn primary chev" aria-label="More to add">
+            <svg
+              class="ic"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.25"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg></button></span
         ><button class="ib">
           <svg
             data-theme-only="dark"
