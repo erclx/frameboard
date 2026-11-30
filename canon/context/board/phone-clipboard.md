@@ -7,7 +7,7 @@ description: The read-only phone listener for one project and the copy of frames
 
 ## Overview
 
-Owns two outputs the board server hands outside the browser, being the phone link and the clipboard copy. Both sit behind the write guard in `canon/context/board/server.md`, and the client side of a copy is in `canon/context/board/hand-actions.md`.
+Owns the outputs the board hands outside the browser, being the phone link, the clipboard copy, and the published static copy. The first two sit behind the write guard in `canon/context/board/server.md`, and the client side of a copy is in `canon/context/board/hand-actions.md`.
 
 ## Layout
 
@@ -28,3 +28,13 @@ Owns putting copied frames on the OS clipboard as one file list. `routes/clipboa
 - `files.ts` picks the backend at start, and only WSL with `powershell.exe` on its `PATH` has one
 - `wsl.ts` writes the images into Windows' temp folder and runs `Set-Clipboard -Path`, one copy at a time, since each copy clears the shared folder and would delete the files an overlapping copy names
 - With no backend the route refuses `clipboard-unsupported` and `/api/health` reports `clipboard: null`, so the board stitches several frames into one image
+
+### `src/server/publish/`
+
+Owns `frameboard publish`, which writes the named projects into one folder any static host serves, being the built client with the published marker in its page, a `snapshot.json` with every path relative to the board, every project file fetched through `servedFrames`, the look, and home's thumbnails.
+
+- A frame reaches the copy through the frame route with an empty base, so its bytes match what the board serves, and a record or dot-named file the route refuses stays out
+- Every published sheet inlines an import of a file outside the copy, keeps a remote one or one the copy serves, and drops a bare package name with an `import-dropped` warning
+- It refuses a folder holding files with `out-not-empty` unless `--clean`, which removes only the names a publish writes, and refuses an `--out` inside or around the board
+- Thumbnails render at 0.5 on the capture browser over a frame host, and no browser publishes placeholders with `thumbnails-skipped` rather than failing
+- It writes no `404.html`, since Cloudflare Pages falls back to the root page only without one, and it warns past 25 MiB a file or 20,000 files without refusing

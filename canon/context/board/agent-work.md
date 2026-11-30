@@ -47,7 +47,7 @@ Owns the socket and the store every screen reads, being unseen marks, seen repli
 
 - A reply counts only while its root is not done and its frame stands, since only then can the thread open
 - Follow skips a reservation and a change older than its newest claim, a hand move stops it, and a board message keeps a reservation's claim, whose frame is listed only once it lands
-- `canWrite` is false until the server's `access` message and whenever the socket drops, and `writeBoard` marks the tab read-only on a 401
+- `canWrite` is false until `access` and whenever the socket drops, `writeBoard` marks the tab read-only on a 401, and a published page reads `snapshot.json` with no socket
 - A look clears a shown mark by the show's id and time, never by hash, since the hash may already have been seen
 - A show of a frame whose write is still unseen leaves the write's mark, so its glow and the changed title stay
 
