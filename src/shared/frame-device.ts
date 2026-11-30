@@ -602,6 +602,40 @@ function baseReach(width: number): number {
   return Math.round((width + 2 * BEZELS.laptop.border) * LAPTOP_BASE.reach)
 }
 
+/** How far a device's body reaches past a frame's box on each side, and its outer corners as a CSS `border-radius`. */
+export interface BodyOutline {
+  top: number
+  right: number
+  bottom: number
+  left: number
+  corners: string
+}
+
+/**
+ * The body's outer edge, the spread `bezelShadow` draws and a laptop's chin,
+ * short of buttons, cameras, and a laptop's base. A turned box is already
+ * turned and the spread even, so the outline takes no turn.
+ */
+export function bodyOutline(device: Device): BodyOutline {
+  const { border, bodyRadius } = BEZELS[device]
+  if (device === 'laptop') {
+    return {
+      top: border,
+      right: border,
+      bottom: LAPTOP_CHIN,
+      left: border,
+      corners: `${bodyRadius}px ${bodyRadius}px 0 0`,
+    }
+  }
+  return {
+    top: border,
+    right: border,
+    bottom: border,
+    left: border,
+    corners: `${bodyRadius}px`,
+  }
+}
+
 /**
  * The `box-shadow` drawing a device's body, with a hairline on the board so a
  * dark body reads on a dark canvas, and no drop shadow in an export.

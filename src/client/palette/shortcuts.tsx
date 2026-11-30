@@ -23,6 +23,8 @@ import { openOverlay, useOverlay } from './overlay'
 interface Row {
   label: string
   actions?: readonly string[]
+  /** Prints every key its actions bind rather than each one's first, for a row whose second key is the one people reach for. */
+  everyKey?: boolean
   gestures?: readonly string[]
   characterGestures?: readonly string[]
 }
@@ -72,8 +74,8 @@ const SECTIONS: readonly Section[] = [
     rows: [
       { label: 'Zoom to fit', actions: ['view.zoomToFit'] },
       { label: 'Zoom to selection', actions: ['view.zoomToSelection'] },
-      { label: 'Next frame', actions: ['frame.next'] },
-      { label: 'Previous frame', actions: ['frame.previous'] },
+      { label: 'Next frame', actions: ['frame.next'], everyKey: true },
+      { label: 'Previous frame', actions: ['frame.previous'], everyKey: true },
       { label: 'Zoom to 100%', actions: ['view.zoom100'] },
       { label: 'Hide UI', actions: ['view.hideUi'] },
       { label: 'Undo', actions: ['edit.undo'] },
@@ -271,10 +273,12 @@ function ShortcutRow({
   const keysOn = useCharacterKeysOn()
   const chips = [
     ...(row.actions ?? []).flatMap((id) => {
-      const key = byId.get(id)?.keys?.[0]
-      if (!key) return []
-      const text = keyParts(key).join(IS_MAC ? ' ' : '+')
-      return [{ text, off: !keysOn && isCharacterKey(key) }]
+      const keys = byId.get(id)?.keys ?? []
+      return (row.everyKey ? keys : keys.slice(0, 1)).map((key) => ({
+        // Spaces rather than plus signs keep two chips inside a column on every platform.
+        text: keyParts(key).join(' '),
+        off: !keysOn && isCharacterKey(key),
+      }))
     }),
     ...(row.gestures ?? []).map((text) => ({ text, off: false })),
     ...(row.characterGestures ?? []).map((text) => ({ text, off: !keysOn })),

@@ -14,6 +14,7 @@ import {
   AVATAR,
   both,
   elementInFrame,
+  hoverOnLoad,
   inspectorTab,
   noAgentChanges,
   onCanvas,
@@ -826,6 +827,25 @@ export function canvasCases(theme: 'light' | 'dark'): CaptureCase[] {
           readyWhen(
             'body:has([data-bezel="phone"]):has([data-bezel="laptop"])',
           ),
+        ),
+      ),
+    },
+    {
+      // The phone in Play under the pointer, its body ringed rather than its screen's box.
+      section: 'device-hover',
+      writes: 'board',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          devicesShown,
+          noAgentChanges,
+          pressOnLoad('^Play$'),
+          hoverOnLoad('[data-frame="webapp/home/about"]'),
+          readyWhen('[data-label-hover] [data-bezel-hover-ring]'),
         ),
       ),
     },

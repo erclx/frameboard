@@ -373,17 +373,20 @@ async function greyStrokeHero(page: Page): Promise<void> {
 const REPLACE_INDIGO = '^Replace 4f46e5 with a token$'
 
 /**
- * Opens the pages search and types `query` into it once the list has drawn,
- * as a person typing would, so the list filters and marks the match.
+ * Opens the pages or layers search and types `query` into it once the list
+ * has drawn, as a person typing would, so the list filters and marks the match.
  */
-function searchPages(query: string): (page: Page) => Promise<void> {
+function searchList(
+  list: 'pages' | 'layers',
+  query: string,
+): (page: Page) => Promise<void> {
   return async (page) => {
     await page.addInitScript(
-      ({ text, frames, live }) => {
+      ({ label, text, frames, live }) => {
         let left = frames
         const type = () => {
           const field = document.querySelector<HTMLInputElement>(
-            'input[aria-label="Search pages"]',
+            `input[aria-label="${label}"]`,
           )
           if (!field) {
             if (--left > 0) requestAnimationFrame(type)
@@ -399,12 +402,12 @@ function searchPages(query: string): (page: Page) => Promise<void> {
         const run = () => {
           const button = document.querySelector(live)
             ? document.querySelector<HTMLButtonElement>(
-                'button[aria-label="Search pages"]',
+                `button[aria-label="${label}"]`,
               )
             : null
           if (!button) {
             if (--left > 0) requestAnimationFrame(run)
-            else console.error('No pages search to open')
+            else console.error(`No ${label} to open`)
             return
           }
           button.click()
@@ -412,7 +415,12 @@ function searchPages(query: string): (page: Page) => Promise<void> {
         }
         document.addEventListener('DOMContentLoaded', run)
       },
-      { text: query, frames: ROW_FRAMES, live: LIVE_BOARD },
+      {
+        label: `Search ${list}`,
+        text: query,
+        frames: ROW_FRAMES,
+        live: LIVE_BOARD,
+      },
     )
   }
 }
@@ -570,7 +578,21 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
       evidence: true,
       excludeViewports: STATE_ONLY,
       mask: [AVATAR],
-      setup: themed(both(searchPages('ho'), readyWhen('nav mark'))),
+      setup: themed(both(searchList('pages', 'ho'), readyWhen('nav mark'))),
+    },
+    {
+      section: 'layers-search',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          searchList('layers', 'ab'),
+          readyWhen('[aria-labelledby="layers-heading"] mark'),
+        ),
+      ),
     },
     {
       section: 'pages-rename',
