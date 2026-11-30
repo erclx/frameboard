@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.57.0](https://github.com/erclx/frameboard/compare/v0.56.1...v0.57.0) (2026-11-30)
+
+
+### Features
+
+* **board:** ring device bodies, show frame step arrows, filter layers ([#518](https://github.com/erclx/frameboard/issues/518)) ([68dc228](https://github.com/erclx/frameboard/commit/68dc22878c2fe50c9a013dfde98f5834e3e86f2a))
+* **checks:** add an opt-in middle-dot warning for joined text runs ([#521](https://github.com/erclx/frameboard/issues/521)) ([8a596b3](https://github.com/erclx/frameboard/commit/8a596b380c2fd026324f1f4fd0de53d604b3f818))
+* **sections:** add a section verb and a tone drawn as a ribbon ([#520](https://github.com/erclx/frameboard/issues/520)) ([2b2e3d4](https://github.com/erclx/frameboard/commit/2b2e3d4f907aba5f9f0f72a5b412df6a9f253557))
+* **servers:** list, open, and stop every running board ([#519](https://github.com/erclx/frameboard/issues/519)) ([ebe74b7](https://github.com/erclx/frameboard/commit/ebe74b7d85b789653498faf0a7679b5d72edebec))
+
+
+### Bug Fixes
+
+* **capture:** accept a font's weight-named faces as the family ([#516](https://github.com/erclx/frameboard/issues/516)) ([f9b393d](https://github.com/erclx/frameboard/commit/f9b393d358662083d67c431bb57e666076029c29))
+
 ## [0.56.1](https://github.com/erclx/frameboard/compare/v0.56.0...v0.56.1) (2026-11-25)
 
 
