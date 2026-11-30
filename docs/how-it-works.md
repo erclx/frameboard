@@ -19,6 +19,7 @@ Start with `serve --edit-button` to give a tab that only reads an Edit button, w
 - Send notes to a listening session, and start one under `FRAMEBOARD_DISPATCH`
 - Generate images on the provider keys in `serve`'s environment, which can cost money
 - Open the phone link, which puts a project's frames on the local network
+- Open every other board running on the machine in a tab that edits, and stop any of them, even one served without the flag
 
 What a program was granted outlives the flag. Delete `.run/board-key.json` in the board folder and restart `serve` to take it back, and every tab that edits reads until its next link.
 
