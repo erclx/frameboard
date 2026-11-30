@@ -22,6 +22,7 @@ import {
 } from '@/client/servers/servers'
 import type { FrameChange } from '@/shared/records/changes'
 import { boardOf, frameOf, pageOf } from '@/test/board'
+import { resizeWindow } from '@/test/viewport'
 
 import { CommandPalette } from './commands'
 import { openOverlay } from './overlay'
@@ -120,6 +121,39 @@ afterEach(() => {
 })
 
 describe('CommandPalette', () => {
+  it('rests top-anchored at 15% of a mid-height window', async () => {
+    // A 600px window puts 15vh at 90px, inside the 48px to 160px clamp.
+    await resizeWindow(1280, 600)
+    try {
+      render(<CommandPalette />)
+      await openPalette()
+      const dialog = screen.getByRole('dialog')
+      await Promise.all(dialog.getAnimations().map((motion) => motion.finished))
+
+      const top = dialog.getBoundingClientRect().top
+
+      expect(top).toBeCloseTo(90, 0)
+    } finally {
+      await resizeWindow(1280, 800)
+    }
+  })
+
+  it('stops its top at 160px on a tall window', async () => {
+    await resizeWindow(1280, 1200)
+    try {
+      render(<CommandPalette />)
+      await openPalette()
+      const dialog = screen.getByRole('dialog')
+      await Promise.all(dialog.getAnimations().map((motion) => motion.finished))
+
+      const top = dialog.getBoundingClientRect().top
+
+      expect(top).toBeCloseTo(160, 0)
+    } finally {
+      await resizeWindow(1280, 800)
+    }
+  })
+
   it('filters frames, pages, actions, and projects as the query is typed', async () => {
     register(
       action('theme.toggle', 'Theme', {

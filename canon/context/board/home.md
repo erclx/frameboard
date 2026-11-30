@@ -13,7 +13,7 @@ Owns where the developer picks a project, being the home view and the project ac
 
 ### `src/client/home/`
 
-Owns the home view, every project a card with a thumbnail or a list row, under a header with the layout switch, New project, the theme toggle, and Sort. A title renames through `POST /api/project/title`, the filter and Archived section narrow the list, and `sort.ts` and `pins.ts` keep the viewer's own order.
+Owns the home view, every project a card with a thumbnail or a list row, under a header with the layout switch, New project and New folder, the theme toggle, and Sort. A title renames through `POST /api/project/title`, the filter and Archived section narrow the list, and `sort.ts` and `pins.ts` keep the viewer's own order.
 
 - `thumbnails.ts` asks for the shown theme's stamps on mount, a theme flip, a reconnect, and a changed frame, and a card's box pulses grey until its capture loads, held still without one
 - An `invalid-name` refusal stays inline under the rename field, and a board's New project goes home first, since leaving the board clears the state the add opens
@@ -27,7 +27,7 @@ Owns folders, filing projects one level deep by the `group` key in `project.json
 
 - `entries.ts` stands a folder where its first member would, sorting through that member and rising with the pinned when pinned itself or holding a pinned member
 - Two groups differing only in case or trailing space read as one folder, and a rename refuses a name another folder holds in any case, since writing it would merge the two
-- A grid folder card opens `panel.tsx` and a list row opens in place, and Move to folder, New folder, or a card dragged onto another through `drop.ts` files a project
+- A grid folder card opens `panel.tsx` and a list row opens in place, and Move to folder, `new-folder-dialog.tsx`, or a card dropped on another through `drop.ts` files a project
 - `title-click.ts` holds a click on a folder's name 300ms, so a double click renames in place without opening the folder first
 - A drop hint sits in a card's well clear of its name, and below `sm` a row hides it from sight while its status text stays for assistive tech
 

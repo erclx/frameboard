@@ -12,10 +12,12 @@ import { cn } from '@/client/lib/cn'
 interface WideDialogProps {
   open: boolean
   onClose: () => void
-  /** The width and height it takes, the height capped by the window here. */
+  /** The width and height it takes, the height capped by the window in the shared dialog. */
   className: string
   /** What takes the focus on open, the first control when null. */
   focusFirst: (popup: HTMLElement) => HTMLElement | null
+  /** Where it rests, `top` for a dialog whose height changes while open. */
+  anchor?: 'center' | 'top'
   /** What takes the focus back on close, the last focused element when null and nothing when false. */
   returnTo: () => HTMLElement | null | false
   /** Its title, its header, and what the header leaves. */
@@ -27,6 +29,7 @@ export function WideDialog({
   open,
   onClose,
   className,
+  anchor,
   focusFirst,
   returnTo,
   children,
@@ -41,15 +44,13 @@ export function WideDialog({
     >
       <DialogContent
         ref={popup}
+        anchor={anchor}
         showCloseButton={false}
         initialFocus={() =>
           (popup.current ? focusFirst(popup.current) : null) ?? true
         }
         finalFocus={() => returnTo() ?? true}
-        className={cn(
-          'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0',
-          className,
-        )}
+        className={cn('flex flex-col gap-0 overflow-hidden p-0', className)}
       >
         {children}
       </DialogContent>

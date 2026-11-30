@@ -45,6 +45,7 @@ export function SourcingDialog({
     <WideDialog
       open={open}
       onClose={closeSourcing}
+      anchor="top"
       className="h-[620px] max-w-[min(920px,calc(100%-2rem))] sm:max-w-[min(920px,calc(100%-2rem))]"
       focusFirst={(popup) =>
         popup.querySelector<HTMLElement>('input, textarea')

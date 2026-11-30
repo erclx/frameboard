@@ -37,21 +37,68 @@ function DialogOverlay({
   )
 }
 
+/**
+ * Where a dialog rests: `top` for one whose height changes while open, such
+ * as the palette, and `center` for a fixed-size one, per `canon/DESIGN.md`.
+ */
+type DialogAnchor = 'center' | 'top'
+
+const ANCHOR: Record<DialogAnchor, string> = {
+  // The top is pinned once open, so a line appearing grows the dialog down rather than moving it.
+  center:
+    'top-[var(--dialog-top,50%)] max-h-[calc(100dvh-var(--dialog-top,1rem)-1rem)] -translate-y-[var(--dialog-shift,50%)]',
+  top: 'top-[clamp(48px,15vh,160px)] max-h-[calc(100dvh-clamp(48px,15vh,160px)-1rem)] translate-y-0',
+}
+
+/** Pins a centered dialog's top where it opened, and again on a window resize. */
+function pinCenter(node: HTMLElement): () => void {
+  const place = () => {
+    node.style.removeProperty('--dialog-top')
+    node.style.removeProperty('--dialog-shift')
+    const top = Math.max(16, (window.innerHeight - node.offsetHeight) / 2)
+    node.style.setProperty('--dialog-top', `${top}px`)
+    node.style.setProperty('--dialog-shift', '0px')
+  }
+  place()
+  window.addEventListener('resize', place)
+  return () => window.removeEventListener('resize', place)
+}
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  anchor = 'center',
+  ref,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  anchor?: DialogAnchor
+  ref?: React.Ref<HTMLDivElement>
 }) {
+  // Stable across renders, so React attaches it once rather than on every render.
+  const attach = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      if (typeof ref === 'function') ref(node)
+      else if (ref) ref.current = node
+      const unpin = node && anchor === 'center' ? pinCenter(node) : undefined
+      return () => {
+        unpin?.()
+        if (typeof ref === 'function') ref(null)
+        else if (ref) ref.current = null
+      }
+    },
+    [ref, anchor],
+  )
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
+        ref={attach}
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border bg-popover p-4 text-[12px] text-popover-foreground shadow-[0_24px_64px_rgba(0,0,0,0.35)] duration-100 outline-none motion-reduce:animate-none! sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 gap-4 overflow-y-auto rounded-xl border border-border bg-popover p-4 text-[12px] text-popover-foreground shadow-[0_24px_64px_rgba(0,0,0,0.35)] duration-100 outline-none motion-reduce:animate-none! sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          ANCHOR[anchor],
           className,
         )}
         {...props}
@@ -99,7 +146,8 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        '-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end',
+        // The offset matches -mb-4, since a sticky edge stops at the popup's padding.
+        'sticky -bottom-4 -mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-[color-mix(in_srgb,var(--muted)_50%,var(--popover))] p-4 sm:flex-row sm:justify-end',
         className,
       )}
       {...props}
@@ -119,7 +167,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        'font-heading text-base leading-none font-medium',
+        'sticky top-0 z-10 bg-popover font-heading text-base leading-none font-medium',
         className,
       )}
       {...props}

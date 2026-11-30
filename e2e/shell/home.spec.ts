@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, type Locator, type Page, test } from '@playwright/test'
+import { PNG } from 'pngjs'
 
 import {
   copyFixtureBoard,
@@ -383,3 +384,102 @@ test.describe('projects by hand from the home view', () => {
       .toEqual([expect.not.stringMatching(`^${escapeRegExp(first)}$`)])
   })
 })
+
+for (const deviceScaleFactor of [1.25, 1.5]) {
+  test.describe(`a hovered folder tab at a ${deviceScaleFactor} display scale`, () => {
+    // An odd width puts the grid's columns, and so the tabs, on fractional pixels.
+    test.use({ deviceScaleFactor, viewport: { width: 1283, height: 1100 } })
+
+    let board: FixtureBoard
+    let server: BoardServer
+
+    test.beforeEach(async () => {
+      board = copyFixtureBoard('live')
+      for (const count of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        mkdirSync(join(board.root, `p${count}/home`), { recursive: true })
+        writeFileSync(
+          join(board.root, `p${count}/project.json`),
+          JSON.stringify({ version: 1, pages: ['home'], group: `F${count}` }),
+        )
+      }
+      server = await serveBoard(board.root)
+    })
+
+    test.afterEach(async () => {
+      await server.stop()
+      board.cleanup()
+    })
+
+    test('leaves no ring under any tab for the scale to show through', async ({
+      page,
+    }) => {
+      await page.goto(`${server.url}/`)
+      const folders = page.getByRole('button', { name: /^F\d/ })
+      await expect(folders).toHaveCount(8)
+
+      const seams = await ringsUnderTabs(page, folders)
+
+      expect(seams).toEqual([])
+    })
+  })
+}
+
+/**
+ * Hovers each folder card with its tab hidden and names the ones whose ring
+ * runs under the tab, read as a row off the page's fill in the band just
+ * above the card's top edge, inside the tab's side lines.
+ */
+async function ringsUnderTabs(
+  page: Page,
+  folders: Locator,
+): Promise<{ folder: number; rows: number[] }[]> {
+  const seams: { folder: number; rows: number[] }[] = []
+  for (const [index, folder] of (await folders.all()).entries()) {
+    const tab = folder.locator('xpath=preceding-sibling::span[1]')
+    await tab.evaluate((element: HTMLElement) => {
+      element.style.visibility = 'hidden'
+    })
+    await folder.hover()
+    const [tabBox, cardBox] = await Promise.all([
+      tab.boundingBox(),
+      folder.boundingBox(),
+    ])
+    if (!tabBox || !cardBox) throw new Error('A folder card drew no box.')
+    const shot = PNG.sync.read(
+      await page.screenshot({
+        clip: {
+          x: tabBox.x + 2,
+          y: cardBox.y - 4,
+          width: tabBox.width - 4,
+          height: 3,
+        },
+        animations: 'disabled',
+      }),
+    )
+    const rows = rowsOffFill(shot)
+    if (rows.length > 0) seams.push({ folder: index, rows })
+  }
+  return seams
+}
+
+/** The rows holding a pixel off the fill the top left pixel reads, such as a ring showing through. */
+function rowsOffFill(png: PNG): number[] {
+  const fill = pixelAt(png, 0, 0)
+  const rows = Array.from({ length: png.height }, (_, y) => y)
+  return rows.filter((y) =>
+    Array.from({ length: png.width }, (_, x) => pixelAt(png, x, y)).some(
+      (pixel) => distance(pixel, fill) > 12,
+    ),
+  )
+}
+
+function pixelAt(png: PNG, x: number, y: number): [number, number, number] {
+  const at = (y * png.width + x) * 4
+  return [png.data[at] ?? 0, png.data[at + 1] ?? 0, png.data[at + 2] ?? 0]
+}
+
+function distance(a: readonly number[], b: readonly number[]): number {
+  return Math.max(
+    ...a.map((channel, index) => Math.abs(channel - (b[index] ?? 0))),
+  )
+}

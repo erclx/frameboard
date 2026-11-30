@@ -13,6 +13,7 @@ import type { ProjectRecord } from '@/shared/records/list'
 
 import { EmptyHome } from './empty'
 import { useFilterAction, useHomeFilter } from './filter'
+import { NewFolderDialog } from './folders/new-folder-dialog'
 import { HomeHeader } from './header'
 import { useHomeLayout } from './layout'
 import { usePins } from './pins'
@@ -61,6 +62,7 @@ export function Home({ projects, calls }: HomeProps) {
           filter={filter}
         />
       )}
+      <NewFolderDialog projects={projects} calls={calls} />
     </div>
   )
 }

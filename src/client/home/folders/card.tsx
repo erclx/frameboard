@@ -28,15 +28,18 @@ interface FolderCardProps extends PanelProps {
   captures: Captures
 }
 
-/** The card's frame with its top left corner squared, where the tab meets it, ringing with the tab, its ⋯ and rename field included. */
+/**
+ * The card's frame with its top left corner squared, where the tab meets it, ringing with the tab, its ⋯ and rename field included.
+ * The clip cuts the ring's top band under the 74px tab, so no ring sits beneath the tab's fill for a fractional display scale to show through.
+ */
 const FOLDER_CARD = cn(
   CARD,
-  'rounded-tl-none group-hover/folder:border-transparent group-hover/folder:ring-2 group-hover/folder:ring-primary group-has-focus-visible/folder:border-transparent group-has-focus-visible/folder:ring-2 group-has-focus-visible/folder:ring-primary group-has-data-popup-open/folder:border-transparent group-has-data-popup-open/folder:ring-2 group-has-data-popup-open/folder:ring-primary',
+  '[clip-path:polygon(-4px_0,74px_0,74px_-4px,calc(100%_+_4px)_-4px,calc(100%_+_4px)_calc(100%_+_4px),-4px_calc(100%_+_4px))] rounded-tl-none group-hover/folder:border-transparent group-hover/folder:ring-2 group-hover/folder:ring-primary group-has-focus-visible/folder:border-transparent group-has-focus-visible/folder:ring-2 group-has-focus-visible/folder:ring-primary group-has-data-popup-open/folder:border-transparent group-has-data-popup-open/folder:ring-2 group-has-data-popup-open/folder:ring-primary',
 )
 
 /**
  * Per `folder-tab-one-shape-720`, its fill runs 4px into the card on `after:`, not a taller box that would carry the side lines in,
- * so the ring stays covered at a fractional display scale. At rest the fill stops short of the right line to keep the foot's corner.
+ * covering the card's border under the tab. At rest the fill stops short of the right line to keep the foot's corner.
  */
 const FOLDER_TAB =
   'pointer-events-none absolute -top-[9px] left-0 z-10 h-2.5 w-[74px] rounded-tl-[7px] rounded-tr-[9px] bg-card after:absolute after:top-[9px] after:right-px after:left-px after:h-[5px] after:bg-card group-hover/folder:after:inset-x-0 group-has-focus-visible/folder:after:inset-x-0 group-has-data-popup-open/folder:after:inset-x-0 in-data-drop-over:after:inset-x-0 shadow-[inset_0_1px_0_0_var(--color-border),inset_1px_0_0_0_var(--color-border),inset_-1px_0_0_0_var(--color-border)] group-hover/folder:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)] group-has-focus-visible/folder:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)] group-has-data-popup-open/folder:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)] in-data-drop-over:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)]'
