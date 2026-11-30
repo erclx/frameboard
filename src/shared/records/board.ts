@@ -11,6 +11,8 @@ export type BoardFile = z.infer<typeof boardFileSchema>
 export const projectChecksSchema = z.looseObject({
   allowedFonts: z.array(z.string()).optional(),
   noUppercase: z.boolean().optional(),
+  /** Turns on `middle-dot`, which flags short runs of text joined by a middle dot or a bullet. */
+  noMiddleDots: z.boolean().optional(),
   /** The smallest text size in pixels the `min-font-size` rule allows. */
   minFontSize: z.number().positive().optional(),
   /** The lowest text contrast ratio the `min-contrast` rule allows, 4.5 being WCAG's. */
