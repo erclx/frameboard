@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { type Page } from '@playwright/test'
 
 import type { ServerMessage } from '@/shared/live-messages'
-import type { ListResult } from '@/shared/records/list'
+import type { ListResult, SectionRecord } from '@/shared/records/list'
 
 import { wholeBoards } from '../../support/whole-boards'
 import type { CaptureCase } from '../types'
@@ -910,39 +910,69 @@ function focusHeroRow(pointer: boolean): (page: Page) => Promise<void> {
   }
 }
 
+/** Draws webapp/home with one section around hero and about. */
+function sectionOnHome(page: Page): Promise<void> {
+  return sectionsOn('webapp/home', [
+    {
+      name: 'onboarding',
+      box: { x: -40, y: -200, width: 1990, height: 1140 },
+      order: 0,
+      tone: null,
+      frames: ['hero', 'about'],
+    },
+  ])(page)
+}
+
 /**
- * Draws webapp/home with one section around hero and about, by adding it to
- * every board the server sends, so the tracked fixture holds no section.
+ * Draws marketing/states with a picked, a muted, and a current section, one
+ * around each of its three frames, so each tone's ribbon sits beside the next.
  */
-async function sectionOnHome(page: Page): Promise<void> {
-  const onboarding = {
-    name: 'onboarding',
-    box: { x: -40, y: -200, width: 1990, height: 1140 },
-    order: 0,
-    frames: ['hero', 'about'],
-  }
-  await page.routeWebSocket('**/api/live', (socket) => {
-    const server = socket.connectToServer()
-    server.onMessage((message) => {
-      const parsed = JSON.parse(String(message)) as ServerMessage
-      if (parsed.type !== 'board') {
-        socket.send(message)
-        return
-      }
-      const projects = parsed.data.projects.map((project) => ({
-        ...project,
-        pages: project.pages.map((shown) =>
-          shown.ref === 'webapp/home'
-            ? { ...shown, sections: [onboarding] }
-            : shown,
-        ),
-      }))
-      socket.send(
-        JSON.stringify({ ...parsed, data: { ...parsed.data, projects } }),
-      )
+const tonedSections = sectionsOn(
+  'marketing/states',
+  (
+    [
+      ['pick', 'picked', 'free', 0],
+      ['set-aside', 'muted', 'colors', 470],
+      ['next-round', 'current', 'sized', 940],
+    ] as const
+  ).map(([name, tone, frame, x], order) => ({
+    name,
+    box: { x: x - 24, y: -200, width: 438, height: 1068 },
+    order,
+    tone,
+    frames: [frame],
+  })),
+)
+
+/**
+ * Adds `sections` to the page `ref` on every board the server sends, so the
+ * tracked fixture holds no section.
+ */
+function sectionsOn(
+  ref: string,
+  sections: readonly SectionRecord[],
+): (page: Page) => Promise<void> {
+  return (page) =>
+    page.routeWebSocket('**/api/live', (socket) => {
+      const server = socket.connectToServer()
+      server.onMessage((message) => {
+        const parsed = JSON.parse(String(message)) as ServerMessage
+        if (parsed.type !== 'board') {
+          socket.send(message)
+          return
+        }
+        const projects = parsed.data.projects.map((project) => ({
+          ...project,
+          pages: project.pages.map((shown) =>
+            shown.ref === ref ? { ...shown, sections: [...sections] } : shown,
+          ),
+        }))
+        socket.send(
+          JSON.stringify({ ...parsed, data: { ...parsed.data, projects } }),
+        )
+      })
+      socket.onMessage((message) => server.send(wholeBoards(message)))
     })
-    socket.onMessage((message) => server.send(wholeBoards(message)))
-  })
 }
 
 /**
@@ -1143,6 +1173,18 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
           }),
           readyWhen('[data-section="onboarding"]'),
         ),
+      ),
+    },
+    {
+      // A picked, a muted, and a current section, each ribbon carrying its tone and name.
+      section: 'section-tones',
+      theme,
+      route: '/p/marketing/states',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(tonedSections, readyWhen('[data-section-tone="current"]')),
       ),
     },
     {

@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { FrameboardError } from '@/shared/errors'
 import { nextFreeName } from '@/shared/names'
+import type { SectionEntry, SectionTone } from '@/shared/records/board'
 import type { SectionRecord } from '@/shared/records/list'
 
 import { layoutAt, withLayouts } from './frames'
@@ -28,9 +29,11 @@ export async function addSection(
   {
     name,
     box,
+    tone,
     journal,
     ...options
-  }: RefOptions & JournalOptions & { name?: string; box: Box },
+  }: RefOptions &
+    JournalOptions & { name?: string; box: Box; tone?: SectionTone },
 ): Promise<SectionRecord> {
   const page = await resolvePageRef(root, pageRef, options)
   const added = await withLayouts(
@@ -40,7 +43,15 @@ export async function addSection(
       const taken = layout.sectionNames()
       const free = name === undefined ? nextFreeName(DEFAULT_NAME, taken) : name
       if (name !== undefined) assertFree(taken, name)
-      layout.setSection(free, { ...box, order: layout.topSectionOrder() })
+      const entry = { ...box, order: layout.topSectionOrder() }
+      // setSection writes the fixed keys alone, so the tone goes in first.
+      if (tone !== undefined) {
+        layout.file.sections = {
+          ...layout.file.sections,
+          [free]: { ...entry, tone },
+        }
+      }
+      layout.setSection(free, entry)
       return free
     },
     journal,
@@ -75,6 +86,32 @@ export async function renameSection(
     journal,
   )
   return sectionRecord(root, page, newName)
+}
+
+/** Sets the ribbon the section draws, or removes the key for none, keeping every other key. */
+export async function setSectionTone(
+  root: string,
+  pageRef: string,
+  name: string,
+  tone: SectionTone | null,
+  { journal, ...options }: RefOptions & JournalOptions,
+): Promise<SectionRecord> {
+  const page = await resolvePageRef(root, pageRef, options)
+  await withLayouts(
+    [page.path],
+    async (layouts) => {
+      const layout = layoutAt(layouts, page.path)
+      const entry = layout.section(name)
+      if (!entry) throw notFound(page, name)
+      const toned: SectionEntry = { ...entry }
+      if (tone === null) delete toned.tone
+      else toned.tone = tone
+      layout.file.sections = { ...layout.file.sections, [name]: toned }
+      layout.setSection(name, toned)
+    },
+    journal,
+  )
+  return sectionRecord(root, page, name)
 }
 
 /** Removes the box alone, leaving every frame it held where it stands. */

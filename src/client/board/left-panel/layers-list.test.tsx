@@ -333,6 +333,7 @@ describe('a layers row picked with a modifier key', () => {
     name,
     box: { x: 0, y: 0, width: 100, height: 100 },
     order: 0,
+    tone: null,
     frames,
   })
   let detach = () => {}
@@ -467,6 +468,7 @@ describe('the layers search', () => {
     name,
     box: { x: 0, y: 0, width: 100, height: 100 },
     order: 0,
+    tone: null,
     frames,
   })
 

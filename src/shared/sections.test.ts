@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { membersOf } from './sections'
+import { membersOf, wrapBox } from './sections'
 
 const box = (x: number, y: number, width: number, height: number) => ({
   x,
@@ -65,5 +65,26 @@ describe('membersOf', () => {
     ]
 
     expect(membersOf(sections, frames).get('login')).toBe('flow')
+  })
+})
+
+describe('wrapBox', () => {
+  it('pads past the frames, more on top for the names', () => {
+    const frames = [
+      { box: box(0, 0, 400, 300) },
+      { box: box(500, 100, 200, 400) },
+    ]
+
+    expect(wrapBox(frames)).toEqual(box(-40, -200, 780, 740))
+  })
+
+  it('rounds a fractional box to whole pixels', () => {
+    expect(wrapBox([{ box: box(0.4, 0.6, 100.2, 99.7) }])).toEqual(
+      box(-40, -199, 180, 340),
+    )
+  })
+
+  it('wraps nothing for no frames', () => {
+    expect(wrapBox([])).toBeNull()
   })
 })
