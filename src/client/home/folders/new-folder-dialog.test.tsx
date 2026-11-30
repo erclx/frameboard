@@ -166,6 +166,16 @@ describe('NewFolderDialog', () => {
     expect(sent).toEqual([])
   })
 
+  it('opens centered in the window, since its height holds still', async () => {
+    renderHome()
+    const dialog = await openDialog()
+    await Promise.all(dialog.getAnimations().map((motion) => motion.finished))
+
+    const box = dialog.getBoundingClientRect()
+
+    expect(box.top).toBeCloseTo(window.innerHeight - box.bottom, 0)
+  })
+
   it('opens on the next free folder name', async () => {
     renderHome()
     const dialog = await openDialog()

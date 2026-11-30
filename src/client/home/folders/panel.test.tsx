@@ -59,7 +59,9 @@ function renderHome() {
 
 async function openPanel() {
   await userEvent.click(screen.getByRole('button', { name: /^Client A/ }))
-  return screen.findByRole('dialog', { name: 'Client A' })
+  const panel = await screen.findByRole('dialog', { name: 'Client A' })
+  await Promise.all(panel.getAnimations().map((motion) => motion.finished))
+  return panel
 }
 
 const memberNames = (panel: HTMLElement) =>

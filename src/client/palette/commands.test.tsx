@@ -3,6 +3,7 @@ import '../styles.css'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { page } from 'vitest/browser'
 
 import {
   type Action,
@@ -120,6 +121,23 @@ afterEach(() => {
 })
 
 describe('CommandPalette', () => {
+  it('rests top-anchored at 15% of the window, since its list grows and shrinks as you type', async () => {
+    // A 600px window puts 15vh at 90px, apart from a fixed 120px.
+    await page.viewport(1280, 600)
+    try {
+      render(<CommandPalette />)
+      await openPalette()
+      const dialog = screen.getByRole('dialog')
+      await Promise.all(dialog.getAnimations().map((motion) => motion.finished))
+
+      const top = dialog.getBoundingClientRect().top
+
+      expect(top).toBeCloseTo(90, 0)
+    } finally {
+      await page.viewport(1280, 800)
+    }
+  })
+
   it('filters frames, pages, actions, and projects as the query is typed', async () => {
     register(
       action('theme.toggle', 'Theme', {

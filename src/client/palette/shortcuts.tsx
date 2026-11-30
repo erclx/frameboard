@@ -205,7 +205,7 @@ export function ShortcutsSheet() {
         <div
           className={cn(
             // The dialog's own cap less the 48px header, so the body scrolls rather than the whole sheet.
-            'grid max-h-[calc(100dvh-184px)] gap-x-7 gap-y-[18px] overflow-y-auto px-5 pt-4 pb-5',
+            'grid max-h-[calc(100dvh-80px)] gap-x-7 gap-y-[18px] overflow-y-auto px-5 pt-4 pb-5',
             home ? 'grid-cols-[1.3fr_1fr_1fr]' : 'grid-cols-3',
           )}
         >

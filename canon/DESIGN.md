@@ -40,7 +40,7 @@ The chrome is a quiet grey workbench that steps back so the frames carry the col
 ## Spacing
 
 - Use Tailwind's default spacing scale with no custom steps.
-- A dialog rests 120px below the window's top, the palette's height, and scrolls inside itself past that line.
+- A dialog whose height changes while open, such as the palette or Find, rests at 15vh. A fixed-size dialog stays centered.
 
 ## Layout
 
