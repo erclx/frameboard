@@ -28,7 +28,7 @@ export function registerPublish(
   const command = addVerb(
     program,
     'publish',
-    'Write the board as a static view-only copy any static host serves',
+    'Write the board as a static view-only copy for a host serving it at its root with a fallback to index.html',
   )
     .requiredOption('--out <dir>', 'the folder the copy is written into')
     .option(

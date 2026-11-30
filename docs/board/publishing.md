@@ -5,7 +5,14 @@ description: Writing projects as a static view-only copy, deploying it to Cloudf
 
 # Publishing
 
-`frameboard publish` writes your board as one folder of plain files that any static host serves. The copy opens as the view-only board, with home, pan, zoom, pages, and Play, and nothing in it can write.
+`frameboard publish` writes your board as one folder of plain files for a static host. The copy opens as the view-only board, with home, pan, zoom, pages, and Play, and nothing in it can write.
+
+## What a host needs
+
+Cloudflare Pages meets both needs, and a host lacking either breaks the copy.
+
+- The folder serves at the site's root, since the client, `snapshot.json`, and every frame load from root paths, so a project path such as a GitHub Pages project site loads none of them
+- Any path with no file falls back to `index.html`, so a reload or a shared link to `/p/<project>/<page>` opens the board rather than a 404. A plain file server opens pages only by clicking from home.
 
 ## Writing the copy
 

@@ -1,9 +1,9 @@
 ---
-title: Phone link and clipboard
-description: The read-only phone listener for one project and the copy of frames onto the OS clipboard
+title: Phone link, clipboard, and publishing
+description: The read-only phone listener for one project, the copy of frames onto the OS clipboard, and the static view-only copy publish writes
 ---
 
-# Phone link and clipboard
+# Phone link, clipboard, and publishing
 
 ## Overview
 
@@ -31,7 +31,7 @@ Owns putting copied frames on the OS clipboard as one file list. `routes/clipboa
 
 ### `src/server/publish/`
 
-Owns `frameboard publish`, which writes the named projects into one folder any static host serves, being the built client with the published marker in its page, a `snapshot.json` with every path relative to the board, every project file fetched through `servedFrames`, the look, and home's thumbnails.
+Owns `frameboard publish`, which writes the named projects into one folder a static host serves from its root, being the built client with the published marker in its page, a `snapshot.json` with every path relative to the board, every project file fetched through `servedFrames`, the look, and home's thumbnails.
 
 - A frame reaches the copy through the frame route with an empty base, so its bytes match what the board serves, and a record or dot-named file the route refuses stays out
 - Every published sheet inlines an import of a file outside the copy, keeps a remote one or one the copy serves, and drops a bare package name with an `import-dropped` warning
