@@ -8,7 +8,7 @@ import {
   EditAccessDialog,
   type EditAccessProps,
 } from './edit-access'
-import { useEditOffered, useViewOnly } from './view-only'
+import { useEditOffered, useViewOnly, viewOnlyLine } from './view-only'
 
 /**
  * The View only pill in the Reconnecting pill's slot, which waits on a connected
@@ -40,7 +40,7 @@ export function ViewOnlyNotice(props: EditAccessProps) {
               <EditAccessButton />
             </>
           ) : (
-            'View only. Run frameboard open to edit'
+            viewOnlyLine()
           )}
         </p>
       ) : null}

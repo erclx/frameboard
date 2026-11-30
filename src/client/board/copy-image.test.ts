@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  clipboardBackend,
   copyFrameImage,
   copyFramesToClipboard,
   copyStitchedImage,
+  readClipboardBackend,
   stitchLayout,
 } from './copy-image'
 
@@ -161,5 +163,24 @@ describe('copyStitchedImage', () => {
       'studio/home/hero light',
       'studio/home/about dark',
     ])
+  })
+})
+
+describe('readClipboardBackend', () => {
+  it('asks no health route in a published copy and leaves no backend', async () => {
+    const marker = document.createElement('meta')
+    marker.name = 'frameboard-static'
+    document.head.append(marker)
+    const asked: string[] = []
+    const send = (async (url: string) => {
+      asked.push(url)
+      return Response.json({ clipboard: 'wsl' })
+    }) as typeof fetch
+
+    await readClipboardBackend(send)
+
+    expect(asked).toEqual([])
+    expect(clipboardBackend()).toBeNull()
+    marker.remove()
   })
 })

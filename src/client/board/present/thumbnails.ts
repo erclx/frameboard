@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+import { isPublishedCopy } from '@/client/live/published'
 import { liveStore, receiveThumbnails, useLive } from '@/client/live/store'
 import { useShownTheme } from '@/client/theme/store'
 import type { FrameRecord } from '@/shared/records/list'
@@ -30,6 +31,8 @@ async function askStamps(
   page: string,
   theme: Theme,
 ): Promise<void> {
+  // No route answers in a published copy, so each cell keeps its name.
+  if (isPublishedCopy()) return
   try {
     const response = await send(
       `/api/thumbnails?${new URLSearchParams({ theme, page })}`,

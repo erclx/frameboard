@@ -41,7 +41,8 @@ A moving frame captures at chosen moments.
 
 ## Sharing a project
 
-`preview <frame>` prints a link and a code that open the frame's project on a phone on the same Wi-Fi, read only, and `preview --stop` ends it
+- `preview <frame>` prints a link and a code that open the frame's project on a phone on the same Wi-Fi, read only, and `preview --stop` ends it
+- `publish --out <dir>` writes the board, or each `--project` named, as a static view-only copy for a host serving it at its root with a fallback to `index.html`, which [Publishing](../board/publishing.md) covers
 
 ## Sizes, widths, and devices
 

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { frameOriginOf, onFramePort, otherLoopback } from './frame-url'
+import {
+  frameOriginOf,
+  onFramePort,
+  otherLoopback,
+  PUBLISHED_FRAME_HOST,
+} from './frame-url'
 
 describe('otherLoopback', () => {
   it('names localhost for a 127.0.0.1 tab', () => {
@@ -29,6 +34,12 @@ describe('frameOriginOf', () => {
 
   it('names no origin before the socket hands them over', () => {
     expect(frameOriginOf({ framePort: null, frameHost: null })).toBeNull()
+  })
+
+  it("names the page's own origin in a published copy, which serves frames beside itself", () => {
+    expect(
+      frameOriginOf({ framePort: 0, frameHost: PUBLISHED_FRAME_HOST }),
+    ).toBe(window.location.origin)
   })
 })
 

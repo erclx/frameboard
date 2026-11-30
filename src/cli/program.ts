@@ -22,6 +22,7 @@ import { registerOpen } from './commands/open'
 import { registerPage } from './commands/page'
 import { registerPreview } from './commands/preview'
 import { registerProject } from './commands/project'
+import { registerPublish } from './commands/publish'
 import { registerReferences } from './commands/references'
 import { registerRemove } from './commands/remove'
 import { registerSection } from './commands/section'
@@ -118,7 +119,7 @@ export function addVerb(
  * Runs a verb and prints its result: one `{ ok, data }` envelope under
  * `--json`, else its human line. A failure throws to `runCli`.
  */
-export function act<O extends CommonOptions>(
+export function act<O extends Pick<CommonOptions, 'json'>>(
   command: Command,
   { io }: ProgramContext,
   run: (args: string[], options: O, command: Command) => Promise<VerbResult>,
@@ -173,6 +174,7 @@ export function createProgram(context: ProgramContext): Command {
   registerServe(program, faced)
   registerShow(program, context)
   registerOpen(program, context)
+  registerPublish(program, faced)
   registerServers(program, context)
   registerPreview(program, context)
   registerSelection(program, context)
