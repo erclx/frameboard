@@ -43,21 +43,43 @@ export function checkMiddleDot(source: FrameSource): Finding[] {
 }
 
 /**
- * Whether a text node holds a dot with a short run on each side, a side the
- * node leaves empty reading the sibling next to it, so a dot standing as its
- * own node between two spans counts and a leading list bullet does not.
+ * Whether a text node holds a dot with a short run on each side, an empty side
+ * reading the next sibling, so a dot between two spans counts and a leading
+ * bullet does not. A `<pre>` renders its line breaks, so each line reads alone.
  */
 function joinsShortRuns(node: ChildNode): boolean {
   if (node.type !== 'text') return false
-  const runs = node.data.split(SEPARATOR).map((run) => run.trim())
+  const lines = insidePre(node) ? node.data.split('\n') : [node.data]
+  const lastLine = lines.length - 1
+  return lines.some((line, index) =>
+    lineJoinsShortRuns(
+      line,
+      index === 0 ? textOf(node.prev) : '',
+      index === lastLine ? textOf(node.next) : '',
+    ),
+  )
+}
+
+function lineJoinsShortRuns(
+  line: string,
+  before: string,
+  after: string,
+): boolean {
+  const runs = line.split(SEPARATOR).map((run) => run.trim())
   if (runs.length < 2) return false
   const last = runs.length - 1
-  if (runs[0] === '') runs[0] = textOf(node.prev)
-  if (runs[last] === '') runs[last] = textOf(node.next)
-  return runs.slice(1).some((after, index) => {
-    const before = runs[index] ?? ''
-    return isShort(before) && isShort(after)
-  })
+  if (runs[0] === '') runs[0] = before
+  if (runs[last] === '') runs[last] = after
+  return runs
+    .slice(1)
+    .some((run, index) => isShort(runs[index] ?? '') && isShort(run))
+}
+
+function insidePre(node: ChildNode): boolean {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.type === 'tag' && (parent as Element).name === 'pre') return true
+  }
+  return false
 }
 
 function isShort(run: string): boolean {

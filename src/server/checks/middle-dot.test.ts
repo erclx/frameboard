@@ -52,6 +52,16 @@ describe('checkMiddleDot', () => {
     expect(middleDotOf('<ul><li>• Ships Thursday</li></ul>')).toEqual([])
   })
 
+  it('passes a bullet list kept on separate lines inside a pre', () => {
+    expect(middleDotOf('<pre>• Fast\n• Cheap</pre>')).toEqual([])
+  })
+
+  it('reports short runs joined on one line inside a pre', () => {
+    expect(middleDotOf('<pre>Mar 4 · Design\n• Cheap</pre>')).toMatchObject([
+      { rule: 'middle-dot' },
+    ])
+  })
+
   it('passes a dot joining a run longer than 32 characters', () => {
     expect(
       middleDotOf(
