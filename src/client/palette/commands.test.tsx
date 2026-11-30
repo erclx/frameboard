@@ -3,7 +3,6 @@ import '../styles.css'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { page } from 'vitest/browser'
 
 import {
   type Action,
@@ -23,6 +22,7 @@ import {
 } from '@/client/servers/servers'
 import type { FrameChange } from '@/shared/records/changes'
 import { boardOf, frameOf, pageOf } from '@/test/board'
+import { resizeWindow } from '@/test/viewport'
 
 import { CommandPalette } from './commands'
 import { openOverlay } from './overlay'
@@ -123,7 +123,7 @@ afterEach(() => {
 describe('CommandPalette', () => {
   it('rests top-anchored at 15% of the window, since its list grows and shrinks as you type', async () => {
     // A 600px window puts 15vh at 90px, apart from a fixed 120px.
-    await page.viewport(1280, 600)
+    await resizeWindow(1280, 600)
     try {
       render(<CommandPalette />)
       await openPalette()
@@ -134,7 +134,7 @@ describe('CommandPalette', () => {
 
       expect(top).toBeCloseTo(90, 0)
     } finally {
-      await page.viewport(1280, 800)
+      await resizeWindow(1280, 800)
     }
   })
 
