@@ -35,11 +35,18 @@ export function otherLoopback(hostname: string): string | null {
   return null
 }
 
+/**
+ * The frame host a published copy's static mode sets, standing for the page's
+ * own origin, since a static host serves frames beside the client.
+ */
+export const PUBLISHED_FRAME_HOST = 'published'
+
 /** The origin frames load from, null until the socket settles it. */
 export function frameOriginOf({
   framePort,
   frameHost,
 }: Pick<LiveState, 'framePort' | 'frameHost'>): string | null {
+  if (frameHost === PUBLISHED_FRAME_HOST) return location.origin
   return framePort === null || frameHost === null
     ? null
     : `http://${frameHost}:${framePort}`

@@ -705,6 +705,57 @@ describe('connectLive frames', () => {
   })
 })
 
+describe('connectLive in a published copy', () => {
+  let marker: HTMLMetaElement
+  let asked: string[]
+
+  beforeEach(() => {
+    FakeSocket.instances = []
+    asked = []
+    vi.stubGlobal('WebSocket', FakeSocket)
+    vi.stubGlobal('fetch', (url: string) => {
+      asked.push(url)
+      return Promise.resolve(
+        Response.json({
+          board: boardWithHome(),
+          thumbnails: {
+            light: { 'studio/home/hero': 'published' },
+            dark: {},
+          },
+        }),
+      )
+    })
+    marker = document.createElement('meta')
+    marker.name = 'frameboard-static'
+    marker.content = '1'
+    document.head.append(marker)
+  })
+
+  afterEach(() => {
+    marker.remove()
+    vi.unstubAllGlobals()
+  })
+
+  it('feeds the store the snapshot as a reading tab and opens no socket', async () => {
+    const store = createLiveStore()
+
+    const stop = connectLive(store)
+    await vi.waitFor(() => expect(store.getState().board).not.toBeNull())
+
+    expect(asked).toEqual(['/snapshot.json'])
+    expect(FakeSocket.instances).toHaveLength(0)
+    expect(store.getState()).toMatchObject({
+      connected: true,
+      canWrite: false,
+      accessKnown: true,
+      frameHost: 'published',
+      thumbnails: { light: { 'studio/home/hero': 'published' }, dark: {} },
+    })
+    expect(store.getState().board?.projects[0]?.name).toBe('studio')
+    stop()
+  })
+})
+
 describe('receiveLiveReload', () => {
   const HERO = 'studio/home/hero'
 
