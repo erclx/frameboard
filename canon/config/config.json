@@ -2,21 +2,22 @@
   "covers": ["governance", "tooling"],
   "domains": {
     "governance": {
-      "version": "5.128.0",
-      "syncedAt": "2026-11-25T05:15:25.879Z",
+      "version": "5.138.0",
+      "syncedAt": "2026-11-30T01:42:38.685Z",
       "files": {
-        ".claude/rules/canon/canon/context.md": "sha256:68babaaeb97ca4283adccc3de4e9d18b6f7f3c46aef36835b28fc550b88de4cd",
-        ".claude/rules/canon/canon/git.md": "sha256:532887bc26378315c749365235cc0354ca5a4ee777fd4bcee9769a9203ef90d3",
+        ".claude/rules/canon/canon/context.md": "sha256:eb60bda0c63961205e7ab5aec76b98daf4fb4a121ce0b36d8dfcacce601404aa",
+        ".claude/rules/canon/canon/git.md": "sha256:0c8ade0a4cd94857af333aa596000d609dbf09541b870a2e3b80e0c6427d16cb",
         ".claude/rules/canon/canon/indexes.md": "sha256:1f63d582719cf2db0f55d404fa2277fa5c599770e95a2d75b0c96b94da1b6c8c",
-        ".claude/rules/canon/canon/plan.md": "sha256:95b0904ea015e098b95cf1505a97d3b1d49153e622b50cda1bafeeef7569f27c",
+        ".claude/rules/canon/canon/plan.md": "sha256:49889a2acd21750d71be7d308aa83e58df6ab09733c0a9982876e65590ecc159",
+        ".claude/rules/canon/canon/plugin.md": "sha256:c05cf48c644f67f30c258235f5607d07100e86ea823ab76de04d58d4c441d8b7",
         ".claude/rules/canon/canon/scratch.md": "sha256:940835df2698ade3927435fde3b4fe7d4cc2df9465e58f778ba5113a054cc8fd",
-        ".claude/rules/canon/canon/tasks.md": "sha256:33d6e68e0619a732f9c101bad1f8e049e94c94e6cd06f929a690a17b6cd95d6a",
-        ".claude/rules/canon/canon/worktrees.md": "sha256:05b1de4dd0ac1adeef083f37bd6b798ff436990889abc036a6e5bb614dea6e68",
-        ".claude/rules/canon/claude/background.md": "sha256:4cd427cca2bc7ac0726d8822b0b28e7abd107603905e52c679d88cb68bc5dfa9",
-        ".claude/rules/canon/claude/output.md": "sha256:9fe3963c8af61f896fc4c6b8a34a490d2e5977941e7e6c0fc5cb29e944ab74ca",
-        ".claude/rules/canon/claude/rule.md": "sha256:2775fff7f778a70355387444d53a4ceca15c8b789d4b1887b12437a795d2699c",
-        ".claude/rules/canon/code/routing.md": "sha256:dc34ede1f1b839199fb933c5f8f88b3639f76468c2565dc6223ecea24658379e",
-        ".claude/rules/canon/code/testing.md": "sha256:76e9ff5e862a1ef36db10f0cbc549b246fbe1bb403bf869aefefa74bbb7c7d65",
+        ".claude/rules/canon/canon/tasks.md": "sha256:7874af12b6b0fa5349186e0deaae094200ac6af17db07c1be9216a4ea5fc9fe5",
+        ".claude/rules/canon/canon/worktrees.md": "sha256:50b509e8b777e8c965549b207f31582301fb3bd9a40c2fc7f071421431c5c98e",
+        ".claude/rules/canon/claude/background.md": "sha256:fe92e020806cadc06f75d6cccfa35d5bfe52ceeae668103ec5950341fb646c7a",
+        ".claude/rules/canon/claude/output.md": "sha256:887b0c287e137225574cac2162f5356140e5ac82b061bb44fa4f891555f029ef",
+        ".claude/rules/canon/claude/rule.md": "sha256:0cbabefcf8052445450ef9b8127e861c6534239bde73a0c5b6c6f34464df2819",
+        ".claude/rules/canon/code/routing.md": "sha256:a93685834ead806724898d9d679570c47c27d1fff30982ee203171d9772debac",
+        ".claude/rules/canon/code/testing.md": "sha256:5466815d81bc323d7e4ecb0fb5fcd005ee05084a71322662e7386e2983920e74",
         ".claude/rules/canon/framework/react.md": "sha256:3687c622d09895472d21deb509fa113cb1400307acbd3fbfb9e3d52e5a4ca374",
         ".claude/rules/canon/framework/shadcn.md": "sha256:7023434a916714b739b187f25549b8a3ca2c40cb2f69af07e10afe6e35def6e2",
         ".claude/rules/canon/framework/tailwind.md": "sha256:dc7663818d2c93946159f1c09a9e11d5dccb5af148a5cda78965dc434b9fb765",
@@ -24,46 +25,50 @@
         ".claude/rules/canon/lib/e2e-reliability.md": "sha256:bd6f049c79d0afd59d678ca663d146fc0641ade7c08f0f91cf0d7b133c440290",
         ".claude/rules/canon/lib/security-server.md": "sha256:c7c8f4c7360a90030d0efb832d67bc72b9d3d09b3a1fcf58e3d423bcffb49c8b",
         ".claude/rules/canon/lib/security-web.md": "sha256:2a02b9a4136c1efbd66eec3ffcfacb0f4d08c5910f186d45397c594c195924f8",
-        ".claude/rules/canon/lib/test-scope.md": "sha256:558dc0328f766e81e0eb7c1335de7f483c0231a534b6909d2158d6f7655dd6d0",
+        ".claude/rules/canon/lib/test-scope.md": "sha256:93d0bfb9d806fafbdab66ff6b020b734293521a0f28ad4446767c1da8e6bfcec",
         ".claude/rules/canon/lib/testing-ts.md": "sha256:625d1a4bd0169e960beff9c3932633ac2117af55433d8614b39709e8521b01c4",
-        ".claude/rules/canon/tooling/ci-workflow.md": "sha256:96f2beaf852bc6634a6523d21acc7b1b05abd9169e4e4523a52f214ef9e83884",
-        ".claude/rules/canon/tooling/code-comments.md": "sha256:8f661982be703a632c6e2548b81e871c291462cd2c28c8612d91e3a0b5ed53b6",
-        ".claude/rules/canon/tooling/config-comments.md": "sha256:4d1618d7297e6c5ca588e8f55f3f7ba707fd49b27260818ada8d3ac8a305faaf",
+        ".claude/rules/canon/tooling/ci-workflow.md": "sha256:a25474e2f88bff6a98da2b47da3c1bac75af08b1b11ab7fcc04e4875dcbe3826",
+        ".claude/rules/canon/tooling/code-comments.md": "sha256:09ad078cd50497cca6fe199ad0bc67f4b95d4f3e3e130277adaf317e4ff4e4ca",
+        ".claude/rules/canon/tooling/config-comments.md": "sha256:e1eb0e698b534d3842cd5c387a420b82475de6e1bf73908e714aa12629bf35d1",
         ".claude/rules/canon/tooling/dependencies.md": "sha256:eb4515306f2a8d2edd439493d13306052543827e96d5e9ea224a4477f0e3ba8e",
-        ".claude/rules/canon/ui/craft.md": "sha256:166ac910f3e81e0ecad2bf850741992801db4b6eb1055aece5a854ed4d159ba6",
-        ".claude/rules/canon/ui/design-reference.md": "sha256:4b60171b4ba050535d4e4d9ea451ae5792a970ce65f460da0071a98c7adba73f",
-        ".claude/rules/canon/writing/markdown.md": "sha256:657550b41cb769996c75fc706fb2ce11e6595d93874fb4724f83fd77dd0da31f"
+        ".claude/rules/canon/ui/craft.md": "sha256:af6455900b184c45bd50f79deda78eb98863bd6b438fbc796b757b62e3af8c63",
+        ".claude/rules/canon/ui/design-reference.md": "sha256:94068aba015dc90aef9f1975b53ccd1fdc0f79c9fa51c26cda60a7f398012fb2",
+        ".claude/rules/canon/writing/markdown.md": "sha256:cf2b2748ecb54892bf23a7f1cd9106efe34dcef3043596527108851c8b146edb"
       },
       "chain": ["node"]
     },
     "tooling": {
-      "version": "5.128.0",
-      "syncedAt": "2026-11-25T05:16:54.877Z",
+      "version": "5.138.0",
+      "syncedAt": "2026-11-30T01:43:07.539Z",
       "files": {
         ".github/workflows/deploy.yml": "sha256:25ab1f82d2ce1dbb909447e22a6c4b31b1f17d4b61b1414bf8b1ba118717fef2",
         ".github/workflows/phase-label-gate.yml": "sha256:40abb5f8b078badce41d6e2697ce569f00bb2dcda963b5ea476f84ec02d315fd",
         ".github/workflows/pr-local-preview.yml": "sha256:f75f4263eae2dade5be73c6ab2fed7c5f82f2bf2dc7e0d01f896a584455abb0e",
         ".github/workflows/verify.yml": "sha256:d18c665fc11734a74d54f2b0b7666f7572042336c1dd8d1a17444f25fe4a4083",
         ".husky/commit-msg": "sha256:466995785613d23781be71a1338fec590dec636a8b2a0f13d7b850639358fbeb",
-        ".husky/post-merge": "sha256:c40426a0d545cb0fcf94c61eb69409d7e3952a86cfe780ff1ebb6201320f504b",
-        ".husky/post-rewrite": "sha256:4f35974c54e0cf6cb9ce587f8840c24132ea8d7e74ca5ae884ee546f7b878a91",
+        ".husky/post-merge": "sha256:25c8bc0dd606d30a7ec7cb1a0d455a4227abbc4f85a8a0b0808d9f1f118444c8",
+        ".husky/post-rewrite": "sha256:3a03a3c769e3315910d5ffa02d4cc35be3a1ec40d9b9efa213b57226f8fb6ff8",
         ".husky/pre-commit": "sha256:a7e3ee0be7554bb60837cd7a414e61aa6a51db987390e325a3799cbdc254ddd8",
         ".husky/pre-push": "sha256:a3d65597fcaeac542e460464eb6ae4fd9813c68ef5da7586b5b805f11d2be855",
         ".oxfmtrc.json": "sha256:2c67a0febb5a16c2656a53159bdcb5de7a86332f01630aea57f6d06ade271b5c",
         "e2e/capture-types.ts": "sha256:cd2139808afdd653fe5c39cf03f5b24956ccebf4ab11727c67db83cfcbdd54c0",
         "e2e/screenshot.ts": "sha256:952f40ee3e3e78ee7c953b3dd1c6c85b0497f57cab3de6e82804d86a0474175c",
-        "scripts/delete-previews.sh": "sha256:bffa40f5391deff970c5c813c7e1ed7c9b3db15925cc6400acfc187b4e50b283",
+        "scripts/delete-previews.sh": "sha256:b60c8959c8333587966d5f7684f0cf454b06e14634f83d16553215a96df46267",
         "scripts/install-playwright-deps.sh": "sha256:35631184c220c42f510a7c17d6e2a507a4c39468fab8aaf608b9b7a40e0bb86c",
         "scripts/lib/preview-server.sh": "sha256:c138516e8246f87275a8ba0fbd252567d80ed6091c6228fdf0b19c7767fc5a15",
         "scripts/readme-screenshot.sh": "sha256:adff1d85ed1ccee6d9df9c6ee12cf13e1798dbdc911b624d82d13e20a77e5725",
         "scripts/screenshot.sh": "sha256:dc7a583c96c57cc7124842c51ead536c5b29987e52eda8e50eed51f28fbd4d96",
         "scripts/verify.json": "sha256:5e9e1e78b1f5dafcc39baeba83d140975fbf0df5336c8afdd0267cd4749f1f85",
-        "scripts/verify.ts": "sha256:bf6e8e46fd64d35d3d217e26427023d5abdd1d4696c6cc36f149ea54af44914f",
+        "scripts/verify.ts": "sha256:5ff2af9cccae3d5e03de69d2f03a2d3f0c6d6fa14c3cf5748c00ef54c5bc4864",
         "scripts/worktree-port.sh": "sha256:77672f787a296ba315377c36d3a88a861fd829bfebe17e97087839dfd2bb8a65",
         "src/test/setup.ts": "sha256:81c5f1d7ba79bea949bc636250c52d71d18f2d56bfeff58ac15181786b93211d"
       },
       "chain": ["web", "base", "cloudflare"],
       "dispositions": {
+        ".github/workflows/deploy-worker.yml": {
+          "disposition": "declined",
+          "reason": "Frameboard deploys to Cloudflare Pages through deploy.yml and runs no Worker"
+        },
         ".github/workflows/deploy.yml": {
           "disposition": "customized",
           "base": "sha256:c10b99a419a6f54dd238f889dfb86f71ad86d79d2c0ec12b1655785ce128c25c"
@@ -128,9 +133,17 @@
           "disposition": "customized",
           "base": "sha256:a9f07d70d30ee848c66c3a46453a52ce11dd6eb2067d020162b67c6d853567b7"
         },
+        "scripts/smoke-check.sh": {
+          "disposition": "declined",
+          "reason": "Frameboard deploys to Cloudflare Pages through deploy.yml and runs no Worker"
+        },
         "scripts/worktree-port.sh": {
           "disposition": "customized",
           "base": "sha256:77672f787a296ba315377c36d3a88a861fd829bfebe17e97087839dfd2bb8a65"
+        },
+        "scripts/wrangler-shape.sh": {
+          "disposition": "declined",
+          "reason": "Frameboard deploys to Cloudflare Pages through deploy.yml and runs no Worker"
         },
         "src/site.ts": {
           "disposition": "declined",
