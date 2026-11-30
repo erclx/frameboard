@@ -11,8 +11,9 @@ import {
 import { type LiveStore, liveStore } from '@/client/live/store'
 import { type Structure, structure } from '@/client/live/structure'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
+import { wrapBox } from '@/shared/sections'
 
-import { boundsOf, type Box } from '../geometry/box'
+import type { Box } from '../geometry/box'
 import { withPending, writeBoxes } from '../geometry/write'
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
@@ -22,13 +23,6 @@ import {
   selectionStore,
   selectSection,
 } from '../selection'
-
-/** How far, in board pixels, a wrapped section reaches past its frames, more on top for its name and theirs. */
-export const WRAP_PAD = 40
-// The section's name and its frames' labels each hold their screen size, so
-// the room between them shrinks with the zoom. 200 keeps them apart down to
-// about 25%, where 80 overlapped them at the board's default fit.
-const WRAP_PAD_TOP = 200
 
 /** The box a click of the Section tool draws, in board pixels, as a Frame click places a preset. */
 export const CLICKED_SECTION = { width: 800, height: 600 } as const
@@ -57,18 +51,6 @@ export function startSectionRename(name: string): void {
 
 export function stopSectionRename(): void {
   renamingStore.setState({ name: null })
-}
-
-/** The box wrapping `frames`, padded past them, or null for none. */
-export function wrapBox(frames: readonly FrameRecord[]): Box | null {
-  const bounds = boundsOf(frames.map((frame) => frame.box))
-  if (!bounds) return null
-  return {
-    x: Math.round(bounds.x - WRAP_PAD),
-    y: Math.round(bounds.y - WRAP_PAD_TOP),
-    width: Math.round(bounds.width + WRAP_PAD * 2),
-    height: Math.round(bounds.height + WRAP_PAD + WRAP_PAD_TOP),
-  }
 }
 
 const NUDGES = [
