@@ -31,6 +31,7 @@ import { servedFrames } from './routes/look'
 import { notesRoutes } from './routes/notes'
 import { pngRoutes } from './routes/png'
 import { previewRoutes } from './routes/preview'
+import { serversRoutes } from './routes/servers'
 import { sourcingRoutes } from './routes/sourcing'
 import { structureRoutes } from './routes/structure'
 import { thumbnailRoutes } from './routes/thumbnails'
@@ -112,6 +113,8 @@ export interface AppOptions {
   assetUsage?: AssetUsage
   /** The phone listener `/api/preview` starts and stops, absent where nothing serves one. */
   preview?: PreviewSlot
+  /** Removes this server's records and closes it, which mounts `POST /api/shutdown`. */
+  shutdown?: () => void
 }
 
 export function createApp({
@@ -139,6 +142,7 @@ export function createApp({
   settledVersion,
   assetUsage,
   preview,
+  shutdown,
 }: AppOptions): Hono {
   const app = new Hono()
   // The server knows its own sheet, so it never reads the address file for it.
@@ -197,6 +201,7 @@ export function createApp({
   if (checks) app.route('/', checkRoutes(actions.access, checks))
   if (thumbnails) app.route('/', thumbnailRoutes(root, thumbnails))
   if (preview) app.route('/', previewRoutes(root, actions.access, preview))
+  app.route('/', serversRoutes(root, actions.access, { shutdown }))
   // A frame page here would write as the board, so frames redirect away.
   app.route('/', frames.lookRoutes)
   app.on(['GET', 'HEAD'], '/frames/*', (c) => {

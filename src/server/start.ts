@@ -125,6 +125,11 @@ export interface StartOptions {
   openRoute?: boolean
   /** Gives a reading tab the Edit button and mounts the grant it posts. */
   editButton?: boolean
+  /**
+   * What `POST /api/shutdown` runs, the same stop `serve` runs on abort,
+   * removing the address file and the machine-wide entry before closing.
+   */
+  shutdown?: () => void
 }
 
 /**
@@ -212,6 +217,7 @@ async function listen({
   dispatch,
   openRoute,
   editButton,
+  shutdown,
 }: Omit<StartOptions, 'strictPort'>): Promise<RunningServer> {
   const tabs = new BoardTabs()
   const tickets = createTickets()
@@ -499,6 +505,7 @@ async function listen({
     tickets,
     openRoute,
     editButton,
+    shutdown,
     delivery,
     dispatch: dispatcher,
     history,

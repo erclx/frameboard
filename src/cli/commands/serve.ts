@@ -122,6 +122,8 @@ export function registerServe(
       }
     }
 
+    // Set once the address is written, before any bearer can reach the route.
+    let stop = () => {}
     const server = await startServer({
       clientDir: context.clientDir,
       facesDir: context.facesDir,
@@ -133,6 +135,7 @@ export function registerServe(
       dispatch: dispatchCommand(io.cwd),
       openRoute: options.openRoute,
       editButton: options.editButton,
+      shutdown: () => stop(),
     })
     const address = newAddress({
       root,
@@ -142,16 +145,15 @@ export function registerServe(
     })
     await writeAddress(root, address)
     await writeServerEntry(address, io.env)
+    let stopping: Promise<void> | undefined
+    stop = () => {
+      stopping ??= Promise.all([
+        removeAddress(root, address.token),
+        removeServerEntry(address, io.env),
+      ]).then(server.close, server.close)
+    }
     server.authorize(address.token)
-    io.signal?.addEventListener(
-      'abort',
-      () =>
-        void Promise.all([
-          removeAddress(root, address.token),
-          removeServerEntry(address, io.env),
-        ]).finally(server.close),
-      { once: true },
-    )
+    io.signal?.addEventListener('abort', stop, { once: true })
 
     const opened =
       options.open &&
