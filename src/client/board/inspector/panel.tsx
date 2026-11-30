@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 
 import { EditAccessButton } from '@/client/access/edit-access'
-import { useEditOffered, useViewOnly } from '@/client/access/view-only'
+import {
+  useEditOffered,
+  useViewOnly,
+  viewOnlyLine,
+} from '@/client/access/view-only'
 import { toast } from '@/client/components/ui/toast'
 import { cn } from '@/client/lib/cn'
 import { useLive } from '@/client/live/store'
@@ -132,7 +136,7 @@ export function InspectorPanel({
               <EditAccessButton />
             </>
           ) : (
-            'View only. Run frameboard open to edit'
+            viewOnlyLine()
           )}
         </p>
       ) : null}
