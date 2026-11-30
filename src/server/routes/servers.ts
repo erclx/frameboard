@@ -45,10 +45,8 @@ export interface ServersRouteOptions {
 }
 
 /**
- * The other running boards a writing tab lists, opens, and stops through this
- * server, which reads each one's token from that board's own address file, and
- * `POST /api/shutdown`, closing this server for the address file's bearer
- * alone, so no browser tab reaches it with the board's cookie.
+ * Lists, opens, and stops other boards with each one's own address file token,
+ * and closes this server on `POST /api/shutdown` for its bearer alone, never a cookie.
  */
 export function serversRoutes(
   root: string,
