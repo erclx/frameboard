@@ -80,6 +80,7 @@ describe('attachGestures', () => {
       name: 'flow',
       box: { x: 60, y: 60, width: 300, height: 300 },
       order: 0,
+      tone: null,
       frames: ['left'],
     }
     const ELEMENT: ElementKey = { frame: LEFT.ref, index: 3, hash: 'abc' }
@@ -337,6 +338,7 @@ describe('attachGestures', () => {
       name: 'flow',
       box: { x: 60, y: 60, width: 300, height: 300 },
       order: 0,
+      tone: null,
       frames: ['left'],
     }
     const NAME: [number, number] = [70, 68]

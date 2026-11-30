@@ -32,6 +32,7 @@ const FLOW: SectionRecord = {
   name: 'flow',
   box: { x: -40, y: -80, width: 800, height: 660 },
   order: 0,
+  tone: null,
   frames: ['a', 'b'],
 }
 

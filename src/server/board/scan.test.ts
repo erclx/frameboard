@@ -273,7 +273,14 @@ describe('scanBoard', () => {
             about: { x: 1520, y: 0, width: 390, height: 844, order: 1 },
           },
           sections: {
-            onboarding: { x: -40, y: -40, width: 2000, height: 1000, order: 1 },
+            onboarding: {
+              x: -40,
+              y: -40,
+              width: 2000,
+              height: 1000,
+              order: 1,
+              tone: 'picked',
+            },
             empty: { x: 0, y: 2000, width: 400, height: 400, order: 0 },
           },
         }),
@@ -286,15 +293,38 @@ describe('scanBoard', () => {
           name: 'empty',
           box: { x: 0, y: 2000, width: 400, height: 400 },
           order: 0,
+          tone: null,
           frames: [],
         },
         {
           name: 'onboarding',
           box: { x: -40, y: -40, width: 2000, height: 1000 },
           order: 1,
+          tone: 'picked',
           frames: ['hero', 'about'],
         },
       ])
+    })
+
+    it('reads a tone no reader knows as none', async () => {
+      board = copyFixtureBoard('basic')
+      writeFileSync(
+        join(board.root, 'webapp/home/layout.json'),
+        JSON.stringify({
+          version: 1,
+          frames: {},
+          sections: {
+            flow: { x: 0, y: 0, width: 400, height: 400, order: 0, tone: 7 },
+          },
+        }),
+      )
+
+      const { projects } = await scanBoard(board.root, { project: 'webapp' })
+
+      expect(projects[0]?.pages[1]).toMatchObject({
+        layoutError: null,
+        sections: [{ name: 'flow', tone: null }],
+      })
     })
 
     it('reads a page with no sections key as holding none', async () => {

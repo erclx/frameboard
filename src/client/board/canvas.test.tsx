@@ -1308,6 +1308,7 @@ describe('Canvas', () => {
       name: 'onboarding',
       box: { x: -40, y: -40, width: 600, height: 400 },
       order: 0,
+      tone: null,
       frames: ['hero'],
     }
     const withSection = () =>
@@ -1746,6 +1747,7 @@ describe('Canvas on a previewed frame', () => {
           name: 'section',
           box: { x: 0, y: 0, width: 800, height: 600 },
           order: 0,
+          tone: null,
           frames: [],
         }
       },
