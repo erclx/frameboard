@@ -612,10 +612,9 @@ export interface BodyOutline {
 }
 
 /**
- * The body's outer edge around a frame's box, the spread `bezelShadow` draws
- * and a laptop's chin below it, leaving out the buttons, the cameras, and a
- * laptop's base past it. A turned frame's box is already turned and the
- * spread is even, so the outline takes no turn.
+ * The body's outer edge, the spread `bezelShadow` draws and a laptop's chin,
+ * short of buttons, cameras, and a laptop's base. A turned box is already
+ * turned and the spread even, so the outline takes no turn.
  */
 export function bodyOutline(device: Device): BodyOutline {
   const { border, bodyRadius } = BEZELS[device]
