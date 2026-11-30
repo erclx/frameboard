@@ -82,10 +82,7 @@ function sectionHtml(name: string): string {
   return `<!doctype html>
 <html lang="en">
   <head><meta charset="utf-8" /><title>${name}</title></head>
-  <body style="margin: 0; padding: 24px; font-family: var(--font-text); background: var(--surface); color: var(--text)">
-    <h1>${name}</h1>
-    <p>One option in a design round.</p>
-  </body>
+  <body style="margin: 0; padding: 24px; font-family: var(--font-text); background: var(--surface); color: var(--text)"><h1>${name}</h1><p>One option in a design round.</p></body>
 </html>
 `
 }
