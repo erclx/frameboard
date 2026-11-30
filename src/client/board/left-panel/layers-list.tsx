@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Frame,
   ListChevronsUpDown,
+  Search,
 } from 'lucide-react'
 import {
   type MouseEvent,
@@ -12,6 +13,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useStore } from 'zustand'
 
 import { RenameField } from '@/client/components/rename-field'
 import { cn } from '@/client/lib/cn'
@@ -25,9 +27,10 @@ import { useUnseen } from '@/client/live/unseen'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 
 import { UnseenDot } from '../changes/dot'
+import { ActionTooltip } from '../chrome/action-tooltip'
 import { DropLine } from '../chrome/drop-line'
 import { useReorderMonitor, useReorderRow } from '../chrome/reorder'
-import { treeOf, trees } from '../element/tree'
+import { type TreeEntry, treeOf, trees } from '../element/tree'
 import { up } from '../element/walk'
 import { type FrameGroup, groupsOf } from '../frame-order'
 import { withDrawn } from '../geometry/write'
@@ -51,6 +54,7 @@ import {
 import { canvasView } from '../view'
 import { ElementRows } from './element-rows'
 import { reportRefusal } from './page-actions'
+import { Highlighted } from './pages-list'
 import { HIDDEN_TEXT, RowFlags } from './row-flags'
 import { addsOne, spanTo } from './row-pick'
 import { PanelSection } from './section'
@@ -74,6 +78,13 @@ const inLayers = (list: string) =>
   list === LIST || list.startsWith(SECTION_LIST)
 const NO_SECTIONS: readonly SectionRecord[] = []
 
+/** A 24px target drawing a 20px fill, as the Pages header's buttons do. */
+const HEADER_BUTTON =
+  'group/target grid size-6 place-items-center text-muted-foreground outline-none hover:text-foreground aria-pressed:text-foreground'
+
+const HEADER_FILL =
+  'grid size-5 place-items-center rounded-md group-hover/target:bg-accent group-focus-visible/target:ring-3 group-focus-visible/target:ring-ring/50 group-aria-pressed/target:bg-accent'
+
 /**
  * The page's frames top of the stack first. A hidden frame does not select,
  * since the next board would prune it, and a row restacks within its own group,
@@ -95,7 +106,26 @@ export function LayersList({
   const held = (members ?? (element ? [element] : [])).map(({ index }) => index)
   const canWrite = useLive((state) => state.canWrite)
   useRevealSelected(setExpanded)
-  const groups = groupsOf(frames, sections)
+  const [searching, setSearching] = useState(false)
+  const [query, setQuery] = useState('')
+  const needle = query.trim().toLowerCase()
+  // Matches elements only in trees already held, since a search fetching every frame's tree is find's job.
+  const heldTrees = useStore(trees.store, (state) =>
+    needle ? state.byRef : null,
+  )
+  const elementHits = (frame: FrameRecord) =>
+    needle && heldTrees ? matchingElements(heldTrees[frame.ref], needle) : []
+  const groups = needle
+    ? filterGroups(
+        groupsOf(frames, sections),
+        needle,
+        (frame) => elementHits(frame).length > 0,
+      )
+    : groupsOf(frames, sections)
+  const closeSearch = () => {
+    setSearching(false)
+    setQuery('')
+  }
 
   // Group places count from the top and the server's index from the bottom, so land by a neighbor.
   const move = useCallback(
@@ -124,6 +154,7 @@ export function LayersList({
 
   const sectionOpen = (group: FrameGroup) =>
     !group.section ||
+    Boolean(needle) ||
     !collapsed.has(group.section.name) ||
     group.rows.some(
       (frame) =>
@@ -153,6 +184,9 @@ export function LayersList({
 
   const frameRow = (frame: FrameRecord, index: number, list: string) => {
     const open = isOpen(frame.ref)
+    // A frame kept for its elements alone lists the matching ones under it.
+    const byElements =
+      needle && !open && !frame.name.toLowerCase().includes(needle)
     const holdsElement = element?.frame === frame.ref
     const frameSelected =
       !holdsElement &&
@@ -168,6 +202,7 @@ export function LayersList({
         calls={calls}
         tint={frameSelected ? 'bg-primary/26' : undefined}
         spanFrom={spanFrom}
+        needle={needle}
         chevron={
           <button
             type="button"
@@ -184,13 +219,14 @@ export function LayersList({
           </button>
         }
       >
-        {open ? (
+        {open || byElements ? (
           <ElementRows
             frame={frame}
             page={pageOf(frame)}
             selected={holdsElement ? held : []}
             isOpen={(index) => isOpen(rowKey(frame.ref, index))}
             toggle={(index) => toggle(rowKey(frame.ref, index))}
+            needle={byElements ? needle : undefined}
           />
         ) : null}
       </FrameRow>
@@ -203,22 +239,67 @@ export function LayersList({
       className="flex h-full min-h-0 flex-col"
     >
       <PanelSection id="layers-heading" title="Layers">
-        <button
-          type="button"
-          aria-label="Collapse all layers"
-          title="Collapse all layers"
-          onClick={() => {
-            setExpanded(new Set())
-            setCollapsed(new Set(sections.map((section) => section.name)))
-          }}
-          className="group/target grid size-6 place-items-center text-muted-foreground outline-none hover:text-foreground"
-        >
-          <span className="grid size-5 place-items-center rounded-md group-hover/target:bg-accent group-focus-visible/target:ring-3 group-focus-visible/target:ring-ring/50">
-            <ListChevronsUpDown aria-hidden className="size-[15px]" />
-          </span>
-        </button>
+        <span className="flex gap-0.5">
+          <ActionTooltip label="Search layers">
+            <button
+              type="button"
+              aria-label="Search layers"
+              aria-pressed={searching}
+              onClick={() => (searching ? closeSearch() : setSearching(true))}
+              className={HEADER_BUTTON}
+            >
+              <span className={HEADER_FILL}>
+                <Search aria-hidden className="size-[13px]" />
+              </span>
+            </button>
+          </ActionTooltip>
+          <button
+            type="button"
+            aria-label="Collapse all layers"
+            title="Collapse all layers"
+            onClick={() => {
+              setExpanded(new Set())
+              setCollapsed(new Set(sections.map((section) => section.name)))
+            }}
+            className={HEADER_BUTTON}
+          >
+            <span className={HEADER_FILL}>
+              <ListChevronsUpDown aria-hidden className="size-[15px]" />
+            </span>
+          </button>
+        </span>
       </PanelSection>
-      {frames.length === 0 ? (
+      {searching ? (
+        <div className="mx-2 mb-1.5 flex h-[26px] shrink-0 items-center gap-1.5 rounded-md bg-muted px-2 ring-[1.5px] ring-primary">
+          <Search
+            aria-hidden
+            className="size-[13px] shrink-0 text-muted-foreground"
+          />
+          <input
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- opened by a click that asks for it
+            autoFocus
+            aria-label="Search layers"
+            value={query}
+            spellCheck={false}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return
+              event.preventDefault()
+              event.stopPropagation()
+              closeSearch()
+            }}
+            className="min-w-0 flex-1 bg-transparent text-foreground outline-none"
+          />
+          <span aria-hidden className="text-muted-foreground">
+            Esc
+          </span>
+        </div>
+      ) : null}
+      {frames.length > 0 && needle && groups.length === 0 ? (
+        <p className="px-3.5 py-1 text-muted-foreground">
+          No layers on this page match {query.trim()}
+        </p>
+      ) : frames.length === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <p className="px-3.5 py-1 text-muted-foreground">
             No frames on this page
@@ -281,6 +362,8 @@ interface FrameRowProps {
   tint: string | undefined
   /** The frames a Shift-click on this row selects, or null to select it alone. */
   spanFrom: (frame: FrameRecord) => string[] | null
+  /** The lowercased search, empty when the list is not filtered. */
+  needle: string
   /** The expand toggle, kept apart from the row's own click. */
   chevron: ReactNode
   /** Its element rows, while open. */
@@ -303,6 +386,7 @@ function FrameRow({
   calls,
   tint,
   spanFrom,
+  needle,
   chevron,
   children,
 }: FrameRowProps) {
@@ -310,10 +394,11 @@ function FrameRow({
   const renaming = useRenamingFrame('layers') === frame.ref
   const claim = useLive((state) => state.claims[frame.ref])
   const unseen = useUnseen((state) => frame.ref in state.unseen)
+  // A filtered list's places are not the stack's, so it never reorders.
   const edge = useReorderRow(row, {
     list,
     index,
-    enabled: canWrite && !renaming,
+    enabled: canWrite && !renaming && !needle,
   })
 
   const choose = (event: MouseEvent<HTMLButtonElement>) => {
@@ -408,7 +493,9 @@ function FrameRow({
                   className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-[5px] text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
                 >
                   {icon}
-                  <span className="min-w-0 flex-1 truncate">{frame.name}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    <Highlighted name={frame.name} needle={needle} />
+                  </span>
                 </button>
               )}
               {claim ? (
@@ -435,6 +522,37 @@ function FrameRow({
       </div>
     </li>
   )
+}
+
+/**
+ * The groups a search keeps: a section whose name matches with all its
+ * frames, and otherwise each group's frames whose name or held elements
+ * match, dropping a group left with none.
+ */
+function filterGroups(
+  groups: readonly FrameGroup[],
+  needle: string,
+  matchesElements: (frame: FrameRecord) => boolean,
+): FrameGroup[] {
+  return groups.flatMap((group) => {
+    if (group.section?.name.toLowerCase().includes(needle)) return [group]
+    const rows = group.rows.filter(
+      (frame) =>
+        frame.name.toLowerCase().includes(needle) || matchesElements(frame),
+    )
+    return rows.length > 0 ? [{ ...group, rows }] : []
+  })
+}
+
+/** The elements of a held tree whose name holds the search, none for a tree not held. */
+function matchingElements(
+  entry: TreeEntry | undefined,
+  needle: string,
+): number[] {
+  if (entry?.status !== 'ready') return []
+  return entry.tree.elements
+    .filter((element) => element.name.toLowerCase().includes(needle))
+    .map((element) => element.index)
 }
 
 /** The expansion key of an element row, beside its frame's, which is the frame ref. */

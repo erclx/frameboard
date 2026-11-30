@@ -456,3 +456,146 @@ describe('a layers row picked with a modifier key', () => {
     },
   )
 })
+
+describe('the layers search', () => {
+  const CARD = frameOf('card')
+  const CHART = frameOf('chart')
+  const LOGIN = frameOf('login')
+  /** Bottom of the stack first, as the server sends them, so Layers lists card, chart, login. */
+  const FRAMES = [LOGIN, CHART, CARD]
+  const section = (name: string, frames: string[]): SectionRecord => ({
+    name,
+    box: { x: 0, y: 0, width: 100, height: 100 },
+    order: 0,
+    frames,
+  })
+
+  afterEach(() => {
+    act(() => trees.store.setState({ byRef: {} }))
+  })
+
+  function renderRows(sections: readonly SectionRecord[] = []) {
+    render(
+      <TooltipProvider>
+        <LayersList frames={FRAMES} sections={sections} />
+      </TooltipProvider>,
+    )
+  }
+
+  async function search(query: string) {
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Search layers' }))
+    await user.type(
+      screen.getByRole('textbox', { name: 'Search layers' }),
+      query,
+    )
+    return user
+  }
+
+  /** The names of the frame and element rows shown, sections left out. */
+  const rowNames = () =>
+    screen
+      .queryAllByRole('button', { name: /^Select (?!section )/ })
+      .map((button) => button.getAttribute('aria-label'))
+
+  it('keeps the frames whose name matches', async () => {
+    renderRows()
+
+    await search('ca')
+
+    expect(rowNames()).toEqual(['Select card'])
+  })
+
+  it("keeps a section's every frame when the section's name matches", async () => {
+    renderRows([section('Charts', ['chart', 'login'])])
+
+    await search('charts')
+
+    expect(rowNames()).toEqual(['Select chart', 'Select login'])
+  })
+
+  it('keeps a section holding a matching frame, with that frame alone', async () => {
+    renderRows([section('Auth', ['chart', 'login'])])
+
+    await search('log')
+
+    expect(screen.getByRole('listitem', { name: 'Section Auth' })).toBeVisible()
+    expect(rowNames()).toEqual(['Select login'])
+  })
+
+  it('opens a collapsed section holding a match', async () => {
+    renderRows([section('Auth', ['login'])])
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Hide the frames of Auth' }),
+    )
+
+    await search('login')
+
+    expect(rowNames()).toEqual(['Select login'])
+  })
+
+  it('keeps a frame whose held tree holds a matching element, listing it', async () => {
+    act(() =>
+      trees.store.setState({
+        byRef: {
+          [LOGIN.ref]: {
+            status: 'ready',
+            version: 0,
+            tree: {
+              ref: LOGIN.ref,
+              hash: 'a'.repeat(64),
+              elements: [elementOf(1, 'Sign in button'), elementOf(2, 'Logo')],
+            },
+          },
+        },
+      }),
+    )
+    renderRows()
+
+    await search('sign')
+
+    expect(rowNames()).toEqual(['Select login'])
+    expect(
+      within(screen.getByRole('list', { name: 'Elements of login' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Sign in button'])
+  })
+
+  it('matches no element in a tree not held yet', async () => {
+    renderRows()
+
+    await search('sign')
+
+    expect(rowNames()).toEqual([])
+  })
+
+  it('says so when nothing matches', async () => {
+    renderRows()
+
+    await search('zzz')
+
+    expect(screen.getByText('No layers on this page match zzz')).toBeVisible()
+  })
+
+  it('clears the search and closes the field on Esc', async () => {
+    renderRows()
+    const user = await search('ca')
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('textbox', { name: 'Search layers' })).toBeNull()
+    expect(rowNames()).toEqual(['Select card', 'Select chart', 'Select login'])
+  })
+
+  it('marks the matching part of a name', async () => {
+    renderRows()
+
+    await search('ar')
+
+    expect(
+      screen.getByRole('button', { name: 'Select card' }).querySelector('mark')
+        ?.textContent,
+    ).toBe('ar')
+  })
+})

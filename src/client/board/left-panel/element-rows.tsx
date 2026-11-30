@@ -23,6 +23,7 @@ import {
   toggleElement,
 } from '../selection'
 import { elementGlyph } from './layer-glyphs'
+import { Highlighted } from './pages-list'
 import { HIDDEN_TEXT, RowFlags } from './row-flags'
 import { addsOne, spanTo } from './row-pick'
 
@@ -44,6 +45,8 @@ interface ElementRowsProps {
   /** Whether the row of the element at this index shows its children. */
   isOpen: (index: number) => boolean
   toggle: (index: number) => void
+  /** A lowercased search, which lists the matching elements alone, one level in, with no reorder. */
+  needle?: string
 }
 
 /**
@@ -57,6 +60,7 @@ export function ElementRows({
   selected,
   isOpen,
   toggle,
+  needle,
 }: ElementRowsProps) {
   const { tree, refused } = useShownTree(frame.ref)
   const canWrite = useLive((state) => state.canWrite)
@@ -86,7 +90,11 @@ export function ElementRows({
     )
   }
   if (!tree) return <Notice depth={1}>Reading elements</Notice>
-  const rows = visibleRows(tree.elements, isOpen)
+  const rows = needle
+    ? tree.elements
+        .filter((element) => element.name.toLowerCase().includes(needle))
+        .map((element) => ({ element, depth: 1 }))
+    : visibleRows(tree.elements, isOpen)
   if (rows.length === 0) return <Notice depth={1}>No elements</Notice>
   const parents = new Set(tree.elements.map((element) => element.parent))
   const places = siblingPlaces(tree.elements)
@@ -135,6 +143,7 @@ export function ElementRows({
           canWrite={canWrite}
           renaming={renaming === element.index}
           setRenaming={(on) => setRenaming(on ? element.index : null)}
+          needle={needle ?? ''}
         />
       ))}
     </ul>
@@ -164,6 +173,8 @@ interface ElementRowProps {
   canWrite: boolean
   renaming: boolean
   setRenaming: (on: boolean) => void
+  /** The lowercased search, empty when the rows are not filtered. */
+  needle: string
 }
 
 function ElementRow({
@@ -183,12 +194,13 @@ function ElementRow({
   canWrite,
   renaming,
   setRenaming,
+  needle,
 }: ElementRowProps) {
   const row = useRef<HTMLLIElement>(null)
   const edge = useReorderRow(row, {
     list,
     index: place,
-    enabled: canWrite && !renaming,
+    enabled: canWrite && !renaming && !needle,
   })
   const icon = (
     <RowGlyph
@@ -270,7 +282,7 @@ function ElementRow({
             >
               {icon}
               <span className="min-w-0 flex-1 truncate" title={element.name}>
-                {element.name}
+                <Highlighted name={element.name} needle={needle} />
               </span>
             </button>
           )}

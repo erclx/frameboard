@@ -266,7 +266,13 @@ function PageRow({ page, pages, context, needle, canWrite }: PageRowProps) {
 }
 
 /** The name with the first match of the search marked, as `layers/search` draws it. */
-function Highlighted({ name, needle }: { name: string; needle: string }) {
+export function Highlighted({
+  name,
+  needle,
+}: {
+  name: string
+  needle: string
+}) {
   const at = needle ? name.toLowerCase().indexOf(needle) : -1
   if (at < 0) return name
   return (
