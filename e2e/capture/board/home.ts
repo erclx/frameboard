@@ -312,6 +312,49 @@ async function renameClientFolder(page: Page): Promise<void> {
 }
 
 /**
+ * Opens the header's New menu once the tab may write, so its rows draw lit,
+ * then picks `choose` from it when one is named.
+ */
+function newMenu(choose?: string): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.addInitScript(
+      ({ frames, choose }) => {
+        let left = frames
+        const pick = () => {
+          const row = [
+            ...document.querySelectorAll<HTMLElement>(
+              '[role="menuitem"]:not([aria-disabled="true"])',
+            ),
+          ].find((item) => item.textContent?.trim() === choose)
+          if (row) row.click()
+          else if (--left > 0) requestAnimationFrame(pick)
+          else console.error(`The New menu's ${choose} never lit`)
+        }
+        const open = () => {
+          const lit = document.querySelector(
+            'button[aria-label="New project"]:not([aria-disabled])',
+          )
+          const caret = document.querySelector<HTMLButtonElement>(
+            'button[aria-label="More to add"]',
+          )
+          if (!lit || !caret) {
+            if (--left > 0) requestAnimationFrame(open)
+            else console.error('The New menu never lit')
+            return
+          }
+          caret.click()
+          if (choose) requestAnimationFrame(pick)
+        }
+        document.addEventListener('DOMContentLoaded', () =>
+          requestAnimationFrame(open),
+        )
+      },
+      { frames: ROW_FRAMES, choose },
+    )
+  }
+}
+
+/**
  * A card well whose capture has loaded, which the home case waits on beside
  * `CARD_UNCAPTURED`, since a box with its image still loading pulses grey.
  */
@@ -712,6 +755,35 @@ export function homeCases(): CaptureCase[] {
           asWriter,
           filedBoard({ archived: true }),
           readyWhen('#home-archived'),
+        ),
+      },
+      {
+        section: 'home-new-menu',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        mask: ['[data-edited]'],
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          newMenu(),
+          readyWhen('[role="menuitem"]:not([aria-disabled="true"])'),
+        ),
+      },
+      {
+        section: 'home-new-folder',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        // A mask paints above the dialog, so the cards behind it hide their times instead.
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          hiddenBehind('main [data-edited]'),
+          newMenu('New folder'),
+          readyWhen('[role="dialog"] input[type="checkbox"]'),
         ),
       },
       {
