@@ -76,16 +76,20 @@ function DialogContent({
   anchor?: DialogAnchor
   ref?: React.Ref<HTMLDivElement>
 }) {
-  const attach = (node: HTMLDivElement | null) => {
-    if (typeof ref === 'function') ref(node)
-    else if (ref) ref.current = node
-    const unpin = node && anchor === 'center' ? pinCenter(node) : undefined
-    return () => {
-      unpin?.()
-      if (typeof ref === 'function') ref(null)
-      else if (ref) ref.current = null
-    }
-  }
+  // Stable across renders, so React attaches it once rather than on every render.
+  const attach = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      if (typeof ref === 'function') ref(node)
+      else if (ref) ref.current = node
+      const unpin = node && anchor === 'center' ? pinCenter(node) : undefined
+      return () => {
+        unpin?.()
+        if (typeof ref === 'function') ref(null)
+        else if (ref) ref.current = null
+      }
+    },
+    [ref, anchor],
+  )
   return (
     <DialogPortal>
       <DialogOverlay />
