@@ -136,6 +136,7 @@ export function registerServe(
       openRoute: options.openRoute,
       editButton: options.editButton,
       shutdown: () => stop(),
+      env: io.env,
     })
     const address = newAddress({
       root,

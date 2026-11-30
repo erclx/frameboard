@@ -115,6 +115,8 @@ export interface AppOptions {
   preview?: PreviewSlot
   /** Removes this server's records and closes it, which mounts `POST /api/shutdown`. */
   shutdown?: () => void
+  /** The environment the machine-wide servers folder resolves from, `process.env` when absent. */
+  env?: NodeJS.ProcessEnv
 }
 
 export function createApp({
@@ -143,6 +145,7 @@ export function createApp({
   assetUsage,
   preview,
   shutdown,
+  env,
 }: AppOptions): Hono {
   const app = new Hono()
   // The server knows its own sheet, so it never reads the address file for it.
@@ -201,7 +204,7 @@ export function createApp({
   if (checks) app.route('/', checkRoutes(actions.access, checks))
   if (thumbnails) app.route('/', thumbnailRoutes(root, thumbnails))
   if (preview) app.route('/', previewRoutes(root, actions.access, preview))
-  app.route('/', serversRoutes(root, actions.access, { shutdown }))
+  app.route('/', serversRoutes(root, actions.access, { shutdown, env }))
   // A frame page here would write as the board, so frames redirect away.
   app.route('/', frames.lookRoutes)
   app.on(['GET', 'HEAD'], '/frames/*', (c) => {
