@@ -98,6 +98,22 @@ describe('matchesRequestedFamily', () => {
     },
   )
 
+  it.each([
+    ['Noto Sans Arabic', 'Noto Sans Arabic Med'],
+    ['Noto Sans Hebrew', 'Noto Sans Hebrew SemBd'],
+  ])(
+    'matches %s rendered as the abbreviated face %s',
+    (requested, platform) => {
+      expect(matchesRequestedFamily(requested, platform)).toBe(true)
+    },
+  )
+
+  it('matches a face at an expanded width', () => {
+    expect(matchesRequestedFamily('Noto Sans', 'Noto Sans UltraExpanded')).toBe(
+      true,
+    )
+  })
+
   it('matches a face naming both a width and a weight', () => {
     expect(
       matchesRequestedFamily('Noto Sans', 'Noto Sans SemiCondensed Light'),

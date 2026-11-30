@@ -65,8 +65,8 @@ export function requestedFamily(
 }
 
 /**
- * The OpenType weight and width names plus the two slopes, which Chromium
- * appends to a separately named face, as `Noto Sans SemiBold` at 600.
+ * The OpenType weight and width names, the abbreviations Noto's script faces
+ * use, and the two slopes, as Chromium names `Noto Sans SemiBold` at 600.
  */
 const FACE_DESCRIPTORS = new Set(
   [
@@ -85,10 +85,20 @@ const FACE_DESCRIPTORS = new Set(
     'UltraBold',
     'Black',
     'Heavy',
+    'UltraCondensed',
+    'ExtraCondensed',
     'Condensed',
     'SemiCondensed',
-    'ExtraCondensed',
+    'SemiExpanded',
     'Expanded',
+    'ExtraExpanded',
+    'UltraExpanded',
+    'ExtLt',
+    'Med',
+    'SemBd',
+    'ExtBd',
+    'Blk',
+    'Cond',
     'Italic',
     'Oblique',
   ].map((word) => word.toLowerCase()),
