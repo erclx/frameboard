@@ -4,6 +4,7 @@ import type { Command } from 'commander'
 
 import { resolveProject } from '@/server/board/refs'
 import { publishSite } from '@/server/publish/site'
+import { renderThumbnails } from '@/server/publish/thumbnails'
 import type { PublishResult } from '@/shared/records/publish'
 
 import {
@@ -55,6 +56,8 @@ export function registerPublish(
       clientDir: context.clientDir,
       facesDir: context.facesDir,
       clean: options.clean ?? false,
+      thumbnails: (board, write) =>
+        renderThumbnails({ root, facesDir: context.facesDir }, board, write),
     })
     return { data: result, human: describe(result) }
   })

@@ -1,12 +1,30 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { publishResultSchema } from '@/shared/records/publish'
 
 import { cli } from '../../../test/support/cli'
 import { type TempBoard, writeBoard } from '../../../test/support/temp-board'
+
+// The renders stand in for the browser, so these cases run the verb's own
+// flags, folder rules, and envelope with no browser installed.
+vi.mock('@/server/publish/thumbnails', async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import('@/server/publish/thumbnails')>()
+  return {
+    ...real,
+    renderThumbnails: (
+      _options: unknown,
+      board: Parameters<typeof real.renderThumbnails>[1],
+      write: Parameters<typeof real.renderThumbnails>[2],
+    ) =>
+      real.writeThumbnails(board, write, () =>
+        Promise.resolve(Buffer.from('png')),
+      ),
+  }
+})
 
 const LAYOUT = JSON.stringify({
   version: 1,
@@ -48,6 +66,21 @@ describe('publish', () => {
       projects: ['other', 'studio'],
       frames: 2,
       warnings: [],
+    })
+  })
+
+  it("writes home's thumbnails and stamps them in the snapshot", async () => {
+    await publish('--project', 'studio')
+
+    expect(
+      readFileSync(join(out, 'thumbnails/dark/studio/home/hero.png'), 'utf8'),
+    ).toBe('png')
+    const snapshot = JSON.parse(
+      readFileSync(join(out, 'snapshot.json'), 'utf8'),
+    ) as { thumbnails: unknown }
+    expect(snapshot.thumbnails).toEqual({
+      light: { 'studio/home/hero': 'published' },
+      dark: { 'studio/home/hero': 'published' },
     })
   })
 
