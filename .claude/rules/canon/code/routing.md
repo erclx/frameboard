@@ -1,21 +1,22 @@
 ---
-description: Routes code placement, shape, and interface decisions to the skills that carry them, and library calls to the official docs
+description: Routes code placement, shape, and interface decisions to the skills that carry them, and library calls and vendor facts to current docs
 ---
 
 # Code standards
 
 ## Placement
 
-- Load the `canon:codebase-layout` skill before placing a new file, and report it rather than proceeding silently when it does not resolve.
+- Load the `canon:codebase-layout` skill before placing a new file.
 
 ## Shape
 
-- Load the `canon:code-craft` skill before deciding the shape of a new function, class, or module, and report it rather than proceeding silently when it does not resolve.
+- Load the `canon:code-craft` skill before deciding the shape of a new function, class, or module.
 
 ## Interfaces
 
-- Load `canon:api-design` before shaping a public function, flag or output, record format, endpoint, or caller-handled error, and report it rather than proceeding silently when it does not resolve.
+- Load `canon:api-design` before shaping a public function, flag or output, record format, endpoint, or caller-handled error.
 
-## Libraries
+## Outside facts
 
-- Before calling a library API the codebase does not already use, fetch the official docs for the installed version and match the call to them, since recall of an API goes stale.
+- Before calling a library API new to the codebase, or writing down how a third-party service, console, or platform feature behaves, read its docs for the version in use through `canon:search-craft`.
+- Name what those docs leave open rather than guessing it, and settle it through `canon:plan-groundwork` only before a plan commits to it.
