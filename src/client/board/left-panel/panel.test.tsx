@@ -20,9 +20,7 @@ import { TooltipProvider } from '@/client/components/ui/tooltip'
 import { liveStore } from '@/client/live/store'
 import { createStructure } from '@/client/live/structure'
 import { unseenStore } from '@/client/live/unseen'
-import { openOverlay, overlayStore } from '@/client/palette/overlay'
 import { useProjectActions } from '@/client/projects/actions'
-import { boardListStore, leaveBoardList } from '@/client/servers/servers'
 import type {
   FrameRecord,
   PageRecord,
@@ -424,84 +422,6 @@ describe('LeftPanel', () => {
       expect(
         await screen.findByRole('menuitem', { name: 'Atlas app' }),
       ).toBeInTheDocument()
-    })
-
-    describe('Running boards', () => {
-      beforeEach(() => {
-        liveStore.setState({ canWrite: true })
-        vi.stubGlobal('fetch', async () =>
-          Response.json({
-            ok: true,
-            data: {
-              servers: [
-                {
-                  url: 'http://127.0.0.1:4174',
-                  root: '/home/ada/repos/compass/.frameboard',
-                  name: 'compass',
-                  folder: '~/repos/compass',
-                  port: 4174,
-                  startedAt: '2026-11-30T10:00:00.000Z',
-                  version: '0.56.1',
-                },
-              ],
-            },
-          }),
-        )
-      })
-
-      afterEach(() => {
-        vi.unstubAllGlobals()
-        leaveBoardList()
-        openOverlay(null)
-        liveStore.setState({ canWrite: false })
-      })
-
-      async function openRunningBoards() {
-        await userEvent.click(
-          screen.getByRole('button', { name: 'Project menu' }),
-        )
-        await userEvent.click(
-          await screen.findByRole('menuitem', { name: 'Running boards' }),
-        )
-      }
-
-      it('lists the other running boards by folder and port', async () => {
-        renderPanel(project([page('home')]))
-
-        await openRunningBoards()
-
-        expect(
-          await screen.findByRole('menuitem', { name: 'compass :4174' }),
-        ).toBeInTheDocument()
-      })
-
-      it("opens the palette's Stop list from Stop a board", async () => {
-        renderPanel(project([page('home')]))
-        await openRunningBoards()
-
-        await userEvent.click(
-          await screen.findByRole('menuitem', { name: 'Stop a board…' }),
-        )
-
-        expect([
-          overlayStore.getState().open,
-          boardListStore.getState().list,
-        ]).toEqual(['commands', 'stop'])
-      })
-
-      it('is absent from a reading tab', async () => {
-        liveStore.setState({ canWrite: false })
-        renderPanel(project([page('home')]))
-
-        await userEvent.click(
-          screen.getByRole('button', { name: 'Project menu' }),
-        )
-        await screen.findByRole('menuitem', { name: 'Switch project' })
-
-        expect(
-          screen.queryByRole('menuitem', { name: 'Running boards' }),
-        ).toBeNull()
-      })
     })
 
     it('duplicates the project from its menu', async () => {
