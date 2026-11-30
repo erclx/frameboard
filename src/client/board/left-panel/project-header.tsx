@@ -5,7 +5,9 @@ import { isEnabled, useActions } from '@/client/actions/registry'
 import { RenameField } from '@/client/components/rename-field'
 import {
   DropdownMenu,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -21,6 +23,11 @@ import {
   stopProjectRename,
   useRenamingProject,
 } from '@/client/projects/actions'
+import {
+  servers,
+  showBoardList,
+  useRunningBoards,
+} from '@/client/servers/servers'
 import { boardUrl } from '@/shared/board-urls'
 import type { ProjectRecord } from '@/shared/records/list'
 
@@ -77,6 +84,7 @@ export function ProjectTitle({ project, page, calls }: ProjectHeaderProps) {
   const [rename, duplicate, home] = useActions(TITLE_IDS)
   const renaming = useRenamingProject(project.name)
   const projects = useLive((state) => state.board?.projects ?? NO_PROJECTS)
+  const canWrite = useLive((state) => state.canWrite)
   const [, navigate] = useLocation()
   const others = projects.filter((other) => other.name !== project.name)
   const canRename = rename !== undefined && isEnabled(rename)
@@ -141,12 +149,66 @@ export function ProjectTitle({ project, page, calls }: ProjectHeaderProps) {
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          {/* Opening or stopping another board is a write, so a reading tab has neither. */}
+          {canWrite ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className={MENU_ROW}>
+                Running boards
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-56 rounded-[10px] p-1 text-xs shadow-[0_12px_40px_rgba(0,0,0,.3)] ring-border">
+                <RunningBoardItems />
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ) : null}
           <RulesOff project={project} calls={calls} />
           <DropdownMenuSeparator />
           <ActionMenuItem action={home} label="All projects" />
         </ChromeMenuContent>
       </DropdownMenu>
     </span>
+  )
+}
+
+/**
+ * The other running boards to open, read as the submenu opens, Cmd or Ctrl
+ * with a click opening one in a new tab, and Stop a board at the foot.
+ */
+function RunningBoardItems() {
+  const others = useRunningBoards(true)
+  return (
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuLabel className="px-2 text-[11px]">Open</DropdownMenuLabel>
+        {others?.length === 0 ? (
+          <DropdownMenuItem disabled className={MENU_ROW}>
+            No other boards running
+          </DropdownMenuItem>
+        ) : null}
+        {others?.map((board) => (
+          <DropdownMenuItem
+            key={board.root}
+            onClick={(event) =>
+              void servers.open(board, {
+                newTab: event.metaKey || event.ctrlKey,
+              })
+            }
+            className={MENU_ROW}
+          >
+            <span className="flex-1 truncate">{board.name}</span>
+            <span className="text-[11px] text-muted-foreground">
+              :{board.port}
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        onClick={() => showBoardList('stop')}
+        className={MENU_ROW}
+      >
+        Stop a board…
+      </DropdownMenuItem>
+    </>
   )
 }
 

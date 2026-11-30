@@ -27,6 +27,7 @@ import { registerRemove } from './commands/remove'
 import { registerSection } from './commands/section'
 import { registerSelection } from './commands/selection'
 import { registerServe } from './commands/serve'
+import { registerServers } from './commands/servers'
 import { registerShow } from './commands/show'
 import { resolveFacesDir } from './faces-dir'
 
@@ -40,6 +41,8 @@ export interface CliIo {
   signal?: AbortSignal
   /** The network for a verb reaching outside the machine, the global `fetch` when absent. */
   fetch?: typeof fetch
+  /** The environment the machine-wide servers folder resolves from, `process.env` when absent. */
+  env?: NodeJS.ProcessEnv
 }
 
 /** The flags every verb takes, and `--project` where a project applies. */
@@ -170,6 +173,7 @@ export function createProgram(context: ProgramContext): Command {
   registerServe(program, faced)
   registerShow(program, context)
   registerOpen(program, context)
+  registerServers(program, context)
   registerPreview(program, context)
   registerSelection(program, context)
   registerList(program, context)

@@ -14,6 +14,12 @@ import { useChangeActions } from '@/client/board/changes/actions'
 import { clear, select, selectionStore } from '@/client/board/selection'
 import { liveStore, receiveBoard } from '@/client/live/store'
 import { createUnseenStore, receiveChanges } from '@/client/live/unseen'
+import {
+  leaveBoardList,
+  registerBoardListActions,
+  type RunningBoard,
+  servers,
+} from '@/client/servers/servers'
 import type { FrameChange } from '@/shared/records/changes'
 import { boardOf, frameOf, pageOf } from '@/test/board'
 
@@ -576,5 +582,154 @@ describe('CommandPalette', () => {
 
     expect(clearSelection.runs).toBe(0)
     await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
+  })
+})
+
+describe('running boards', () => {
+  const COMPASS: RunningBoard = {
+    url: 'http://127.0.0.1:4174',
+    root: '/home/ada/repos/compass/.frameboard',
+    name: 'compass',
+    folder: '~/repos/compass',
+    port: 4174,
+    startedAt: '2026-11-30T10:00:00.000Z',
+    version: '0.56.1',
+  }
+  const CANON: RunningBoard = {
+    ...COMPASS,
+    url: 'http://127.0.0.1:4175',
+    root: '/home/ada/repos/canon/.frameboard',
+    name: 'canon',
+    folder: '~/repos/canon',
+    port: 4175,
+  }
+
+  /** What each open and stop reached, standing in for the navigation and the server. */
+  let reached: string[]
+
+  beforeEach(() => {
+    liveStore.setState({ canWrite: true })
+    cleanups.push(registerBoardListActions())
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ ok: true, data: { servers: [COMPASS, CANON] } }),
+    )
+    reached = []
+    vi.spyOn(servers, 'open').mockImplementation(async (board, options) => {
+      reached.push(
+        `open ${board.name}${options?.newTab ? ' in a new tab' : ''}`,
+      )
+    })
+    vi.spyOn(servers, 'stop').mockImplementation(async (board) => {
+      reached.push(`stop ${board.name}`)
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    act(() => leaveBoardList())
+    liveStore.setState({ canWrite: false })
+  })
+
+  /** Opens the palette and the list whose root row matches `label`. */
+  async function openList(label: RegExp) {
+    render(<CommandPalette />)
+    await openPalette()
+    await userEvent.click(await screen.findByRole('option', { name: label }))
+    return screen.findByRole('option', { name: /compass/ })
+  }
+
+  it('offers both lists with a count of the others running', async () => {
+    render(<CommandPalette />)
+
+    await openPalette()
+
+    expect(
+      await screen.findByRole('option', {
+        name: 'Open running board… 2 others running',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', {
+        name: 'Stop running board… 2 others running',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps a list opened from the palette under Recent', async () => {
+    await openList(/^Stop running board/)
+    await userEvent.keyboard('{Escape}')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
+
+    await openPalette()
+
+    expect(headings()[0]).toBe('Recent')
+    expect(
+      screen
+        .getAllByRole('option')[0]
+        ?.textContent?.startsWith('Stop running board…'),
+    ).toBe(true)
+  })
+
+  it('offers neither list to a reading tab', async () => {
+    liveStore.setState({ canWrite: false })
+    render(<CommandPalette />)
+
+    await openPalette()
+
+    expect(screen.queryByRole('option', { name: /running board/ })).toBeNull()
+  })
+
+  it('opens the highlighted board here on Enter', async () => {
+    await openList(/^Open running board/)
+
+    await userEvent.keyboard('{Enter}')
+
+    expect(reached).toEqual(['open compass'])
+    await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
+  })
+
+  it('opens the highlighted board in a new tab on Cmd or Ctrl with Enter', async () => {
+    await openList(/^Open running board/)
+
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+
+    expect(reached).toEqual(['open compass in a new tab'])
+  })
+
+  it('stops the board picked from the Stop list', async () => {
+    await openList(/^Stop running board/)
+
+    await userEvent.click(screen.getByRole('option', { name: /canon/ }))
+
+    expect(reached).toEqual(['stop canon'])
+  })
+
+  it('goes back to the palette root on Esc rather than closing', async () => {
+    await openList(/^Stop running board/)
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(
+      await screen.findByRole('option', { name: /^Open running board/ }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /compass/ })).toBeNull()
+  })
+
+  it('says how to start one when no other board is running', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ ok: true, data: { servers: [] } }),
+    )
+    render(<CommandPalette />)
+    await openPalette()
+
+    await userEvent.click(
+      await screen.findByRole('option', { name: /^Open running board/ }),
+    )
+
+    expect(
+      await screen.findByText(/Run frameboard serve in another folder/),
+    ).toBeInTheDocument()
   })
 })

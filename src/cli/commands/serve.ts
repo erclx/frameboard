@@ -12,6 +12,7 @@ import {
 import { resolveBoard, startBoard } from '@/server/board/root'
 import { openBoard } from '@/server/live/open-board'
 import { DISPATCH_ENV } from '@/server/notes/dispatch'
+import { removeServerEntry, writeServerEntry } from '@/server/servers/registry'
 import { startServer } from '@/server/start'
 import { FrameboardError } from '@/shared/errors'
 
@@ -59,7 +60,7 @@ export function registerServe(
     )
     .option(
       '--edit-button',
-      `offer a view-only tab an Edit button. Any program on this machine can then write to the board, send notes to a listening session, start one under ${DISPATCH_ENV}, generate images on the provider keys in the environment, and open the phone link. What it was granted outlives the flag, until .run/board-key.json is deleted and the server restarts. A server already running keeps what it started with`,
+      `offer a view-only tab an Edit button. Any program on this machine can then write to the board, send notes to a listening session, start one under ${DISPATCH_ENV}, generate images on the provider keys in the environment, open the phone link, and open or stop every other board running on the machine. What it was granted outlives the flag, until .run/board-key.json is deleted and the server restarts. A server already running keeps what it started with`,
       false,
     )
     // Hidden, since it makes any local browser a writer.
@@ -121,6 +122,8 @@ export function registerServe(
       }
     }
 
+    // Set once the address is written, before any bearer can reach the route.
+    let stop = () => {}
     const server = await startServer({
       clientDir: context.clientDir,
       facesDir: context.facesDir,
@@ -132,6 +135,8 @@ export function registerServe(
       dispatch: dispatchCommand(io.cwd),
       openRoute: options.openRoute,
       editButton: options.editButton,
+      shutdown: () => stop(),
+      env: io.env,
     })
     const address = newAddress({
       root,
@@ -140,12 +145,16 @@ export function registerServe(
       tokens,
     })
     await writeAddress(root, address)
+    await writeServerEntry(address, io.env)
+    let stopping: Promise<void> | undefined
+    stop = () => {
+      stopping ??= Promise.all([
+        removeAddress(root, address.token),
+        removeServerEntry(address, io.env),
+      ]).then(server.close, server.close)
+    }
     server.authorize(address.token)
-    io.signal?.addEventListener(
-      'abort',
-      () => void removeAddress(root, address.token).finally(server.close),
-      { once: true },
-    )
+    io.signal?.addEventListener('abort', stop, { once: true })
 
     const opened =
       options.open &&

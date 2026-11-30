@@ -53,6 +53,8 @@ describe('docs', () => {
       'serve',
       'show',
       'open',
+      'servers',
+      'servers stop',
       'preview',
       'selection',
       'list',
