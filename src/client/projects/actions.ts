@@ -79,6 +79,8 @@ interface ProjectState {
   pendingRename: { from: string; to: string } | null
   /** The project whose card takes focus once home draws it, after a write moved it out of a closed panel. */
   focusTarget: string | null
+  /** Whether the New folder dialog is open, which names a folder and picks the projects to file. */
+  creatingFolder: boolean
 }
 
 export const projectStore = createStore<ProjectState>()(() => ({
@@ -89,6 +91,7 @@ export const projectStore = createStore<ProjectState>()(() => ({
   openFolder: null,
   pendingRename: null,
   focusTarget: null,
+  creatingFolder: false,
 }))
 
 export function useRenamingProject(project: string): Renaming | null {
@@ -377,6 +380,15 @@ export function useFolderActions(calls: Structure = structure): void {
         },
       },
       {
+        id: 'folder.create',
+        label: 'New folder',
+        group: 'project',
+        command: { label: 'New folder', icon: FolderPlus },
+        enabled: () =>
+          writable() && boardProjects().some((record) => !record.archived),
+        run: () => projectStore.setState({ creatingFolder: true }),
+      },
+      {
         id: 'project.ungroup',
         label: 'Remove from folder',
         group: 'project',
@@ -503,6 +515,7 @@ export function useFolderActions(calls: Structure = structure): void {
         openFolder: null,
         pendingRename: null,
         focusTarget: null,
+        creatingFolder: false,
       })
     }
   }, [calls])
