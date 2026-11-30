@@ -108,6 +108,8 @@ export const EXIT_CODES = {
   'license-refused': 15,
   // A font named that the project has not installed.
   'font-not-found': 3,
+  // A publish into a folder already holding files, with no `--clean`, writing nothing.
+  'out-not-empty': 4,
 } as const
 
 export type ErrorCode = keyof typeof EXIT_CODES
