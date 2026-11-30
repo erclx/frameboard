@@ -68,9 +68,13 @@ describe('serve', () => {
       signal: stop.signal,
       env: { ...process.env, XDG_STATE_HOME: state },
     })
-    const entry = join(state, 'frameboard/servers', `${process.pid}.json`)
-    const { token } = JSON.parse(
+    const { token, port } = JSON.parse(
       readFileSync(join(cwd, '.frameboard/.run/address.json'), 'utf8'),
+    )
+    const entry = join(
+      state,
+      'frameboard/servers',
+      `${process.pid}-${port}.json`,
     )
 
     const text = readFileSync(entry, 'utf8')

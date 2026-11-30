@@ -27,7 +27,7 @@ export type ServerEntry = z.infer<typeof serverEntrySchema>
 /** Finds the live server for a board root, which a test replaces. */
 export type FindLive = (root: string) => Promise<AddressFile | null>
 
-const ENTRY_NAME = /^\d+\.json$/
+const ENTRY_NAME = /^\d+-\d+\.json$/
 
 /** `$XDG_STATE_HOME/frameboard/servers`, else `~/.local/state/frameboard/servers`, on macOS and Linux alike. */
 export function serversDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -49,27 +49,34 @@ export function entryOf(address: AddressFile): ServerEntry {
   }
 }
 
-/** Records a server just bound as `<pid>.json`, the only file it ever writes there. */
+/**
+ * Records a server just bound as `<pid>-<port>.json`, the only file it ever
+ * writes there. The port keeps apart servers one process runs, as a test does.
+ */
 export async function writeServerEntry(
   address: AddressFile,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
   const folder = serversDir(env)
   await mkdir(folder, { recursive: true })
-  await writeRecord(join(folder, `${address.pid}.json`), entryOf(address))
+  await writeRecord(entryPath(folder, address), entryOf(address))
 }
 
 /** Removes a server's entry, quietly when it is already gone. */
 export async function removeServerEntry(
-  pid: number,
+  address: AddressFile,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
-  await rm(join(serversDir(env), `${pid}.json`), { force: true })
+  await rm(entryPath(serversDir(env), address), { force: true })
+}
+
+function entryPath(folder: string, address: AddressFile): string {
+  return join(folder, `${address.pid}-${address.port}.json`)
 }
 
 /**
  * The servers that answer for their board, oldest first. An entry whose board
- * no longer answers with the same pid is removed, so a server killed before
+ * no longer answers with the same pid and url is removed, so a server killed before
  * its exit ran, or a pid reused by another process, never lists.
  */
 export async function listServers({
@@ -91,7 +98,9 @@ export async function listServers({
         const path = join(folder, name)
         const entry = await readEntry(path)
         const live = entry && (await find(entry.root))
-        if (entry && live?.pid === entry.pid) return entry
+        if (entry && live?.pid === entry.pid && live.url === entry.url) {
+          return entry
+        }
         await rm(path, { force: true })
         return null
       }),

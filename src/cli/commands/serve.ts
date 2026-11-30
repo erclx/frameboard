@@ -148,7 +148,7 @@ export function registerServe(
       () =>
         void Promise.all([
           removeAddress(root, address.token),
-          removeServerEntry(address.pid, io.env),
+          removeServerEntry(address, io.env),
         ]).finally(server.close),
       { once: true },
     )

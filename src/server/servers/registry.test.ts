@@ -1,5 +1,4 @@
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -68,13 +67,13 @@ describe('server registry', () => {
   })
 
   describe('writeServerEntry', () => {
-    it('writes <pid>.json with no token under XDG_STATE_HOME', async () => {
+    it('writes <pid>-<port>.json with no token under XDG_STATE_HOME', async () => {
       const address = addressFor('/boards/a', 101, '2026-11-30T10:00:00.000Z')
 
       await writeServerEntry(address, env)
 
       const text = readFileSync(
-        join(state, 'frameboard/servers/101.json'),
+        join(state, 'frameboard/servers/101-4101.json'),
         'utf8',
       )
       expect(text).not.toContain(address.token)
@@ -91,15 +90,13 @@ describe('server registry', () => {
 
   describe('removeServerEntry', () => {
     it('removes the entry, and passes over one already gone', async () => {
-      await writeServerEntry(
-        addressFor('/boards/a', 101, '2026-11-30T10:00:00.000Z'),
-        env,
-      )
+      const address = addressFor('/boards/a', 101, '2026-11-30T10:00:00.000Z')
+      await writeServerEntry(address, env)
 
-      await removeServerEntry(101, env)
-      await removeServerEntry(101, env)
+      await removeServerEntry(address, env)
+      await removeServerEntry(address, env)
 
-      expect(existsSync(join(state, 'frameboard/servers/101.json'))).toBe(false)
+      expect(readdirSync(join(state, 'frameboard/servers'))).toEqual([])
     })
   })
 
@@ -128,7 +125,7 @@ describe('server registry', () => {
 
       expect(listed.map((entry) => entry.pid)).toEqual([101])
       expect(readdirSync(join(state, 'frameboard/servers'))).toEqual([
-        '101.json',
+        '101-4101.json',
       ])
     })
 
@@ -140,12 +137,12 @@ describe('server registry', () => {
       const listed = await listServers({ env, find: liveOnly(current) })
 
       expect(listed).toEqual([])
-      expect(existsSync(join(state, 'frameboard/servers/101.json'))).toBe(false)
+      expect(readdirSync(join(state, 'frameboard/servers'))).toEqual([])
     })
 
     it('prunes an entry that does not parse', async () => {
       mkdirSync(join(state, 'frameboard/servers'), { recursive: true })
-      writeFileSync(join(state, 'frameboard/servers/404.json'), '{')
+      writeFileSync(join(state, 'frameboard/servers/404-4404.json'), '{')
 
       const listed = await listServers({ env, find: liveOnly() })
 
