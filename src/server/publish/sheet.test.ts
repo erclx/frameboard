@@ -72,6 +72,22 @@ describe('inlineSheet', () => {
     )
   })
 
+  it('leaves an import of a file the copy serves as written', async () => {
+    const from = sheetIn({ 'assets/brand.css': 'a { color: red; }' })
+    const served = join(board?.root ?? '', 'assets', 'brand.css')
+
+    const result = await inlineSheet(
+      "@import './assets/brand.css';",
+      from,
+      (file) => file === served,
+    )
+
+    expect(result).toEqual({
+      css: "@import './assets/brand.css';",
+      dropped: [],
+    })
+  })
+
   it('leaves an import inside a comment as written', async () => {
     const from = sheetIn({})
 

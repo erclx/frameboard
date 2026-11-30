@@ -19,17 +19,20 @@ const REMOTE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i
  * Inlines each `@import` of the sheet at `from` that resolves to a file beside
  * it, and drops each it cannot resolve, such as a bare package name a bundler
  * reads, since a static host answers it 404. A remote import is kept, moved
- * to the top, where a browser reads an `@import` alone.
+ * to the top, where a browser reads an `@import` alone. An import of a file
+ * `served` names stays as written, since the copy serves it beside the sheet.
  */
 export async function inlineSheet(
   css: string,
   from: string,
+  served: (file: string) => boolean = () => false,
 ): Promise<InlinedSheet> {
   const dropped: string[] = []
   const kept: string[] = []
   const body = await inlineInto(css, from, new Set([resolve(from)]), {
     dropped,
     kept,
+    served,
   })
   return {
     css: kept.length === 0 ? body : `${kept.join('\n')}\n${body}`,
@@ -41,7 +44,11 @@ async function inlineInto(
   css: string,
   from: string,
   seen: ReadonlySet<string>,
-  found: { dropped: string[]; kept: string[] },
+  found: {
+    dropped: string[]
+    kept: string[]
+    served: (file: string) => boolean
+  },
 ): Promise<string> {
   const parts: (string | Promise<string>)[] = []
   let last = 0
@@ -62,6 +69,10 @@ async function inlineInto(
     const text = await readSheet(file)
     if (text === null) {
       found.dropped.push(target)
+      continue
+    }
+    if (found.served(file)) {
+      parts.push(match[0])
       continue
     }
     const inner = await inlineInto(text, file, new Set([...seen, file]), found)
