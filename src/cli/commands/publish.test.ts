@@ -1,0 +1,111 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { publishResultSchema } from '@/shared/records/publish'
+
+import { cli } from '../../../test/support/cli'
+import { type TempBoard, writeBoard } from '../../../test/support/temp-board'
+
+const LAYOUT = JSON.stringify({
+  version: 1,
+  frames: { hero: { x: 0, y: 0, width: 640, height: 400, order: 0 } },
+})
+
+describe('publish', () => {
+  let board: TempBoard
+  let out: string
+
+  beforeEach(() => {
+    board = writeBoard({
+      'studio/project.json': '{ "version": 1, "pages": ["home"] }\n',
+      'studio/home/layout.json': LAYOUT,
+      'studio/home/hero.html': '<h1>Studio</h1>',
+      'other/project.json': '{ "version": 1, "pages": ["home"] }\n',
+      'other/home/layout.json': LAYOUT,
+      'other/home/hero.html': '<h1>Other</h1>',
+    })
+    out = join(board.root, '..', 'site')
+  })
+
+  afterEach(() => {
+    board.cleanup()
+  })
+
+  const publish = (...flags: string[]) =>
+    cli(['publish', '--root', board.root, '--out', out, '--json', ...flags], {
+      cwd: board.root,
+    })
+
+  it('answers the record of what it wrote', async () => {
+    const run = await publish()
+
+    expect(run.exitCode).toBe(0)
+    const data = publishResultSchema.parse(run.json().data)
+    expect(data).toMatchObject({
+      out,
+      projects: ['other', 'studio'],
+      frames: 2,
+      warnings: [],
+    })
+  })
+
+  it('resolves --out against the working folder', async () => {
+    const run = await cli(
+      ['publish', '--root', board.root, '--out', '../site', '--json'],
+      { cwd: board.root },
+    )
+
+    expect(run.exitCode).toBe(0)
+    expect(existsSync(join(out, 'snapshot.json'))).toBe(true)
+  })
+
+  it('publishes only each project named', async () => {
+    const run = await publish('--project', 'studio')
+
+    expect(publishResultSchema.parse(run.json().data).projects).toEqual([
+      'studio',
+    ])
+    expect(existsSync(join(out, 'frames/studio/home/hero.html'))).toBe(true)
+    expect(existsSync(join(out, 'frames/other'))).toBe(false)
+  })
+
+  it('refuses a project the board does not hold', async () => {
+    const run = await publish('--project', 'missing')
+
+    expect(run.exitCode).toBe(3)
+    expect(run.json().error?.code).toBe('project-not-found')
+  })
+
+  it('refuses a folder already holding files, exiting 4', async () => {
+    mkdirSync(out)
+    writeFileSync(join(out, 'keep.txt'), 'mine')
+
+    const run = await publish()
+
+    expect(run.exitCode).toBe(4)
+    expect(run.json().error?.code).toBe('out-not-empty')
+    expect(existsSync(join(out, 'snapshot.json'))).toBe(false)
+  })
+
+  it('writes over its own copy with --clean, keeping a file the developer added', async () => {
+    await publish()
+    writeFileSync(join(out, '_redirects'), 'mine')
+
+    const run = await publish('--clean', '--project', 'other')
+
+    expect(run.exitCode).toBe(0)
+    expect(readFileSync(join(out, '_redirects'), 'utf8')).toBe('mine')
+    expect(existsSync(join(out, 'frames/studio'))).toBe(false)
+    expect(existsSync(join(out, 'frames/other/home/hero.html'))).toBe(true)
+  })
+
+  it('requires --out', async () => {
+    const run = await cli(['publish', '--root', board.root, '--json'], {
+      cwd: board.root,
+    })
+
+    expect(run.exitCode).toBe(2)
+  })
+})
