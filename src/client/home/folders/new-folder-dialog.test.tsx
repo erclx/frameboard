@@ -176,6 +176,18 @@ describe('NewFolderDialog', () => {
     expect(box.top).toBeCloseTo(window.innerHeight - box.bottom, 0)
   })
 
+  it('holds still when an error line appears', async () => {
+    renderHome()
+    const dialog = await openDialog()
+    await Promise.all(dialog.getAnimations().map((motion) => motion.finished))
+    const before = dialog.getBoundingClientRect().top
+
+    await create(dialog)
+    await within(dialog).findByRole('alert')
+
+    expect(dialog.getBoundingClientRect().top).toBe(before)
+  })
+
   it('opens on the next free folder name', async () => {
     renderHome()
     const dialog = await openDialog()
