@@ -38,6 +38,7 @@ import { useTokenTable } from '../tokens'
 import { ArrangeSection } from './arrange-section'
 import { AppearanceSection } from './element/appearance'
 import { FillSection } from './element/fill'
+import { KitModifiers } from './element/kit-modifiers'
 import { LayoutSection } from './element/layout'
 import { CameraSection } from './element/model'
 import { PositionSection } from './element/position'
@@ -406,6 +407,13 @@ function ElementDesign({ page, element }: ElementProps) {
   const own = styles?.element
   return (
     <>
+      <KitModifiers
+        key={`kit:${element.frame}\n${element.index}`}
+        frame={element.frame}
+        classes={live.classes}
+        disabled={disabled}
+        write={write}
+      />
       {media ? (
         <VideoSection
           media={media}

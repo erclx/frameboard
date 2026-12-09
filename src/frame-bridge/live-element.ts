@@ -18,6 +18,38 @@ import { stepAttributes } from '@/shared/present-steps'
 import { drawnRect } from './drawn-box'
 import type { Handlers } from './handler'
 
+/** The `class` each element a script of the frame's has restyled held before, null for none. */
+const statedClass = new WeakMap<Node, string | null>()
+
+function holdStated(changes: MutationRecord[]): void {
+  for (const { target, oldValue } of changes) {
+    if (!statedClass.has(target)) statedClass.set(target, oldValue)
+  }
+}
+
+const classChanges = new MutationObserver(holdStated)
+
+/**
+ * Holds each element's `class` as the file states it from the first change a
+ * script makes to it, since the live attribute no longer says which is which.
+ */
+export function watchClasses(): void {
+  classChanges.observe(document, {
+    subtree: true,
+    attributeFilter: ['class'],
+    attributeOldValue: true,
+  })
+}
+
+/** The classes the file gives an element, less any a script turned since. */
+function statedClasses(element: Element): string[] {
+  holdStated(classChanges.takeRecords())
+  const stated = statedClass.has(element)
+    ? statedClass.get(element)
+    : element.getAttribute('class')
+  return stated?.match(/[^\t\n\f\r ]+/g) ?? []
+}
+
 /** A computed px length to two places. */
 export function hundredths(length: string): number {
   return Math.round(parseFloat(length) * 100) / 100
@@ -123,6 +155,7 @@ export function readLive(element: Element): LiveElement {
     layout: readLayout(element, style),
     inline: inlinePaints(element),
     step: stepAttributes((name) => element.getAttribute(name)),
+    classes: statedClasses(element),
   }
 }
 

@@ -17,7 +17,7 @@ import { drawnRect } from './drawn-box'
 import { gapHandlers } from './gap'
 import { addressed, type Handler, type Handlers, onceParsed } from './handler'
 import { keyHandlers } from './keys'
-import { liveElementHandlers } from './live-element'
+import { liveElementHandlers, watchClasses } from './live-element'
 import { measureHandlers } from './measure'
 import { mediaHandlers } from './media'
 import { modelHandlers } from './model'
@@ -135,6 +135,7 @@ function answer<O extends BridgeOp>(
 
 // A frame shown on its own, as capture and the phone link show one, has no board.
 if (board !== window) {
+  watchClasses()
   // Every reader the first word wakes reads the body, so it waits for the body to parse.
   onceParsed(document, () => announce())
   window.addEventListener('pagehide', () => announce(null))

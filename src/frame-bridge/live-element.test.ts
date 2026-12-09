@@ -58,6 +58,24 @@ describe('live-element', () => {
     })
   })
 
+  it('reads the classes the file states, less any a script turned since', async () => {
+    const frame = await frameOf(
+      '<h1 class=" kit-button\n kit-quiet ">Title</h1><p>Plain</p>',
+    )
+    heading(frame).classList.add('is-open')
+    heading(frame).classList.remove('kit-quiet')
+    frame.contentDocument?.querySelector('p')?.classList.add('is-open')
+
+    const asked = await ask(frame, 'live-element', {
+      hash: HASH,
+      indexes: [3, 4],
+    })
+
+    expect(asked.reply).toMatchObject({
+      value: [{ classes: ['kit-button', 'kit-quiet'] }, { classes: [] }],
+    })
+  })
+
   it('reads an empty paragraph as text, as a placed Text opens', async () => {
     const frame = await frameOf('<p data-name="Text"> </p>')
 

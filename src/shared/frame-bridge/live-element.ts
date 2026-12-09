@@ -141,6 +141,8 @@ export interface LiveElement {
   }
   /** The step attributes present mode reads, as the file writes them. */
   step: StepAttributes
+  /** The classes the file gives it, which a frame's script may have changed since, absent from a page whose bridge is older. */
+  classes?: string[]
 }
 
 /** An element's size in its frame's CSS pixels. */
@@ -434,6 +436,7 @@ const liveElementSchema: z.ZodType<LiveElement> = z.object({
     delay: z.string().nullable().optional(),
     play: z.string().nullable().optional(),
   }),
+  classes: z.array(z.string()).optional(),
 })
 
 export const liveElementsSchema: z.ZodType<LiveElement[] | null> = z
