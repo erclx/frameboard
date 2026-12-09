@@ -2,6 +2,7 @@ import { rename, rm } from 'node:fs/promises'
 import { relative } from 'node:path'
 
 import type { Journal } from '../../src/server/board/journal'
+import { toPosix } from '../../src/shared/posix-path'
 
 /** One call a verb made into the journal, with paths relative to the board root. */
 export type JournalCall =
@@ -44,7 +45,7 @@ export function recordingJournal(root: string): {
   calls: JournalCall[]
 } {
   const calls: JournalCall[] = []
-  const at = (path: string) => relative(root, path)
+  const at = (path: string) => toPosix(relative(root, path))
   return {
     calls,
     journal: {
