@@ -568,8 +568,8 @@ function ThemeMarker({
 }
 
 /**
- * Opens the frame's own page in a new tab, as `canon/design/canvas/open-alone`
- * draws it, reached through the hit layer as the theme marker is.
+ * Opens the frame's own page in a new tab from its label, reached through
+ * the hit layer as the theme marker is.
  */
 function OpenAlone({
   frameRef,

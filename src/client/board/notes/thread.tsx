@@ -29,7 +29,7 @@ interface ThreadProps {
 }
 
 /**
- * A note's thread per `canon/design/notes/thread`, its reply box answering in
+ * A note's thread, its reply box answering in
  * place, sending to the picked session, or closing it with Done.
  */
 export function Thread({ notes, page, onClose }: ThreadProps) {

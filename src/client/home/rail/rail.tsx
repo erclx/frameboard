@@ -30,7 +30,7 @@ import {
 import { BoardStrip, RunningDot } from './strip'
 
 /**
- * The home view's left rail, per `canon/design/home/`: every board served on
+ * The home view's left rail: every board served on
  * the machine as a 260px list, or as the 60px strip of initials once
  * collapsed or below `md`, with Open folder and New board at its foot.
  */

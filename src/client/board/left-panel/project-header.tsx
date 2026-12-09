@@ -49,7 +49,7 @@ interface ProjectHeaderProps {
 }
 
 /**
- * The left panel's header of `canon/design/layers/pages`: the way home, the
+ * The left panel's header above the pages: the way home, the
  * project name with its menu, and Hide UI.
  */
 export function ProjectHeader({ project, page, calls }: ProjectHeaderProps) {

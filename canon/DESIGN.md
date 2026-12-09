@@ -1,6 +1,6 @@
 # Design
 
-Values live in `src/client/styles.css`, light on `:root` and `.light` and dark on `.dark`. This record holds the intent behind the board chrome, not frames, which take their own project's tokens. Accepted designs live in `canon/design/`.
+Values live in `src/client/styles.css`, light on `:root` and `.light` and dark on `.dark`. This record holds the intent behind the board chrome, not frames, which take their own project's tokens. Foundation frames live in `canon/design/foundations/`, shipped surfaces in `e2e/evidence/`.
 
 ## Overview
 

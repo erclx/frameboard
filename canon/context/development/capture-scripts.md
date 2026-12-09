@@ -15,26 +15,24 @@ The scripts that gate a change and serve the board are in `canon/context/develop
 
 These capture and measure what the board renders.
 
-| Command                      | Purpose                                                                                                          |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `bun run measure:canvas`     | Runs every `e2e/perf/` spec in headed Chrome, such as a traced pan and zoom's dropped frames on a 108-frame page |
-| `bun run screenshot`         | Builds, serves a board copy, and captures every case into `screenshots/` and `e2e/evidence/`                     |
-| `bun run screenshot:drift`   | Captures twice into `screenshots/drift/` and sorts evidence into noise, stale, and equal                         |
-| `bun run screenshot:compare` | Captures each shell surface at 1440 by 900, light and dark, into `screenshots/compare/`                          |
-| `bun run smoke:prod`         | Captures against `SCREENSHOT_BASE_URL`, failing on any console error                                             |
-| `bun run design:sync`        | Builds, then runs `references sync canon/design` over the main root's `.canon/board`                             |
+| Command                    | Purpose                                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `bun run measure:canvas`   | Runs every `e2e/perf/` spec in headed Chrome, such as a traced pan and zoom's dropped frames on a 108-frame page |
+| `bun run screenshot`       | Builds, serves a board copy, and captures every case into `screenshots/` and `e2e/evidence/`                     |
+| `bun run screenshot:drift` | Captures twice into `screenshots/drift/` and sorts evidence into noise, stale, and equal                         |
+| `bun run smoke:prod`       | Captures against `SCREENSHOT_BASE_URL`, failing on any console error                                             |
+| `bun run design:sync`      | Builds, then runs `references sync canon/design` over the main root's `.canon/board`                             |
 
 The capture scripts each carry a condition the table leaves out.
 
 - `screenshot` leaves a committed image alone when at most 200 pixels differ and no channel moves past 64, which absorbs antialiased corners no mask can hold, so a smaller real change stays uncaptured
 - `FRAMEBOARD_EVIDENCE_ROOT` sends `screenshot` evidence to that folder as captured, with no tolerance, and the committed set stays unread
 - A painted change inside those limits writes its image with `FRAMEBOARD_EVIDENCE_ROOT=e2e/evidence SCREENSHOT_FILTER=<case> bun run screenshot`
-- `screenshot:compare` builds first and serves its own boards
 - `measure:canvas` sits outside the gate, because its number describes the developer's own browser and screen and a CI runner's says nothing about either
 
 `design:sync` carries more conditions than the other capture scripts.
 
-- Only `design:sync` writes `canon/design/` reference files. Each group's file beside its folder is hand-written, and `canon indexes regen canon/design` writes the list.
+- Only `design:sync` writes `canon/design/` reference files. The `foundations.md` record beside its folder is hand-written, and `canon indexes regen canon/design` writes the list.
 - `design:sync --check` passes the flag to the verb, which writes nothing, exits 14 on a changed, missing, or stray file, and only warns on PNG bytes
 - A sync keeps a held PNG whose frame's HTML, assets, and size held still, since a re-render of the same HTML can land on other fonts
 - `design:sync -- --rerender` redraws every PNG, owed after a token sheet or kit edit, which the keep rule never reads, and after a capture change

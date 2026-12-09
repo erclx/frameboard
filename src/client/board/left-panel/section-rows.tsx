@@ -30,7 +30,7 @@ interface SectionRowProps {
 }
 
 /**
- * A section's row in Layers, as `canon/design/canvas/sections` draws it, holding
+ * A section's row in Layers, holding
  * its frames' rows indented under it.
  */
 export function SectionRow({
