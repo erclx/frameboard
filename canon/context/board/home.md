@@ -1,13 +1,13 @@
 ---
 title: Home view
-description: The home view's project cards and rows, and the project actions it shares with the board
+description: The home view's project cards and rows, its rail of boards, and the project actions it shares with the board
 ---
 
 # Home view
 
 ## Overview
 
-Owns where the developer picks a project, being the home view and the project actions it shares with the board's header. The board screen around a project is in `canon/context/board/shell.md`, and the palette that also runs these actions in `canon/context/board/commands.md`.
+Owns where the developer picks a project or another board, being the home view, its board rail, and the project actions it shares with the board's header. The board screen around a project is in `canon/context/board/shell.md`, and the palette that also runs these actions in `canon/context/board/commands.md`.
 
 ## Layout
 
@@ -30,6 +30,15 @@ Owns folders, filing projects one level deep by the `group` key in `project.json
 - A grid folder card opens `panel.tsx` and a list row opens in place, and Move to folder, `new-folder-dialog.tsx`, or a card dropped on another through `drop.ts` files a project
 - `title-click.ts` holds a click on a folder's name 300ms, so a double click renames in place without opening the folder first
 - A drop hint sits in a card's well clear of its name, and below `sm` a row hides it from sight while its status text stays for assistive tech
+
+### `src/client/home/rail/`
+
+Owns the board rail beside home in a writing tab, listing every board the machine served as a 260px list or a 60px strip of initials, with Open folder and New board at its foot. A pick starts a stopped board through `POST /api/boards/start`, and the dialog browses folders through `POST /api/boards/browse`.
+
+- The rail draws as the strip below `md` whatever was picked, and `collapse.ts` remembers the pick per viewer in storage
+- A reading tab draws no rail, since its routes list folders and start servers, so its header keeps the wordmark a writing tab's swaps for the board's name
+- Open folder asks a board folder name only for a folder holding other files, and New board always asks one
+- The list reads again when the tab regains focus, so a board started or stopped from another tab shows its new mark
 
 ### `src/client/projects/`
 
