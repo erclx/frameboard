@@ -41,7 +41,14 @@ export function serveBoard(
       '--json',
       ...flags,
     ],
-    { env: { ...process.env, XDG_STATE_HOME: STATE, ...env } },
+    {
+      env: {
+        ...process.env,
+        XDG_STATE_HOME: STATE,
+        LOCALAPPDATA: STATE,
+        ...env,
+      },
+    },
   )
   return new Promise((done, fail) => {
     let stdout = ''
