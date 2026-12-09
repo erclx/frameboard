@@ -11,6 +11,7 @@ import { toast } from '@/client/components/ui/toast'
 import { cn } from '@/client/lib/cn'
 import { useLive } from '@/client/live/store'
 import { useFrameTheme } from '@/client/theme/store'
+import { isComponentName } from '@/shared/components'
 import { lastStepBeside } from '@/shared/present-steps'
 import type { UsedColor } from '@/shared/records/elements'
 import type { FrameRecord } from '@/shared/records/list'
@@ -21,6 +22,7 @@ import { useAuthor, useAuthorSource } from '../chrome/author'
 import { AvatarMenu } from '../chrome/avatar-menu'
 import { ZoomControl } from '../chrome/zoom-control'
 import { ClaimAvatars } from '../claims/avatars'
+import { PropertiesSection } from '../components/properties'
 import { useLiveMedia } from '../element/media'
 import { useLiveModel, type WriteStaged, writeStaged } from '../element/model'
 import { resizingStore } from '../element/resize'
@@ -185,7 +187,10 @@ export function InspectorPanel({
                   </>
                 ) : null}
                 {inFrame ? (
-                  <ElementDesign page={page} element={inFrame} />
+                  <>
+                    <CopyProperties page={page} element={inFrame} />
+                    <ElementDesign page={page} element={inFrame} />
+                  </>
                 ) : (
                   <FramesColors page={page} frames={frames} />
                 )}
@@ -288,6 +293,23 @@ const NOT_ON_SCREEN = (
     The element’s details show once its frame is on screen.
   </p>
 )
+
+/** Properties for a selected component copy, leading its Design sections, and nothing for any other element. */
+function CopyProperties({ page, element }: ElementProps) {
+  const tree = useElementTree(element.frame)
+  const row =
+    tree?.status === 'ready'
+      ? tree.tree.elements.find((entry) => entry.index === element.index)
+      : undefined
+  if (!row || !isComponentName(row.tag)) return null
+  return (
+    <PropertiesSection
+      key={`properties:${element.frame}\n${element.index}`}
+      page={page}
+      element={element}
+    />
+  )
+}
 
 /**
  * The selected element's Slides sections: which press of its slide reveals
