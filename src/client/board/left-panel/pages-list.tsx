@@ -265,7 +265,7 @@ function PageRow({ page, pages, context, needle, canWrite }: PageRowProps) {
   )
 }
 
-/** The name with the first match of the search marked, as `layers/search` draws it. */
+/** The name with the first match of the Layers search marked. */
 export function Highlighted({
   name,
   needle,

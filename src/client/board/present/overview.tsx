@@ -23,8 +23,8 @@ interface OverviewProps {
 }
 
 /**
- * Every slide of the presented page over the stage, per
- * `canon/design/present/overview`, its colors its own over black in either theme.
+ * Every slide of the presented page over the stage, its colors its own over
+ * black in either theme.
  */
 export function Overview({
   page,

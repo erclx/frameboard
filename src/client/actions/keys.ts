@@ -23,7 +23,7 @@ const KEYS: Readonly<Record<string, string>> = {
   Equal: '=',
   Minus: '-',
   Escape: 'Esc',
-  // The same on every platform, as `canon/design/palette/shortcuts` draws them.
+  // The same on every platform, as the palette's shortcut list shows them.
   Enter: '↵',
   Backspace: '⌫',
   Tab: 'Tab',

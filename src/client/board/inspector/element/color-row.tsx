@@ -48,7 +48,7 @@ export function Swatch({
   )
 }
 
-/** The hatched swatch of a row whose colors differ, as `inspector/multi-elements` draws it. */
+/** The hatched swatch of a row whose colors differ across the selected elements. */
 function MixedSwatch() {
   return (
     <span

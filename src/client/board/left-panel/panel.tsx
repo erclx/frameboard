@@ -85,7 +85,7 @@ const TAB =
   'h-6 rounded-[5px] border-0 text-xs font-medium text-muted-foreground data-active:bg-card data-active:text-foreground data-active:shadow-none data-active:ring-1 data-active:ring-border dark:data-active:bg-card'
 
 /**
- * The left panel of `canon/design/toolbar/floating`, find's panel standing in
+ * The floating left panel beside the toolbar, find's panel standing in
  * for the tabs while it is open.
  */
 export function LeftPanel({

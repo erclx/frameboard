@@ -5,7 +5,7 @@ import { cn } from '@/client/lib/cn'
 
 /**
  * The inspector's field: 26px on the raised fill with the field radius and
- * no outline, as `canon/design/inspector/` draws its `.fld`. A key letter
+ * no outline, as the inspector draws its fields. A key letter
  * sits in the caller's label, over the left padding.
  */
 function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
