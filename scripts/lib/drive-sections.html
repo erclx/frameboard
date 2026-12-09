@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>sections</title>
+    <style>
+      .raised { box-shadow: var(--shadow-sm); }
+    </style>
+  </head>
+  <body
+    style="
+      margin: 0;
+      min-height: 100vh;
+      position: relative;
+      display: grid;
+      place-items: center;
+      gap: 24px;
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-text);
+    "
+  >
+    <div
+      data-name="Badges"
+      style="
+        position: absolute;
+        top: 24px;
+        left: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      "
+    >
+      <span data-name="New">New</span>
+      <span data-name="Beta">Beta</span>
+    </div>
+    <div
+      data-name="Signup"
+      style="padding: 24px; border-radius: 12px; background: var(--primary)"
+    >
+      <p data-name="Prompt" style="margin: 0; color: var(--surface)">
+        Create account
+      </p>
+    </div>
+    <div
+      data-name="Raised card"
+      class="raised"
+      style="width: 240px; height: 120px; border-radius: 12px"
+    ></div>
+  </body>
+</html>
