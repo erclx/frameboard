@@ -14,7 +14,20 @@ export interface ProcessRow {
 export function processTable(
   platform: NodeJS.Platform,
 ): Map<number, ProcessRow> {
-  return platform === 'linux' ? fromProc() : fromPs()
+  if (platform === 'linux') return fromProc()
+  return platform === 'win32' ? fromCim() : fromPs()
+}
+
+/** One `<pid> <ppid> <creation>` line per process, as `fromCim` asks PowerShell for them. */
+export function parseCimLines(out: string): Map<number, ProcessRow> {
+  const table = new Map<number, ProcessRow>()
+  for (const line of out.split(/\r?\n/)) {
+    const [, pid, ppid, started] = /^(\d+) (\d+) (\S+)$/.exec(line.trim()) ?? []
+    if (pid && ppid && started) {
+      table.set(Number(pid), { ppid: Number(ppid), started })
+    }
+  }
+  return table
 }
 
 /** The fields of one `/proc/<pid>/stat` line from the state on, past the command name, which can hold spaces and parentheses. */
@@ -86,4 +99,20 @@ function fromPs(): Map<number, ProcessRow> {
     }
   }
   return table
+}
+
+// Windows has no `ps`, so `Win32_Process` answers, its creation time in ISO form.
+const CIM_QUERY =
+  'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $(if ($_.CreationDate) { $_.CreationDate.ToUniversalTime().ToString(\'o\') })" }'
+
+function fromCim(): Map<number, ProcessRow> {
+  try {
+    return parseCimLines(
+      execFileSync('powershell.exe', ['-NoProfile', '-Command', CIM_QUERY], {
+        encoding: 'utf8',
+      }),
+    )
+  } catch {
+    return new Map()
+  }
 }
