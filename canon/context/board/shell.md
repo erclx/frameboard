@@ -19,7 +19,7 @@ The rest of the app sits in its own entries:
 
 ### `src/client/board/`
 
-Owns the board screen and canvas, with `mode.ts` holding Edit, Play, the tool, and Hide UI, and `view.ts` the view controller. It covers the Frame tool, culling frames past one viewport, the loading shell in `loading.tsx`, and each frame's label with its theme chips, open-alone link, and crowding in `label-room.ts`.
+Owns the board screen and canvas, with `mode.ts` holding Edit, Play, the tool, and Hide UI, and `view.ts` the view controller. It covers the Frame tool, culling frames past one viewport, the loading shell in `loading.tsx`, and each frame's label with its theme chips, open-alone link, and its crowding and folding in `label-room.ts`.
 
 - The layer carries `data-staging` until its last kept frame is live, and a harness reads the layer whose `checkVisibility()` passes, since two `[data-layer]` stand until the drop
 - A page switch keeps the page left behind under a hidden React `Activity` until the new canvas calls `onLive`, so a quick return reveals its frames loaded
@@ -29,12 +29,12 @@ Owns the board screen and canvas, with `mode.ts` holding Edit, Play, the tool, a
 
 ### `src/client/board/sections/`
 
-Owns a page's sections on the canvas, apart from `left-panel/section.tsx`, which is the panel's section heading and shares only the word.
+Owns a page's sections on the canvas, apart from `left-panel/section.tsx`, which is the panel's section heading and shares only the word. A frame label that would cross a toned section's edge folds into its ribbon with the findings badge, which the zoom handler publishes per section through `folds.ts`.
 
-- `box.tsx` draws each section under every frame as a faint plate, its name at the labels' screen size in the top left, or a tone's ribbon across the top, and Edit dims a muted one's frames
+- `box.tsx` draws each section under every frame as a faint plate, its name in the top left, or a tone's ribbon on top of its edge outside the box, and Edit dims a muted one's frames
 - The name, or a toned section's whole ribbon, is the box's one handle, and the rest of the plate is bare canvas to a press, so a marquee across a section stays free
 - `actions.ts` registers Wrap in section on `$mod+Alt+KeyG`, rename on F2, delete on Delete, the arrow nudges, and the Section tool
-- A wrap pads the selected frames' bounds by 40, with 200 on top so the name clears the frames' labels down to about 25% zoom. Delete keeps every frame.
+- A wrap pads each selected frame's drawn extent, device body and linked widths included, by 40, with 200 on top. Delete keeps every frame.
 - The Section tool, Shift+S, draws a section at a dragged box or at 800 by 600 on a click, then selects it and returns to Move
 
 ### `src/client/board/chrome/`

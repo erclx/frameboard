@@ -19,7 +19,7 @@ The `project`, `page`, `section`, and `frame` commands manage the board on disk,
 
 `project title <name> <title>` gives a project a name a person reads, in any characters, and moves its folder to a safe name made from it. Name the folder `list --json` reports as `name` in the next command.
 
-`section add <page-ref> --around <frames...>` wraps frames in a named section, as the board's Wrap in section does. `--tone`, or a later `section tone`, marks it picked, current, or muted, and the board draws that as a ribbon across the section's top.
+`section add <page-ref> --around <frames...>` wraps frames in a named section, as the board's Wrap in section does. `--tone`, or a later `section tone`, marks it picked, current, or muted, and the board draws that as a ribbon on top of the section's edge, which carries a frame's label once zooming out would cross it.
 
 ## Capturing
 
