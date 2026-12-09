@@ -7,7 +7,7 @@ description: GitHub Actions workflow triggers and checks
 
 ## Overview
 
-Owns the GitHub Actions workflows that gate a merge. A pull request must pass the checks the ruleset requires, a push to `main` runs the release workflow, Verify, every check in `frameboard-checks.yml`, and the platform jobs in `platforms.yml`, and `workflow_dispatch` runs any workflow. The checks call package scripts, covered in `canon/context/development/local.md`.
+Owns the GitHub Actions workflows that gate a merge. A pull request must pass the checks the ruleset requires, a push to `main` runs the release workflow and every check, and `workflow_dispatch` runs any workflow. The checks call package scripts, covered in `canon/context/development/local.md`.
 
 ## Layout
 
@@ -34,8 +34,13 @@ The workflows the table leaves out own releases, labels, the landing page, and t
 - `deploy.yml` publishes `web/dist` to the `frameboard` Pages project under the branch's name, skips with a notice until the Cloudflare secrets exist, and deletes a closed pull request's previews
 - `phase-label-gate.yml` fails a pull request carrying a phase label, board reference, or session link, and `pr-local-preview.yml` owns the evidence preview
 - `canon/config/config.json` records `verify.yml` and `deploy.yml` as customized, so a sync keeps the trigger and the `web/` build, and a push or dispatch run keys its group on `github.run_id`
-- `platforms.yml` runs on every pull request, a push to `main`, and dispatch, as informational checks the ruleset does not require. They carry no browser or E2E layer
-- Its `changes` job runs `scripts/platform-changes.sh`, and the macOS and Windows jobs skip at the job level when every changed path ends in `.md`, since a workflow `paths:` filter leaves a check pending where a skip passes
+
+### `.github/workflows/platforms.yml`
+
+Runs the macOS and Windows jobs on every pull request, a push to `main`, and dispatch, as informational checks the ruleset does not require. They carry no browser or E2E layer.
+
+- Its `changes` job runs `scripts/platform-changes.sh`, and both jobs skip when every changed path ends in `.md`
+- The skip sits on each job, since a workflow `paths:` filter leaves a check pending where a skipped job passes
 
 ### `.github/workflows/verify.yml`
 
