@@ -91,7 +91,7 @@ export function PropertiesSection({
           value={facts.values[property.name] ?? null}
           disabled={disabled}
           onPick={(value) =>
-            void write(key, {
+            write(key, {
               kind: 'attribute',
               name: property.name,
               value,
@@ -122,19 +122,24 @@ interface VariantRowProps {
   property: VariantProperty
   value: string | null
   disabled: boolean
-  onPick: (value: string) => void
+  /** Writes the pick, answering whether it was written. */
+  onPick: (value: string) => Promise<boolean>
 }
 
 /** One variant property, its label above a segmented control or, past three values, a menu. */
 function VariantRow({ property, value, disabled, onPick }: VariantRowProps) {
   const id = useId()
-  // A pick shows at once, and the copy's next read settles it.
+  // A pick shows at once, the copy's next read settles it, and a refused write puts the copy's own value back.
   const [picked, setPicked] = useState<{ over: string | null; to: string }>()
   const shown = picked?.over === value ? picked.to : value
   const pick = (next: string) => {
     if (next === shown) return
-    setPicked({ over: value, to: next })
-    onPick(next)
+    const held = { over: value, to: next }
+    setPicked(held)
+    void onPick(next).then((written) => {
+      if (!written)
+        setPicked((current) => (current === held ? undefined : current))
+    })
   }
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const { values } = property

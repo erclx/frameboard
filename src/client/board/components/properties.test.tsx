@@ -1,6 +1,6 @@
 import '../../styles.css'
 
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -81,6 +81,32 @@ describe('PropertiesSection', () => {
     expect(screen.getByRole('radio', { name: 'ghost' })).toHaveAttribute(
       'aria-checked',
       'true',
+    )
+  })
+
+  it("puts the copy's own value back when the write is refused", async () => {
+    const user = userEvent.setup()
+    render(
+      <PropertiesSection
+        page="site/home"
+        element={SAVE}
+        load={async () => facts()}
+        write={async () => false}
+        editMain={() => {}}
+      />,
+    )
+
+    await user.click(await screen.findByRole('radio', { name: 'ghost' }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'primary' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      ),
+    )
+    expect(screen.getByRole('radio', { name: 'ghost' })).toHaveAttribute(
+      'aria-checked',
+      'false',
     )
   })
 
