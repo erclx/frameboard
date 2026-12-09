@@ -52,9 +52,13 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
     ? focused
     : members[0]?.name
   return (
+    // As wide as its cards need in one row, 200 px each with 20 px gaps,
+    // 48 px of padding, and 16 px for the scrollbar gutter, held at 560 px for
+    // the header's room and capped at 1180 px or 48 px in from the window.
     <DialogContent
       showCloseButton={false}
-      className="flex flex-col gap-5 overflow-hidden p-6 sm:max-w-[560px]"
+      style={{ '--members': members.length } as React.CSSProperties}
+      className="flex flex-col gap-5 overflow-hidden p-6 sm:w-[min(1180px,calc(100vw_-_96px),max(560px,calc(var(--members)*220px_+_44px)))] sm:max-w-none"
     >
       <div className="group flex min-w-0 shrink-0 flex-wrap items-center gap-3">
         {/* The title hugs the name so the pen sits beside it, and fills the header while the field is open. */}
