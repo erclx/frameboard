@@ -4,6 +4,7 @@ import { type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
 import type { Placement } from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
+import { drawnExtent, xPast } from '@/shared/frame-widths'
 import { elementFrameName, NAME_MAX_LENGTH, nextFreeName } from '@/shared/names'
 import type {
   ExtractResult,
@@ -290,8 +291,48 @@ export function fileFrameBox(natural: AssetSize | null, at: BoardPoint): Box {
 }
 
 /**
+ * The box slid right, each time past every page frame's drawn extent it
+ * overlaps, until it overlaps none, the way an agent's `frame add` lands past
+ * a frame on the server. Each slide moves it past a frame's right edge, so it
+ * settles past the last frame at the furthest.
+ */
+export function clearOf(box: Box, frames: readonly FrameRecord[]): Box {
+  const extents = frames.map((frame) =>
+    drawnExtent(frame.box, frame.widths, frame),
+  )
+  let x = box.x
+  for (;;) {
+    const at = { ...box, x }
+    const hit = extents.filter((extent) => overlaps(at, extent))
+    if (hit.length === 0) return at
+    const edge = Math.max(...hit.map((extent) => extent.x + extent.width))
+    x = xPast(edge, box.width)
+  }
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return (
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height
+  )
+}
+
+/** What `placeFileFrame` reads and writes through, the app's own by default. */
+interface FileFrameDeps {
+  /** Reads a file's natural size, from the server in the app. */
+  measure?: typeof naturalSize
+  selection?: SelectionStore
+  calls?: Pick<Structure, 'addFrame'>
+  /** Shows a refusal, a toast by default. */
+  report?: (error: unknown) => void
+}
+
+/**
  * Adds a frame the file's size around a point, holding the file, in one write
- * and one undo step, an audio's frame hugging its player's height.
+ * and one undo step, an audio's frame hugging its player's height. Under
+ * `clear` it lands clear of the page's frames rather than over one.
  */
 export async function placeFileFrame(
   page: string,
@@ -303,17 +344,15 @@ export async function placeFileFrame(
     selection = selectionStore,
     calls = structure,
     report = reportRefusal("Couldn't add a frame"),
-  }: {
-    /** Reads a file's natural size, from the server in the app. */
-    measure?: typeof naturalSize
-    selection?: SelectionStore
-    calls?: Pick<Structure, 'addFrame'>
-    /** Shows a refusal, a toast by default. */
-    report?: (error: unknown) => void
+    clear = false,
+  }: FileFrameDeps & {
+    /** Slides the frame clear of `frames` where it would land over one. */
+    clear?: boolean
   } = {},
 ): Promise<FrameRecord | null> {
   const natural = await measure(assetUrl(file.project, file.path), file.kind)
-  const { x, y, width, height } = fileFrameBox(natural, at)
+  const box = fileFrameBox(natural, at)
+  const { x, y, width, height } = clear ? clearOf(box, frames) : box
   const name = nextFreeName(
     fileFrameName(file.path),
     frames.map((frame) => frame.name),
@@ -335,19 +374,17 @@ export async function placeFileFrame(
 }
 
 /**
- * Lands a file in a frame of its own at the center of the view, the landing
- * a drop on bare canvas makes, doing nothing while no canvas is mounted.
+ * Lands a file in a frame of its own at the center of the view, slid clear
+ * of the page's frames so it never lands on top of one, doing nothing while
+ * no canvas is mounted.
  */
 export async function placeAtCenter(
   file: PlaceableFile,
   {
     view = canvasView,
     live = liveStore,
-    report,
-  }: ShownDeps & {
-    /** Shows a refusal, a toast by default. */
-    report?: (error: unknown) => void
-  } = {},
+    ...deps
+  }: ShownDeps & FileFrameDeps = {},
 ): Promise<FrameRecord | null> {
   const page = view.page()
   const visible = view.visible()
@@ -356,7 +393,10 @@ export async function placeAtCenter(
     x: visible.x + visible.width / 2,
     y: visible.y + visible.height / 2,
   }
-  return placeFileFrame(page, pageFrames(page, live), at, file, { report })
+  return placeFileFrame(page, pageFrames(page, live), at, file, {
+    ...deps,
+    clear: true,
+  })
 }
 
 /**

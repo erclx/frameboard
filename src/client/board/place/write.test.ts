@@ -20,6 +20,7 @@ import {
   ghostFor,
   moveElement,
   moveElementTo,
+  placeAtCenter,
   placeElement,
   placeFile,
   placeFileFrame,
@@ -1720,6 +1721,69 @@ describe('placeFileFrame', () => {
 
     expect(placed).toBeNull()
     expect(selection.getState().frames).toEqual([])
+  })
+})
+
+describe('placeAtCenter', () => {
+  const PHOTO = { project: 'studio', path: 'photo.png', kind: 'image' } as const
+
+  /** Places PHOTO at the center of a view over 0, 0 to 1000, 800 on a page holding `frames`, answering the box sent. */
+  async function landing(frames: Parameters<typeof pageOf>[0]) {
+    const live = createLiveStore()
+    live.setState({ board: boardOf(pageOf(frames)) })
+    const sent: unknown[][] = []
+    await placeAtCenter(PHOTO, {
+      live,
+      view: {
+        page: () => 'studio/home',
+        visible: () => ({ x: 0, y: 0, width: 1000, height: 800 }),
+      },
+      measure: async () => ({ width: 200, height: 100 }),
+      selection: createSelectionStore(),
+      calls: {
+        addFrame: async (...args: unknown[]) => {
+          sent.push(args)
+          return frameOf('photo')
+        },
+      },
+    })
+    const [, size, x, y] = sent[0] ?? []
+    return { size, x, y }
+  }
+
+  it('lands at the center of the view on bare canvas', async () => {
+    expect(await landing([])).toEqual({
+      size: { width: 200, height: 100 },
+      x: 400,
+      y: 350,
+    })
+  })
+
+  it('slides right past a frame under the center, the gap clear of it', async () => {
+    const under = frameOf('desktop', {
+      box: { x: 200, y: 200, width: 600, height: 400 },
+    })
+
+    // The desktop frame ends at 800, so the photo lands the 80 px gap past it.
+    expect(await landing([under])).toMatchObject({ x: 880, y: 350 })
+  })
+
+  it('lands past the last of a run of frames each blocking the next spot', async () => {
+    const frames = [
+      frameOf('desktop', { box: { x: 200, y: 200, width: 600, height: 400 } }),
+      frameOf('tablet', { box: { x: 900, y: 300, width: 300, height: 400 } }),
+      frameOf('phone', { box: { x: 1250, y: 0, width: 100, height: 900 } }),
+    ]
+
+    expect(await landing(frames)).toMatchObject({ x: 1430, y: 350 })
+  })
+
+  it('stays put beside a frame it does not overlap', async () => {
+    const aside = frameOf('aside', {
+      box: { x: 0, y: 500, width: 1000, height: 300 },
+    })
+
+    expect(await landing([aside])).toMatchObject({ x: 400, y: 350 })
   })
 })
 
