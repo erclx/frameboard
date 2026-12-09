@@ -19,7 +19,7 @@ A step is an element that waits for a press. Select one and the Slides tab's Pre
 - Duration sets how long the entrance runs, from 100 to 5000 ms, and Delay how long it waits first, up to 10 seconds. Appear runs no entrance, so it holds Duration off.
 - Play as it appears starts a video's or a 3D model's clip with its step, in the audience's window alone, and a step back rests it at its start
 - The Steps list at the top of the tab shows the selected slide's steps in playing order, with a line between presses. A click on a row selects its element and its play button previews the entrance.
-- Dragging a row renumbers every step from 1 in one undo step, and typing a step number moves one without a drag
+- Dragging a row renumbers every step from 1 in one undo step. A typed number moves one, landing past the last step on the next free one, and the field refuses anything but a whole number from 1.
 - With reduced motion set, every step appears at once and a model's clip stays still
 
 ### Presenting
