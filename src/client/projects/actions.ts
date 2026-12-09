@@ -26,11 +26,7 @@ import {
 } from '@/client/actions/registry'
 import { reportRefusal } from '@/client/board/left-panel/page-actions'
 import { toast } from '@/client/components/ui/toast'
-import {
-  folderKey,
-  folderNames,
-  nextFolderName,
-} from '@/client/home/folders/entries'
+import { folderNames, nextFolderName } from '@/client/home/folders/entries'
 import {
   dropPin,
   folderPin,
@@ -43,6 +39,7 @@ import { liveStore } from '@/client/live/store'
 import { type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError } from '@/client/live/write'
 import { boardUrl } from '@/shared/board-urls'
+import { folderKey } from '@/shared/folders'
 import type { KitRecord } from '@/shared/kits'
 import { nextFreeName } from '@/shared/names'
 import type { ProjectRecord } from '@/shared/records/list'

@@ -41,4 +41,4 @@ Owns `frameboard publish`, which writes the named projects into one folder a sta
 
 ### `src/cli/commands/publish.ts`
 
-Owns the verb's flags, resolving `--project` and `--group` into one set of names before `publishSite` runs. `--group` keys a folder the way `folderKey` in `src/client/home/folders/entries.ts` does and leaves archived projects out, so a change to how home files a folder changes both.
+Owns the verb's flags, resolving `--project` and `--group` into one set of names before `publishSite` runs. `--group` keys a folder through `folderKey` in `src/shared/folders.ts`, which home reads too, and leaves archived projects out as home does.

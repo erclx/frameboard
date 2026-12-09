@@ -24,8 +24,9 @@ import {
 import { useLive } from '@/client/live/store'
 import type { Structure } from '@/client/live/structure'
 import { fileProjects, focusProject } from '@/client/projects/actions'
+import { folderKey } from '@/shared/folders'
 
-import { folderKey, folderNames } from './folders/entries'
+import { folderNames } from './folders/entries'
 
 const IDS = [
   'project.open',
