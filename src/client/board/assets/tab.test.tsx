@@ -130,8 +130,11 @@ describe('AssetsTab', () => {
     render(<AssetsTab project="studio" load={listing([])} />)
 
     expect(await screen.findByText('assets/ · 0 files')).toBeVisible()
-    expect(screen.getByText(/No files in/)).toBeVisible()
-    expect(screen.getByText('Drop files here to add them.')).toBeVisible()
+    expect(
+      screen.getByText(
+        'No files yet. Drop them here, or use Find or Generate above.',
+      ),
+    ).toBeVisible()
   })
 
   describe('kit files', () => {
@@ -170,7 +173,7 @@ describe('AssetsTab', () => {
       render(<AssetsTab project="studio" load={listing(WITH_KITS.slice(3))} />)
 
       expect(await screen.findByText('assets/ · 0 files')).toBeVisible()
-      expect(screen.getByText(/No files in/)).toBeVisible()
+      expect(screen.getByText(/^No files yet/)).toBeVisible()
       expect(screen.getByText(/1 kit is managed in the/)).toBeVisible()
     })
 
@@ -434,7 +437,7 @@ describe('AssetsTab', () => {
       await user.type(search, 'zebra')
 
       expect(screen.getByText('No files match "zebra".')).toBeVisible()
-      expect(screen.queryByText(/No files in/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/No files yet/)).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Clear filter' }))
       expect(search).toHaveValue('')
       expect(screen.getByText('logo.svg')).toBeVisible()
