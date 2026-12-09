@@ -50,12 +50,6 @@ function freeBoxOnHero(left: number): (page: Page) => Promise<void> {
 }
 
 /**
- * Selects the first element matching `selectors` in the frame `ref` as
- * `elementInFrame` does, then Shift-clicks each of the rest once the one before
- * draws its outline, and marks the page once all of them draw.
- */
-
-/**
  * Double-clicks the selected element's drawn outline once it draws, so a
  * text the setup selected opens for typing.
  */
@@ -87,6 +81,11 @@ async function editSelected(page: Page): Promise<void> {
   }, ROW_FRAMES)
 }
 
+/**
+ * Selects the first element matching `selectors` in the frame `ref` as
+ * `elementInFrame` does, then Shift-clicks each of the rest once the one before
+ * draws its outline, and marks the page once all of them draw.
+ */
 export function elementsInFrame(
   ref: string,
   selectors: readonly string[],
