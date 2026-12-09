@@ -90,10 +90,9 @@ interface BoardScreenProps {
 }
 
 /**
- * One project's board: the resizable left panel, canvas, and inspector,
- * with the toolbar floating over the canvas. Hide UI drops both panels and
- * leaves two pills, and Play keeps them. A narrow window keeps the pills and
- * opens one panel at a time as a sheet.
+ * One project's board: the resizable left panel, canvas, and inspector under a
+ * floating toolbar, Hide UI leaving two pills and the canvas. A narrow window
+ * keeps the pills and opens one panel at a time as a sheet.
  */
 export function BoardScreen({ project, page }: BoardScreenProps) {
   const record = useLive((state) =>
