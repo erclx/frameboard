@@ -46,7 +46,14 @@ export async function spawnBoard(
   const child = spawn(
     command,
     [...leading, 'serve', '--root', root, '--no-open', '--json'],
-    { cwd: existing(cwd), env, detached: true, stdio: 'ignore' },
+    // A detached child on Windows opens a console window of its own unless hidden.
+    {
+      cwd: existing(cwd),
+      env,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    },
   )
   let failed = false
   child.once('error', () => {
