@@ -37,7 +37,7 @@ afterEach(() => {
     closeFind()
     closeTheme()
     modeStore.setState({ hideUi: false })
-    leftTabStore.setState({ tab: 'design', project: null })
+    leftTabStore.setState({ tab: 'design', project: null, open: {} })
     liveStore.setState({ canWrite: false })
   })
 })
@@ -50,7 +50,7 @@ describe('useThemeActions', () => {
 
       run(id)
 
-      expect(leftTabStore.getState()).toEqual({
+      expect(leftTabStore.getState()).toMatchObject({
         tab: 'theme',
         project: 'studio',
       })

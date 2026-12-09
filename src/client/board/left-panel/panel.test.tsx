@@ -166,7 +166,7 @@ afterEach(() => {
     clear(selectionStore)
     trees.store.setState({ byRef: {} })
     stopFrameRename()
-    leftTabStore.setState({ tab: 'design', project: null })
+    leftTabStore.setState({ tab: 'design', project: null, open: {} })
   })
 })
 

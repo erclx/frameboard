@@ -59,6 +59,12 @@ import { HIDDEN_TEXT, RowFlags } from './row-flags'
 import { addsOne, spanTo } from './row-pick'
 import { PanelSection } from './section'
 import { SectionRow } from './section-rows'
+import {
+  changeOpenRows,
+  elementRowKey,
+  openRows,
+  useOpenRows,
+} from './tab-store'
 
 interface LayersListProps {
   /** The ref of the page the list shows, which an empty page has no frame to name it by. */
@@ -96,7 +102,8 @@ export function LayersList({
   sections = NO_SECTIONS,
   calls = structure,
 }: LayersListProps) {
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const openPage = shown ?? pageOfFrames(frames)
+  const expanded = useOpenRows(openPage)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const page = useSelection((state) => state.page)
   const selectedSection = useSelection((state) => state.section)
@@ -105,7 +112,7 @@ export function LayersList({
   const members = useSelection((state) => state.elements)
   const held = (members ?? (element ? [element] : [])).map(({ index }) => index)
   const canWrite = useLive((state) => state.canWrite)
-  useRevealSelected(setExpanded)
+  useRevealSelected()
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
@@ -176,7 +183,7 @@ export function LayersList({
 
   const isOpen = (key: string) => expanded.has(key)
   const toggle = (key: string) =>
-    setExpanded((open) => {
+    changeOpenRows(openPage, (open) => {
       const next = new Set(open)
       if (!next.delete(key)) next.add(key)
       return next
@@ -227,8 +234,8 @@ export function LayersList({
             frame={frame}
             page={pageOf(frame)}
             selected={holdsElement ? held : []}
-            isOpen={(index) => isOpen(rowKey(frame.ref, index))}
-            toggle={(index) => toggle(rowKey(frame.ref, index))}
+            isOpen={(index) => isOpen(elementRowKey(frame.ref, index))}
+            toggle={(index) => toggle(elementRowKey(frame.ref, index))}
             needle={byElements ? needle : undefined}
           />
         ) : null}
@@ -261,7 +268,7 @@ export function LayersList({
             aria-label="Collapse all layers"
             title="Collapse all layers"
             onClick={() => {
-              setExpanded(new Set())
+              changeOpenRows(openPage, () => new Set())
               setCollapsed(new Set(sections.map((section) => section.name)))
             }}
             className={HEADER_BUTTON}
@@ -558,11 +565,6 @@ function matchingElements(
     .map((element) => element.index)
 }
 
-/** The expansion key of an element row, beside its frame's, which is the frame ref. */
-function rowKey(frame: string, index: number): string {
-  return `${frame}#${index}`
-}
-
 function pageOf(frame: FrameRecord): string {
   return `${frame.project}/${frame.page}`
 }
@@ -579,45 +581,43 @@ function listOf(group: FrameGroup): string {
 }
 
 /**
- * Opens the rows above each newly selected element, following the stores
- * rather than rendering from them, so collapsing all still closes them.
+ * Opens the rows above the selected element on mount and on each new
+ * selection, following the stores rather than rendering from them, so
+ * collapsing all still closes them until the selection changes.
  */
-function useRevealSelected(
-  setExpanded: (
-    change: (open: ReadonlySet<string>) => ReadonlySet<string>,
-  ) => void,
-): void {
+function useRevealSelected(): void {
   useEffect(() => {
-    let pending: ElementKey | null = null
+    let pending: { page: string; element: ElementKey } | null = null
     const reveal = () => {
       const target = pending
       if (!target) return
-      const tree = treeOf(target.frame)
-      const keys = [target.frame]
+      const { frame, index } = target.element
+      const tree = treeOf(frame)
+      const keys = [frame]
       if (tree) {
         pending = null
         for (
-          let parent = up(tree.elements, target.index);
+          let parent = up(tree.elements, index);
           typeof parent === 'number';
           parent = up(tree.elements, parent)
         ) {
-          keys.push(rowKey(target.frame, parent))
+          keys.push(elementRowKey(frame, parent))
         }
       }
-      setExpanded((open) =>
-        keys.every((key) => open.has(key)) ? open : new Set([...open, ...keys]),
-      )
+      openRows(target.page, keys)
     }
-    const onSelection = (state: SelectionState, previous: SelectionState) => {
-      if (!state.element || state.element === previous.element) return
-      pending = state.element
+    const onSelection = (state: SelectionState, previous?: SelectionState) => {
+      if (!state.element || !state.page) return
+      if (state.element === previous?.element) return
+      pending = { page: state.page, element: state.element }
       reveal()
     }
+    onSelection(selectionStore.getState())
     const stopSelection = selectionStore.subscribe(onSelection)
     const stopTrees = trees.store.subscribe(reveal)
     return () => {
       stopTrees()
       stopSelection()
     }
-  }, [setExpanded])
+  }, [])
 }

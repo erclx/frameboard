@@ -14,9 +14,10 @@ import { trees } from '../element/tree'
 import type { Box } from '../geometry/box'
 import { modeStore } from '../mode'
 import { enteredStore, leaveFrame } from '../play/entered'
-import { clear, selectionStore } from '../selection'
+import { clear, selectElement, selectionStore } from '../selection'
 import { attachCanvas } from '../view'
 import { LayersList } from './layers-list'
+import { leftTabStore } from './tab-store'
 
 const HERO = frameOf('hero', {
   box: { x: 2000, y: 0, width: 390, height: 844 },
@@ -80,6 +81,11 @@ function holdTree(elements: TreeElement[] | 'loading') {
     }),
   )
 }
+
+// Open rows outlive a mount, so each test starts with none.
+afterEach(() => {
+  act(() => leftTabStore.setState({ open: {} }))
+})
 
 describe("a frame's element rows across a re-read", () => {
   afterEach(() => {
@@ -608,5 +614,56 @@ describe('the layers search', () => {
       screen.getByRole('button', { name: 'Select card' }).querySelector('mark')
         ?.textContent,
     ).toBe('ar')
+  })
+})
+
+describe('open rows across a remount', () => {
+  /** A Container holding a Rectangle, as a wrap leaves them. */
+  const NESTED: TreeElement[] = [
+    { ...elementOf(1, 'Container'), tag: 'div', textOnly: false },
+    { ...elementOf(2, 'Rectangle'), parent: 1, tag: 'div', textOnly: false },
+  ]
+
+  afterEach(() => {
+    act(() => {
+      trees.store.setState({ byRef: {} })
+      clear(selectionStore)
+    })
+  })
+
+  it('keeps an opened frame open', async () => {
+    holdTree(NESTED)
+    const { unmount } = render(
+      <TooltipProvider>
+        <LayersList frames={[ABOUT, HERO]} />
+      </TooltipProvider>,
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show the elements of hero' }),
+    )
+    unmount()
+
+    renderList()
+
+    expect(screen.getByRole('list', { name: 'Elements of hero' })).toBeVisible()
+  })
+
+  it('opens the rows down to an element selected while it was away', () => {
+    holdTree(NESTED)
+    act(() =>
+      selectElement(selectionStore, 'studio/home', {
+        frame: HERO.ref,
+        index: 2,
+        hash: 'a'.repeat(64),
+      }),
+    )
+
+    renderList()
+
+    expect(
+      within(screen.getByRole('list', { name: 'Elements of hero' })).getByText(
+        'Rectangle',
+      ),
+    ).toBeVisible()
   })
 })
