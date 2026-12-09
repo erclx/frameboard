@@ -31,6 +31,9 @@ import {
   webappKits,
 } from './setup'
 
+/** The window a published copy opens in on a phone. */
+const PHONE = { width: 360, height: 732 }
+
 /**
  * Answers the author read as a machine with no name, whatever git or the saved
  * config holds, and aborts any write on that path, since the preview server
@@ -1496,6 +1499,26 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
       mask: [AVATAR],
       setup: themed(pressOnLoad('^Hide UI$')),
     },
+    {
+      section: 'narrow',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed((page) => page.setViewportSize(PHONE)),
+    },
+    ...(['Pages and layers', 'Inspector'] as const).map((panel) => ({
+      section: panel === 'Inspector' ? 'narrow-inspector' : 'narrow-pages',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both((page) => page.setViewportSize(PHONE), pressOnLoad(`^${panel}$`)),
+      ),
+    })),
     {
       // A 1024 window leaves the 513 stage, so the 1280 shot shows the bar folded.
       section: 'toolbar-narrow',

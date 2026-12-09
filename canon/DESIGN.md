@@ -45,7 +45,7 @@ The chrome is a quiet grey workbench that steps back so the frames carry the col
 
 ## Layout
 
-- A board loading below 1024px wide opens with Hide UI on, so the canvas keeps the screen, and a later resize leaves it alone.
+- A board under 1024px wide keeps the canvas full width and opens one panel at a time as a sheet over it.
 - The toolbar folds by its column's width, keeping every control in the bar or under More down to a 68px column.
 - The inspector groups its sections by job under Design, Slides, and Export tabs, drawn like the left panel's tabs.
 

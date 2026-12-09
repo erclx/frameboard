@@ -39,6 +39,7 @@ import { useCompareActions } from './changes/compare'
 import { useFollowActions } from './changes/follow'
 import { ChangesToast } from './changes/toast'
 import { HiddenPills } from './chrome/hidden-pills'
+import { PanelSheet } from './chrome/panel-sheet'
 import { PlayBanner } from './chrome/play-banner'
 import { Toolbar } from './chrome/toolbar'
 import { useFindActions } from './find/actions'
@@ -47,9 +48,10 @@ import { usePageActions } from './left-panel/page-actions'
 import { LeftPanel } from './left-panel/panel'
 import { useThemeActions } from './left-panel/theme/actions'
 import { ThemeTab } from './left-panel/theme/tab'
-import { useMode } from './mode'
+import { followWidth, modeStore, useMode } from './mode'
 import { LAYOUT_ID, PANEL, panelStorage } from './panels'
 import { PresentOverlay } from './present/overlay'
+import { usePresent } from './present/store'
 import { usePreviewActions } from './preview/actions'
 import { useSectionActions } from './sections/actions'
 import { useStructureActions } from './structure/actions'
@@ -88,9 +90,9 @@ interface BoardScreenProps {
 }
 
 /**
- * One project's board: the resizable left panel, canvas, and inspector,
- * with the toolbar floating over the canvas. Hide UI drops both panels and
- * leaves two pills, and Play keeps them.
+ * One project's board: the resizable left panel, canvas, and inspector under a
+ * floating toolbar, Hide UI leaving two pills and the canvas. A narrow window
+ * keeps the pills and opens one panel at a time as a sheet.
  */
 export function BoardScreen({ project, page }: BoardScreenProps) {
   const record = useLive((state) =>
@@ -105,12 +107,23 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
   const claims = useLive(useShallow((state) => under(state.claims, project)))
   const focus = useLive((state) => state.focus)
   const clearFocus = useCallback(() => liveStore.setState({ focus: null }), [])
-  const hideUi = useMode((state) => state.hideUi)
+  const hidden = useMode((state) => state.hideUi || state.narrow)
+  // Presenting draws over the canvas, which an open sheet would leave inert.
+  const presenting = usePresent((state) => state.page !== null)
+  const openSheet = useMode((state) => state.sheet)
+  const sheet = presenting ? null : openSheet
+  useEffect(() => {
+    const stop = followWidth(window)
+    return () => {
+      stop()
+      modeStore.setState({ sheet: null })
+    }
+  }, [])
   const playing = useMode((state) => state.mode === 'play')
   const layout = useDefaultLayout({
     id: LAYOUT_ID,
-    // Hide UI renders the canvas alone, so the shown layout keeps its own record.
-    panelIds: hideUi ? ['canvas'] : ['left', 'canvas', 'right'],
+    // Hidden panels leave the canvas alone, so the shown layout keeps its own record.
+    panelIds: hidden ? ['canvas'] : ['left', 'canvas', 'right'],
     onlySaveAfterUserInteractions: true,
     storage: panelStorage,
   })
@@ -169,96 +182,109 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
     return <Redirect to={boardUrl(project, first.name)} replace />
   }
 
+  const left = (
+    <LeftPanel
+      project={record}
+      page={page ?? ''}
+      theme={<ThemeTab project={record.name} />}
+      // Keyed by project, so a search, a chip, and collapsed folders stay with the project they were set in, under any name.
+      assets={
+        <AssetsTab
+          key={identityOf(aliases, record.name)}
+          project={record.name}
+        />
+      }
+      storage={panelStorage}
+    />
+  )
+  const inspector = <InspectorPanel open={current?.ref} />
+
   return (
-    <ResizablePanelGroup
-      id="board"
-      className="text-body"
-      defaultLayout={layout.defaultLayout}
-      onLayoutChanged={layout.onLayoutChanged}
-    >
-      {hideUi ? null : (
-        <>
-          <ResizablePanel
-            id="left"
-            {...PANEL}
-            groupResizeBehavior="preserve-pixel-size"
-          >
-            <LeftPanel
-              project={record}
-              page={page ?? ''}
-              theme={<ThemeTab project={record.name} />}
-              // Keyed by project, so a search, a chip, and collapsed folders stay with the project they were set in, under any name.
-              assets={
-                <AssetsTab
-                  key={identityOf(aliases, record.name)}
-                  project={record.name}
-                />
-              }
-              storage={panelStorage}
-            />
-          </ResizablePanel>
-          <ResizableHandle aria-label="Resize the left panel" />
-        </>
-      )}
-      <ResizablePanel id="canvas">
-        <main className="relative size-full min-w-0">
-          {current ? (
-            <>
-              {mounted.keys.map((key) => {
-                const held = key !== canvasKey
-                const content = held
-                  ? record.pages.find(
-                      (candidate) => identityOf(aliases, candidate.ref) === key,
-                    )
-                  : current
-                if (!content) return null
-                return (
-                  <Activity key={key} mode={held ? 'hidden' : 'visible'}>
-                    <Canvas
-                      page={content}
-                      reloads={reloads}
-                      kept={kept}
-                      findings={findings}
-                      claims={claims}
-                      focus={held ? null : focus}
-                      onFocused={clearFocus}
-                      onLive={() => dropHeld(key)}
-                    />
-                  </Activity>
-                )
-              })}
-              <Toolbar project={record.name} />
-              <ChangesToast />
-              <PresentOverlay />
-            </>
-          ) : (
-            <Missing
-              message={
-                first
-                  ? `No page ${page} in ${project}.`
-                  : `${project} has no pages yet. An agent adds one with frameboard page add <name>.`
-              }
-            />
-          )}
-          {playing ? (
-            <PlayBanner frames={current?.frames ?? NO_FRAMES} />
-          ) : null}
-          {hideUi ? <HiddenPills project={record} page={page ?? ''} /> : null}
-        </main>
-      </ResizablePanel>
-      {hideUi ? null : (
-        <>
-          <ResizableHandle aria-label="Resize the inspector" />
-          <ResizablePanel
-            id="right"
-            {...PANEL}
-            groupResizeBehavior="preserve-pixel-size"
-          >
-            <InspectorPanel open={current?.ref} />
-          </ResizablePanel>
-        </>
-      )}
-    </ResizablePanelGroup>
+    <>
+      <ResizablePanelGroup
+        id="board"
+        className="text-body"
+        defaultLayout={layout.defaultLayout}
+        onLayoutChanged={layout.onLayoutChanged}
+      >
+        {hidden ? null : (
+          <>
+            <ResizablePanel
+              id="left"
+              {...PANEL}
+              groupResizeBehavior="preserve-pixel-size"
+            >
+              {left}
+            </ResizablePanel>
+            <ResizableHandle aria-label="Resize the left panel" />
+          </>
+        )}
+        <ResizablePanel id="canvas">
+          <main inert={sheet !== null} className="relative size-full min-w-0">
+            {current ? (
+              <>
+                {mounted.keys.map((key) => {
+                  const held = key !== canvasKey
+                  const content = held
+                    ? record.pages.find(
+                        (candidate) =>
+                          identityOf(aliases, candidate.ref) === key,
+                      )
+                    : current
+                  if (!content) return null
+                  return (
+                    <Activity key={key} mode={held ? 'hidden' : 'visible'}>
+                      <Canvas
+                        page={content}
+                        reloads={reloads}
+                        kept={kept}
+                        findings={findings}
+                        claims={claims}
+                        focus={held ? null : focus}
+                        onFocused={clearFocus}
+                        onLive={() => dropHeld(key)}
+                      />
+                    </Activity>
+                  )
+                })}
+                <Toolbar project={record.name} />
+                <ChangesToast />
+                <PresentOverlay />
+              </>
+            ) : (
+              <Missing
+                message={
+                  first
+                    ? `No page ${page} in ${project}.`
+                    : `${project} has no pages yet. An agent adds one with frameboard page add <name>.`
+                }
+              />
+            )}
+            {playing ? (
+              <PlayBanner frames={current?.frames ?? NO_FRAMES} />
+            ) : null}
+            {hidden ? <HiddenPills project={record} page={page ?? ''} /> : null}
+          </main>
+        </ResizablePanel>
+        {hidden ? null : (
+          <>
+            <ResizableHandle aria-label="Resize the inspector" />
+            <ResizablePanel
+              id="right"
+              {...PANEL}
+              groupResizeBehavior="preserve-pixel-size"
+            >
+              {inspector}
+            </ResizablePanel>
+          </>
+        )}
+      </ResizablePanelGroup>
+      {sheet ? (
+        <PanelSheet key={sheet} side={sheet}>
+          {sheet === 'left' ? left : inspector}
+        </PanelSheet>
+      ) : null}
+    </>
   )
 }
 
