@@ -12,6 +12,8 @@ const CORNER_PLACE: Record<SectionCorner, string> = {
   se: 'right-0 bottom-0',
 }
 
+const RIBBON_MIN = 150
+
 const TONE_WORD: Record<SectionTone, string> = {
   picked: 'Picked',
   current: 'Current',
@@ -63,6 +65,8 @@ function SectionBox({
       data-selected={selected || undefined}
       className={cn(
         'pointer-events-none absolute rounded-[calc(10px/var(--zoom,1))] bg-foreground/5',
+        // The ribbon's square foot meets a square top edge.
+        section.tone && 'rounded-t-none',
         selected &&
           'outline-solid outline-primary [outline-width:calc(1.5px/var(--zoom,1))]',
       )}
@@ -102,9 +106,9 @@ function SectionBox({
 }
 
 /**
- * A toned section's strip across its top, holding its screen size at any zoom
- * and carrying the tone then the name in place of the label, the whole strip
- * being the handle the label is.
+ * A toned section's tab on top of its edge, outside the box, so nothing the
+ * box holds meets it at any zoom. It holds its screen size, carries the tone
+ * then the name in place of the label, and the whole strip is the handle.
  */
 function Ribbon({
   name,
@@ -120,10 +124,13 @@ function Ribbon({
       data-section-label={name}
       data-section-tone={tone}
       className={cn(
-        'absolute top-0 left-0 flex h-[26px] origin-top-left items-center gap-2 overflow-hidden rounded-t-[10px] px-3 text-body whitespace-nowrap [transform:scale(calc(1/var(--zoom,1)))]',
+        'absolute bottom-full left-0 flex h-[26px] origin-bottom-left items-center gap-2 overflow-hidden rounded-t-[10px] px-3 text-body whitespace-nowrap [transform:scale(calc(1/var(--zoom,1)))]',
         RIBBON[tone],
       )}
-      style={{ width: `calc(${width}px * var(--zoom, 1))` }}
+      // Never narrower than the tone word and the name's first letters.
+      style={{
+        width: `max(${RIBBON_MIN}px, calc(${width}px * var(--zoom, 1)))`,
+      }}
       title={`${TONE_WORD[tone]} ${name}`}
     >
       <span className="shrink-0">{TONE_WORD[tone]}</span>
