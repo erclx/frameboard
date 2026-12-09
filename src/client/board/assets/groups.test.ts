@@ -8,6 +8,7 @@ import {
   groupAssets,
   withoutFonts,
   withoutKits,
+  withoutMains,
 } from './groups'
 
 function file(path: string, kind: AssetFile['kind'] = 'image'): AssetFile {
@@ -146,6 +147,23 @@ describe('withoutFonts', () => {
     )
 
     expect(listed.files).toEqual([file('fonts/lora-extra/a.woff2', 'font')])
+  })
+})
+
+describe('withoutMains', () => {
+  it('leaves out each main under components/, which the Components section shows', () => {
+    const listed = withoutMains([
+      { path: 'components/fb-button.html', kind: 'other', size: 1 },
+      { path: 'components/notes.txt', kind: 'other', size: 1 },
+      { path: 'components/Button.html', kind: 'other', size: 1 },
+      { path: 'hero.png', kind: 'image', size: 1 },
+    ])
+
+    expect(listed.map((file) => file.path)).toEqual([
+      'components/notes.txt',
+      'components/Button.html',
+      'hero.png',
+    ])
   })
 })
 

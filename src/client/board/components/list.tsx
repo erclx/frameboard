@@ -125,9 +125,9 @@ function ComponentTile({
             />
           )}
         </span>
-        <span className="block truncate px-[7px] py-[5px] text-label font-normal">
-          <span className="font-mono">{entry.name}</span>
-          <span className="block text-[10px] text-muted-foreground">
+        <span className="block px-[7px] py-[5px] text-label font-normal">
+          <span className="block truncate font-mono">{entry.name}</span>
+          <span className="block truncate text-[10px] text-muted-foreground">
             {caption}
           </span>
         </span>

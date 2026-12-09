@@ -39,6 +39,7 @@ import {
   groupAssets,
   withoutFonts,
   withoutKits,
+  withoutMains,
 } from './groups'
 import { fetchAssets } from './list'
 import { fetchInstalledFonts, useInstalledFonts } from './sourcing'
@@ -209,7 +210,7 @@ export function FilesView({
       </p>
     )
   }
-  const { files: unkitted, kits } = withoutKits(list.files)
+  const { files: unkitted, kits } = withoutKits(withoutMains(list.files))
   const { files, fonts } = withoutFonts(
     unkitted,
     installedFonts?.fonts.map((font) => font.path) ?? [],

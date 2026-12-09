@@ -1,3 +1,4 @@
+import { COMPONENTS_FOLDER, isComponentName } from '@/shared/components'
 import { PROJECT_KITS } from '@/shared/kits'
 import type { AssetFile } from '@/shared/records/assets'
 
@@ -108,6 +109,21 @@ export function withoutKits(files: readonly AssetFile[]): {
     if (kit) kits.add(kit)
   }
   return { files: kept, kits: kits.size }
+}
+
+/**
+ * The files the Files view lists less each component main under
+ * `assets/components/`, which the Components section above it shows, so a
+ * main never draws twice. A file there no tag may take stays listed.
+ */
+export function withoutMains(files: readonly AssetFile[]): AssetFile[] {
+  return files.filter((file) => {
+    if (!file.path.startsWith(`${COMPONENTS_FOLDER}/`)) return true
+    const name = file.path.slice(COMPONENTS_FOLDER.length + 1)
+    return !(
+      name.endsWith('.html') && isComponentName(name.slice(0, -'.html'.length))
+    )
+  })
 }
 
 /**
