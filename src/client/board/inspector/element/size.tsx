@@ -16,6 +16,9 @@ import type { PreviewStyle, WriteElement } from './write'
 
 const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
 
+/** The menu's value while neither mode is declared, as `Auto` reads. */
+const AUTO = 'auto'
+
 const MODE_NAMES: Record<SizeMode, string> = {
   fixed: 'Fixed',
   hug: 'Hug',
@@ -86,11 +89,21 @@ export function SizeRow({
           </DropdownMenuTrigger>
           <ChromeMenuContent align="end" sideOffset={6} className="w-auto">
             <DropdownMenuRadioGroup
-              value={mode}
-              onValueChange={(next: SizeMode) => {
-                if (next !== mode) void send(next)
+              value={mode ?? AUTO}
+              onValueChange={(next: SizeMode | typeof AUTO) => {
+                if (next !== AUTO && next !== mode) void send(next)
               }}
             >
+              {mode === null ? (
+                // The browser decides the size, which no mode here writes back.
+                <DropdownMenuRadioItem
+                  value={AUTO}
+                  closeOnClick
+                  className={`${MENU_ROW} pr-8`}
+                >
+                  Auto
+                </DropdownMenuRadioItem>
+              ) : null}
               {modes.map((option) => (
                 <DropdownMenuRadioItem
                   key={option}
