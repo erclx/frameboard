@@ -19,3 +19,4 @@ A note is signed with the name you set from the avatar menu, and with git's `use
 
 - With nobody listening, Send can start a session through a command you export before `serve`, such as `FRAMEBOARD_DISPATCH='claude --bg "$FRAMEBOARD_NOTE"'`, which gets the note in its environment
 - The command runs in the folder `serve` started in, and `claude --bg` starts only once Claude Code trusts that folder
+- On Windows the command runs in `cmd.exe`, which expands `%FRAMEBOARD_NOTE%` before reading the line, so have the program you start read the note from its environment

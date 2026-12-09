@@ -95,11 +95,11 @@ describe('project folders', () => {
     make('studio')
     const before = await readFolders(root, ['studio'])
     const made = statSync(join(root, 'studio'), { bigint: true }).birthtimeNs
-    const probe = join(root, 'probe')
-    // A clock can tick this coarsely, and a held identity is a batch old or more.
+    // Past a coarse clock, on a fresh name each poll, since NTFS hands a reused name its old birth time.
+    let probes = 0
     await expect
       .poll(() => {
-        rmSync(probe, { force: true })
+        const probe = join(root, `probe-${probes++}`)
         writeFileSync(probe, '')
         return statSync(probe, { bigint: true }).birthtimeNs
       })
