@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { EOL } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -11,6 +12,13 @@ const NOTE = {
   id: 'n_0000abcd',
   line: 'frameboard note n_0000abcd on webapp/home/hero: Tighten the header',
 }
+
+// Dispatch runs `sh -c` on macOS and Linux and `cmd.exe` on Windows, so each
+// command is written in the syntax its shell reads.
+const WINDOWS = process.platform === 'win32'
+const shell = (posix: string, windows: string) => (WINDOWS ? windows : posix)
+// Reads the note from its environment, as cmd.exe expands %VAR% before parsing.
+const node = (script: string) => `"${process.execPath}" -e "${script}"`
 
 describe('createDispatcher', () => {
   let board: TempBoard
@@ -36,7 +44,10 @@ describe('createDispatcher', () => {
 
   it('hands the command the session, the note line, its id, and the root', async () => {
     const dispatch = dispatcher(
-      'printf "%s\\n%s\\n%s\\n%s" "$FRAMEBOARD_SESSION" "$FRAMEBOARD_NOTE" "$FRAMEBOARD_NOTE_ID" "$FRAMEBOARD_ROOT" > seen.txt',
+      shell(
+        'printf "%s\\n%s\\n%s\\n%s" "$FRAMEBOARD_SESSION" "$FRAMEBOARD_NOTE" "$FRAMEBOARD_NOTE_ID" "$FRAMEBOARD_ROOT" > seen.txt',
+        `${node("const e = process.env; process.stdout.write([e.FRAMEBOARD_SESSION, e.FRAMEBOARD_NOTE, e.FRAMEBOARD_NOTE_ID, e.FRAMEBOARD_ROOT].join('\\n'))")} > seen.txt`,
+      ),
     )
 
     await dispatch(NOTE)
@@ -47,7 +58,12 @@ describe('createDispatcher', () => {
   })
 
   it('passes shell syntax in the note as data, never running it', async () => {
-    const dispatch = dispatcher('printf "%s" "$FRAMEBOARD_NOTE" > seen.txt')
+    const dispatch = dispatcher(
+      shell(
+        'printf "%s" "$FRAMEBOARD_NOTE" > seen.txt',
+        `${node('process.stdout.write(process.env.FRAMEBOARD_NOTE)')} > seen.txt`,
+      ),
+    )
     const line = `frameboard note n_1 on a/b/c: $(touch pwned) \`touch pwned\` "quoted" 'single'`
 
     await dispatch({ ...NOTE, line })
@@ -56,32 +72,37 @@ describe('createDispatcher', () => {
     expect(existsSync(join(board.root, 'pwned'))).toBe(false)
   })
 
-  // Git Bash, a Windows runner's sh, rewrites the folder and holds the log.
-  describe.skipIf(process.platform === 'win32')('through a POSIX sh', () => {
-    it('runs the command in the folder it was given', async () => {
-      const dispatch = dispatcher('pwd > seen.txt')
+  it('runs the command in the folder it was given', async () => {
+    const dispatch = dispatcher(shell('pwd > seen.txt', 'cd > seen.txt'))
 
-      await dispatch(NOTE)
+    await dispatch(NOTE)
 
-      expect(read('seen.txt').trim()).toBe(board.root)
-    })
+    expect(read('seen.txt').trim()).toBe(board.root)
+  })
 
-    it("appends the command's output to .run/dispatch.log", async () => {
-      const dispatch = dispatcher('echo "started $FRAMEBOARD_NOTE_ID"')
+  it("appends the command's output to .run/dispatch.log", async () => {
+    const dispatch = dispatcher(
+      shell(
+        'echo "started $FRAMEBOARD_NOTE_ID"',
+        'echo started %FRAMEBOARD_NOTE_ID%',
+      ),
+    )
 
-      await dispatch(NOTE)
-      await dispatch({ ...NOTE, id: 'n_0000beef' })
+    await dispatch(NOTE)
+    await dispatch({ ...NOTE, id: 'n_0000beef' })
 
-      expect(read('.run/dispatch.log')).toBe(
-        'started n_0000abcd\nstarted n_0000beef\n',
-      )
-    })
+    expect(read('.run/dispatch.log')).toBe(
+      ['started n_0000abcd', 'started n_0000beef', ''].join(EOL),
+    )
+  })
 
-    it('counts a command still running past the window as started', async () => {
-      const dispatch = dispatcher('sleep 1; exit 7', 50)
+  it('counts a command still running past the window as started', async () => {
+    const dispatch = dispatcher(
+      shell('sleep 1; exit 7', node('setTimeout(() => process.exit(7), 1000)')),
+      50,
+    )
 
-      await expect(dispatch(NOTE)).resolves.toBeUndefined()
-    })
+    await expect(dispatch(NOTE)).resolves.toBeUndefined()
   })
 
   it('refuses a command exiting non-zero at once as dispatch-failed', async () => {
@@ -95,7 +116,10 @@ describe('createDispatcher', () => {
 
   it('refuses a command failing as late as claude --bg refusing a folder', async () => {
     const dispatch = createDispatcher({
-      command: 'sleep 0.7; exit 1',
+      command: shell(
+        'sleep 0.7; exit 1',
+        node('setTimeout(() => process.exit(1), 700)'),
+      ),
       cwd: board.root,
       root: board.root,
       env: { PATH: process.env.PATH },
