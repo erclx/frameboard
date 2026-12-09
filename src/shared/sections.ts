@@ -1,4 +1,5 @@
 import { boundsOf, type Box } from './arrange'
+import { drawnExtent, type LinkedWidth, type ShownDevice } from './frame-widths'
 
 /** How far, in board pixels, a wrapped section reaches past its frames, more on top for its name and theirs. */
 export const WRAP_PAD = 40
@@ -7,9 +8,17 @@ export const WRAP_PAD = 40
 // about 25%, where 80 overlapped them at the board's default fit.
 const WRAP_PAD_TOP = 200
 
-/** The box wrapping `frames`, padded past them, or null for none. */
-export function wrapBox(frames: readonly { box: Box }[]): Box | null {
-  const bounds = boundsOf(frames.map((frame) => frame.box))
+/** A frame as a wrap reads it, its extra widths and device reaching past its box. */
+export interface WrappedFrame extends ShownDevice {
+  box: Box
+  widths?: readonly LinkedWidth[]
+}
+
+/** The box wrapping `frames`, padded past what each draws, device bodies included, or null for none. */
+export function wrapBox(frames: readonly WrappedFrame[]): Box | null {
+  const bounds = boundsOf(
+    frames.map((frame) => drawnExtent(frame.box, frame.widths ?? [], frame)),
+  )
   if (!bounds) return null
   return {
     x: Math.round(bounds.x - WRAP_PAD),
