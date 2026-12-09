@@ -83,6 +83,41 @@ export function variantCopies(
   }))
 }
 
+/** The query that serves a main as its surface rather than as its raw file. */
+export const MAIN_SURFACE_QUERY = 'main'
+
+/**
+ * A page laying out a live copy of `name` for each combination of the
+ * variants its main file `html` reads, each under its values, which the
+ * frame route serves with a frame's head so every copy draws from the main.
+ */
+export function mainSurface(name: string, html: string): string {
+  const figures = variantCopies(name, mainVariants(html)).map(
+    ({ label, markup }) =>
+      `<figure><figcaption>${escapeText(label)}</figcaption>${markup}</figure>`,
+  )
+  // canon-allow-embedded: the surface is built around a main's copies, never read as a fixed page
+  return [
+    '<!doctype html>',
+    '<html lang="en">',
+    `<head><meta charset="utf-8"><title>${escapeText(name)}</title><style>`,
+    'body { margin: 0; padding: 32px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px 48px; font: 11px/1.4 system-ui, sans-serif; }',
+    'figure { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }',
+    'figcaption { opacity: 0.6; white-space: nowrap; }',
+    '</style></head>',
+    `<body>\n${figures.join('\n')}\n</body>`,
+    '</html>',
+    '',
+  ].join('\n')
+}
+
+function escapeText(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+}
+
 function styleTexts(html: string): string[] {
   const texts: string[] = []
   walk(parse(html), (element) => {

@@ -1,6 +1,31 @@
 import { describe, expect, it } from 'vitest'
 
-import { mainSlots, mainVariants, variantCopies } from './variants'
+import { mainSlots, mainSurface, mainVariants, variantCopies } from './variants'
+
+describe('mainSurface', () => {
+  it('lays out a labeled copy for each variant the main reads', () => {
+    const surface = mainSurface(
+      'fb-button',
+      '<style>:host([variant="primary"]) b {} :host([variant="ghost"]) b {}</style><b><slot>Go</slot></b>',
+    )
+
+    expect(surface).toContain(
+      '<figure><figcaption>primary</figcaption><fb-button variant="primary"></fb-button></figure>',
+    )
+    expect(surface).toContain(
+      '<figure><figcaption>ghost</figcaption><fb-button variant="ghost"></fb-button></figure>',
+    )
+  })
+
+  it('escapes a value in its label', () => {
+    const surface = mainSurface(
+      'fb-chip',
+      '<style>:host([tone="<b>"]) i {}</style><i></i>',
+    )
+
+    expect(surface).toContain('<figcaption>&lt;b&gt;</figcaption>')
+  })
+})
 
 /** A main whose head holds `css` and whose body holds `body`. */
 function mainOf(css: string, body = '<button><slot>Go</slot></button>') {

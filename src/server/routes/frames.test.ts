@@ -188,6 +188,33 @@ describe('frameRoutes', () => {
         expect(script).toContain('<button>Two</button>')
       })
 
+      it("serves a main asked for as its surface under a frame's head, a copy per variant", async () => {
+        addMain(
+          'fb-button',
+          '<style>:host([variant="primary"]) b {}</style><b><slot>Go</slot></b>',
+        )
+
+        const response = await get(
+          '/frames/studio/assets/components/fb-button.html?main=1&theme=dark',
+        )
+        const served = await response.text()
+
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        expect(served).toContain('data-frameboard')
+        expect(served).toContain('src="/frames/studio/components.js"')
+        expect(served).toContain('<fb-button variant="primary"></fb-button>')
+      })
+
+      it('serves the raw main without the surface query', async () => {
+        addMain('fb-button', '<b><slot>Go</slot></b>')
+
+        const served = await (
+          await get('/frames/studio/assets/components/fb-button.html')
+        ).text()
+
+        expect(served).toBe('<b><slot>Go</slot></b>')
+      })
+
       it('leaves out a file whose name no custom element may take', async () => {
         addMain('button', '<button>Plain</button>')
 
