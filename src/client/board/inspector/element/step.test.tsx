@@ -16,11 +16,13 @@ function mount(
   step: StepAttributes,
   previews: string[] = [],
   clip?: 'held' | 'none',
+  lastStep?: number,
 ) {
   const written: ElementChange[] = []
   render(
     <StepSection
       step={step}
+      lastStep={lastStep}
       clip={clip}
       disabled={false}
       write={async (change) => {
@@ -128,6 +130,41 @@ describe('the step field', () => {
 
     expect(field()).toHaveValue('2')
     expect(screen.queryByText(REFUSAL)).toBeNull()
+  })
+
+  it('settles a number past the slide as its next free step', async () => {
+    const written = mount(NO_STEP, [], undefined, 1)
+
+    await userEvent.type(field(), '5{Enter}')
+
+    expect(written).toEqual([
+      { kind: 'attribute', name: 'data-step', value: '2' },
+    ])
+  })
+
+  it('writes a number inside the slide as typed', async () => {
+    const written = mount(NO_STEP, [], undefined, 3)
+
+    await userEvent.type(field(), '2{Enter}')
+
+    expect(written).toEqual([
+      { kind: 'attribute', name: 'data-step', value: '2' },
+    ])
+  })
+
+  it('shows the settled step when it is the one already held', async () => {
+    const written = mount(
+      { step: '1', effect: null, start: null },
+      [],
+      undefined,
+      0,
+    )
+
+    await userEvent.clear(field())
+    await userEvent.type(field(), '5{Enter}')
+
+    expect(written).toEqual([])
+    expect(field()).toHaveValue('1')
   })
 
   it('lays Effect four to a row, as the transition tiles are', () => {

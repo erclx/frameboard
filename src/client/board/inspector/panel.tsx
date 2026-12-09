@@ -10,6 +10,7 @@ import { toast } from '@/client/components/ui/toast'
 import { cn } from '@/client/lib/cn'
 import { useLive } from '@/client/live/store'
 import { useFrameTheme } from '@/client/theme/store'
+import { lastStepBeside } from '@/shared/present-steps'
 import type { UsedColor } from '@/shared/records/elements'
 import type { FrameRecord } from '@/shared/records/list'
 import type { TokenRow } from '@/shared/records/tokens'
@@ -21,7 +22,7 @@ import { ZoomControl } from '../chrome/zoom-control'
 import { ClaimAvatars } from '../claims/avatars'
 import { useLiveMedia } from '../element/media'
 import { useLiveModel, type WriteStaged, writeStaged } from '../element/model'
-import { type TreeEntry, useElementTree } from '../element/tree'
+import { type TreeEntry, useElementTree, useShownTree } from '../element/tree'
 import { usePendingFrames } from '../geometry/write'
 import { useMode } from '../mode'
 import { type FreeSpot, placeFree } from '../place/write'
@@ -295,6 +296,8 @@ function ElementSlides({ page, element }: ElementProps) {
   const live = useLiveElement(element)
   const media = useLiveMedia(element)
   const model = useLiveModel(element)
+  // The slide's steps at its current reload, which a typed far number settles past.
+  const { tree } = useShownTree(element.frame)
   if (!live) return NOT_ON_SCREEN
   const holdsNone =
     model?.reading.loaded === true && model.reading.clips.length === 0
@@ -307,6 +310,7 @@ function ElementSlides({ page, element }: ElementProps) {
   return (
     <StepSection
       step={live.step}
+      lastStep={tree ? lastStepBeside(tree.elements, element.index) : undefined}
       clip={clip}
       disabled={!canWrite}
       write={(change) => writeElement(page, element, change)}

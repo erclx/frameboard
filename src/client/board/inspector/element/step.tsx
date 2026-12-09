@@ -35,6 +35,11 @@ const MS_STEP = 50
 
 interface StepSectionProps {
   step: StepAttributes
+  /**
+   * The highest step another element of the slide holds, 0 for none, so a
+   * number typed past it settles one after. Absent while the slide is unread.
+   */
+  lastStep?: number
   /** Whether the element's clip can start with its step, absent on an element that holds none. */
   clip?: 'held' | 'none'
   disabled: boolean
@@ -59,6 +64,7 @@ function parseStep(value: string): number | null | undefined {
  */
 export function StepSection({
   step,
+  lastStep,
   clip,
   disabled,
   write,
@@ -82,6 +88,7 @@ export function StepSection({
       <StepField
         key={step.step ?? ''}
         stored={step.step ?? ''}
+        lastStep={lastStep}
         disabled={disabled}
         onCommit={(number) =>
           void write(
@@ -265,15 +272,18 @@ function PlaySwitch({
 
 /**
  * The step number as typed, written on Enter or blur. An empty field drops
- * the step, and anything but a positive whole number stays typed while the hint refuses
+ * the step, a number past the slide settles one after its last step, and
+ * anything but a positive whole number stays typed while the hint refuses
  * it. Keyed by the stored value, so an undo or an agent's write resets it.
  */
 function StepField({
   stored,
+  lastStep,
   disabled,
   onCommit,
 }: {
   stored: string
+  lastStep: number | undefined
   disabled: boolean
   onCommit: (number: number | null) => void
 }) {
@@ -281,12 +291,17 @@ function StepField({
   // Set by a commit alone, and cleared by the first change that fixes it.
   const [refused, setRefused] = useState(false)
   const commit = () => {
-    const number = parseStep(typed)
-    if (number === undefined) {
+    const parsed = parseStep(typed)
+    if (parsed === undefined) {
       setRefused(true)
       return
     }
-    if (String(number ?? '') !== stored.trim()) onCommit(number)
+    const number =
+      parsed === null || lastStep === undefined
+        ? parsed
+        : Math.min(parsed, lastStep + 1)
+    if (String(number ?? '') === stored.trim()) setTyped(stored)
+    else onCommit(number)
   }
   return (
     <div className="flex flex-col gap-1">
