@@ -66,10 +66,9 @@ interface TiltSectionProps {
 }
 
 /**
- * The 3D section, writing the element's own `transform` and never its parent.
- * An untilted element shows the header and a `+` alone, which opens the
- * fields without writing. A first tilt moves an own `rotate` into Rotate Z and
- * drops it in the same write, so the picture holds and one undo restores both.
+ * The 3D section on the element's own `transform`, an untilted one showing a
+ * `+` alone. A first tilt moves an own `rotate` into Rotate Z in the same
+ * write, so the picture holds and one undo restores both.
  */
 export function TiltSection({
   rotation,

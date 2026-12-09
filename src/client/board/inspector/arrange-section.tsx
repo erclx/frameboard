@@ -46,10 +46,9 @@ interface ArrangeSectionProps {
 }
 
 /**
- * Align and distribute for several selected frames, or several selected
- * elements, each button running its registered action and naming it and its
- * key on hover. A group where no button can act hides, as Distribute does
- * until a third is selected.
+ * Align and distribute for several selected frames or elements, each button
+ * running its registered action. A group where no button can act hides, as
+ * Distribute does until a third is selected.
  */
 export function ArrangeSection({ note }: ArrangeSectionProps) {
   const elements = useSelection((state) => (state.elements?.length ?? 0) > 1)
