@@ -13,7 +13,7 @@ Owns a project's components, being the mains under `assets/components/`, the `co
 
 ### `src/server/components/`
 
-Owns reading a project's mains, building its script, listing where copies stand, and lifting an element into a new main. A main is `assets/components/<name>.html` under a name a custom element may take, and a copy is that tag in a frame, drawn in its own shadow root from the main's head `<style>` blocks and body.
+Owns reading a project's mains with their variants and slots, building its script, listing where copies stand, and lifting an element into a new main. A main is `assets/components/<name>.html` under a name a custom element may take, and a copy is that tag in a frame, drawn in its own shadow root from the main's head `<style>` blocks and body.
 
 - The script rebases each relative link in a main against `assets/components/` from its own URL, so the board, the phone link, and a published copy resolve them alike
 - `frameLoads` counts a copy's main and each load the main makes, nested mains included, so the link check, `board-route`, references sync, publish, and asset usage all read it
