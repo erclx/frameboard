@@ -106,6 +106,37 @@ function webChecks(root: string, changed: string[], files: string[]): Check[] {
   ]
 }
 
+/**
+ * The desktop app's typecheck and tied tests, run in its own folder since the
+ * root projects leave it out. Root lint and format already cover it.
+ */
+function desktopChecks(
+  root: string,
+  changed: string[],
+  files: string[],
+): Check[] {
+  const inDesktop = (paths: string[]) =>
+    paths
+      .filter((path) => path.startsWith('desktop/'))
+      .map((path) => path.slice('desktop/'.length))
+  const desktopChanged = inDesktop(changed)
+  if (desktopChanged.length === 0) return []
+  const desktop = join(root, 'desktop')
+  if (!existsSync(join(desktop, 'node_modules'))) {
+    fail(
+      "desktop/ changed and its packages are missing. Run 'bun install' in desktop/",
+    )
+  }
+  return [
+    script(desktop, 'Desktop typecheck', 'typecheck'),
+    ...testChecks(
+      desktop,
+      'Desktop tests',
+      tiedTests(desktopChanged, inDesktop(files)),
+    ),
+  ]
+}
+
 /** The canon a pass was checked by, as one word in the key. */
 function canonVersion(): string {
   const { stdout } = spawnSync('canon', ['--version'], { encoding: 'utf8' })
@@ -157,7 +188,8 @@ clearPass(root)
 
 const changed = changedSince(root, base)
 const files = presentFiles(root)
-const inRoot = (path: string) => !path.startsWith('web/')
+const inRoot = (path: string) =>
+  !path.startsWith('web/') && !path.startsWith('desktop/')
 const tests = tiedTests(changed.filter(inRoot), files.filter(inRoot))
 
 const checks = [
@@ -166,6 +198,7 @@ const checks = [
   script(root, 'Format check', 'check:format'),
   script(root, 'Shell', 'check:shell'),
   ...webChecks(root, changed, files),
+  ...desktopChecks(root, changed, files),
   ...canonChecks(root),
   ...testChecks(root, 'Tests', tests),
 ]

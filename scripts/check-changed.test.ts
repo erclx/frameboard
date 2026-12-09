@@ -168,6 +168,34 @@ describe('the phases', () => {
     expect(output).toContain('bun install')
   })
 
+  it('should check desktop/ in its own folder when a file under it changed', () => {
+    write(
+      'desktop/package.json',
+      packageJson().replaceAll('../log.ts', '../../log.ts desktop'),
+    )
+    write('desktop/node_modules/.keep', '')
+    write('desktop/src/b.ts', 'x')
+    write('desktop/src/b.test.ts', 'x')
+
+    const { code } = run()
+
+    expect(code).toBe(0)
+    expect(ran()).toContain('desktop typecheck')
+    expect(ran()).toContain('desktop test:run src/b.test.ts')
+    expect(ran()).not.toContainEqual(
+      expect.stringContaining('test:run desktop/'),
+    )
+  })
+
+  it('should name the install desktop/ is missing', () => {
+    write('desktop/package.json', packageJson())
+
+    const { code, output } = run()
+
+    expect(code).toBe(1)
+    expect(output).toContain("Run 'bun install' in desktop/")
+  })
+
   it('should stop at the first failing check and name it', () => {
     write('package.json', packageJson({ lint: 'bun -e "process.exit(1)"' }))
 

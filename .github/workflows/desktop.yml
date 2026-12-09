@@ -51,7 +51,7 @@ jobs:
         run: bun run --cwd desktop typecheck
 
       - name: Run Unit Tests
-        run: bun run --cwd desktop test
+        run: bun run --cwd desktop test:run
 
   # Behind the gate, since a macOS package costs minutes a failed unit test wastes.
   build:
