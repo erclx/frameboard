@@ -1,8 +1,14 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import {
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { scanBoard } from '@/server/board/scan'
 
@@ -11,12 +17,14 @@ import { editUnrelated, OPEN_PAGE, UNRELATED_FRAME, writeBoard } from './board'
 describe('the generated board', () => {
   let root: string
 
-  beforeEach(() => {
+  // One board for every test, so a test that edits it restores it. A slow
+  // Windows runner can take past the default 10 s to write its files.
+  beforeAll(() => {
     root = realpathSync.native(mkdtempSync(join(tmpdir(), 'perf-board-')))
     writeBoard(root)
-  })
+  }, 60_000)
 
-  afterEach(() => {
+  afterAll(() => {
     rmSync(root, { recursive: true, force: true })
   })
 
@@ -59,9 +67,13 @@ describe('the generated board', () => {
     }
     const before = readFileSync(path, 'utf8')
 
-    const [first, second, again] = [edit(1), edit(2), edit(1)]
+    try {
+      const [first, second, again] = [edit(1), edit(2), edit(1)]
 
-    expect(new Set([before, first, second]).size).toBe(3)
-    expect(again).toBe(first)
+      expect(new Set([before, first, second]).size).toBe(3)
+      expect(again).toBe(first)
+    } finally {
+      writeFileSync(path, before)
+    }
   })
 })
