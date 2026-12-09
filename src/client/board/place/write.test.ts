@@ -337,7 +337,7 @@ describe('placeElement under each placing mode', () => {
   /** Places `kind` at a frame point in a frame showing `body`, answering the one body sent. */
   async function sendAt(
     body: string,
-    kind: 'text' | 'rectangle' | 'divider',
+    kind: 'text' | 'rectangle' | 'divider' | 'component',
     at: { x: number; y: number },
     drawn?: {
       corner: { x: number; y: number }
@@ -361,6 +361,7 @@ describe('placeElement under each placing mode', () => {
         live: createLiveStore(),
         send,
         size: drawn?.size,
+        component: kind === 'component' ? 'fb-button' : undefined,
         corner: drawn && {
           x: HERO.box.x + drawn.corner.x,
           y: HERO.box.y + drawn.corner.y,
@@ -381,36 +382,15 @@ describe('placeElement under each placing mode', () => {
   })
 
   it('joins a component copy to the flow where a shape would land free', async () => {
-    const container = await mount(COLUMN)
-    const { sent, send } = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 5, hash: ANSWERED },
+    const sent = await sendAt(COLUMN, 'component', { x: 80, y: 70 })
+
+    expect(sent).toEqual({
+      ref: HERO.ref,
+      hash: HASH,
+      parent: 3,
+      before: null,
+      element: { kind: 'component', name: 'fb-button' },
     })
-
-    await placeElement(
-      container,
-      'studio/home',
-      [HERO],
-      { x: HERO.box.x + 80, y: HERO.box.y + 70 },
-      'component',
-      {
-        selection: createSelectionStore(),
-        mode: createModeStore(1280),
-        live: createLiveStore(),
-        send,
-        component: 'fb-button',
-      },
-    )
-
-    expect(sent).toEqual([
-      {
-        ref: HERO.ref,
-        hash: HASH,
-        parent: 3,
-        before: null,
-        element: { kind: 'component', name: 'fb-button' },
-      },
-    ])
   })
 
   it('lands a drawn rectangle at the corner of its box, at its size', async () => {
