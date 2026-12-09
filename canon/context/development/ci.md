@@ -27,7 +27,7 @@ Owns the merge checks, the release, and the landing page deploy. `verify.yml` ho
 | macOS Unit and CLI Smoke    | `frameboard-checks.yml` | `bunx vitest run --project node`, then `bash scripts/smoke-cli.sh dist`     | the `node` project passes on Apple Silicon, and `serve`, the structure verbs, and `check` run from an outside bundle |
 | Landing Page Gate           | `frameboard-checks.yml` | `bun run check` in `web/`                                                   | the landing page typechecks, lints, formats, passes its unit tests, builds to valid HTML, and embeds no long code    |
 
-The workflows the table leaves out own releases, labels, the landing page, and the performance comparison.
+The workflows the table leaves out own releases, labels, the landing page, the performance comparison, and the desktop app, whose builds `canon/context/development/desktop.md` covers.
 
 - `release-please.yml` owns the release pull request and the npm publish, checking `NPM_TOKEN` before it cuts a tag and refusing a tag whose `dist/cli.js --version` differs
 - `deploy.yml` publishes `web/dist` to the `frameboard` Pages project under the branch's name, skips with a notice until the Cloudflare secrets exist, and deletes a closed pull request's previews
