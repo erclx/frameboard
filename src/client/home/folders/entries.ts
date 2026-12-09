@@ -1,3 +1,4 @@
+import { folderKey } from '@/shared/folders'
 import type { ProjectRecord } from '@/shared/records/list'
 
 import { folderPin } from '../pins'
@@ -17,11 +18,6 @@ export interface HomeFolder {
 export type HomeEntry =
   | { kind: 'project'; project: ProjectRecord }
   | { kind: 'folder'; folder: HomeFolder }
-
-/** The key a group files under, which matches two spellings differing in case. */
-export function folderKey(group: string): string {
-  return group.trim().toLowerCase()
-}
 
 /**
  * Home's cards in shown order, a folder standing where its first member would

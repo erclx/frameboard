@@ -17,9 +17,10 @@ import {
   projectLabel,
   projectStore,
 } from '@/client/projects/actions'
+import { folderKey } from '@/shared/folders'
 import type { ProjectRecord } from '@/shared/records/list'
 
-import { folderKey, folderNames, nextFolderName } from './entries'
+import { folderNames, nextFolderName } from './entries'
 
 interface NewFolderDialogProps {
   /** The board's projects, of which the ones not archived can be filed. */

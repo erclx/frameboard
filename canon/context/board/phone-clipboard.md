@@ -38,3 +38,7 @@ Owns `frameboard publish`, which writes the named projects into one folder a sta
 - It refuses a folder holding files with `out-not-empty` unless `--clean`, which removes only the names a publish writes, and refuses an `--out` inside or around the board
 - Thumbnails render at 0.5 on the capture browser over a frame host, and no browser publishes placeholders with `thumbnails-skipped` rather than failing
 - It writes no `404.html`, since Cloudflare Pages falls back to the root page only without one, and it warns past 25 MiB a file or 20,000 files without refusing
+
+### `src/cli/commands/publish.ts`
+
+Owns the verb's flags, resolving `--project` and `--group` into one set of names before `publishSite` runs. `--group` keys a folder through `folderKey` in `src/shared/folders.ts`, which home reads too, and leaves archived projects out as home does.

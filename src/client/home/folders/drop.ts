@@ -6,7 +6,7 @@ import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import type { DragLocationHistory } from '@atlaskit/pragmatic-drag-and-drop/types'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
-import { folderKey } from './entries'
+import { folderKey } from '@/shared/folders'
 
 /** What a home card or row a project drops on files it with. */
 export type DropTarget =
