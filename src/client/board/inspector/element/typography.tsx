@@ -169,7 +169,6 @@ export function TypographySection({
         />
         <NumberField
           label="Line height"
-          caption="Line height"
           prefix={
             <LineHeight aria-hidden className="size-3" strokeWidth={1.6} />
           }
@@ -189,7 +188,6 @@ export function TypographySection({
         />
         <NumberField
           label="Letter spacing"
-          caption="Letter spacing"
           prefix={
             <LetterSpacing aria-hidden className="size-3" strokeWidth={1.6} />
           }

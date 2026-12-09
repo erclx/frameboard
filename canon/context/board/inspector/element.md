@@ -21,7 +21,7 @@ Owns an element's sections, from Layout, Size, and Position, or a model's Transf
 - Fill opacity below 100 percent writes `color-mix(in srgb, var(--token) N%, transparent)` over a token and an 8-digit hex over a raw hex, so children keep their own opacity
 - Colors and shadows read from the static cascade the checks use, and only a token sheet's name reads as a token, a frame's own reading as its chain's first
 - Family lists no face from a project's `assets/` folder, since nothing reads the `@font-face` rules there
-- Absolute writes `position: relative` on a static parent other than `body` in the same undo step, refusing `reanchors-descendant` when that parent anchors another element above
+- Absolute writes `position: relative` and the size the element held on a static parent other than `body`, refused as `reanchors-descendant` where that parent anchors another element above
 
 ## Gotchas
 

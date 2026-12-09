@@ -525,6 +525,57 @@ describe('InspectorPanel with an element selected', () => {
     })
   })
 
+  it('reads how many lines text alone renders on', async () => {
+    await mountFrame(
+      '<p style="margin: 0; width: 60px; font: 16px/20px sans-serif">one two three four</p><p style="margin: 0">one</p>',
+    )
+    const { result: wrapped } = renderHook(() =>
+      useLiveElement({ frame: HERO.ref, index: 3, hash: HASH }),
+    )
+    const { result: single } = renderHook(() =>
+      useLiveElement({ frame: HERO.ref, index: 4, hash: HASH }),
+    )
+
+    await waitFor(() => expect(wrapped.current).not.toBeNull())
+    await waitFor(() => expect(single.current).not.toBeNull())
+    expect(wrapped.current?.placement.lines).toBeGreaterThan(1)
+    expect(single.current?.placement.lines).toBe(1)
+  })
+
+  it('reads the parent size a hugging column holds only while its child sits in the flow', async () => {
+    await mountFrame(
+      '<div style="display: inline-flex; flex-direction: column; padding: 4px"><p style="margin: 0; width: 120px; height: 30px">Hi</p><div style="height: 10px"></div></div>',
+    )
+    const { result } = renderHook(() =>
+      useLiveElement({ frame: HERO.ref, index: 4, hash: HASH }),
+    )
+    const column = document
+      .querySelector<HTMLIFrameElement>(`[data-frame="${HERO.ref}"] iframe`)
+      ?.contentDocument?.querySelector('div')
+
+    await waitFor(() => expect(result.current).not.toBeNull())
+    expect(result.current?.placement.parentHeld).toEqual({
+      width: 120,
+      height: 40,
+    })
+    expect(column?.querySelector('p')?.getAttribute('style')).toBe(
+      'margin: 0; width: 120px; height: 30px',
+    )
+  })
+
+  it('reads no held size for a child of body', async () => {
+    await mountFrame('<p style="margin: 0">Hi</p>')
+    const { result } = renderHook(() =>
+      useLiveElement({ frame: HERO.ref, index: 3, hash: HASH }),
+    )
+
+    await waitFor(() => expect(result.current).not.toBeNull())
+    expect(result.current?.placement.parentHeld).toEqual({
+      width: null,
+      height: null,
+    })
+  })
+
   it('reads no words left for text holding an element', async () => {
     await mountFrame(
       '<p style="margin: 0; text-align: center">Hi <b>there</b></p>',
@@ -722,6 +773,15 @@ describe('InspectorPanel with an element selected', () => {
     expect(result.current?.rotation.degrees).toBeNull()
   })
 
+  it('leaves Typography out for a container whose text sits in a child', async () => {
+    await mountFrame('<div><p>Create account</p></div>')
+
+    renderWith(3)
+
+    await screen.findByRole('heading', { name: 'Appearance' })
+    expect(screen.queryByRole('heading', { name: 'Typography' })).toBeNull()
+  })
+
   it('leaves Typography out for an element holding no text', async () => {
     await mountFrame('<div></div>')
 
@@ -761,7 +821,12 @@ describe('InspectorPanel with an element selected', () => {
               backgroundColor: null,
               borderColor: tokenValueOf('--primary'),
               borderWidth: null,
-              boxShadow: null,
+              // A shadow set, so Shadow shows its menu rather than the empty header.
+              boxShadow: {
+                value: '0 1px 2px #0003',
+                token: null,
+                percent: 100,
+              },
               fontFamily: null,
             },
             colors: [],

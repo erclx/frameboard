@@ -789,7 +789,7 @@ describe('editRoutes', () => {
       const BOXED =
         '<!doctype html>\n<html><head><meta charset="utf-8"><title>hero</title></head><body><div data-name="Box"><h1>Hi</h1></div></body></html>\n'
 
-      it('writes the shape out of the flow at the spot inside body, leaving body as it was', async () => {
+      it('writes the shape out of the flow at the spot, last inside body so it stacks over older siblings', async () => {
         const original = read()
 
         const response = await insert({
@@ -800,8 +800,8 @@ describe('editRoutes', () => {
         expect(response.status).toBe(200)
         expect(read()).toBe(
           original.replace(
-            '<p data-name="Caption">',
-            '<div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted); position: absolute; left: 40px; top: 24px"></div><p data-name="Caption">',
+            '</body>',
+            '<div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted); position: absolute; left: 40px; top: 24px"></div></body>',
           ),
         )
       })
@@ -892,6 +892,23 @@ describe('editRoutes', () => {
             ),
           )
         })
+
+        it('joins the flow before the gap it named under orFlow, not at the end', async () => {
+          writeFileSync(path(), ANCHORED)
+
+          const response = await insert({
+            ...into({ left: 8, top: 12, orFlow: true }),
+            before: INNER + 1,
+          })
+
+          expect(response.status).toBe(200)
+          expect(read()).toBe(
+            ANCHORED.replace(
+              '<div data-name="Box"><h1>',
+              '<div data-name="Box"><div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted)"></div><h1>',
+            ),
+          )
+        })
       })
 
       it('writes text with no margin, so it sits at the spot', async () => {
@@ -904,6 +921,79 @@ describe('editRoutes', () => {
         expect(read()).toContain(
           '<p data-name="Text" style="font-family: var(--font-text); width: fit-content; margin: 0; position: absolute; left: 40px; top: 24px"></p>',
         )
+      })
+    })
+
+    describe('a text into an empty shape', () => {
+      /** A drawn Rectangle in the body, by `querySelectorAll('*')` order. */
+      const SHAPE = 5
+      const SHAPED =
+        '<!doctype html>\n<html><head><meta charset="utf-8"><title>hero</title></head><body><div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted)"></div></body></html>\n'
+
+      it('centers the text in the shape, writing its flow and no margin, as one step one undo takes out', async () => {
+        writeFileSync(path(), SHAPED)
+
+        const response = await insert({
+          ref: HERO,
+          hash: hash(),
+          parent: SHAPE,
+          before: null,
+          element: { kind: 'text' },
+        })
+
+        expect(response.status).toBe(200)
+        expect(read()).toContain(
+          '<div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted); display: flex; align-items: center; justify-content: center"><p data-name="Text" style="font-family: var(--font-text); width: fit-content; margin: 0"></p></div>',
+        )
+        expect(history.counts().undo).toBe(1)
+        await history.undo()
+        expect(read()).toBe(SHAPED)
+      })
+
+      it('keeps a Text joining a flex parent at the gap it was dropped in', async () => {
+        writeFileSync(
+          path(),
+          SHAPED.replace(
+            '<div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted)"></div>',
+            '<div data-name="Row" style="display: flex"><b>a</b><b>b</b></div>',
+          ),
+        )
+
+        const response = await insert({
+          ref: HERO,
+          hash: hash(),
+          parent: SHAPE,
+          before: SHAPE + 2,
+          element: { kind: 'text' },
+        })
+
+        expect(response.status).toBe(200)
+        expect(read()).toMatch(
+          /<div data-name="Row" style="display: flex"><b>a<\/b><p data-name="Text"[^>]*><\/p><b>b<\/b><\/div>/,
+        )
+      })
+
+      it('leaves a parent holding anything else as it was', async () => {
+        writeFileSync(
+          path(),
+          SHAPED.replace(
+            'var(--muted)"></div>',
+            'var(--muted)"><b>x</b></div>',
+          ),
+        )
+        const original = read()
+
+        await insert({
+          ref: HERO,
+          hash: hash(),
+          parent: SHAPE,
+          before: null,
+          element: { kind: 'text' },
+        })
+
+        expect(read()).not.toContain('justify-content')
+        await history.undo()
+        expect(read()).toBe(original)
       })
     })
 
@@ -1288,254 +1378,6 @@ describe('editRoutes', () => {
         ok: false,
         error: { code: 'invalid-address' },
       })
-    })
-  })
-
-  describe('POST /api/frames/place', () => {
-    /** The `<code>` inside the caption, a static `<p>`. */
-    const COMMAND = 7
-
-    function place(body: unknown) {
-      return editRoutes(
-        board.root,
-        {
-          token: () => TOKEN,
-          key: 'b'.repeat(64),
-          cookieName: 'frameboard-key-111111111111',
-          isOwnOrigin: () => false,
-        },
-        history,
-      ).request('/api/frames/place', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${TOKEN}`,
-        },
-        body: JSON.stringify(body),
-      })
-    }
-
-    const commandAt = () => ({
-      ref: HERO,
-      hash: hash(),
-      index: COMMAND,
-      spot: { left: 12, top: 8 },
-    })
-
-    describe('several at once', () => {
-      it('places every element as one step one undo puts back', async () => {
-        const original = read()
-
-        const response = await place({
-          ref: HERO,
-          hash: hash(),
-          places: [
-            { index: HEADLINE, spot: { left: 1, top: 2 } },
-            { index: CAPTION, spot: { left: 3, top: 4 } },
-          ],
-        })
-
-        expect(await response.json()).toMatchObject({
-          ok: true,
-          data: {
-            index: CAPTION,
-            placed: [{ index: HEADLINE }, { index: CAPTION }],
-          },
-        })
-        expect(read()).toContain('left: 1px')
-        expect(read()).toContain('left: 3px')
-        expect(read().match(/position: absolute/g)).toHaveLength(2)
-        expect(history.counts().undo).toBe(1)
-        await history.undo()
-        expect(read()).toBe(original)
-      })
-
-      it('undoes a child picked ahead of the static parent also placed', async () => {
-        const original = read()
-
-        const response = await place({
-          ref: HERO,
-          hash: hash(),
-          places: [
-            { index: COMMAND, spot: { left: 1, top: 2 } },
-            { index: CAPTION, spot: { left: 3, top: 4 } },
-          ],
-        })
-
-        expect(await response.json()).toMatchObject({
-          ok: true,
-          data: {
-            index: CAPTION,
-            placed: [{ index: COMMAND }, { index: CAPTION }],
-          },
-        })
-        expect(read()).not.toContain('position: relative')
-        await history.undo()
-        expect(read()).toBe(original)
-      })
-
-      it('writes a static parent the siblings share once', async () => {
-        writeFileSync(
-          path(),
-          read().replace(
-            '</body>',
-            '<div data-name="Box"><span>a</span><span>b</span></div>\n  </body>',
-          ),
-        )
-        const original = read()
-        const spans = parseFrame(original).elements.flatMap((element, index) =>
-          element.tagName === 'span' ? [index] : [],
-        )
-
-        await place({
-          ref: HERO,
-          hash: hash(),
-          places: spans.map((index) => ({
-            index,
-            spot: { left: 1, top: 2 },
-          })),
-        })
-
-        expect(read().match(/position: relative/g)).toHaveLength(1)
-        expect(read().match(/position: absolute/g)).toHaveLength(2)
-        await history.undo()
-        expect(read()).toBe(original)
-      })
-
-      it('refuses whole on one bad index, writing nothing', async () => {
-        const original = read()
-
-        const response = await place({
-          ref: HERO,
-          hash: hash(),
-          places: [
-            { index: HEADLINE, spot: { left: 1, top: 2 } },
-            { index: 999, spot: { left: 3, top: 4 } },
-          ],
-        })
-
-        expect(response.status).toBe(409)
-        expect(read()).toBe(original)
-        expect(history.counts().undo).toBe(0)
-      })
-    })
-
-    it('writes the static parent and the element, answering the hash written', async () => {
-      const original = read()
-
-      const response = await place(commandAt())
-
-      expect(await response.json()).toEqual({
-        ok: true,
-        data: { ref: HERO, index: COMMAND, hash: hash(), sized: [] },
-      })
-      expect(read()).toBe(
-        original
-          .replace(
-            '<p data-name="Caption">',
-            '<p data-name="Caption" style="position: relative">',
-          )
-          .replace(
-            'style="font-family: var(--font-mono)"',
-            'style="font-family: var(--font-mono); position: absolute; left: 12px; top: 8px"',
-          ),
-      )
-    })
-
-    it('records both tags as one step, which one undo puts back', async () => {
-      const original = read()
-      await place(commandAt())
-
-      expect(history.counts().undo).toBe(1)
-      await history.undo()
-
-      expect(read()).toBe(original)
-    })
-
-    it('refuses the whole undo once an agent changed the parent, keeping both tags', async () => {
-      await place(commandAt())
-      writeFileSync(
-        path(),
-        read().replace('data-name="Caption"', 'data-name="Note"'),
-      )
-      const agent = read()
-
-      await expect(history.undo()).rejects.toMatchObject({
-        code: 'undo-overtaken',
-      })
-
-      expect(read()).toBe(agent)
-    })
-
-    it('puts the element back in the flow as its own step', async () => {
-      await place(commandAt())
-      const placed = read()
-
-      await place({ ...commandAt(), spot: null })
-
-      expect(read()).toBe(
-        placed.replace('; position: absolute; left: 12px; top: 8px', ''),
-      )
-      expect(history.counts().undo).toBe(2)
-    })
-
-    it('answers the sizes a placement wrote, and drops them back in flow', async () => {
-      const original = read()
-      // The Caption holds an element, so a placement sizes it, where text alone it would not.
-      const response = await place({
-        ...commandAt(),
-        index: CAPTION,
-        spot: { left: 12, top: 8, width: 120 },
-      })
-      const answered = (await response.json()) as { data: { sized: string[] } }
-
-      await place({
-        ...commandAt(),
-        index: CAPTION,
-        spot: null,
-        drop: answered.data.sized,
-      })
-
-      expect([answered.data.sized, read()]).toEqual([['width'], original])
-    })
-
-    it('refuses stale-address on the old hash, writing nothing', async () => {
-      const sent = commandAt()
-      agentWrites(read().replace('hero</h1>', 'Agent</h1>'))
-      const agent = read()
-
-      const response = await place(sent)
-
-      expect(response.status).toBe(409)
-      expect(await response.json()).toMatchObject({
-        ok: false,
-        error: { code: 'stale-address' },
-      })
-      expect(read()).toBe(agent)
-      expect(history.counts().undo).toBe(0)
-    })
-
-    it('refuses a frame another session holds as frame-claimed', async () => {
-      const original = read()
-      await claim(
-        board.root,
-        {
-          frame: HERO,
-          session: 'sess-a',
-          agent: 'claude',
-          tag: 'claude · webapp',
-        },
-        new Date(),
-      )
-
-      const response = await place(commandAt())
-
-      expect(response.status).toBe(409)
-      expect(await response.json()).toMatchObject({
-        ok: false,
-        error: { code: 'frame-claimed' },
-      })
-      expect(read()).toBe(original)
     })
   })
 

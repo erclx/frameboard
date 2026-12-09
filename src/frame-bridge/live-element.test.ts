@@ -87,6 +87,24 @@ describe('live-element', () => {
     })
   })
 
+  it('reads text held only in a child as none of a container’s own', async () => {
+    const frame = await frameOf(
+      '<div><p>Create account</p></div><p>Hello <strong>world</strong></p>',
+    )
+
+    const asked = await ask(frame, 'live-element', {
+      hash: HASH,
+      indexes: [3, 5],
+    })
+
+    expect(asked.reply).toMatchObject({
+      value: [
+        { holdsText: false, textOnly: false },
+        { holdsText: true, textOnly: false },
+      ],
+    })
+  })
+
   it('reads a paragraph holding only an element as no text-only', async () => {
     const frame = await frameOf('<p><br></p>')
 

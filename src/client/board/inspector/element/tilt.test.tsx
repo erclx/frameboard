@@ -36,6 +36,11 @@ function renderSection(
   return preview
 }
 
+/** Opens the collapsed section an untilted element shows. */
+async function open3D() {
+  await userEvent.click(screen.getByRole('button', { name: 'Add 3D' }))
+}
+
 async function typeInto(name: string, value: string) {
   const field = screen.getByRole('textbox', { name })
   await userEvent.clear(field)
@@ -47,6 +52,7 @@ describe('TiltSection', () => {
     const { changes, write } = recorder()
     renderSection(rotationOf(), write)
 
+    await open3D()
     await typeInto('Rotate X', '20')
 
     expect(changes).toEqual([
@@ -102,6 +108,7 @@ describe('TiltSection', () => {
     const { changes, write } = recorder()
     renderSection(rotationOf({ degrees: 30, own: { rotate: 0 } }), write)
 
+    await open3D()
     expect(screen.getByRole('textbox', { name: 'Rotate Z' })).toHaveValue('30°')
     await typeInto('Rotate Y', '15')
 
@@ -130,6 +137,7 @@ describe('TiltSection', () => {
       write,
     )
 
+    await open3D()
     await typeInto('Rotate Y', '15')
 
     expect(changes).toEqual([
@@ -157,6 +165,7 @@ describe('TiltSection', () => {
       write,
     )
 
+    await open3D()
     await typeInto('Rotate Y', '15')
 
     expect(changes).toEqual([
@@ -196,6 +205,7 @@ describe('TiltSection', () => {
   it('previews a scrub on the transform, never the parent', async () => {
     const { write } = recorder()
     const preview = renderSection(rotationOf(), write)
+    await open3D()
     const field = screen.getByRole('textbox', { name: 'Rotate X' })
 
     field.focus()
@@ -207,9 +217,10 @@ describe('TiltSection', () => {
     )
   })
 
-  it('holds Perspective off until a rotation or depth is set', () => {
+  it('holds Perspective off until a rotation or depth is set', async () => {
     const { write } = recorder()
     renderSection(rotationOf(), write)
+    await open3D()
 
     const field = screen.getByRole('textbox', { name: 'Perspective' })
     expect(field).toBeDisabled()
@@ -254,14 +265,78 @@ describe('TiltSection', () => {
     renderSection(rotation, write)
 
     expect(screen.getByText(reason)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Add 3D' })).toBeDisabled()
+  })
+
+  it('turns the fields off for a tilt a rule sets, saying why', () => {
+    const { write } = recorder()
+    renderSection(
+      rotationOf({
+        transform: transformOf('perspective(800px) rotateX(20deg)', {
+          ruled: true,
+        }),
+      }),
+      write,
+    )
+
+    expect(
+      screen.getByText(
+        'A rule sets its transform, which a tilt here would replace.',
+      ),
+    ).toBeVisible()
     expect(screen.getByRole('textbox', { name: 'Rotate X' })).toBeDisabled()
   })
 
-  it('disables every field while the tab may not write', () => {
+  it('holds the + off while the tab may not write', () => {
     const { write } = recorder()
     renderSection(rotationOf(), write, { disabled: true })
 
+    expect(screen.getByRole('button', { name: 'Add 3D' })).toBeDisabled()
+  })
+
+  it('disables every field of a tilt while the tab may not write', () => {
+    const { write } = recorder()
+    renderSection(
+      rotationOf({
+        transform: transformOf('perspective(800px) rotateX(20deg)'),
+      }),
+      write,
+      { disabled: true },
+    )
+
     expect(screen.getByRole('textbox', { name: 'Rotate Y' })).toBeDisabled()
     expect(screen.getByRole('textbox', { name: 'Depth' })).toBeDisabled()
+  })
+
+  it('shows an untilted element as the header and a + alone', () => {
+    const { write } = recorder()
+    renderSection(rotationOf(), write)
+
+    expect(screen.getByRole('heading', { name: '3D' })).toBeVisible()
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('opens the fields from the + without writing', async () => {
+    const { changes, write } = recorder()
+    renderSection(rotationOf(), write)
+
+    await open3D()
+
+    expect(screen.getByRole('textbox', { name: 'Rotate X' })).toHaveValue('0°')
+    expect(screen.queryByRole('button', { name: 'Add 3D' })).toBeNull()
+    expect(changes).toEqual([])
+  })
+
+  it('keeps a tilted element open with its values', () => {
+    const { write } = recorder()
+    renderSection(
+      rotationOf({
+        transform: transformOf('perspective(800px) rotateX(20deg)'),
+      }),
+      write,
+    )
+
+    expect(screen.getByRole('textbox', { name: 'Rotate X' })).toHaveValue('20°')
+    expect(screen.queryByRole('button', { name: 'Add 3D' })).toBeNull()
   })
 })

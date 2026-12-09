@@ -72,7 +72,8 @@ export function AvatarMenu({
         <DropdownMenuSub>
           <DropdownMenuSubTrigger
             disabled={themes.length === 0}
-            className={`${MENU_ROW} data-disabled:opacity-50`}
+            // The chevron gives up its own auto margin, so the value sits flush beside it.
+            className={`${MENU_ROW} data-disabled:opacity-50 [&>svg]:ml-0`}
           >
             Theme
             {current ? (

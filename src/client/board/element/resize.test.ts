@@ -13,6 +13,8 @@ import {
   dragSize,
   placedOffsets,
   resizeDeclarations,
+  resizedOffsets,
+  resizingStore,
   shownGroup,
   shownResize,
   startElementResize,
@@ -64,10 +66,53 @@ describe('cornerSize', () => {
     })
   })
 
+  it('keeps the ratio by the axis the pointer moved further, shrinking too', () => {
+    expect(cornerSize(BOX, 'se', -100, 10, true)).toEqual({
+      width: 100,
+      height: 50,
+    })
+  })
+
+  it("keeps the ratio by an edge's own axis", () => {
+    expect(cornerSize(BOX, 's', 80, 50, true)).toEqual({
+      width: 300,
+      height: 150,
+    })
+  })
+
+  it('grows both sides from the center by the drag', () => {
+    expect(cornerSize(BOX, 'e', 20, 0, false, BOX, true)).toEqual({
+      width: 240,
+      height: 100,
+    })
+  })
+
   it('keeps a ratio given apart from the box it starts from', () => {
     expect(
       cornerSize(BOX, 'se', 100, 10, true, { width: 4, height: 3 }),
     ).toEqual({ width: 300, height: 225 })
+  })
+})
+
+describe('resizedOffsets', () => {
+  const PLACED = { left: 20, top: 30 }
+
+  it('moves a placed element by the side a west or north drag moved', () => {
+    expect(
+      resizedOffsets(PLACED, BOX, 'nw', { width: 240, height: 120 }, false),
+    ).toEqual({ left: -20, top: 10 })
+  })
+
+  it('keeps the center of a placed element resized from the center', () => {
+    expect(
+      resizedOffsets(PLACED, BOX, 'e', { width: 240, height: 100 }, true),
+    ).toEqual({ left: 0, top: 30 })
+  })
+
+  it('answers null for a drag pinning the top left', () => {
+    expect(
+      resizedOffsets(PLACED, BOX, 'se', { width: 240, height: 120 }, false),
+    ).toBeNull()
   })
 })
 
@@ -566,6 +611,42 @@ describe('a live element', () => {
 
       await settled(shown)
       expect(paragraph(shown).style.width).toBe('fit-content')
+    })
+
+    it('shows the dragged size to the inspector until the drag ends', async () => {
+      await mount('<p>Words</p>')
+      const resize = startElementResize('studio/home', KEY, {
+        kind: 'text',
+        inset: { width: 0, height: 0 },
+      })
+
+      resize?.preview({ width: 240, height: 90 })
+      expect(resizingStore.getState()).toEqual({
+        key: KEY,
+        size: { width: 240, height: 90 },
+      })
+      resize?.cancel()
+
+      expect(resizingStore.getState()).toBeNull()
+    })
+
+    it('previews the offsets that keep a placed element’s pinned side', async () => {
+      const shown = await mount(
+        '<p style="position: absolute; left: 20px; top: 30px">Words</p>',
+      )
+      const resize = startElementResize('studio/home', KEY, {
+        kind: 'text',
+        inset: { width: 0, height: 0 },
+      })
+
+      resize?.preview({ width: 240, height: 90 }, { left: 0, top: 30 })
+
+      await settled(shown)
+      expect(paragraph(shown).style.left).toBe('0px')
+      expect(paragraph(shown).style.width).toBe('240px')
+      resize?.cancel()
+      await settled(shown)
+      expect(paragraph(shown).style.left).toBe('20px')
     })
 
     it('puts back every declaration a container’s preview wrote on a cancel', async () => {

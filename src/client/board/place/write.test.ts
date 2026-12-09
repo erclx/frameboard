@@ -16,6 +16,7 @@ import {
   elementGhost,
   extractElement,
   fileFrameName,
+  flowOffInPlace,
   ghostFor,
   moveElement,
   moveElementTo,
@@ -24,6 +25,7 @@ import {
   placeFileFrame,
   placeFree,
   placeInFrame,
+  renderedChildren,
   wrapSelection,
 } from './write'
 
@@ -141,6 +143,62 @@ describe('placeElement', () => {
     expect(sent).toMatchObject([
       { element: { kind: 'divider', vertical: true } },
     ])
+  })
+
+  describe('over an empty shape', () => {
+    // Indices: html 0, head 1, body 2, main 3, the shape 4.
+    const SHAPE =
+      '<main><div style="width:100px;height:100px;background:gray"></div></main>'
+    const ON_SHAPE = { x: HERO.box.x + 50, y: HERO.box.y + 50 }
+
+    it('nests a Text inside it, in its flow, with no spot', async () => {
+      const container = await mount(SHAPE)
+      const { sent, send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, index: 5, hash: ANSWERED },
+      })
+
+      await placeElement(container, 'studio/home', [HERO], ON_SHAPE, 'text', {
+        selection: createSelectionStore(),
+        mode: createModeStore(1280),
+        live: createLiveStore(),
+        send,
+      })
+
+      expect(sent).toEqual([
+        {
+          ref: HERO.ref,
+          hash: HASH,
+          parent: 4,
+          before: null,
+          element: { kind: 'text' },
+        },
+      ])
+    })
+
+    it('lands a Rectangle beside it, free at the point', async () => {
+      const container = await mount(SHAPE)
+      const { sent, send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, index: 5, hash: ANSWERED },
+      })
+
+      await placeElement(
+        container,
+        'studio/home',
+        [HERO],
+        ON_SHAPE,
+        'rectangle',
+        {
+          selection: createSelectionStore(),
+          mode: createModeStore(1280),
+          live: createLiveStore(),
+          send,
+        },
+      )
+
+      expect(sent).toMatchObject([{ parent: 3, at: { left: 0, top: 0 } }])
+    })
   })
 
   it('refuses a frame another session holds and sends nothing', async () => {
@@ -332,14 +390,18 @@ describe('placeElement under each placing mode', () => {
     })
   })
 
+  // Its children hold words, since a Text nests in an empty shape.
+  const WORDS_COLUMN = COLUMN.replaceAll('></div>', '>a</div>')
+  const WORDS_ROW = ROW.replaceAll('></div>', '>a</div>')
+
   it('places text at the point rather than centered on it', async () => {
-    const sent = await sendAt(COLUMN, 'text', { x: 80, y: 70 })
+    const sent = await sendAt(WORDS_COLUMN, 'text', { x: 80, y: 70 })
 
     expect(sent).toMatchObject({ at: { left: 80, top: 70 } })
   })
 
   it('joins a flex parent at the gap with no spot', async () => {
-    const sent = await sendAt(ROW, 'text', { x: 120, y: 20 })
+    const sent = await sendAt(WORDS_ROW, 'text', { x: 120, y: 20 })
 
     expect(sent).toMatchObject({ parent: 3, before: 5 })
     expect(sent).not.toHaveProperty('at')
@@ -353,7 +415,7 @@ describe('placeElement under each placing mode', () => {
 
   it('counts the spot from a bordered container past its border', async () => {
     const sent = await sendAt(
-      '<main style="margin:20px 0 0 10px;border:5px solid"><div style="height:40px"></div><div style="height:40px"></div></main>',
+      '<main style="margin:20px 0 0 10px;border:5px solid"><div style="height:40px">a</div><div style="height:40px">a</div></main>',
       'text',
       { x: 60, y: 90 },
     )
@@ -852,6 +914,45 @@ describe('moveElementTo', () => {
     expect(selection.getState().element).toEqual(moved)
   })
 
+  it('nests the element last inside the element a drop names', async () => {
+    const { sent, send } = answers({ ref: HERO.ref, index: 7, hash: ANSWERED })
+
+    await moveElementTo('studio/home', FIRST_DIV, (place) => place, {
+      selection: createSelectionStore(),
+      live: createLiveStore(),
+      send,
+      tree,
+      into: 7,
+    })
+
+    expect(sent).toEqual([
+      { ref: HERO.ref, hash: HASH, index: 4, parent: 7, before: null },
+    ])
+  })
+
+  it('sends nothing for a nest into the element itself or what holds it already last', async () => {
+    const { sent, send } = answers()
+    const deps = {
+      selection: createSelectionStore(),
+      live: createLiveStore(),
+      send,
+      tree,
+    }
+
+    await moveElementTo('studio/home', FIRST_DIV, (place) => place, {
+      ...deps,
+      into: 4,
+    })
+    await moveElementTo(
+      'studio/home',
+      { ...FIRST_DIV, index: 7 },
+      (place) => place,
+      { ...deps, into: 3 },
+    )
+
+    expect(sent).toEqual([])
+  })
+
   it('sends nothing and tells nothing for the first child moved up', async () => {
     const { sent, send } = answers()
     const told: string[] = []
@@ -1089,6 +1190,110 @@ describe('deleteElement', () => {
     expect(deleted).toBe(false)
     expect(notes).toEqual(['Nothing deleted'])
     expect(selection.getState().element).toEqual(KEY)
+  })
+})
+
+describe('flowOffInPlace', () => {
+  const ROW_KEY = { frame: HERO.ref, index: 3, hash: HASH }
+  const placementAt = (left: number, held: number | null = 452) => ({
+    free: false,
+    left,
+    top: 10,
+    width: 104,
+    height: 67,
+    inline: { width: '', height: '' },
+    wordsLeft: null,
+    lines: null,
+    parentHeld: { width: held, height: null },
+  })
+  const BLOCK = [
+    { property: 'display', value: 'block' },
+    { property: 'gap', value: '' },
+  ]
+
+  it('writes the container and places each in-flow child where it renders, as one step', async () => {
+    const { sent, send } = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 6, hash: ANSWERED, sized: [] },
+    })
+
+    const placed = await flowOffInPlace(
+      'studio/home',
+      ROW_KEY,
+      BLOCK,
+      { height: 87 },
+      {
+        selection: createSelectionStore(),
+        live: createLiveStore(),
+        send,
+        read: async () =>
+          [10, 184, 358].map((left, at) => ({
+            key: { ...ROW_KEY, index: 4 + at },
+            placement: placementAt(left),
+          })),
+      },
+    )
+
+    expect(placed).toBe(true)
+    expect(sent).toEqual([
+      {
+        ref: HERO.ref,
+        hash: HASH,
+        places: [10, 184, 358].map((left, at) => ({
+          index: 4 + at,
+          spot: { left, top: 10, width: 104, height: 67 },
+        })),
+        styles: {
+          index: 3,
+          declarations: [...BLOCK, { property: 'height', value: '87px' }],
+        },
+      },
+    ])
+  })
+
+  it('sends nothing and answers null for a container holding no child in the flow', async () => {
+    const { sent, send } = server(200, { ok: true, data: {} })
+
+    const placed = await flowOffInPlace(
+      'studio/home',
+      ROW_KEY,
+      BLOCK,
+      {},
+      {
+        send,
+        read: async () => [],
+      },
+    )
+
+    expect(placed).toBeNull()
+    expect(sent).toEqual([])
+  })
+
+  it('reads the in-flow children of a live row as the frame renders them', async () => {
+    await mount(ROW)
+    const tree: ElementTree = {
+      ref: HERO.ref,
+      hash: HASH,
+      elements: [3, 4, 5].map((index) => ({
+        index,
+        parent: index === 3 ? null : 3,
+        tag: 'div',
+        name: 'div',
+        textOnly: false,
+        layout: index === 3 ? 'row' : 'block',
+        round: false,
+        placed: false,
+      })),
+    }
+
+    const children = await renderedChildren(ROW_KEY, async () => tree)
+
+    expect(
+      children?.map(({ key, placement }) => [key.index, placement.left]),
+    ).toEqual([
+      [4, 0],
+      [5, 100],
+    ])
   })
 })
 

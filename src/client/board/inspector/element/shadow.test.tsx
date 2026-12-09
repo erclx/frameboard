@@ -24,11 +24,11 @@ describe('ShadowSection', () => {
     expect(within(trigger).queryByRole('img')).toBeNull()
   })
 
-  it('writes a shadow token', async () => {
+  it('writes a shadow token from the menu', async () => {
     const { changes, write } = recorder()
     render(
       <ShadowSection
-        boxShadow={null}
+        boxShadow={{ value: '0 2px 4px #0003', token: null, percent: 100 }}
         shadows={[SHADOW]}
         theme="light"
         disabled={false}
@@ -66,7 +66,26 @@ describe('ShadowSection', () => {
     ])
   })
 
-  it('writes nothing for None while no shadow is set', async () => {
+  it.each([
+    ['no shadow', null],
+    ['a shadow of none', { value: 'none', token: null, percent: 100 }],
+  ])('shows %s as the header and a + alone', (_name, boxShadow) => {
+    render(
+      <ShadowSection
+        boxShadow={boxShadow}
+        shadows={[SHADOW]}
+        theme="light"
+        disabled={false}
+        write={recorder().write}
+      />,
+    )
+
+    expect(screen.getByRole('heading', { name: 'Shadow' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Shadow' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add shadow' })).toBeEnabled()
+  })
+
+  it('writes the first shadow token from the +', async () => {
     const { changes, write } = recorder()
     render(
       <ShadowSection
@@ -78,9 +97,64 @@ describe('ShadowSection', () => {
       />,
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Shadow' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'None' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add shadow' }))
 
-    expect(changes).toEqual([])
+    expect(changes).toEqual([
+      { kind: 'style', property: 'box-shadow', value: 'var(--shadow-sm)' },
+    ])
+  })
+
+  it('writes a raw shadow from the + where the project names no shadow token', async () => {
+    const { changes, write } = recorder()
+    render(
+      <ShadowSection
+        boxShadow={null}
+        shadows={[]}
+        theme="light"
+        disabled={false}
+        write={write}
+      />,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add shadow' }))
+
+    expect(changes).toEqual([
+      {
+        kind: 'style',
+        property: 'box-shadow',
+        value: '0 1px 3px rgb(0 0 0 / 0.2)',
+      },
+    ])
+  })
+
+  it('holds the + off while a shadow is set', () => {
+    render(
+      <ShadowSection
+        boxShadow={tokenValueOf('--shadow-sm')}
+        shadows={[SHADOW]}
+        theme="light"
+        disabled={false}
+        write={recorder().write}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Add shadow' })).toBeDisabled()
+  })
+
+  it('shows differing shadows as Mixed rather than the empty header', () => {
+    render(
+      <ShadowSection
+        boxShadow={null}
+        mixed
+        shadows={[SHADOW]}
+        theme="light"
+        disabled={false}
+        write={recorder().write}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Shadow' })).toHaveTextContent(
+      'Mixed',
+    )
   })
 })

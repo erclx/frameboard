@@ -51,6 +51,10 @@ export interface Placement {
   inline: { width: string; height: string }
   /** The `left` a box shrunk to its words would take, for text alone in the flow, else null. */
   wordsLeft: number | null
+  /** How many lines text alone renders on, null for anything else. */
+  lines: number | null
+  /** The parent's CSS width and height while the element sits in its flow, each null where taking the element out leaves that axis alone. */
+  parentHeld: { width: number | null; height: number | null }
 }
 
 /**
@@ -117,7 +121,7 @@ export interface LiveElement {
   bordered: boolean
   /** The border width in px, null where the sides differ. */
   borderWidth: number | null
-  /** Whether the element or anything in it shows text. */
+  /** Whether a text node of the element's own shows text, leaving out text held in a child. */
   holdsText: boolean
   /** Whether it holds text and no element, so its text is edited as a whole. */
   textOnly: boolean
@@ -408,6 +412,11 @@ const liveElementSchema: z.ZodType<LiveElement> = z.object({
     height: finite.nullable(),
     inline: z.object({ width: z.string(), height: z.string() }),
     wordsLeft: finite.nullable(),
+    lines: z.int().min(0).nullable(),
+    parentHeld: z.object({
+      width: finite.nullable(),
+      height: finite.nullable(),
+    }),
   }),
   layout: liveLayoutSchema,
   inline: z.object({

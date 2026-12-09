@@ -99,7 +99,7 @@ export function WidthsRow({ frame, disabled, calls }: WidthsRowProps) {
       </span>
       <p
         id="inspector-widths-tip"
-        className="mb-1.5 rounded-lg bg-muted px-2.5 py-2 leading-[1.45] text-muted-foreground"
+        className="mb-1.5 text-caption leading-[1.45] text-muted-foreground"
       >
         Show this frame at other widths beside it, to see how the page responds.
       </p>
@@ -200,4 +200,4 @@ export function WidthsRow({ frame, disabled, calls }: WidthsRowProps) {
 }
 
 const PLUS =
-  'flex h-[26px] items-center gap-1 rounded-md border border-dashed border-border px-2 text-caption text-muted-foreground'
+  'flex h-[26px] items-center gap-1 rounded-md border border-border px-2 text-caption text-muted-foreground'

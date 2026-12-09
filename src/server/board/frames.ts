@@ -1,5 +1,12 @@
 import { existsSync } from 'node:fs'
-import { constants, copyFile, rename, rm, writeFile } from 'node:fs/promises'
+import {
+  constants,
+  copyFile,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -407,7 +414,39 @@ export async function renameFrame(
   newName: string,
   options: RefOptions & JournalOptions,
 ): Promise<FrameRecord> {
-  return moveFrame(root, ref, { ...options, name: newName })
+  const source = await resolveFrameRef(root, ref, options)
+  const moved = await moveFrame(root, ref, { ...options, name: newName })
+  if (moved.name !== source.name) {
+    await retitle(
+      join(root, moved.project, moved.page, `${moved.name}${FRAME_EXTENSION}`),
+      moved.ref,
+      source.name,
+      moved.name,
+      options.journal,
+    )
+  }
+  return moved
+}
+
+const TITLE = /<title>([^<]*)<\/title>/i
+
+/**
+ * Points the frame's `<title>` at its new name while it still reads the old
+ * one, so a title the developer wrote by hand is never replaced.
+ */
+async function retitle(
+  path: string,
+  ref: string,
+  from: string,
+  to: string,
+  journal: Journal | undefined,
+): Promise<void> {
+  const before = await readFile(path, 'utf8')
+  const title = TITLE.exec(before)
+  if (title?.[1]?.trim() !== from) return
+  const after = before.replace(TITLE, `<title>${to}</title>`)
+  await writeFile(path, after)
+  journal?.rewritten(path, ref, before, after)
 }
 
 /**

@@ -279,44 +279,55 @@ function PositionPart({
   ]
   return (
     <section aria-labelledby="inspector-position" className={SECTION}>
-      <h2 id="inspector-position" className="mb-2 text-xs font-semibold">
-        Position
-        <PartOf count={free.length || members.length} total={members.length} />
-      </h2>
+      {/* The compact switch in the header, as one element shows it. */}
       <div
-        role="group"
-        aria-label="Placement"
-        className="flex gap-0.5 rounded-md bg-input p-0.5"
+        className={cn(
+          'flex items-center justify-between gap-2',
+          free.length > 0 ? 'mb-2' : undefined,
+        )}
       >
-        {options.map(({ label, on, value }) => {
-          const button = (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={on}
-              disabled={disabled}
-              onClick={() => {
-                if (!on) choose(value)
-              }}
-              className={cn(
-                'flex h-5 flex-1 items-center justify-center rounded-[5px] px-2 text-[11px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50',
-                on && 'bg-sidebar text-foreground shadow-xs',
-              )}
-            >
-              {label}
-            </button>
-          )
-          return value ? (
-            <ActionTooltip key={label} label={FREE_TIP} side="bottom">
-              {button}
-            </ActionTooltip>
-          ) : (
-            button
-          )
-        })}
+        <h2 id="inspector-position" className="text-xs font-semibold">
+          Position
+          <PartOf
+            count={free.length || members.length}
+            total={members.length}
+          />
+        </h2>
+        <div
+          role="group"
+          aria-label="Placement"
+          className="flex gap-0.5 rounded-md bg-input p-0.5"
+        >
+          {options.map(({ label, on, value }) => {
+            const button = (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={on}
+                disabled={disabled}
+                onClick={() => {
+                  if (!on) choose(value)
+                }}
+                className={cn(
+                  'flex h-5 items-center rounded-[5px] px-2 text-[11px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50',
+                  on && 'bg-sidebar text-foreground shadow-xs',
+                )}
+              >
+                {label}
+              </button>
+            )
+            return value ? (
+              <ActionTooltip key={label} label={FREE_TIP} side="bottom">
+                {button}
+              </ActionTooltip>
+            ) : (
+              button
+            )
+          })}
+        </div>
       </div>
       {free.length > 0 ? (
-        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           {(['left', 'top'] as const).map((side) => (
             <NumberField
               key={side}
@@ -398,7 +409,6 @@ function AppearancePart({ members, disabled, fan }: PartProps) {
       <div className="grid grid-cols-2 gap-1.5">
         <NumberField
           label="Opacity"
-          caption="Opacity"
           prefix={<OpacityIcon />}
           inset="pl-[28px]"
           min={0}
@@ -422,7 +432,6 @@ function AppearancePart({ members, disabled, fan }: PartProps) {
         />
         <NumberField
           label="Corner radius"
-          caption="Corner radius"
           prefix={<RadiusIcon />}
           inset="pl-[28px]"
           min={0}

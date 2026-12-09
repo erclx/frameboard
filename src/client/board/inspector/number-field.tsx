@@ -24,8 +24,8 @@ interface NumberFieldProps {
   caption?: string
   /**
    * The key letter or icon centered in a full-height zone at the field's
-   * left, at least 24px wide, which scrubs the value when dragged. An icon
-   * names the field in a tooltip, since it shows no word.
+   * left, at least 24px wide, which scrubs the value when dragged. It is the
+   * field's one label, so the field names itself in full in a tooltip.
    */
   prefix?: ReactNode
   /** The input's left padding, which clears the prefix's zone, 26px by default for a letter. */
@@ -63,6 +63,9 @@ interface Draft {
   offset: boolean
 }
 
+/** What a null value reads where the selection's values differ. */
+const MIXED = 'Mixed'
+
 const STEP_KEYS = new Set(['ArrowUp', 'ArrowDown'])
 
 // Hovering either scrub area, or scrubbing from one, lights both.
@@ -85,7 +88,7 @@ export function NumberField({
   className,
   inputClassName,
   value,
-  empty = 'Mixed',
+  empty = MIXED,
   step = 1,
   min,
   max,
@@ -231,7 +234,11 @@ export function NumberField({
       aria-label={label}
       placeholder={value === null ? empty : undefined}
       className={cn(
-        'h-[26px] w-full min-w-0 rounded-md border-0 bg-input px-2 text-xs text-foreground tabular-nums outline-none placeholder:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
+        'h-[26px] w-full min-w-0 rounded-md border-0 bg-input px-2 text-xs text-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
+        // Mixed reads muted and italic in every state, apart from a value the browser decides.
+        empty === MIXED
+          ? 'placeholder:text-muted-foreground placeholder:italic'
+          : 'placeholder:text-foreground',
         prefix ? inset : undefined,
         scrubValue && 'cursor-ew-resize',
         scrubValue && !disabled && ZONE_LIT,
@@ -255,13 +262,9 @@ export function NumberField({
     />
   )
 
-  // An icon prefix shows no word, so the field names itself on hover and focus.
+  // The prefix is a letter or an icon, so the field names itself on hover and focus.
   const named = (field: ReactElement) =>
-    prefix && typeof prefix !== 'string' ? (
-      <ActionTooltip label={label}>{field}</ActionTooltip>
-    ) : (
-      field
-    )
+    prefix ? <ActionTooltip label={label}>{field}</ActionTooltip> : field
 
   return (
     <Primitive.Root

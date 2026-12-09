@@ -91,6 +91,10 @@ function flowDeclarations(layout: LiveLayout, to: Flow): Declarations {
           : 'flex'
   const was = flowDisplay(layout)
   set('display', display, was)
+  if (to === 'block' && isFlex(layout.flow)) {
+    // Inert on a block, so they would only come back on the next flow pick.
+    for (const property of FLEX_ONLY) declarations.push({ property, value: '' })
+  }
   if (to === 'vertical' || to === 'horizontal' || to === 'wrap') {
     set(
       'flex-direction',
@@ -100,6 +104,19 @@ function flowDeclarations(layout: LiveLayout, to: Flow): Declarations {
     set('flex-wrap', to === 'wrap' ? 'wrap' : 'nowrap', layout.wrap)
   }
   return declarations
+}
+
+/** The declarations a flex flow sets that Block drops. */
+const FLEX_ONLY = [
+  'flex-direction',
+  'flex-wrap',
+  'gap',
+  'justify-content',
+  'align-items',
+] as const
+
+function isFlex(flow: Flow): boolean {
+  return flow === 'vertical' || flow === 'horizontal' || flow === 'wrap'
 }
 
 function flowDisplay({ flow, inline }: LiveLayout): string {
@@ -149,6 +166,11 @@ interface LayoutSectionProps {
   disabled: boolean
   write: WriteElement
   preview?: PreviewStyle
+  /**
+   * Writes Block on a flex container with its in-flow children placed where
+   * they render, in place of `write`, so a pick off flex moves nothing.
+   */
+  flowOff?: (declarations: Declarations) => void
 }
 
 /**
@@ -163,15 +185,15 @@ export function LayoutSection({
   disabled,
   write,
   preview,
+  flowOff,
 }: LayoutSectionProps) {
   const rule = flow?.rule ?? null
-  const flex =
-    layout.flow === 'vertical' ||
-    layout.flow === 'horizontal' ||
-    layout.flow === 'wrap'
+  const flex = isFlex(layout.flow)
   const pick = (to: Flow) => {
     const declarations = flowDeclarations(layout, to)
-    if (declarations.length > 0) void write({ kind: 'styles', declarations })
+    if (declarations.length === 0) return
+    if (to === 'block' && flex && flowOff) flowOff(declarations)
+    else void write({ kind: 'styles', declarations })
   }
   return (
     <section
@@ -188,12 +210,11 @@ export function LayoutSection({
               tabIndex={0}
               className="min-w-0 truncate text-caption text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
-              <code className="font-mono text-foreground">{rule.selector}</code>
+              <code className="font-sans text-foreground">{rule.selector}</code>
               {' · '}shared by {rule.count} elements
             </span>
           </ActionTooltip>
         ) : null}
-        <WrapButton disabled={disabled} />
         {!textOnly && layout.flow === 'block' ? (
           <ActionTooltip label="Add flow">
             <button
@@ -498,14 +519,32 @@ function PaddingRow({ padding, disabled, write, preview }: PaddingRowProps) {
   }
   return (
     <>
-      <p className="mt-1.5 mb-[3px] ml-0.5 text-caption text-muted-foreground">
-        Padding
-      </p>
-      <div className="grid grid-cols-[1fr_1fr_26px] gap-1.5">
+      <div className="mt-1.5 mb-[3px] ml-0.5 flex items-center justify-between">
+        <p className="text-caption text-muted-foreground">Padding</p>
+        <ActionTooltip label="Padding per side">
+          <button
+            type="button"
+            aria-label="Padding per side"
+            aria-pressed={sides}
+            disabled={disabled}
+            onClick={() => setSides(!sides)}
+            className={cn(
+              'grid size-5 place-items-center rounded-[5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
+              sides && 'bg-input text-foreground',
+            )}
+          >
+            <Scan aria-hidden className="size-[13px]" />
+          </button>
+        </ActionTooltip>
+      </div>
+      {/* The pair spans the W and H columns above it. */}
+      <div className="grid grid-cols-2 gap-1.5">
         {sides ? (
           <>
             {field('Left padding', <SideIcon side="left" />, ['left'])}
             {field('Top padding', <SideIcon side="top" />, ['top'])}
+            {field('Right padding', <SideIcon side="right" />, ['right'])}
+            {field('Bottom padding', <SideIcon side="bottom" />, ['bottom'])}
           </>
         ) : (
           <>
@@ -516,27 +555,6 @@ function PaddingRow({ padding, disabled, write, preview }: PaddingRowProps) {
             {field('Vertical padding', <PadIcon vertical />, ['top', 'bottom'])}
           </>
         )}
-        <ActionTooltip label="Padding per side">
-          <button
-            type="button"
-            aria-label="Padding per side"
-            aria-pressed={sides}
-            disabled={disabled}
-            onClick={() => setSides(!sides)}
-            className={cn(
-              'grid h-[26px] place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
-              sides && 'bg-input text-foreground',
-            )}
-          >
-            <Scan aria-hidden className="size-[13px]" />
-          </button>
-        </ActionTooltip>
-        {sides ? (
-          <>
-            {field('Right padding', <SideIcon side="right" />, ['right'])}
-            {field('Bottom padding', <SideIcon side="bottom" />, ['bottom'])}
-          </>
-        ) : null}
       </div>
     </>
   )

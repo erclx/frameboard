@@ -557,4 +557,47 @@ describe('SelectionColors', () => {
       )
     })
   })
+
+  describe('beside the element’s own color rows', () => {
+    function renderBeside(colors: UsedColor[], shown: StyleValue[]) {
+      render(
+        <SelectionColors
+          colors={colors}
+          shown={shown}
+          tokens={[]}
+          theme="light"
+        />,
+      )
+    }
+
+    it('shows nothing while every color repeats the Fill or Stroke row', () => {
+      renderBeside(
+        [token('--primary'), raw('#ff0000')],
+        [token('--primary'), raw('#FF0000')],
+      )
+
+      expect(
+        screen.queryByRole('heading', { name: /^Selection colors/ }),
+      ).toBeNull()
+    })
+
+    it('lists every color once one adds to the rows above', () => {
+      renderBeside([token('--primary'), raw('#00ff00')], [token('--primary')])
+
+      expect(
+        screen.getByRole('heading', { name: 'Selection colors · 2' }),
+      ).toBeVisible()
+    })
+
+    it('counts a color at another strength as one the rows do not show', () => {
+      renderBeside(
+        [{ ...token('--primary'), percent: 50 }],
+        [token('--primary')],
+      )
+
+      expect(
+        screen.getByRole('heading', { name: 'Selection colors · 1' }),
+      ).toBeVisible()
+    })
+  })
 })

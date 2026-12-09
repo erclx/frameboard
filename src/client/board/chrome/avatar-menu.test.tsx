@@ -4,6 +4,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { registerActions } from '@/client/actions/registry'
 import { liveStore } from '@/client/live/store'
 
 import { AvatarMenu } from './avatar-menu'
@@ -212,5 +213,31 @@ describe('AvatarMenu', () => {
     expect(
       await screen.findByRole('menuitem', { name: /Keyboard shortcuts/ }),
     ).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('sets the Theme value flush beside its chevron', async () => {
+    const unregister = registerActions(
+      ['Light', 'Dark'].map((label) => ({
+        id: `theme.${label.toLowerCase()}`,
+        label,
+        group: 'theme',
+        palette: false as const,
+        checked: () => label === 'Light',
+        run: () => {},
+      })),
+    )
+    render(<AvatarMenu name="Eric Le" source="git" />)
+
+    await userEvent.click(screen.getByRole('button', { name: /Eric Le/ }))
+    const row = await screen.findByRole('menuitem', { name: /Theme/ })
+    const value = screen.getByText('Light', { selector: 'span' })
+    const chevron = row.querySelector('svg')
+
+    expect(chevron).not.toBeNull()
+    const gap =
+      (chevron?.getBoundingClientRect().left ?? 0) -
+      value.getBoundingClientRect().right
+    expect(gap).toBeLessThanOrEqual(8)
+    unregister()
   })
 })

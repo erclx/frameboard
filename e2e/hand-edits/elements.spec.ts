@@ -349,9 +349,12 @@ test.describe('selecting an element inside a frame', () => {
       .getByRole('button', { name: 'Absolute', exact: true })
       .click()
 
+    // The caption hugs its code, so it keeps the height the code held.
     await expect
       .poll(read)
-      .toContain('<p data-name="Caption" style="position: relative">')
+      .toMatch(
+        /<p data-name="Caption" style="position: relative; height: [\d.]+px">/,
+      )
     expect(read()).toMatch(
       /<code data-name="Command" style="font-family: var\(--font-mono\); position: absolute; left: \d+px; top: \d+px[^"]*">/,
     )
@@ -568,17 +571,15 @@ test.describe('selecting an element inside a frame', () => {
     await expect(pin).toHaveAttribute('data-note-element', '5')
 
     const headline = await settledBox(page, 'h1')
-    await page
-      .getByRole('toolbar', { name: 'Tools' })
-      .getByRole('button', { name: 'Rectangle' })
-      .click()
+    // A Divider joins the flow, where a free shape would land last in the body.
+    await page.keyboard.press('l')
     // In the body's padding just above the headline, so the gap before it.
     await page.mouse.click(headline.x + headline.width / 2, headline.y - 4)
-    await expect.poll(read).toContain('data-name="Rectangle"')
+    await expect.poll(read).toContain('data-name="Divider"')
     await expect(pin).toHaveAttribute('data-note-element', '6')
 
     await undo(page)
-    await expect.poll(read).not.toContain('data-name="Rectangle"')
+    await expect.poll(read).not.toContain('data-name="Divider"')
     await expect(pin).toHaveAttribute('data-note-element', '5')
 
     await undo(page)

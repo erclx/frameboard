@@ -68,10 +68,10 @@ export const shapeStore = createStore<{ shape: ShapeKind }>()(() => ({
 /**
  * Whether an element added at `gap` lands out of the flow, only in a
  * container laying out neither flex nor grid, where a flow insert would land
- * away from the point. The inspector's Position row moves it either way after.
+ * away from the point, and never nested in a shape, whose flow centers it.
  */
-export function placesFree(gap: Pick<Gap, 'flow'>): boolean {
-  return !gap.flow
+export function placesFree(gap: Pick<Gap, 'flow' | 'nested'>): boolean {
+  return !gap.flow && !gap.nested
 }
 
 /** The file the Image tool places, chosen in the picker, null until one is. */

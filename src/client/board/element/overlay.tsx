@@ -25,7 +25,7 @@ import { useLiveMedia } from './media'
 import { MediaBar } from './media-bar'
 import { ModelHandles } from './model-handles/handles'
 import { drawsOverflow, paintedIndexes, pictureUrl } from './overflow'
-import { newTextStore } from './text-in-place'
+import { editingTextStore, newTextStore } from './text-in-place'
 import { TurnSurface } from './turn-surface'
 
 const CORNERS = [
@@ -44,6 +44,32 @@ const MARKS_MIN = 24
 
 /** A member's outline inside a group's box, thinner so the group reads as one. */
 const MEMBER_OUTLINE = `${screen(1)} solid var(--primary)`
+
+/** How far the selection outline sits off the element, and the edit ring further off, in screen pixels. */
+const OUTLINE_OFFSET = 2
+const EDIT_OFFSET = 3
+
+/** The `--primary` line's own width, as `OUTLINE` draws it. */
+const OUTLINE_WIDTH = 1.5
+
+/**
+ * The 1 px light line just outside a selection's `--primary` outline, so the
+ * outline reads on a dark fill as on a light one.
+ */
+function Hairline({ offset }: { offset: number }) {
+  const reach = screen(offset + OUTLINE_WIDTH + 1)
+  return (
+    <span
+      data-element-hairline
+      aria-hidden
+      className="pointer-events-none absolute border-solid border-white/90"
+      style={{
+        inset: `calc(0px - ${reach})`,
+        borderWidth: screen(1),
+      }}
+    />
+  )
+}
 
 interface ElementOverlayProps {
   /** The page's shown frames, which the selected element's frame is found among. */
@@ -257,10 +283,11 @@ function GroupOutline({ elements, frames, container }: GroupOutlineProps) {
         width: bounds.width,
         height: bounds.height,
         outline: OUTLINE,
-        outlineOffset: screen(2),
+        outlineOffset: screen(OUTLINE_OFFSET),
         zIndex: OVERLAY_Z,
       }}
     >
+      <Hairline offset={OUTLINE_OFFSET} />
       {scalesAsGroup(members)
         ? CORNERS.map((corner) => (
             <span
@@ -317,6 +344,7 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   const rect = measure && hasBox(measure) ? measure.box : null
   const held = useStore(heldStore, (state) => state.held)
   const typing = useStore(newTextStore, (state) => state.key)
+  const edited = useStore(editingTextStore, (state) => state.key)
   const shown = pending ?? frame?.box
   const at = shown && pageBox(shown, frame?.device, frame?.turn)
   const holds = held !== null && held.key.frame === element?.frame
@@ -335,9 +363,13 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   const read = holds && !settled ? held.read : (measure?.read ?? null)
   // A placed Text open for typing draws a caret alone, its box kept for a press to read.
   const bare = typing !== null && sameKey(typing, element)
+  // A text open for typing takes the edit ring, further off it, with no marks or chip.
+  const typed = !bare && edited !== null && sameKey(edited, element)
+  const offset = typed ? EDIT_OFFSET : OUTLINE_OFFSET
   const locked = measure?.locked === true
   const marked =
     !bare &&
+    !typed &&
     !locked &&
     read !== null &&
     box.width >= MARKS_MIN &&
@@ -364,6 +396,7 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
       <div
         data-element-selection
         data-element-locked={locked || undefined}
+        data-element-editing={typed || undefined}
         className="pointer-events-none absolute"
         style={{
           left: box.x,
@@ -371,10 +404,11 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
           width: box.width,
           height: box.height,
           outline: bare ? 'none' : OUTLINE,
-          outlineOffset: screen(2),
+          outlineOffset: screen(offset),
           zIndex: OVERLAY_Z,
         }}
       >
+        {bare ? null : <Hairline offset={offset} />}
         {marked
           ? CORNERS.map((corner) => (
               <span
@@ -390,7 +424,7 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
               />
             ))
           : null}
-        {bare ? null : (
+        {bare || typed ? null : (
           <span data-chip className={CHIP}>
             {sizeLabel(box, read?.hugsHeight ? 'height' : undefined)}
           </span>

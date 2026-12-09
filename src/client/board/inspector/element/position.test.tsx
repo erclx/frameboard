@@ -21,6 +21,8 @@ function placementOf(overrides: Partial<Placement> = {}): Placement {
     height: 40,
     inline: { width: '', height: '' },
     wordsLeft: null,
+    lines: null,
+    parentHeld: { width: null, height: null },
     ...overrides,
   }
 }
@@ -86,6 +88,42 @@ describe('PositionSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Absolute' }))
 
     expect(places).toEqual([{ left: 90, top: 16, width: 120, height: 40 }])
+  })
+
+  it('keeps one line of text alone on its line, from where its words start', async () => {
+    const { places } = renderSection(placementOf({ wordsLeft: 90, lines: 1 }), {
+      hugs: true,
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Absolute' }))
+
+    expect(places).toEqual([
+      { left: 90, top: 16, width: 120, height: 40, line: 'nowrap' },
+    ])
+  })
+
+  it('keeps wrapped text alone at its own box, so its width holds the lines', async () => {
+    const { places } = renderSection(placementOf({ wordsLeft: 90, lines: 2 }), {
+      hugs: true,
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Absolute' }))
+
+    expect(places).toEqual([
+      { left: 24, top: 16, width: 120, height: 40, line: 'wrap' },
+    ])
+  })
+
+  it('carries the parent size the element held on each axis it held', async () => {
+    const { places } = renderSection(
+      placementOf({ parentHeld: { width: 275.5, height: null } }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Absolute' }))
+
+    expect(places).toEqual([
+      { left: 24, top: 16, width: 120, height: 40, parent: { width: 275.5 } },
+    ])
   })
 
   it('places text alone a stated width sizes from its own box', async () => {

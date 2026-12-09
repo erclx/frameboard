@@ -44,11 +44,14 @@ function flowOf(
   return { rule, size }
 }
 
-/** Renders the section over a write that records each change. */
+/** Renders the section over a write that records each change, and a flow-off that records each call when given. */
 function renderSection(
   layout: LiveLayout,
   flow: ElementFlow | undefined = flowOf(),
-  { textOnly = false } = {},
+  {
+    textOnly = false,
+    flowOffs,
+  }: { textOnly?: boolean; flowOffs?: unknown[][] } = {},
 ) {
   const changes: ElementChange[] = []
   render(
@@ -62,11 +65,24 @@ function renderSection(
           changes.push(change)
           return true
         }}
+        flowOff={
+          flowOffs ? (declarations) => flowOffs.push(declarations) : undefined
+        }
       />
     </TooltipProvider>,
   )
   return changes
 }
+
+/** What Block writes on a flex row: block, and every flex declaration dropped. */
+const ROW_TO_BLOCK = [
+  { property: 'display', value: 'block' },
+  { property: 'flex-direction', value: '' },
+  { property: 'flex-wrap', value: '' },
+  { property: 'gap', value: '' },
+  { property: 'justify-content', value: '' },
+  { property: 'align-items', value: '' },
+]
 
 describe('LayoutSection flow', () => {
   it('writes only the direction when a row turns vertical', async () => {
@@ -96,6 +112,24 @@ describe('LayoutSection flow', () => {
         ],
       },
     ])
+  })
+
+  it('turns a row to Block through the flow-off, dropping every flex declaration and writing nothing itself', async () => {
+    const flowOffs: unknown[][] = []
+    const changes = renderSection(ROW, flowOf(), { flowOffs })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }))
+
+    expect(flowOffs).toEqual([ROW_TO_BLOCK])
+    expect(changes).toEqual([])
+  })
+
+  it('writes Block with the flex declarations dropped when no flow-off is given', async () => {
+    const changes = renderSection(ROW)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }))
+
+    expect(changes).toEqual([{ kind: 'styles', declarations: ROW_TO_BLOCK }])
   })
 
   it('writes display alone for Grid, so no track is written', async () => {
@@ -495,6 +529,29 @@ describe('LayoutSection size', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
 
     const modes = await screen.findAllByRole('menuitemradio')
+    expect(modes.map((mode) => mode.textContent)).toEqual([
+      'Auto',
+      'Fixed',
+      'Hug',
+    ])
+  })
+
+  it('checks Auto for a width the browser decides', async () => {
+    renderSection(layoutOf(), flowOf({ width: null, height: 'hug' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+
+    expect(
+      await screen.findByRole('menuitemradio', { name: 'Auto' }),
+    ).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('lists no Auto row once a mode is set', async () => {
+    renderSection(layoutOf(), flowOf({ width: 'fixed', height: 'hug' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+
+    const modes = await screen.findAllByRole('menuitemradio')
     expect(modes.map((mode) => mode.textContent)).toEqual(['Fixed', 'Hug'])
   })
 
@@ -607,6 +664,14 @@ describe('WrapButton', () => {
     )
     return runs
   }
+
+  it('leaves one element’s Layout header to Add flow, wrapping on Shift+A and the menu', () => {
+    register(true)
+    renderSection(layoutOf())
+
+    expect(screen.queryByRole('button', { name: 'Use auto layout' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add flow' })).toBeVisible()
+  })
 
   it('wraps the selection on a click', async () => {
     const runs = register(true)
