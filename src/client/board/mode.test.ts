@@ -10,4 +10,11 @@ describe('createModeStore', () => {
   it('opens with the UI shown from 1024px', () => {
     expect(createModeStore(1024).getState().hideUi).toBe(false)
   })
+
+  it('opens on the canvas in Edit, with no main view', () => {
+    expect(createModeStore(1280).getState()).toMatchObject({
+      mode: 'edit',
+      main: null,
+    })
+  })
 })
