@@ -17,6 +17,16 @@ The right panel's Design tab edits what is selected, and each edit writes ordina
 
 Every inspector number steps on arrows and scrubs from its label.
 
+## Properties
+
+A selected component copy shows Properties first, naming its component, with Edit main beside it.
+
+- Each variant the main styles is a row of segments, or a menu once it holds more than three values, and a pick writes that attribute on the copy
+- Each slot is a text field writing the copy's own text on Enter or on leaving the field
+- A copy whose main file is gone names the missing file and offers nothing to set
+- Edit main opens the main over the canvas, a copy of each variant side by side, and the inspector beside it writes fill, color, size, weight, padding, radius, or text on the main's elements
+- A change there reaches every copy on every page, and Done, Escape, or the breadcrumb returns to the frame
+
 ## Model
 
 A selected 3D model shows Transform and Camera first, in place of Position. Every control shows on the canvas at once and writes the model's own element. Transform holds where it stands, how it turns, and its size.
