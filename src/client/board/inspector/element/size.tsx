@@ -120,15 +120,11 @@ export function SizeRow({
       </div>
     )
   }
+  // W and H label their own fields, so the row takes no caption above it.
   return (
-    <>
-      <p className="mt-1.5 mb-[3px] ml-0.5 text-caption text-muted-foreground">
-        Size
-      </p>
-      <div className="grid grid-cols-2 gap-1.5">
-        {axisField('width')}
-        {axisField('height')}
-      </div>
-    </>
+    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+      {axisField('width')}
+      {axisField('height')}
+    </div>
   )
 }

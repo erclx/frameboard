@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/client/components/ui/tooltip'
 import type { Rotation } from '@/shared/frame-bridge/live-element'
 
-import { recorder, rotationOf, scrubBy } from './fixtures'
+import { prefixOf, recorder, rotationOf, scrubBy } from './fixtures'
 import { RotationRow } from './rotation'
 import { type WriteElement } from './write'
 
@@ -83,7 +83,7 @@ describe('RotationRow', () => {
     const { changes, write } = recorder()
     const preview = renderRow(rotationOf({ degrees: 10 }), write)
 
-    scrubBy(screen.getByText('Rotation'), 1)
+    scrubBy(prefixOf('Rotation'), 1)
 
     expect(preview).toHaveBeenCalledWith('rotate', '12deg')
     expect(changes).toEqual([

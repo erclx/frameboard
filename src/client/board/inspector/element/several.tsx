@@ -398,7 +398,6 @@ function AppearancePart({ members, disabled, fan }: PartProps) {
       <div className="grid grid-cols-2 gap-1.5">
         <NumberField
           label="Opacity"
-          caption="Opacity"
           prefix={<OpacityIcon />}
           inset="pl-[28px]"
           min={0}
@@ -422,7 +421,6 @@ function AppearancePart({ members, disabled, fan }: PartProps) {
         />
         <NumberField
           label="Corner radius"
-          caption="Corner radius"
           prefix={<RadiusIcon />}
           inset="pl-[28px]"
           min={0}

@@ -151,7 +151,6 @@ export function RotationRow({
       <div className="mt-1.5 grid grid-cols-2 items-end gap-1.5">
         <NumberField
           label="Rotation"
-          caption="Rotation"
           prefix={<AngleIcon />}
           inset="pl-[28px]"
           value={degrees}
