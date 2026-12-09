@@ -12,7 +12,7 @@ describe('the generated board', () => {
   let root: string
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'perf-board-')))
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), 'perf-board-')))
     writeBoard(root)
   })
 

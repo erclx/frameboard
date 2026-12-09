@@ -56,7 +56,7 @@ describe('startServer', () => {
 
   beforeEach(() => {
     clientDir = mkdtempSync(join(tmpdir(), 'frameboard-client-'))
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-root-')))
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), 'frameboard-root-')))
     writeFileSync(join(clientDir, 'index.html'), '<title>Frameboard</title>')
     servers = []
   })
@@ -146,7 +146,7 @@ describe('startServer access', () => {
 
   beforeEach(() => {
     clientDir = mkdtempSync(join(tmpdir(), 'frameboard-client-'))
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-root-')))
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), 'frameboard-root-')))
     servers = []
   })
 

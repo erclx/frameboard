@@ -26,7 +26,7 @@ describe('serve', () => {
   let stops: AbortController[]
 
   beforeEach(() => {
-    cwd = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-serve-')))
+    cwd = realpathSync.native(mkdtempSync(join(tmpdir(), 'frameboard-serve-')))
     stops = []
   })
 

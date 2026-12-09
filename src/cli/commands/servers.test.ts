@@ -27,7 +27,9 @@ describe('servers', { timeout: 15_000 }, () => {
   let stops: AbortController[]
 
   beforeEach(() => {
-    base = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-servers-')))
+    base = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'frameboard-servers-')),
+    )
     env = { ...process.env, XDG_STATE_HOME: join(base, 'state') }
     stops = []
   })

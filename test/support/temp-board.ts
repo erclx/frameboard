@@ -19,7 +19,9 @@ export interface TempBoard {
  * added, so a test states the files its case turns on and nothing else.
  */
 export function writeBoard(files: Record<string, string>): TempBoard {
-  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-temp-')))
+  const parent = realpathSync.native(
+    mkdtempSync(join(tmpdir(), 'frameboard-temp-')),
+  )
   const root = join(parent, 'board')
   for (const [path, contents] of Object.entries({
     'board.json': '{ "version": 1 }\n',

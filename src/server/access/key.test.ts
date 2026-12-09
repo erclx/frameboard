@@ -18,7 +18,7 @@ describe('loadBoardKey', () => {
   let root: string
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-key-')))
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), 'frameboard-key-')))
   })
 
   afterEach(() => {

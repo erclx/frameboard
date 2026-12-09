@@ -412,7 +412,7 @@ function readJsonText(text: string): unknown {
 
 function sameDirectory(a: string, b: string): boolean {
   try {
-    return realpathSync(a) === realpathSync(b)
+    return realpathSync.native(a) === realpathSync.native(b)
   } catch {
     return false
   }

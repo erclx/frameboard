@@ -47,7 +47,9 @@ describe('servers routes', () => {
   let heard: string[]
 
   beforeEach(() => {
-    state = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-routes-')))
+    state = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'frameboard-routes-')),
+    )
     env = { XDG_STATE_HOME: state, HOME: '/home/ada' }
     targets = []
     live = []

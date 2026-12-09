@@ -27,7 +27,9 @@ describe('server registry', () => {
   let env: NodeJS.ProcessEnv
 
   beforeEach(() => {
-    state = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-servers-')))
+    state = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'frameboard-servers-')),
+    )
     env = { XDG_STATE_HOME: state }
   })
 

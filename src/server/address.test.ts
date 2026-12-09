@@ -31,7 +31,9 @@ describe('address', () => {
   let server: RunningServer | undefined
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-address-')))
+    root = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'frameboard-address-')),
+    )
     writeFileSync(join(root, 'index.html'), '<title>Frameboard</title>')
   })
 
