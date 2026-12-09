@@ -20,8 +20,6 @@ const CORNER_PLACE: Record<SectionCorner, string> = {
   se: 'right-0 bottom-0',
 }
 
-const RIBBON_MIN = 150
-
 const TONE_WORD: Record<SectionTone, string> = {
   picked: 'Picked',
   current: 'Current',
@@ -170,28 +168,31 @@ function Ribbon({
         'absolute bottom-full left-0 flex h-[26px] origin-bottom-left items-center gap-2 overflow-hidden rounded-t-[10px] px-3 text-body whitespace-nowrap [transform:scale(calc(1/var(--zoom,1)))]',
         RIBBON[tone],
       )}
-      // Never narrower than the tone word and the name's first letters.
-      style={{
-        width: `max(${RIBBON_MIN}px, calc(${width}px * var(--zoom, 1)))`,
-      }}
+      // No wider than the section, so ribbons side by side never meet.
+      style={{ width: `calc(${width}px * var(--zoom, 1))` }}
       title={`${TONE_WORD[tone]} ${name}`}
     >
-      <span className="shrink-0">{TONE_WORD[tone]}</span>
-      <span className="truncate font-normal">{name}</span>
-      {folded.length > 0 ? (
-        <span aria-hidden className="-mx-1 shrink-0 font-normal">
-          ·
+      {/* Clips to nothing before the findings badge beside it gives way. */}
+      <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+        <span className="min-w-0 shrink-[0.01] truncate">
+          {TONE_WORD[tone]}
         </span>
-      ) : null}
-      {alone ? <FoldedLabel frame={alone} /> : null}
-      {folded.length > 1 ? (
-        <span
-          data-ribbon-count
-          className="min-w-0 shrink-[1000] truncate text-label font-normal"
-        >
-          {folded.length} frames
-        </span>
-      ) : null}
+        <span className="truncate font-normal">{name}</span>
+        {folded.length > 0 ? (
+          <span aria-hidden className="-mx-1 shrink-0 font-normal">
+            ·
+          </span>
+        ) : null}
+        {alone ? <FoldedLabel frame={alone} /> : null}
+        {folded.length > 1 ? (
+          <span
+            data-ribbon-count
+            className="min-w-0 shrink-[1000] truncate text-label font-normal"
+          >
+            {folded.length} frames
+          </span>
+        ) : null}
+      </span>
       {all.length > 0 ? (
         <RibbonFindings
           frameRef={alone?.ref}
@@ -216,7 +217,8 @@ function FoldedLabel({ frame }: { frame: Folded }) {
   const to = theme === 'dark' ? 'light' : 'dark'
   const ThemeIcon = theme === 'dark' ? Moon : Sun
   const control =
-    'invisible grid size-[18px] shrink-0 place-items-center rounded-[5px] outline-none hover:bg-[color-mix(in_srgb,currentColor_18%,transparent)] focus-visible:visible focus-visible:ring-2 focus-visible:ring-ring [[data-label-hover]>&]:visible'
+    // No width until shown, so a narrow ribbon spends its room on the name.
+    'invisible grid h-[18px] w-0 shrink-0 place-items-center rounded-[5px] outline-none hover:bg-[color-mix(in_srgb,currentColor_18%,transparent)] focus-visible:visible focus-visible:w-[18px] focus-visible:ring-2 focus-visible:ring-ring [[data-label-hover]>&]:visible [[data-label-hover]>&]:w-[18px]'
   return (
     <span
       data-ribbon-fold={frame.ref}
@@ -274,7 +276,7 @@ function RibbonFindings({
       role="img"
       aria-label={`${count} check finding${count === 1 ? '' : 's'}`}
       className={cn(
-        'ml-auto flex h-4 shrink-0 items-center gap-[3px] rounded-full px-1.5 text-label font-medium',
+        'flex h-4 shrink-0 items-center gap-[3px] rounded-full px-1.5 text-label font-medium',
         // The page color reads on both themes' red, and its ring parts the pill from the picked blue.
         severity === 'error'
           ? 'bg-destructive text-background shadow-[0_0_0_1px_var(--background)]'

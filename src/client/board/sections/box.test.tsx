@@ -81,10 +81,28 @@ describe('SectionBoxes', () => {
     },
   )
 
-  it('keeps a narrow section ribbon wide enough for its tone word', () => {
-    const { container } = renderAt(0.09, [picked])
+  it('keeps a ribbon inside its section width, so side by side ones never meet', () => {
+    const { container } = renderAt(0.04, [picked])
 
-    expect(parts(container).ribbon.getBoundingClientRect().width).toBe(150)
+    expect(parts(container).ribbon.getBoundingClientRect().width).toBeCloseTo(
+      40,
+      0,
+    )
+  })
+
+  it('keeps the findings badge in view on a narrow ribbon', () => {
+    const { container } = renderAt(0.07, [picked], [hero], {
+      [hero.ref]: [finding('error'), finding('error')],
+    })
+    fold({ onboarding: [hero.ref] })
+    const { ribbon } = parts(container)
+    const strip = ribbon.getBoundingClientRect()
+    const badge = ribbon
+      .querySelector('[data-findings-badge]')
+      ?.getBoundingClientRect()
+
+    expect(badge?.width).toBeGreaterThan(0)
+    expect(badge?.right).toBeLessThanOrEqual(strip.right)
   })
 
   it('carries a folded frame name and its findings badge at the ribbon end', () => {
