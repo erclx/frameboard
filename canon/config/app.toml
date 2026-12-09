@@ -33,3 +33,15 @@ groups = ["landing"]
 paths = ["web/"]
 classes = ["phone", "tablet", "desktop"]
 why = "The landing page is a responsive page, which Reflow covers"
+
+[device-classes.scopes.narrow-window]
+paths = [
+  "src/client/access/notice.tsx",
+  "src/client/board/chrome/hidden-pills.tsx",
+  "src/client/board/chrome/panel-sheet.tsx",
+  "src/client/board/chrome/sheet-opener.ts",
+  "src/client/board/mode.ts",
+  "src/client/board/screen.tsx",
+]
+classes = ["phone", "desktop"]
+why = "A published copy opens the board on a phone, panels and all, while the phone link opens frames alone"
