@@ -50,7 +50,7 @@ interface ProjectMenuProps {
 }
 
 /**
- * A project's right-click menu per `canon/design/menus/home`, running the
+ * A project's right-click menu, running the
  * `project.*` actions on the project it opened from.
  */
 export function ProjectMenu({ project, trigger, calls }: ProjectMenuProps) {

@@ -30,8 +30,8 @@ export function RotateLabel() {
 }
 
 /**
- * Rotate alone under a selected phone or tablet, as
- * `canon/design/canvas/device-turned` draws it, turning it a quarter at each press.
+ * Rotate alone under a selected phone or tablet, turning it a quarter at
+ * each press.
  */
 export function RotateButtons({
   frameRef,
@@ -116,7 +116,7 @@ interface PoseButtonsProps {
 
 /**
  * The Closed, Half, and Open buttons under a selected foldable, then a divider
- * and Rotate, as `canon/design/canvas/foldable-buttons` draws them, held at
+ * and Rotate, held at
  * screen size and reached through the hit layer as the label's controls are.
  */
 export function PoseButtons({

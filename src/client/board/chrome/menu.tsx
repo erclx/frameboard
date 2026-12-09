@@ -9,7 +9,7 @@ import {
 } from '@/client/components/ui/dropdown-menu'
 import { cn } from '@/client/lib/cn'
 
-/** The kit's menu at the chrome's size, as `canon/design/menus/avatar` draws it. */
+/** The kit's menu at the chrome's size, as the avatar menu opens it. */
 export function ChromeMenuContent({
   className,
   ...props

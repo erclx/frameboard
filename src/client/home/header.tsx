@@ -37,7 +37,7 @@ interface HomeHeaderProps {
 }
 
 /**
- * The bar across the home view, per `canon/design/home/grid`: the mark, the
+ * The bar across the home view: the mark, the
  * grid and list switch, New project, and the theme toggle. New project and
  * the theme wait on the rows that register `project.new` and `theme.toggle`.
  */
@@ -92,8 +92,8 @@ export function HomeHeader({ hasProjects, rail = false }: HomeHeaderProps) {
 }
 
 /**
- * The rail's toggle beside the open board's name, per
- * `canon/design/home/`. Below `md` the rail is always the strip, so the
+ * The rail's toggle beside the open board's name. Below `md` the rail is
+ * always the strip, so the
  * toggle steps aside there.
  */
 function RailTitle() {

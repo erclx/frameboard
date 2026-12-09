@@ -28,8 +28,7 @@ interface MenuRowProps {
 
 /**
  * One context menu row running an action, greyed while the action is
- * disabled, with its key drawn as one chip per part, as
- * `canon/design/menus/context` draws them.
+ * disabled, with its key drawn as one chip per part.
  */
 export function MenuRow({
   action,

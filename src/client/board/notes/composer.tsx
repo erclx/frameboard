@@ -18,7 +18,7 @@ interface ComposerProps {
 }
 
 /**
- * The new note card per `canon/design/notes/place`, Save pinning it unsent and
+ * The new note card placed on a frame, Save pinning it unsent and
  * Send queuing it to a session or starting a new one.
  */
 export function Composer({ pick, onClose }: ComposerProps) {

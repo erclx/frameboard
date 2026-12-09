@@ -20,7 +20,7 @@ interface HiddenPillsProps {
 }
 
 /**
- * What Hide UI keeps of the panels, per `canon/design/shell/hide-ui`, reusing
+ * What Hide UI keeps of the panels as pills, reusing
  * the header's own project menu.
  */
 export function HiddenPills({ project, page, calls }: HiddenPillsProps) {

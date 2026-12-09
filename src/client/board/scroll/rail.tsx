@@ -57,7 +57,7 @@ interface ScrollRailProps {
 }
 
 /**
- * A scroll frame's rail per `canon/design/canvas/scroll-rail`, reached through
+ * A scroll frame's rail, reached through
  * `pressRail`, since the hit layer covers it.
  */
 export function ScrollRail({
