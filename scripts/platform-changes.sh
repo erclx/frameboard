@@ -6,12 +6,12 @@ set -euo pipefail
 
 files=''
 case "${EVENT:-}" in
-  pull_request)
-    files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename') || files=''
-    ;;
-  push)
-    files=$(gh api "repos/$REPO/compare/$BEFORE...$SHA" --jq '.files[].filename') || files=''
-    ;;
+pull_request)
+  files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename') || files=''
+  ;;
+push)
+  files=$(gh api "repos/$REPO/compare/$BEFORE...$SHA" --jq '.files[].filename') || files=''
+  ;;
 esac
 
 # A list that cannot be read, or a manual run, reads as code.
