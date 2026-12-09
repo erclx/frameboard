@@ -170,7 +170,7 @@ export function RotationRow({
         <div
           role="group"
           aria-label="Rotate and flip"
-          className="grid grid-cols-3 gap-0.5 rounded-md bg-input p-0.5"
+          className="grid grid-cols-3 gap-0.5 p-0.5"
         >
           {buttons.map(({ label, icon: Icon, press }) => (
             <ActionTooltip key={label} label={lock ?? label}>
