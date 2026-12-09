@@ -332,6 +332,7 @@ describe.skipIf(shell === null)(
       const findings = await checkHero(
         '.crop { height: 100px; overflow: hidden } .crop div { height: 100vh }',
         '<div class="crop"><div></div></div>',
+        { hugHeight: true },
       )
 
       expect(findings).toEqual([])
