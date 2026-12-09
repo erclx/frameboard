@@ -1,8 +1,6 @@
 /**
- * The box an element draws in the viewport. A `display: contents` element,
- * such as a component copy's host, draws none of its own, so its box is the
- * union of what it renders, its open shadow root included, and the layout
- * stays as the page laid it out.
+ * The box an element draws in the viewport, a `display: contents` element such
+ * as a copy's host taking the union of what it renders, its shadow root included.
  */
 export function drawnRect(element: Element): DOMRectReadOnly {
   const own = element.getBoundingClientRect()
