@@ -132,10 +132,13 @@ function FolderForm({
   const needsName =
     mode === 'new' ||
     (shown !== null && shown.board === null && shown.populated)
+  // A folder inside a board reads as one of its projects, so New board holds back there.
+  const insideBoard =
+    mode === 'new' && shown !== null && shown.board === shown.path
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (busy || shown === null || loading) return
+    if (busy || shown === null || loading || insideBoard) return
     const typed = name.trim()
     if (needsName) {
       const refusal = nameRefusal(typed)
@@ -193,7 +196,12 @@ function FolderForm({
         onEnter={(path) => browse(path)}
         onRetry={() => browse(shown?.path)}
       />
-      {shown?.board ? (
+      {insideBoard ? (
+        <p className="text-body text-muted-foreground">
+          This folder is a board already, so a new board cannot go inside it.
+          Pick another folder.
+        </p>
+      ) : mode === 'open' && shown?.board ? (
         <p className="text-body text-muted-foreground">
           {shown.board === shown.path
             ? 'This folder is a board, so Open opens it.'
@@ -249,7 +257,7 @@ function FolderForm({
         <Button
           type="submit"
           aria-busy={busy || undefined}
-          aria-disabled={shown === null || loading || undefined}
+          aria-disabled={shown === null || loading || insideBoard || undefined}
         >
           {busy ? 'Opening…' : mode === 'new' ? 'Create board' : 'Open'}
         </Button>

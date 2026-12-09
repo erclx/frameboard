@@ -541,6 +541,48 @@ describe('Open folder dialog', () => {
     ).toBeInTheDocument()
   })
 
+  it('holds New board back inside a board, sending nothing', async () => {
+    const { sent } = renderHome([SELF], {
+      ...FOLDERS,
+      '/home/ada': browsed({ board: '/home/ada' }),
+    })
+    const dialog = await openDialog('New board…')
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Create board' }),
+    )
+
+    expect(
+      within(dialog).getByText(
+        /is a board already, so a new board cannot go inside it/,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Create board' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    expect(sent.map((call) => call.path)).not.toContain('/api/boards/open')
+  })
+
+  it("makes a new board beside a repository's .frameboard/ board, saying nothing of opening it", async () => {
+    const { sent } = renderHome([SELF], {
+      ...FOLDERS,
+      '/home/ada': browsed({ board: '/home/ada/.frameboard' }),
+    })
+    const dialog = await openDialog('New board…')
+
+    expect(within(dialog).queryByText(/so Open opens that/)).toBeNull()
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Create board' }),
+    )
+
+    await waitFor(() =>
+      expect(sent).toContainEqual({
+        path: '/api/boards/open',
+        body: { folder: '/home/ada', name: 'Frameboard' },
+      }),
+    )
+  })
+
   it('refuses an empty board folder name in place, sending nothing', async () => {
     const { sent } = renderHome([SELF], FOLDERS)
     const dialog = await openDialog('New board…')
