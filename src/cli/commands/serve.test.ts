@@ -10,8 +10,8 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WebSocket from 'ws'
@@ -353,17 +353,24 @@ describe('serve', () => {
 })
 
 describe('resolveCliEntry', () => {
+  // Built from a real absolute path, since a drive-less file URL is not absolute on Windows.
+  const root = resolve('/opt/frameboard')
+
   it('runs the bundle itself on a built run', () => {
-    expect(resolveCliEntry('file:///opt/frameboard/dist/cli.js')).toEqual([
+    const bundle = join(root, 'dist', 'cli.js')
+
+    expect(resolveCliEntry(pathToFileURL(bundle).href)).toEqual([
       process.execPath,
-      '/opt/frameboard/dist/cli.js',
+      bundle,
     ])
   })
 
   it("runs the CLI's source entry on a source run, whatever script started the process", () => {
-    expect(resolveCliEntry('file:///repo/src/cli/commands/serve.ts')).toEqual([
+    const module = join(root, 'src', 'cli', 'commands', 'serve.ts')
+
+    expect(resolveCliEntry(pathToFileURL(module).href)).toEqual([
       process.execPath,
-      '/repo/src/cli/index.ts',
+      join(root, 'src', 'cli', 'index.ts'),
     ])
   })
 })

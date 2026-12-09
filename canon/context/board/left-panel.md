@@ -13,7 +13,7 @@ Owns the board's left side, being the project header, the page list, the layers 
 
 ### `src/client/board/left-panel/`
 
-Owns the left panel, being `project-header.tsx` with the way home, the name, and Hide UI, then Design's pages list over a layers tree, each filtering in place, Theme in `theme/`, Assets, and `page-actions.ts` for the `page.*` actions. The name renames on a click, a rename keeping the open tab, and its chevron opens the project menu.
+Owns the left panel, being `project-header.tsx` with the way home, the name, and Hide UI, Design's pages over a layers tree, each filtering, `tab-store.ts` holding the tab, open rows, and split, Theme in `theme/`, Assets, and `page-actions.ts` for `page.*`. The name renames on a click, keeping the open tab, and its chevron opens the project menu.
 
 - `board/frame-order.ts` holds the section grouping the rows draw, apart from the canvas order the selection chip's count and the Tab step read
 - A row restacks within its own group, never into or out of a section, landing at the page-wide index beside the frame it drops by
@@ -31,7 +31,7 @@ Owns the Theme tab's four cards over `Edit theme…`, and the dialog they open, 
 
 ### `src/client/board/assets/`
 
-Owns the Assets tab, whose `Find…` and `Generate…` buttons sit in `tab.tsx` over Files. Files in `files.tsx` lists the project's `assets/` files as tiles grouped by folder in `groups.ts`, under a name search and kind chips, and each kit and installed font folds into one line pointing at the Theme tab.
+Owns the Assets tab, whose `Find…` and `Generate…` buttons sit in `tab.tsx` over Files. Files in `files.tsx` tiles the project's `assets/` files by folder through `groups.ts`, less the viewer runtime frames load, under a name search and kind chips, folding each kit and installed font into one line pointing at the Theme tab.
 
 - Root files come first, a folder's group collapses from its heading, a chip with no files hides, and a tile reads `Unused` for a file no frame links
 - A tile click copies `../assets/<path>`, each segment encoded, and the tile's size stays in its accessible name

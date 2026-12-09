@@ -81,9 +81,10 @@ export function ThemeCards({
       </Card>
       <Button
         ref={openerRef('edit')}
+        variant="outline"
         size="sm"
         aria-haspopup="dialog"
-        className="w-full text-xs"
+        className="w-full bg-card text-xs dark:bg-card"
         onClick={() => openTheme('kits', 'edit')}
       >
         {canWrite ? 'Edit theme…' : 'View theme…'}

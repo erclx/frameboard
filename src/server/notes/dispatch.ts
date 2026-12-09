@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process'
+import { type ChildProcess, spawn, type StdioOptions } from 'node:child_process'
 import { open } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -29,7 +29,7 @@ export interface DispatchedNote {
 export type Dispatch = (note: DispatchedNote) => Promise<void>
 
 export interface DispatcherOptions {
-  /** The developer's command, run through `sh -c`. */
+  /** The developer's command, run through `sh -c`, or `cmd.exe` on Windows. */
   command: string
   /** The folder `serve` ran in, which the command runs in. */
   cwd: string
@@ -53,10 +53,10 @@ export function createDispatcher({
   return async ({ session, id, line }) => {
     const log = await open(join(await ensureRunFolder(root), DISPATCH_LOG), 'a')
     try {
-      const child = spawn('sh', ['-c', command], {
+      const options = {
         cwd,
         detached: true,
-        stdio: ['ignore', log.fd, log.fd],
+        stdio: ['ignore', log.fd, log.fd] satisfies StdioOptions,
         env: {
           ...env,
           FRAMEBOARD_SESSION: session,
@@ -64,7 +64,12 @@ export function createDispatcher({
           FRAMEBOARD_NOTE_ID: id,
           FRAMEBOARD_ROOT: root,
         },
-      })
+      }
+      // Windows has no sh without Git Bash, and shows a detached child's console unless hidden.
+      const child =
+        process.platform === 'win32'
+          ? spawn(command, { ...options, shell: true, windowsHide: true })
+          : spawn('sh', ['-c', command], options)
       await started(child, windowMs)
     } finally {
       // The child holds its own copy of the descriptor.

@@ -305,6 +305,11 @@ async function countedAssets(page: Page): Promise<void> {
   await answerAssets(page, COUNTED_ASSETS)
 }
 
+/** No files, so the drop box alone says the folder is empty. */
+async function noAssets(page: Page): Promise<void> {
+  await answerAssets(page, [])
+}
+
 /** Two files beside two kits' own, which Files leaves out for the kits line. */
 async function kitAssets(page: Page): Promise<void> {
   await answerAssets(page, [
@@ -1217,6 +1222,17 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
           leftTab('Assets'),
           readyWhen('[data-video-length]'),
         ),
+      ),
+    },
+    {
+      section: 'assets-empty',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(noAssets, leftTab('Assets'), readyWhen('[aria-busy="false"]')),
       ),
     },
     {
