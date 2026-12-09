@@ -11,10 +11,13 @@ import {
   kitSheetFiles,
   type TokenSheetPaths,
 } from '@/server/checks/tokens'
+import { listMains, readMains } from '@/server/components/mains'
+import { componentScript } from '@/server/components/script'
 import { contentHash } from '@/server/edit/address'
 import { fontSheet, holdsFonts, projectFonts } from '@/server/fonts/installed'
 import { BRIDGE_URL, frameHead, injectHead } from '@/server/look/inject'
 import { FRAME_EXTENSION, TOKEN_FILE } from '@/shared/board-files'
+import { COMPONENT_SCRIPT } from '@/shared/components'
 import { FACES, faceSheetUrl } from '@/shared/faces'
 import { FONT_SHEET } from '@/shared/fonts'
 import { AT_QUERY } from '@/shared/theme'
@@ -90,6 +93,15 @@ export function frameRoutes(
       if (fonts.length === 0) return c.notFound()
       return c.body(fontSheet(fonts), 200, {
         'Content-Type': CONTENT_TYPES['.css'] ?? '',
+        'Cache-Control': 'no-store',
+      })
+    }
+    if (parts?.length === 2 && parts[1] === COMPONENT_SCRIPT) {
+      const dir = await resolveProjectDir(root, parts[0])
+      const mains = dir === null ? [] : await readMains(dir)
+      if (mains.length === 0) return c.notFound()
+      return c.body(componentScript(mains), 200, {
+        'Content-Type': CONTENT_TYPES['.js'] ?? '',
         'Cache-Control': 'no-store',
       })
     }
@@ -180,6 +192,9 @@ export function frameRoutes(
         ).map((url) => `${base}${url}`),
         contentHash(bytes),
         `${base}${BRIDGE_URL}`,
+        isFrame && (await listMains(join(root, project))).length > 0
+          ? `${base}/frames/${encodeURIComponent(project)}/${COMPONENT_SCRIPT}`
+          : undefined,
       ),
     )
 

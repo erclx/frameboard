@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <style>
+      span {
+        color: rgb(0, 0, 255);
+      }
+      :host([variant='accent']) span {
+        color: rgb(255, 0, 0);
+      }
+    </style>
+  </head>
+  <body>
+    <span part="chip"><slot>Chip</slot></span><img src="dot.svg" alt="" />
+  </body>
+</html>
