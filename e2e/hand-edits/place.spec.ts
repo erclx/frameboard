@@ -300,7 +300,7 @@ test.describe('placing text and shapes into a frame', () => {
     await expect
       .poll(read)
       .toMatch(
-        /<div data-name="Row" style="display: flex; gap: 40px; position: relative">.*data-name="Rectangle" style="width: 100px; height: 100px; background: var\(--muted\); position: absolute; left: -?[\d.]+px; top: -?[\d.]+px"/,
+        /<div data-name="Row" style="display: flex; gap: 40px; position: relative; height: 100px">.*data-name="Rectangle" style="width: 100px; height: 100px; background: var\(--muted\); position: absolute; left: -?[\d.]+px; top: -?[\d.]+px"/,
       )
     await expect
       .poll(() => shownHash(page))
