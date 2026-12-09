@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -26,9 +26,14 @@ describe('recent boards', () => {
   let env: NodeJS.ProcessEnv
 
   beforeEach(() => {
-    state = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-recent-')))
+    state = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'frameboard-recent-')),
+    )
     boards = join(state, 'boards')
-    env = { XDG_STATE_HOME: join(state, 'state') }
+    env = {
+      XDG_STATE_HOME: join(state, 'state'),
+      LOCALAPPDATA: join(state, 'state'),
+    }
   })
 
   afterEach(() => {
@@ -70,9 +75,9 @@ describe('recent boards', () => {
 
   it('matches a root by realpath, through a symlink or a trailing slash', async () => {
     await recordBoard(board('a'), env)
-    symlinkSync(join(boards, 'a'), join(boards, 'link'))
+    symlinkSync(join(boards, 'a'), join(boards, 'link'), 'junction')
     await recordBoard(join(boards, 'link'), env)
-    await recordBoard(`${join(boards, 'a')}/`, env)
+    await recordBoard(`${join(boards, 'a')}${sep}`, env)
 
     expect(await roots()).toEqual([join(boards, 'a')])
   })

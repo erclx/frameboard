@@ -53,8 +53,12 @@ describe('boards routes', () => {
   let spawned: string[]
 
   beforeEach(() => {
-    dir = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-boards-')))
-    env = { XDG_STATE_HOME: join(dir, 'state'), HOME: join(dir, 'home') }
+    dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'frameboard-boards-')))
+    env = {
+      XDG_STATE_HOME: join(dir, 'state'),
+      LOCALAPPDATA: join(dir, 'state'),
+      HOME: join(dir, 'home'),
+    }
     own = folder('home', 'repos', 'frameboard', '.frameboard')
     compass = folder('home', 'repos', 'compass', '.frameboard')
     canon = folder('home', 'repos', 'canon', '.frameboard')
@@ -159,21 +163,21 @@ describe('boards routes', () => {
             {
               root: own,
               name: 'frameboard',
-              folder: '~/repos/frameboard',
+              folder: join('~', 'repos', 'frameboard'),
               running: true,
               self: true,
             },
             {
               root: compass,
               name: 'compass',
-              folder: '~/repos/compass',
+              folder: join('~', 'repos', 'compass'),
               running: true,
               self: false,
             },
             {
               root: canon,
               name: 'canon',
-              folder: '~/repos/canon',
+              folder: join('~', 'repos', 'canon'),
               running: false,
               self: false,
             },
@@ -211,9 +215,9 @@ describe('boards routes', () => {
           ],
         ),
       ).toEqual([
-        ['frameboard', '~/repos/frameboard'],
-        ['site', '~/.local/repos/site'],
-        ['Portfolio', '~/.local/boards/Portfolio'],
+        ['frameboard', join('~', 'repos', 'frameboard')],
+        ['site', join('~', '.local', 'repos', 'site')],
+        ['Portfolio', join('~', '.local', 'boards', 'Portfolio')],
       ])
     })
 

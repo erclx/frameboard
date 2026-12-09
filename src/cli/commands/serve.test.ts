@@ -67,12 +67,12 @@ describe('serve', () => {
     await cli(['serve', '--json', '--port', '0', '--no-open'], {
       cwd,
       signal: stop.signal,
-      env: { ...process.env, XDG_STATE_HOME: state },
+      env: { ...process.env, XDG_STATE_HOME: state, LOCALAPPDATA: state },
     })
     stop.abort()
 
     const recent = JSON.parse(
-      readFileSync(join(state, 'frameboard/recent.json'), 'utf8'),
+      readFileSync(join(state, 'frameboard', 'recent.json'), 'utf8'),
     )
     expect(recent.boards).toEqual([
       { root: join(cwd, '.frameboard'), openedAt: expect.any(String) },
