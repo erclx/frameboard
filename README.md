@@ -32,6 +32,16 @@ npx frameboard serve
 
 To keep it around, install it with `npm install -g frameboard` or `bun add -g frameboard`.
 
+### Desktop app
+
+The app opens your last board on launch and needs no terminal or Node install. Download it from the [latest release](https://github.com/erclx/frameboard/releases/latest).
+
+- **macOS:** take the `arm64` dmg on Apple silicon or the `x64` one on Intel
+- **First open on macOS:** the app carries no Apple certificate, so macOS blocks it once. Open System Settings, then Privacy & Security, and choose Open Anyway.
+- **Linux:** run `chmod +x Frameboard-*.AppImage` and open the AppImage, or install the deb with `sudo apt install ./Frameboard-*.deb`.
+
+The app does not update itself. Its Help menu links a newer release once one is out.
+
 ## How it works
 
 | 1. Your agent writes                                                                             | 2. The board shows it                                                                                      | 3. You steer                                                                       |
