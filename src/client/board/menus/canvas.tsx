@@ -15,6 +15,7 @@ import { liveStore, useLive } from '@/client/live/store'
 import type { FrameRecord } from '@/shared/records/list'
 
 import { releaseReserved, reservedOn } from '../claims/reservations'
+import { CREATE_ACTION } from '../components/actions'
 import { treeOf } from '../element/tree'
 import { up } from '../element/walk'
 import { selectedElementBoxAt } from '../geometry/hit'
@@ -214,6 +215,7 @@ const ELEMENT_IDS = [
   'note.addHere',
   'tool.note',
   'element.wrap',
+  CREATE_ACTION,
   'element.up',
   'view.zoomToSelection',
   'element.toFront',
@@ -237,6 +239,7 @@ export function ElementItems({ noteable }: { noteable: boolean }) {
     note,
     noteTool,
     wrap,
+    create,
     parent,
     zoom,
     toFront,
@@ -262,6 +265,9 @@ export function ElementItems({ noteable }: { noteable: boolean }) {
         <MenuTitle>Element</MenuTitle>
         {several && wrap && isEnabled(wrap) ? (
           <MenuRow action={wrap}>Use auto layout</MenuRow>
+        ) : null}
+        {!several && create && isEnabled(create) ? (
+          <MenuRow action={create}>Create component</MenuRow>
         ) : null}
         {noteable ? (
           <MenuRow action={note} binding={noteTool?.keys?.[0]}>
