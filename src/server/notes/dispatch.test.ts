@@ -44,6 +44,16 @@ describe('createDispatcher', () => {
 
   const read = (name: string) => readFileSync(join(board.root, name), 'utf8')
 
+  /** Whether the board could be removed, which ends once no command runs in it. */
+  const removed = () => {
+    try {
+      board.cleanup()
+      return true
+    } catch {
+      return false
+    }
+  }
+
   it('hands the command the session, the note line, its id, and the root', async () => {
     const dispatch = dispatcher(
       shell(
@@ -109,6 +119,8 @@ describe('createDispatcher', () => {
     )
 
     await expect(dispatch(NOTE)).resolves.toBeUndefined()
+    // Windows refuses to remove a folder a started command still runs in.
+    await expect.poll(removed, { timeout: 5000 }).toBe(true)
   })
 
   it('refuses a command exiting non-zero at once as dispatch-failed', async () => {

@@ -32,8 +32,6 @@ export function writeBoard(files: Record<string, string>): TempBoard {
   }
   return {
     root,
-    // Retried, since Windows holds a folder a started process still runs in.
-    cleanup: () =>
-      rmSync(parent, { recursive: true, force: true, maxRetries: 20 }),
+    cleanup: () => rmSync(parent, { recursive: true, force: true }),
   }
 }
