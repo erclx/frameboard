@@ -36,7 +36,7 @@ export function renameOnBoard(
   const [project = '', page, frame] = before.split('/')
   const name = after.split('/').at(-1) ?? after
   const repath = (from: string, to: string) => (path: string) =>
-    path === from || path.startsWith(`${from}/`)
+    path === from || path.startsWith(`${from}/`) || path.startsWith(`${from}\\`)
       ? `${to}${path.slice(from.length)}`
       : path
   return {
@@ -108,7 +108,11 @@ export function renameOnBoard(
   }
 }
 
-/** The folder path beside `path` named `name`. */
+/**
+ * The folder path beside `path` named `name`, on either separator, since a
+ * Windows scan joins paths with backslashes and no record name holds one.
+ */
 function siblingPath(path: string, name: string): string {
-  return `${path.slice(0, path.lastIndexOf('/') + 1)}${name}`
+  const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  return `${path.slice(0, cut + 1)}${name}`
 }

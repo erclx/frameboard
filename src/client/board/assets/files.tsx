@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '@/client/components/ui/dialog'
 import { useLive } from '@/client/live/store'
+import { VIEWER_FILE } from '@/shared/model-viewer'
 import type {
   AssetAddResult,
   AssetFile,
@@ -45,7 +46,7 @@ import { fetchInstalledFonts, useInstalledFonts } from './sourcing'
 import { Tile, type TileActs } from './tile'
 import { ASSET_WRITES, type AssetWrites, uploadAssets } from './upload'
 
-const CODE = 'font-mono text-label font-normal text-foreground'
+const CODE = 'font-sans text-label font-normal text-foreground'
 
 interface FilesViewProps {
   project: string
@@ -209,7 +210,9 @@ export function FilesView({
       </p>
     )
   }
-  const { files: unkitted, kits } = withoutKits(list.files)
+  // Frames load the model viewer's runtime, so it stays on disk, and only the grid leaves it out.
+  const listed = list.files.filter((file) => file.path !== VIEWER_FILE)
+  const { files: unkitted, kits } = withoutKits(listed)
   const { files, fonts } = withoutFonts(
     unkitted,
     installedFonts?.fonts.map((font) => font.path) ?? [],
@@ -287,11 +290,7 @@ export function FilesView({
           }}
         />
       </div>
-      {count === 0 ? (
-        <p className="mx-3 my-1 text-muted-foreground">
-          No files in <code className={CODE}>assets/</code> yet.
-        </p>
-      ) : (
+      {count === 0 ? null : (
         <>
           <div className="mx-2 mt-1 mb-1.5 flex h-[26px] shrink-0 items-center gap-1.5 rounded-md bg-muted px-2 focus-within:ring-[1.5px] focus-within:ring-primary">
             <Search
@@ -386,22 +385,29 @@ export function FilesView({
           .
         </p>
       ) : null}
-      {hint ? (
+      {hint && count > 0 ? (
         <p className="mx-3 my-1.5 text-muted-foreground">{hint}</p>
       ) : null}
       <div className="m-2 rounded-[10px] border-[1.5px] border-dashed border-border p-3 text-center leading-normal text-muted-foreground">
         {canWrite ? (
           <>
             <span>
-              {busy ? 'Adding files…' : 'Drop files here to add them.'}
+              {busy
+                ? 'Adding files…'
+                : count > 0
+                  ? 'Drop files here to add them.'
+                  : hint
+                    ? 'No files yet. Drop them here, or use Find or Generate above.'
+                    : 'No files yet. Drop them here.'}
             </span>
             <br />A frame links one as{' '}
             <code className={CODE}>../assets/hero.png</code>
           </>
         ) : (
           <>
-            This tab is read-only, so files cannot be added. Run{' '}
-            <code className={CODE}>frameboard open</code> for a tab that can.
+            {count > 0 ? null : 'No files yet. '}This tab is read-only, so files
+            cannot be added. Run <code className={CODE}>frameboard open</code>{' '}
+            for a tab that can.
           </>
         )}
       </div>

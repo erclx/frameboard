@@ -96,22 +96,16 @@ describe('startServer, a project renamed', { timeout: 15_000 }, () => {
     expect(reloads()).toEqual([])
   })
 
-  // On Windows this patch carries the whole project, from a cause not yet measured.
-  it.skipIf(process.platform === 'win32')(
-    'on disk follows its rename with a patch of names alone',
-    async () => {
-      renameSync(join(board.root, 'studio'), join(board.root, 'atelier'))
+  it('on disk follows its rename with a patch of names alone', async () => {
+    renameSync(join(board.root, 'studio'), join(board.root, 'atelier'))
 
-      await expect.poll(stale, { timeout: 5000 }).toEqual(moved('atelier'))
-      const renamed = received.findIndex(
-        (message) => message.type === 'renamed',
-      )
-      expect(received[renamed + 1]).toEqual({
-        type: 'patch',
-        data: expect.objectContaining({ projects: ['atelier'] }),
-      })
-    },
-  )
+    await expect.poll(stale, { timeout: 5000 }).toEqual(moved('atelier'))
+    const renamed = received.findIndex((message) => message.type === 'renamed')
+    expect(received[renamed + 1]).toEqual({
+      type: 'patch',
+      data: expect.objectContaining({ projects: ['atelier'] }),
+    })
+  })
 
   it('on disk reloads only the frame edited beside its rename', async () => {
     renameSync(join(board.root, 'studio'), join(board.root, 'atelier'))

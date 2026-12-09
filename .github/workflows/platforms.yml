@@ -1,0 +1,123 @@
+name: Platforms
+
+# The macOS and Windows jobs, informational on a pull request. They live apart
+# from frameboard-checks.yml, so a queued macOS runner never holds a rerun of
+# the Linux jobs.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A push run keys on the run id, so a newer merge never cancels the run on the
+# one before it. A pull request still cancels its own earlier run.
+concurrency:
+  group: platforms-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: 🔎 Changed Paths
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+
+      # A job-level skip rather than a workflow paths filter, since GitHub
+      # reports a check that never started as pending, and a skip as passing.
+      - name: Read Whether Code Changed
+        id: paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: bash scripts/platform-changes.sh >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: 🍎 macOS Unit and CLI Smoke
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      # No coverage here, since the Linux unit-tests job measures it.
+      - name: Run Unit Tests
+        run: bunx vitest run --project node
+
+      - name: Build
+        run: bun run build
+
+      - name: Smoke the Built CLI
+        run: bash scripts/smoke-cli.sh dist
+
+  windows:
+    name: 🪟 Windows Unit and CLI Smoke
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      # A Windows checkout turns LF into CRLF by default, which no fixture or
+      # frame expects, so the tree keeps the bytes the repository holds.
+      - name: Keep LF Line Endings
+        run: git config --global core.autocrlf false
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Run Unit Tests
+        run: bunx vitest run --project node
+
+      # Build and smoke run after a unit failure too, so one run reports every gap.
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: bun run build
+
+      - name: Smoke the Built CLI
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bash scripts/smoke-cli.sh dist

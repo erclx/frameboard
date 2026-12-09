@@ -37,7 +37,12 @@ describe('LeftPanel after a rename of its project', () => {
   afterEach(() => {
     act(() => {
       liveStore.setState({ board: null, aliases: {} })
-      leftTabStore.setState({ tab: 'design', project: null })
+      leftTabStore.setState({
+        tab: 'design',
+        project: null,
+        open: {},
+        splits: {},
+      })
     })
   })
 

@@ -14,9 +14,10 @@ import { trees } from '../element/tree'
 import type { Box } from '../geometry/box'
 import { modeStore } from '../mode'
 import { enteredStore, leaveFrame } from '../play/entered'
-import { clear, selectionStore } from '../selection'
+import { clear, selectElement, selectionStore } from '../selection'
 import { attachCanvas } from '../view'
 import { LayersList } from './layers-list'
+import { leftTabStore } from './tab-store'
 
 const HERO = frameOf('hero', {
   box: { x: 2000, y: 0, width: 390, height: 844 },
@@ -80,6 +81,11 @@ function holdTree(elements: TreeElement[] | 'loading') {
     }),
   )
 }
+
+// Open rows outlive a mount, so each test starts with none.
+afterEach(() => {
+  act(() => leftTabStore.setState({ open: {} }))
+})
 
 describe("a frame's element rows across a re-read", () => {
   afterEach(() => {
@@ -599,6 +605,104 @@ describe('the layers search', () => {
     expect(rowNames()).toEqual(['Select card', 'Select chart', 'Select login'])
   })
 
+  describe('over nested elements', () => {
+    /** Login holds a Container holding a Rectangle, beside a Voice that matches nothing. */
+    function holdNested() {
+      act(() =>
+        trees.store.setState({
+          byRef: {
+            [LOGIN.ref]: {
+              status: 'ready',
+              version: 0,
+              tree: {
+                ref: LOGIN.ref,
+                hash: 'a'.repeat(64),
+                elements: [
+                  { ...elementOf(1, 'Container'), tag: 'div', textOnly: false },
+                  {
+                    ...elementOf(2, 'Rectangle'),
+                    parent: 1,
+                    tag: 'div',
+                    textOnly: false,
+                  },
+                  elementOf(3, 'Voice'),
+                ],
+              },
+            },
+          },
+        }),
+      )
+    }
+
+    const elementRows = () =>
+      within(screen.getByRole('list', { name: 'Elements of login' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent)
+
+    it('shows the path to a match in a collapsed frame', async () => {
+      holdNested()
+      renderRows()
+
+      await search('rect')
+
+      expect(elementRows()).toEqual(['Container', 'Rectangle'])
+    })
+
+    it('shows the path alone in a frame that was open', async () => {
+      holdNested()
+      renderRows()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Show the elements of login' }),
+      )
+
+      await search('rect')
+
+      expect(elementRows()).toEqual(['Container', 'Rectangle'])
+    })
+
+    it('mutes the ancestor and marks the match alone', async () => {
+      holdNested()
+      renderRows()
+
+      await search('rect')
+
+      const container = screen.getByText('Container')
+      const match = screen.getByText('Rect')
+      expect(container.querySelector('mark')).toBeNull()
+      expect(match.tagName).toBe('MARK')
+      expect(getComputedStyle(container).color).not.toBe(
+        getComputedStyle(match.parentElement as HTMLElement).color,
+      )
+    })
+
+    it('lists no elements under an open frame kept for its name alone', async () => {
+      holdNested()
+      renderRows()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Show the elements of login' }),
+      )
+
+      await search('login')
+
+      expect(
+        screen.queryByRole('list', { name: 'Elements of login' }),
+      ).toBeNull()
+    })
+
+    it('brings an open frame back as it was once the search clears', async () => {
+      holdNested()
+      renderRows()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Show the elements of login' }),
+      )
+      const user = await search('rect')
+
+      await user.keyboard('{Escape}')
+
+      expect(elementRows()).toEqual(['Container', 'Voice'])
+    })
+  })
+
   it('marks the matching part of a name', async () => {
     renderRows()
 
@@ -608,5 +712,56 @@ describe('the layers search', () => {
       screen.getByRole('button', { name: 'Select card' }).querySelector('mark')
         ?.textContent,
     ).toBe('ar')
+  })
+})
+
+describe('open rows across a remount', () => {
+  /** A Container holding a Rectangle, as a wrap leaves them. */
+  const NESTED: TreeElement[] = [
+    { ...elementOf(1, 'Container'), tag: 'div', textOnly: false },
+    { ...elementOf(2, 'Rectangle'), parent: 1, tag: 'div', textOnly: false },
+  ]
+
+  afterEach(() => {
+    act(() => {
+      trees.store.setState({ byRef: {} })
+      clear(selectionStore)
+    })
+  })
+
+  it('keeps an opened frame open', async () => {
+    holdTree(NESTED)
+    const { unmount } = render(
+      <TooltipProvider>
+        <LayersList frames={[ABOUT, HERO]} />
+      </TooltipProvider>,
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show the elements of hero' }),
+    )
+    unmount()
+
+    renderList()
+
+    expect(screen.getByRole('list', { name: 'Elements of hero' })).toBeVisible()
+  })
+
+  it('opens the rows down to an element selected while it was away', () => {
+    holdTree(NESTED)
+    act(() =>
+      selectElement(selectionStore, 'studio/home', {
+        frame: HERO.ref,
+        index: 2,
+        hash: 'a'.repeat(64),
+      }),
+    )
+
+    renderList()
+
+    expect(
+      within(screen.getByRole('list', { name: 'Elements of hero' })).getByText(
+        'Rectangle',
+      ),
+    ).toBeVisible()
   })
 })

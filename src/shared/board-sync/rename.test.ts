@@ -1,11 +1,33 @@
 import { describe, expect, it } from 'vitest'
 
+import type { ListResult } from '@/shared/records/list'
 import { boardOf, frameOf, pageOf } from '@/test/board'
 
 import { renameOnBoard, takesRename } from './rename'
 
 const home = (...names: string[]) =>
   boardOf(pageOf(names.map((name) => frameOf(name))))
+
+/** A board as a Windows scan reads it, every path joined with backslashes. */
+function onWindows(board: ListResult): ListResult {
+  const windowsPath = (path: string) => `C:${path.replaceAll('/', '\\')}`
+  return {
+    ...board,
+    root: windowsPath(board.root),
+    projects: board.projects.map((project) => ({
+      ...project,
+      path: windowsPath(project.path),
+      pages: project.pages.map((page) => ({
+        ...page,
+        path: windowsPath(page.path),
+        frames: page.frames.map((frame) => ({
+          ...frame,
+          path: windowsPath(frame.path),
+        })),
+      })),
+    })),
+  }
+}
 
 describe('renameOnBoard', () => {
   it('renames a page, frames and paths included', () => {
@@ -60,6 +82,31 @@ describe('renameOnBoard', () => {
       ref: 'studio/home/footer',
       path: '/board/studio/home/footer.html',
     })
+  })
+})
+
+describe('renameOnBoard, on paths a Windows scan joined', () => {
+  it('renames a project, pages and frames included', () => {
+    const board = renameOnBoard(onWindows(home('hero')), 'studio', 'atelier')
+
+    const project = board.projects[0]
+    expect(project?.path).toBe('C:\\board\\atelier')
+    expect(project?.pages[0]?.path).toBe('C:\\board\\atelier\\home')
+    expect(project?.pages[0]?.frames[0]?.path).toBe(
+      'C:\\board\\atelier\\home\\hero.html',
+    )
+  })
+
+  it('renames one frame, its page left alone', () => {
+    const board = renameOnBoard(
+      onWindows(home('hero')),
+      'studio/home/hero',
+      'studio/home/lead',
+    )
+
+    const page = board.projects[0]?.pages[0]
+    expect(page?.path).toBe('C:\\board\\studio\\home')
+    expect(page?.frames[0]?.path).toBe('C:\\board\\studio\\home\\lead.html')
   })
 })
 
