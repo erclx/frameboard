@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
@@ -16,6 +17,7 @@ import {
 import { frameKit, readSheets } from '@/server/checks/tokens'
 import { refuseClaimed } from '@/server/claims/gate'
 import { readClaims } from '@/server/claims/store'
+import { mainPath } from '@/server/components/mains'
 import { contentHash } from '@/server/edit/address'
 import { applyEdit } from '@/server/edit/apply'
 import { elementPlaceFacts } from '@/server/edit/elements'
@@ -49,6 +51,7 @@ import { readTokenTable } from '@/server/look/token-table'
 import { ensureViewer } from '@/server/models/viewer'
 import { followEdit, notesPath } from '@/server/notes/store'
 import { FRAME_EXTENSION } from '@/shared/board-files'
+import { isComponentName } from '@/shared/components'
 import { VIEWER_TAG } from '@/shared/model-viewer'
 import { elementFrameName, nextFreeName } from '@/shared/names'
 import {
@@ -152,6 +155,7 @@ const insertSchema = z.object({
       width: side,
       height: side,
     }),
+    z.object({ kind: z.literal('component'), name: z.string().min(1).max(64) }),
   ]),
   /** Where the element lands out of the flow, against the box it counts from, else it joins the flow at the gap. */
   at: z
@@ -416,7 +420,26 @@ export function editRoutes(
       ? readTokenTable(root, sheets(frame.project)).tokens
       : []
     let element: InsertKind
-    if (body.element.kind !== 'asset') {
+    if (body.element.kind === 'component') {
+      const { name } = body.element
+      if (
+        !isComponentName(name) ||
+        !existsSync(mainPath(join(root, frame.project), name))
+      ) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'component-not-found',
+              message: `${frame.project} has no component ${name}.`,
+              details: { ref, name },
+            },
+          },
+          404,
+        )
+      }
+      element = { kind: 'component', name }
+    } else if (body.element.kind !== 'asset') {
       element = body.element
     } else {
       const asset = await resolveAsset(

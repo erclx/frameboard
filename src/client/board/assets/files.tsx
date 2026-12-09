@@ -40,6 +40,7 @@ import {
   groupAssets,
   withoutFonts,
   withoutKits,
+  withoutMains,
 } from './groups'
 import { fetchAssets } from './list'
 import { fetchInstalledFonts, useInstalledFonts } from './sourcing'
@@ -212,7 +213,7 @@ export function FilesView({
   }
   // Frames load the model viewer's runtime, so it stays on disk, and only the grid leaves it out.
   const listed = list.files.filter((file) => file.path !== VIEWER_FILE)
-  const { files: unkitted, kits } = withoutKits(listed)
+  const { files: unkitted, kits } = withoutKits(withoutMains(listed))
   const { files, fonts } = withoutFonts(
     unkitted,
     installedFonts?.fonts.map((font) => font.path) ?? [],

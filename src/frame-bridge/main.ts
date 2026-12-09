@@ -13,6 +13,7 @@ import {
 import { answersParent } from './board-origin'
 import { chromeHandlers } from './chrome'
 import { controlHandlers } from './controls'
+import { drawnRect } from './drawn-box'
 import { gapHandlers } from './gap'
 import { addressed, type Handler, type Handlers, onceParsed } from './handler'
 import { keyHandlers } from './keys'
@@ -62,7 +63,7 @@ const handlers: Handlers = {
   'element-box': (address) => {
     const element = addressed(address)
     if (!element) return null
-    const { left, top, right, bottom } = element.getBoundingClientRect()
+    const { left, top, right, bottom } = drawnRect(element)
     return { left, top, right, bottom }
   },
   'text-edit': (args, { id, push, onClose }) => {

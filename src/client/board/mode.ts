@@ -19,11 +19,25 @@ export type Tool =
   | 'shape'
   | 'image'
 
+/**
+ * The main view over the canvas and the frame Done returns to, beside `mode`
+ * rather than in it, so every reader of Edit and Play keeps what it handles.
+ */
+export interface MainView {
+  project: string
+  /** The main's tag. */
+  name: string
+  /** The ref of the frame the main view was opened from. */
+  frame: string
+}
+
 /** The panel a narrow window draws over the canvas, by the side it sits on when wide. */
 export type PanelSide = 'left' | 'right'
 
 export interface ModeState {
   mode: Mode
+  /** The main open in the main view, null while the canvas shows. */
+  main: MainView | null
   tool: Tool
   /** Both panels hidden, leaving the project and zoom pills and the toolbar. */
   hideUi: boolean
@@ -47,6 +61,7 @@ export type ModeStore = StoreApi<ModeState>
 export function createModeStore(width: number): ModeStore {
   return createStore<ModeState>()(() => ({
     mode: 'edit',
+    main: null,
     tool: 'move',
     hideUi: width < NARROW_WIDTH,
     narrow: width < NARROW_WIDTH,

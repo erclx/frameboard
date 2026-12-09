@@ -32,6 +32,7 @@ import { checkOutranked } from './checks/outranked'
 import { landReserved } from './claims/land'
 import { type ClaimsPush, createClaimsPush } from './claims/push'
 import { clipboardFiles } from './clipboard/files'
+import { type LiftRules, liftThrough } from './components/lift'
 import { contentHash } from './edit/address'
 import { startFrameOrigin } from './frame-origin/listener'
 import { History } from './history/stack'
@@ -488,6 +489,8 @@ async function listen({
       hugWidth: box === undefined && frame.hugWidth,
       fonts: 'wait',
     })
+  const lift: LiftRules = async (frame, index) =>
+    liftThrough(await browser.get(), baseUrl())(frame, index)
   const hug = createHug({
     root,
     measure,
@@ -525,6 +528,7 @@ async function listen({
     preview,
     thumbnails,
     measure,
+    lift,
     frameVersion: tracker.version,
     // Waits its turn behind a batch still logging the agent's write.
     settledVersion: (ref, hash) =>

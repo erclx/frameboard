@@ -19,6 +19,7 @@ import {
 } from '@/shared/frame-bridge/live-element'
 import type { FrameBox } from '@/shared/frame-bridge/messages'
 
+import { drawnRect, drawsBox } from './drawn-box'
 import type { Handlers } from './handler'
 import { readLayout } from './live-element'
 
@@ -162,7 +163,7 @@ function marginsOf(element: Element): MemberMeasure['margin'] {
 }
 
 function rounded(element: Element): MeasuredBox {
-  const rect = element.getBoundingClientRect()
+  const rect = drawnRect(element)
   return {
     x: Math.round(rect.left),
     y: Math.round(rect.top),
@@ -173,7 +174,7 @@ function rounded(element: Element): MeasuredBox {
 
 /** An element's drawn box in the frame's viewport, unrounded. */
 function boxOf(element: Element): FrameBox {
-  const rect = element.getBoundingClientRect()
+  const rect = drawnRect(element)
   return { x: rect.left, y: rect.top, width: rect.width, height: rect.height }
 }
 
@@ -204,7 +205,7 @@ function measured(
     ),
     margin: marginsOf(element),
     ...(isLocked(element) ? { locked: true } : {}),
-    ...(element.getClientRects().length === 0 ? { unboxed: true } : {}),
+    ...(drawsBox(element) ? {} : { unboxed: true }),
   }))
 }
 
@@ -285,7 +286,8 @@ function frameOverflow(): FrameOverflow | null {
 
 function pinCorners(indexes: readonly number[]): PinCorner[] {
   return indexes.flatMap((index) => {
-    const rect = elementAt(document, index)?.getBoundingClientRect()
+    const element = elementAt(document, index)
+    const rect = element ? drawnRect(element) : null
     return rect ? [{ index, right: rect.right, top: rect.top }] : []
   })
 }

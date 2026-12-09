@@ -13,11 +13,16 @@ import {
 } from '@/server/checks/tokens'
 import { listMains, readMains } from '@/server/components/mains'
 import { componentScript } from '@/server/components/script'
+import { MAIN_SURFACE_QUERY, mainSurface } from '@/server/components/variants'
 import { contentHash } from '@/server/edit/address'
 import { fontSheet, holdsFonts, projectFonts } from '@/server/fonts/installed'
 import { BRIDGE_URL, frameHead, injectHead } from '@/server/look/inject'
 import { FRAME_EXTENSION, TOKEN_FILE } from '@/shared/board-files'
-import { COMPONENT_SCRIPT } from '@/shared/components'
+import {
+  COMPONENT_SCRIPT,
+  COMPONENTS_FOLDER,
+  isComponentName,
+} from '@/shared/components'
 import { FACES, faceSheetUrl } from '@/shared/faces'
 import { FONT_SHEET } from '@/shared/fonts'
 import { AT_QUERY } from '@/shared/theme'
@@ -113,12 +118,22 @@ export function frameRoutes(
       page !== ASSETS_FOLDER &&
       parts.length === 3 &&
       extname(file).toLowerCase() === FRAME_EXTENSION
+    // A main asked for as its surface lays out a live copy of each variant, under a frame's head.
+    const surface =
+      c.req.query(MAIN_SURFACE_QUERY) !== undefined
+        ? mainSurfaceName(parts)
+        : null
     const contentType =
       CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream'
-    const at = c.req.query(AT_QUERY)
+    const at = surface === null ? c.req.query(AT_QUERY) : undefined
 
     const rangeHeader = c.req.header('Range')
-    if (!isFrame && at === undefined && rangeHeader !== undefined) {
+    if (
+      !isFrame &&
+      surface === null &&
+      at === undefined &&
+      rangeHeader !== undefined
+    ) {
       const { size } = await stat(file)
       const range = parseRange(rangeHeader, size)
       if (range === 'unsatisfiable') {
@@ -146,7 +161,7 @@ export function frameRoutes(
       }
     }
 
-    if (!isFrame && at === undefined) {
+    if (!isFrame && surface === null && at === undefined) {
       // Never `max-age`, since an asset edit's reload has to see it.
       const tag = weakTag(await stat(file, { bigint: true }))
       const revalidate = { ETag: tag, 'Cache-Control': 'no-cache' }
@@ -164,7 +179,11 @@ export function frameRoutes(
     }
 
     let bytes: Uint8Array<ArrayBuffer>
-    if (at === undefined) {
+    if (surface !== null) {
+      bytes = new TextEncoder().encode(
+        mainSurface(surface, await readFile(file, 'utf8')),
+      )
+    } else if (at === undefined) {
       bytes = new Uint8Array(await readFile(file))
     } else {
       const ref = `${project}/${page}/${name.slice(0, -FRAME_EXTENSION.length)}`
@@ -192,7 +211,8 @@ export function frameRoutes(
         ).map((url) => `${base}${url}`),
         contentHash(bytes),
         `${base}${BRIDGE_URL}`,
-        isFrame && (await listMains(join(root, project))).length > 0
+        (isFrame || surface !== null) &&
+          (await listMains(join(root, project))).length > 0
           ? `${base}/frames/${encodeURIComponent(project)}/${COMPONENT_SCRIPT}`
           : undefined,
       ),
@@ -205,6 +225,15 @@ export function frameRoutes(
   })
 
   return app
+}
+
+/** The tag a request for `<project>/assets/components/<tag>.html` names, else null. */
+function mainSurfaceName(parts: readonly string[]): string | null {
+  const [, folder, sub, file = '', ...rest] = parts
+  if (folder !== ASSETS_FOLDER || sub !== COMPONENTS_FOLDER) return null
+  if (rest.length > 0 || !file.endsWith(FRAME_EXTENSION)) return null
+  const name = file.slice(0, -FRAME_EXTENSION.length)
+  return isComponentName(name) ? name : null
 }
 
 /**

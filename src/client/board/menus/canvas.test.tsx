@@ -738,6 +738,46 @@ describe('the wrap row', () => {
     expect(runs.count).toBe(1)
   })
 
+  it('lists Create component with its keys for one selected element and runs it', async () => {
+    const runs = { count: 0 }
+    unregisters.push(
+      registerActions([
+        {
+          id: 'component.create',
+          label: 'Create component',
+          group: 'selection',
+          palette: false,
+          keys: ['$mod+Alt+KeyK'],
+          enabled: () => true,
+          run: () => (runs.count += 1),
+        },
+      ]),
+    )
+    render(<Board page={PAGE} />)
+    selectElement(selectionStore, PAGE.ref, {
+      frame: A.ref,
+      index: 2,
+      hash: 'h',
+    })
+    outline()
+
+    rightClick(centerOf(A.ref))
+
+    const menu = await screen.findByRole('menu')
+    const row = within(menu).getByRole('menuitem', {
+      name: /Create component/,
+    })
+    const rows = within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent ?? '')
+    expect(row).toHaveTextContent(/K$/)
+    expect(rows.findIndex((text) => text.startsWith('Create component'))).toBe(
+      rows.findIndex((text) => text.startsWith('Zoom to selection')) + 1,
+    )
+    await userEvent.click(row)
+    expect(runs.count).toBe(1)
+  })
+
   it('leaves Use auto layout out of one selected element menu', async () => {
     standIn()
     render(<Board page={PAGE} />)

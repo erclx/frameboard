@@ -54,6 +54,15 @@ These reach a frame or an element from outside the canvas.
 - Right-click the empty space below the pages for New page, or below the layers for New frame and Paste
 - Copy as PNG with several frames selected puts each on the clipboard as its own file on Windows or under WSL, so one paste lands them all, and elsewhere copies one image laid out as on the canvas
 
+## Create component
+
+Right-click one element and choose Create component, or press Ctrl Alt K, to make it a component in the project's `assets/components/`.
+
+- A dialog asks the name first, offering one grown from the element's text, since every copy is written as that tag
+- A name needs lowercase letters and a hyphen, such as `fb-button`, and one a component already holds is refused before anything is written
+- Create writes the component file and turns the element into its first copy, as one undo step
+- The Assets tab lists each component above the files, and a click on its tile places a copy in the selected frame
+
 ## Play
 
 Play lets you use a frame the way someone would use the real app. Press P, or Play on the toolbar, to switch to it, and P again or Edit to switch back.

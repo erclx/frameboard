@@ -6,6 +6,7 @@ import { accessCases } from './access'
 import { agentCases } from './agent'
 import { canvasCases } from './canvas'
 import { chromeCases } from './chrome'
+import { componentsCases } from './components'
 import { editingCases } from './editing'
 import { HOME_BUNDLE_CASES, homeCases } from './home'
 import { inspectorCases } from './inspector'
@@ -24,6 +25,7 @@ const CASES: CaptureCase[] = [
     ...agentCases(theme),
     ...inspectorCases(theme),
     ...menusCases(theme),
+    ...componentsCases(theme),
     ...serversCases(theme),
   ]),
   ...HOME_BUNDLE_CASES,

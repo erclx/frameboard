@@ -276,7 +276,7 @@ describe('AssetsTab', () => {
   it('says so when the list does not load', async () => {
     render(<AssetsTab project="studio" load={async () => null} />)
 
-    expect(await screen.findByText(/did not load/)).toBeVisible()
+    expect(await screen.findByText(/The assets did not load/)).toBeVisible()
   })
 
   describe('organizing', () => {

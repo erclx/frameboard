@@ -42,6 +42,8 @@ import { HiddenPills } from './chrome/hidden-pills'
 import { PanelSheet } from './chrome/panel-sheet'
 import { PlayBanner } from './chrome/play-banner'
 import { Toolbar } from './chrome/toolbar'
+import { useMainOnPage } from './components/actions'
+import { MainView } from './components/main-view'
 import { useFindActions } from './find/actions'
 import { InspectorPanel } from './inspector/panel'
 import { usePageActions } from './left-panel/page-actions'
@@ -120,6 +122,7 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
     }
   }, [])
   const playing = useMode((state) => state.mode === 'play')
+  const mainView = useMode((state) => state.main)
   const layout = useDefaultLayout({
     id: LAYOUT_ID,
     // Hidden panels leave the canvas alone, so the shown layout keeps its own record.
@@ -173,6 +176,7 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
   useFollowActions()
   useFindActions()
   usePreviewActions()
+  useMainOnPage(current?.ref)
 
   if (!record) {
     return <Missing message={`No project ${project} on this board.`} />
@@ -263,6 +267,7 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
             {playing ? (
               <PlayBanner frames={current?.frames ?? NO_FRAMES} />
             ) : null}
+            {mainView && !playing ? <MainView main={mainView} /> : null}
             {hidden ? <HiddenPills project={record} page={page ?? ''} /> : null}
           </main>
         </ResizablePanel>

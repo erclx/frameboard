@@ -31,6 +31,8 @@ import { ChangeGlow } from './changes/glow'
 import { reservedOn, useReservedBoxes } from './claims/reservations'
 import { ReservedBoxes } from './claims/reserved'
 import { WaitingCards, WaitingDock } from './claims/waiting-card'
+import { useComponentActions } from './components/actions'
+import { CreateComponentDialog } from './components/create-dialog'
 import {
   byCenter,
   mountedRefs,
@@ -289,6 +291,7 @@ export function Canvas({
   }, [folds])
   // Ahead of the geometry keys, so Esc goes up from an element before it clears.
   useElementActions(page.ref)
+  useComponentActions()
   useGeometryActions(page.ref, frames)
   useMenuActions(
     page.ref,
@@ -1144,6 +1147,7 @@ export function Canvas({
         {playing ? <KeepBar page={page.ref} frames={frames} /> : null}
         {/* Here rather than on the label, since the hit layer covers the frames' layer. */}
         <LabelRename frames={frames} />
+        <CreateComponentDialog />
         <SpeakerNotesStrip frames={frames} claims={claims} calls={calls} />
       </div>
       <WaitingDock frames={frames} />
