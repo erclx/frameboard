@@ -445,6 +445,16 @@ describe('InspectorPanel', () => {
   })
 
   it('reads Mixed where several frames differ, and adds Arrange', () => {
+    // Arrange shows a group only while one of its buttons can act.
+    const unregister = registerActions([
+      {
+        id: 'arrange.alignLeft',
+        label: 'Align left',
+        group: 'arrange',
+        palette: false,
+        run: () => {},
+      },
+    ])
     act(() => select(selectionStore, PAGE, [SWATCHES.ref, SUNSET.ref]))
 
     renderPanel()
@@ -459,6 +469,7 @@ describe('InspectorPanel', () => {
       'Mixed',
     ])
     expect(screen.getByRole('heading', { name: 'Arrange' })).toBeInTheDocument()
+    unregister()
   })
 
   describe('with the frames’ styles answered', () => {

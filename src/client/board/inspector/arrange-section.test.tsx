@@ -72,6 +72,13 @@ describe('ArrangeSection', () => {
     ).toBeEnabled()
   })
 
+  it('hides the whole section while no button can act and no caption says why, as on a read-only tab', () => {
+    register(() => false)
+    renderSection()
+
+    expect(screen.queryByRole('heading', { name: 'Arrange' })).toBeNull()
+  })
+
   it('keeps the caption alone while no button can act', () => {
     register(() => false)
     renderSection('Arrange moves elements placed freely.')

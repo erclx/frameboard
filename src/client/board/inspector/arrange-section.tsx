@@ -65,6 +65,8 @@ export function ArrangeSection({ note }: ArrangeSectionProps) {
       return action !== undefined && isEnabled(action)
     }),
   )
+  // With no group to show and no caption saying why, as on a read-only tab, a header alone shows nothing.
+  if (live.length === 0 && !note) return null
   return (
     <section
       aria-labelledby="inspector-arrange"
