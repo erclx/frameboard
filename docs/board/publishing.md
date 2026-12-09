@@ -19,9 +19,13 @@ Cloudflare Pages meets both needs, and a host lacking either breaks the copy.
 ```bash
 frameboard publish --out site
 frameboard publish --out site --project studio --project pitch
+frameboard publish --out site --group Clients --project pitch
 ```
 
-- With no `--project`, the whole board is published. Repeat `--project` to publish only the projects you name.
+- With no `--project` or `--group`, the whole board is published. Repeat `--project` to publish only the projects you name.
+- `--group <name>` publishes every project home shows in that folder, matching the name in any case and leaving out archived projects. Repeat it for several folders.
+- `--group` and `--project` add up to one set, and a project both name is published once
+- A folder no project files under exits 3 with `group-not-found`, listing the folders the board holds, and writes nothing
 - The folder holds the built board client, a `snapshot.json` of the projects, every frame as the board serves it, each project's page files and `assets/`, the faces, and home's thumbnails
 - The copy carries no address file, key, or token, and its banner reads Published copy. View only.
 - Thumbnails need the capture browser `frameboard capture` uses. A machine without it publishes placeholders and a warning.
