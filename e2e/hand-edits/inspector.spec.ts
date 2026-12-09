@@ -422,6 +422,12 @@ test.describe('filling a selected frame by hand', () => {
       ).toBeVisible({ timeout: 1000 })
     }).toPass({ timeout: 10_000 })
 
+    await expect(
+      page.getByRole('button', { name: 'About Clip content' }),
+    ).toBeVisible({ timeout: 5000 })
+    await expect(page.getByRole('button', { name: 'Fill color' })).toBeVisible({
+      timeout: 5000,
+    })
     // Only a browser lays the buttons out, so no component test reaches the 24px target size.
     const targets = await page
       .getByRole('button', { name: /^(About .+|Fill color)$/ })
