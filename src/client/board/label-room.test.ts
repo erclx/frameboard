@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { labelRoom, markCrowded, markHovered } from './label-room'
+import {
+  foldRooms,
+  labelRoom,
+  markCrowded,
+  markFolded,
+  markHovered,
+} from './label-room'
 
 const at = (ref: string, x: number, y: number, width = 100, height = 100) => ({
   ref,
@@ -94,5 +100,113 @@ describe('markHovered', () => {
     markHovered(layer, 'b')
 
     expect(marked(layer, 'data-label-hover')).toEqual(['b'])
+  })
+
+  it('marks the ribbon part a frame folded into along with the frame', () => {
+    const layer = layerOf('a', 'b')
+    const fold = document.createElement('span')
+    fold.dataset.ribbonFold = 'b'
+    layer.append(fold)
+
+    markHovered(layer, 'b')
+    const marks = [fold.hasAttribute('data-label-hover')]
+    markHovered(layer, 'a')
+    marks.push(fold.hasAttribute('data-label-hover'))
+
+    expect(marks).toEqual([true, false])
+  })
+})
+
+const member = (
+  ref: string,
+  y: number,
+  extra: { showDevice?: boolean; device?: 'laptop' } = {},
+) => ({
+  ref,
+  name: ref,
+  box: { x: 100, y, width: 1280, height: 800 },
+  widths: [],
+  ...extra,
+})
+
+const toned = (
+  name: string,
+  y: number,
+  frames: string[],
+  tone: 'picked' | null = 'picked',
+) => ({ name, tone, frames, box: { x: 0, y, width: 2000, height: 2000 } })
+
+describe('foldRooms', () => {
+  it('measures the room from the section edge down to its frame', () => {
+    const folds = foldRooms([member('hero', 200)], [toned('flow', 0, ['hero'])])
+
+    expect(folds.get('hero')).toEqual({ section: 'flow', room: 200 })
+  })
+
+  it('measures to the top of a device body, where the label sits', () => {
+    const folds = foldRooms(
+      [member('hero', 200, { showDevice: true, device: 'laptop' })],
+      [toned('flow', 0, ['hero'])],
+    )
+
+    expect(folds.get('hero')?.room).toBeLessThan(200)
+  })
+
+  it('leaves out a frame in a section with no tone, which keeps its label', () => {
+    const folds = foldRooms(
+      [member('hero', 200)],
+      [toned('flow', 0, ['hero'], null)],
+    )
+
+    expect(folds.has('hero')).toBe(false)
+  })
+
+  it('leaves out a frame no section holds', () => {
+    const folds = foldRooms([member('hero', 200)], [toned('flow', 0, [])])
+
+    expect(folds.has('hero')).toBe(false)
+  })
+})
+
+describe('markFolded', () => {
+  const folds = new Map([
+    ['hero', { section: 'flow', room: 200 }],
+    ['menu', { section: 'flow', room: 400 }],
+  ])
+
+  it('folds a label whose room inside the section is under its height', () => {
+    const layer = layerOf('hero', 'menu')
+
+    const held = markFolded(layer, folds, 0.08)
+
+    expect([held, marked(layer, 'data-label-folded')]).toEqual([
+      { flow: ['hero'] },
+      ['hero'],
+    ])
+    expect(
+      layer.querySelector<HTMLElement>('[data-label-folded]')?.dataset,
+    ).toMatchObject({ labelFolded: 'alone' })
+  })
+
+  it('marks each label shared once several fold into one ribbon', () => {
+    const layer = layerOf('hero', 'menu')
+
+    const held = markFolded(layer, folds, 0.04)
+
+    expect(held).toEqual({ flow: ['hero', 'menu'] })
+    expect(
+      [...layer.querySelectorAll<HTMLElement>('[data-label-folded]')].map(
+        (element) => element.dataset.labelFolded,
+      ),
+    ).toEqual(['shared', 'shared'])
+  })
+
+  it('unfolds every label once the zoom gives it room', () => {
+    const layer = layerOf('hero', 'menu')
+    markFolded(layer, folds, 0.04)
+
+    const held = markFolded(layer, folds, 1)
+
+    expect([held, marked(layer, 'data-label-folded')]).toEqual([{}, []])
   })
 })
