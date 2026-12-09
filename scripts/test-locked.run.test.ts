@@ -8,8 +8,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { lockPath, release, slotPath, tryAcquire } from './lib/machine-lock.ts'
 
 const WRAPPER = join(import.meta.dirname, 'test-locked.ts')
+const WINDOWS = process.platform === 'win32'
 // Resolved once, so a case can hand the wrapper a PATH that finds nothing.
-const BUN = execFileSync('which', ['bun'], { encoding: 'utf8' }).trim()
+// Git Bash's `which` answers a path only its own shell reads, so Windows asks `where`.
+const BUN = process.versions.bun
+  ? process.execPath
+  : (execFileSync(WINDOWS ? 'where' : 'which', ['bun'], { encoding: 'utf8' })
+      .split(/\r?\n/)[0]
+      ?.trim() ?? 'bun')
 // Under the time limit cases' own 20 s. A process the wrapper leaves alive
 // holds the pipe `spawnSync` reads, and a blocked worker trips no test timeout.
 const WRAP_TIMEOUT_MS = 15_000
@@ -32,7 +38,7 @@ beforeEach(() => {
 
 afterEach(() => {
   // A stub a case leaked would hold the next case's pipe, and outlive the run.
-  for (const stub of stubs) spawnSync('pkill', ['-KILL', '-f', stub])
+  for (const stub of stubs) stopMatching(stub)
   rmSync(home, { recursive: true, force: true })
 })
 
@@ -91,7 +97,25 @@ function marker(): string {
 }
 
 function running(pattern: string): boolean {
-  return spawnSync('pgrep', ['-f', pattern]).status === 0
+  if (!WINDOWS) return spawnSync('pgrep', ['-f', pattern]).status === 0
+  return windowsMatches(pattern, '$true').trim() !== ''
+}
+
+/** Kills every process whose command line holds `pattern`. */
+function stopMatching(pattern: string): void {
+  if (!WINDOWS) {
+    spawnSync('pkill', ['-KILL', '-f', pattern])
+    return
+  }
+  windowsMatches(pattern, 'Stop-Process -Id $_.ProcessId -Force')
+}
+
+// Windows has no pgrep or pkill, and taskkill cannot match a command line.
+function windowsMatches(pattern: string, action: string): string {
+  const query = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${pattern}*' -and $_.ProcessId -ne $PID } | ForEach-Object { ${action} }`
+  return spawnSync('powershell.exe', ['-NoProfile', '-Command', query], {
+    encoding: 'utf8',
+  }).stdout
 }
 
 // Each case waits out a limit plus up to the wrapper's 3 s grace before KILL.
