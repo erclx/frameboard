@@ -645,7 +645,8 @@ describe('Open folder dialog', () => {
 
     const dialog = await openDialog('Open folder…')
 
-    expect(document.activeElement).toBe(dialog)
+    // The dialog moves focus a frame after it opens, which a loaded runner shows.
+    await waitFor(() => expect(document.activeElement).toBe(dialog))
   })
 
   it('goes up a folder', async () => {
