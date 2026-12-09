@@ -1,6 +1,6 @@
 import '../../styles.css'
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
@@ -16,11 +16,11 @@ import { ProjectHeader } from './project-header'
 
 const STUDIO = boardOf(pageOf([])).projects[0]!
 
-function renderHeader() {
+function renderHeader(project = STUDIO) {
   render(
     <Router hook={memoryLocation({ path: '/' }).hook}>
       <TooltipProvider>
-        <ProjectHeader project={STUDIO} page="home" />
+        <ProjectHeader project={project} page="home" />
       </TooltipProvider>
     </Router>,
   )
@@ -101,5 +101,70 @@ describe('Running boards', () => {
     expect(
       screen.queryByRole('menuitem', { name: 'Running boards' }),
     ).toBeNull()
+  })
+})
+
+describe('Switch project', () => {
+  const inFolder = (name: string, group: string | null) => ({
+    ...STUDIO,
+    name,
+    group,
+  })
+  const PROJECTS = [
+    inFolder('drive-app', 'Drives'),
+    inFolder('marketing', null),
+    inFolder('folder-1', 'Many'),
+    inFolder('drive-site', 'drives'),
+    inFolder('folder-2', 'Many'),
+    STUDIO,
+  ]
+
+  beforeEach(() => {
+    liveStore.setState({ board: { root: '/board', projects: PROJECTS } })
+  })
+
+  afterEach(() => {
+    liveStore.setState({ board: null })
+  })
+
+  /** The names of the rows in the menu opened last. */
+  const rows = () =>
+    within(screen.getAllByRole('menu').at(-1)!)
+      .getAllByRole('menuitem')
+      .map((row) => row.textContent)
+
+  async function openSwitch() {
+    await userEvent.click(await openProjectMenu())
+    await screen.findByRole('menuitem', { name: /^Drives/ })
+  }
+
+  it('lists each home folder with its count, then the projects in no folder', async () => {
+    renderHeader()
+
+    await openSwitch()
+
+    expect(rows()).toEqual(['Drives2', 'Many2', 'marketing', 'studiocurrent'])
+  })
+
+  it("opens a folder's projects from its row", async () => {
+    renderHeader()
+    await openSwitch()
+
+    await userEvent.click(screen.getByRole('menuitem', { name: /^Many/ }))
+
+    await screen.findByRole('menuitem', { name: 'folder-1' })
+    expect(rows()).toEqual(['folder-1', 'folder-2'])
+  })
+
+  it('marks the folder holding the open project without opening it, and the project inside', async () => {
+    renderHeader(PROJECTS[3])
+    await openSwitch()
+
+    expect(rows()).toEqual(['Drivescurrent2', 'Many2', 'marketing', 'studio'])
+
+    await userEvent.click(screen.getByRole('menuitem', { name: /^Drives/ }))
+
+    await screen.findByRole('menuitem', { name: 'drive-app' })
+    expect(rows()).toEqual(['drive-app', 'drive-sitecurrent'])
   })
 })
