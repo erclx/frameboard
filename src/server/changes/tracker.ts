@@ -29,7 +29,8 @@ export interface ChangeTracker {
   prime: (board: ListResult) => Promise<void>
   /**
    * Rereads the frames a board write left, so its batch reads as nothing
-   * new, and withdraws a held change the write's batch reached it with first.
+   * new, and withdraws a held change the write's batch reached it with first,
+   * even one that read a frame the write created before all its bytes landed.
    */
   own: (step: Step) => Promise<void>
   /** The changes one watch batch carried, held until `settle`. */
@@ -76,8 +77,8 @@ export function createChangeTracker(
   /** Hashes of frames that left the board, with the batch they left in. */
   const departed = new Map<string, number>()
   const changes: FrameChange[] = []
-  /** Changes a batch found that `own` may still withdraw, by id. */
-  const pending = new Map<string, FrameChange>()
+  /** Changes a batch found that `own` may still withdraw, by id, with the source each was read from. */
+  const pending = new Map<string, { change: FrameChange; source: string }>()
   /** The sources agent writes replaced, by `versionKey`. */
   const versions = new Map<string, string>()
   let batches = 0
@@ -98,7 +99,10 @@ export function createChangeTracker(
     if (changes.length > logCap) changes.splice(0, changes.length - logCap)
     // A version leaves with the last change naming it, so the cap bounds memory.
     const named = new Set(
-      [...changes, ...pending.values()].flatMap((change) =>
+      [
+        ...changes,
+        ...[...pending.values()].map(({ change }) => change),
+      ].flatMap((change) =>
         change.before ? [versionKey(change.frame, change.before)] : [],
       ),
     )
@@ -154,16 +158,23 @@ export function createChangeTracker(
       )
       // Only a step that wrote the file claims it, since a move leaves the agent's bytes.
       const written = writtenPaths(step)
-      for (const [id, change] of pending) {
+      const created = createdPaths(step)
+      // A second partial read of a new frame finds the first one held, so it is not marked created.
+      const isNew = new Set(
+        [...pending.values()].flatMap(({ change }) =>
+          change.created ? [change.frame] : [],
+        ),
+      )
+      for (const [id, { change, source }] of pending) {
         const file = join(root, ...change.frame.split('/')) + FRAME_EXTENSION
-        if (
-          written.some(
-            (path) => file === path || file.startsWith(path + sep),
-          ) &&
-          held.get(change.frame)?.hash === change.hash
-        ) {
-          pending.delete(id)
-        }
+        const left = held.get(change.frame)
+        if (!left) continue
+        const whole = covers(written, file) && left.hash === change.hash
+        const partial =
+          covers(created, file) &&
+          isNew.has(change.frame) &&
+          isPartialRead(source, left.source)
+        if (whole || partial) pending.delete(id)
       }
     },
 
@@ -185,7 +196,7 @@ export function createChangeTracker(
         ({ ref }) => named.has(ref) || !held.has(ref),
       )
       const at = now().toISOString()
-      const found: FrameChange[] = []
+      const found: { change: FrameChange; source: string }[] = []
       for (const { ref, path } of candidates) {
         const file = await read(path)
         if (!file) continue
@@ -199,7 +210,7 @@ export function createChangeTracker(
         const diff = changedElements(before?.source ?? '', file.source)
         const claim = claims.find((entry) => entry.frame === ref)
         if (before) versions.set(versionKey(ref, before.hash), before.source)
-        found.push({
+        const change: FrameChange = {
           id: `c${nextId++}`,
           frame: ref,
           at,
@@ -212,10 +223,11 @@ export function createChangeTracker(
           whole: !before || diff.whole,
           created: !before,
           ...(before ? { before: before.hash } : {}),
-        })
+        }
+        found.push({ change, source: file.source })
       }
-      for (const change of found) pending.set(change.id, change)
-      return found
+      for (const entry of found) pending.set(entry.change.id, entry)
+      return found.map(({ change }) => change)
     },
 
     settle: (held) => {
@@ -280,6 +292,25 @@ function writtenPaths(step: Step): string[] {
     if (change.kind === 'moved') return [change.from, change.to]
     return []
   })
+}
+
+/** The files and folders a step brought onto the board. */
+function createdPaths(step: Step): string[] {
+  return step.changes.flatMap((change) =>
+    change.kind === 'path' && change.present === 'after' ? [change.path] : [],
+  )
+}
+
+function covers(paths: readonly string[], file: string): boolean {
+  return paths.some((path) => file === path || file.startsWith(path + sep))
+}
+
+/**
+ * Whether `read` is what a reader saw of `full` midway through its write. A
+ * read ending inside a character decodes its last bytes to U+FFFD.
+ */
+function isPartialRead(read: string, full: string): boolean {
+  return full.startsWith(read.replace(/\uFFFD$/, ''))
 }
 
 function framesOf(board: ListResult): { ref: string; path: string }[] {

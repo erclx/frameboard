@@ -244,6 +244,115 @@ describe('createChangeTracker', () => {
     ])
   })
 
+  describe('a frame the board creates', () => {
+    const BYTES = '<!doctype html><html><body><p>card</p></body></html>\n'
+    const CARD = 'webapp/home/card.html'
+
+    function created(path: string): Step {
+      return stepOn([], null, [
+        { kind: 'path', path: at(path), present: 'after', hash: '', slot: '' },
+      ])
+    }
+
+    const settledFrames = (held: Awaited<ReturnType<typeof batch>>) =>
+      tracker.settle(held).map((change) => change.frame)
+
+    it.each([
+      ['empty', Buffer.from(''), BYTES],
+      ['half written', Buffer.from(BYTES.slice(0, 20)), BYTES],
+      [
+        'cut inside a character',
+        Buffer.from('<p>é</p>').subarray(0, 4),
+        '<p>é</p>',
+      ],
+    ])('marks nothing when a batch reads it %s', async (_, read, bytes) => {
+      writeFileSync(at(CARD), read)
+      const held = await batch([CARD])
+      writeFileSync(at(CARD), bytes)
+
+      await tracker.own({ ...created(CARD), frames: ['webapp/home/card'] })
+      held.push(...(await batch([CARD])))
+
+      expect(settledFrames(held)).toEqual([])
+    })
+
+    it('marks nothing when two batches each read it partway', async () => {
+      writeFileSync(at(CARD), '')
+      const held = await batch([CARD])
+      writeFileSync(at(CARD), BYTES.slice(0, 20))
+      held.push(...(await batch([CARD])))
+      writeFileSync(at(CARD), BYTES)
+
+      await tracker.own({ ...created(CARD), frames: ['webapp/home/card'] })
+
+      expect(held).toHaveLength(2)
+      expect(settledFrames(held)).toEqual([])
+    })
+
+    it('marks nothing when a batch reads one half written in a copied page', async () => {
+      cpSync(at('webapp/home'), at('webapp/copy'), { recursive: true })
+      writeFileSync(at('webapp/copy/hero.html'), hero().slice(0, 20))
+      const held = await batch(['webapp/copy/hero.html'])
+      writeFileSync(at('webapp/copy/hero.html'), hero())
+
+      await tracker.own({
+        ...created('webapp/copy'),
+        page: { before: null, after: 'webapp/copy' },
+      })
+
+      expect(held.length).toBeGreaterThan(0)
+      expect(settledFrames(held)).toEqual([])
+    })
+
+    it('still marks bytes its file does not begin with', async () => {
+      writeFileSync(at(CARD), '<p>an agent wrote this</p>')
+      const held = await batch([CARD])
+      writeFileSync(at(CARD), BYTES)
+
+      await tracker.own({ ...created(CARD), frames: ['webapp/home/card'] })
+
+      expect(settledFrames(held)).toEqual(['webapp/home/card'])
+    })
+  })
+
+  it('keeps a half-read new frame a step moved but did not create', async () => {
+    writeFileSync(at('webapp/home/card.html'), '<p>')
+    const held = await batch(['webapp/home/card.html'])
+    writeFileSync(at('webapp/home/card.html'), '<p>card</p>')
+
+    await tracker.own(
+      stepOn(['webapp/home/card'], null, [
+        { kind: 'moved', from: at('webapp/old'), to: at('webapp/home') },
+      ]),
+    )
+
+    expect(tracker.settle(held).map((change) => change.frame)).toEqual([
+      'webapp/home/card',
+    ])
+  })
+
+  it('keeps a prefix read of a frame that stood before the step', async () => {
+    writeFileSync(at('webapp/home/hero.html'), '<p>')
+    const held = await batch(['webapp/home/hero.html'])
+    writeFileSync(at('webapp/home/hero.html'), '<p>card</p>')
+
+    await tracker.own(
+      stepOn(['webapp/home/hero'], null, [
+        {
+          kind: 'path',
+          path: at('webapp/home/hero.html'),
+          present: 'after',
+          hash: '',
+          slot: '',
+        },
+      ]),
+    )
+
+    expect(tracker.settle(held).map((change) => change.frame)).toEqual([
+      'webapp/home/hero',
+    ])
+  })
+
   it('logs a held change nothing withdrew once it settles', async () => {
     writeFileSync(
       at('webapp/home/hero.html'),
