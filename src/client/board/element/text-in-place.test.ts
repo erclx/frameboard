@@ -401,6 +401,35 @@ describe('editTextInPlace', () => {
     expect(document.activeElement).not.toBe(iframe)
     expect(document.activeElement).toBe(field)
   })
+
+  it('hands focus back to the board once Esc commits typed text', async () => {
+    const { container, iframe, heading } = await mount()
+    const field = document.createElement('input')
+    container.append(field)
+    field.focus()
+    const { changes, write } = recorder()
+    await editTextInPlace(container, KEY, write).opened
+    expect(document.activeElement).toBe(iframe)
+
+    heading.textContent = 'New'
+    press(heading, 'Escape')
+
+    await expect.poll(() => changes.length).toBe(1)
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('hands focus back to the board once Esc ends an unchanged edit', async () => {
+    const { container, iframe, heading } = await mount()
+    const field = document.createElement('input')
+    container.append(field)
+    field.focus()
+    await editTextInPlace(container, KEY, recorder().write).opened
+
+    press(heading, 'Escape')
+    await settled(iframe)
+
+    expect(document.activeElement).toBe(field)
+  })
 })
 
 describe('editTextInPlace on a run beside a child element', () => {

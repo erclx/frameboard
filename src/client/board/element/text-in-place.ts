@@ -79,6 +79,12 @@ export function editTextInPlace(
   }
   const focused = document.activeElement
   let open = false
+  // Focus goes back where it was, so the board's keys still reach the board.
+  const giveBack = () => {
+    if (document.activeElement !== iframe) return
+    iframe.blur()
+    if (focused instanceof HTMLElement) focused.focus()
+  }
   // A frame on another origin cannot take focus itself, so the board hands it over.
   iframe.focus()
   const edit = subscribe(
@@ -94,6 +100,7 @@ export function editTextInPlace(
       if (!isTextEditEnd(end)) return
       open = false
       edit.close()
+      giveBack()
       if (end.kind === 'closed') {
         blank?.()
         return
@@ -125,11 +132,7 @@ export function editTextInPlace(
       open = true
       return true
     }
-    // Focus goes back where it was, so the board's keys still reach the board.
-    if (document.activeElement === iframe) {
-      iframe.blur()
-      if (focused instanceof HTMLElement) focused.focus()
-    }
+    giveBack()
     return false
   })
   return {
