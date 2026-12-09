@@ -1,3 +1,6 @@
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import type { AddressFile } from '@/shared/records/address'
@@ -24,6 +27,20 @@ describe('spawnBoard', () => {
       env: process.env,
       cwd: process.cwd(),
       find,
+    })
+
+    expect(live).toBe(address)
+  })
+
+  it('starts in the nearest folder that exists when the board folder is still to be made', async () => {
+    const address = newAddress({ root: ROOT, host: '127.0.0.1', port: 4174 })
+    let polls = 0
+
+    const live = await spawnBoard(ROOT, {
+      entry: node('setTimeout(() => {}, 500)'),
+      env: process.env,
+      cwd: join(tmpdir(), 'frameboard-missing', 'Frameboard'),
+      find: async () => (++polls > 1 ? address : null),
     })
 
     expect(live).toBe(address)

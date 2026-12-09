@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { AddressFile } from '@/shared/records/address'
@@ -16,7 +18,7 @@ export interface SpawnOptions {
   entry: CliEntry
   /** The environment the server runs in, which picks its state folder. */
   env: NodeJS.ProcessEnv
-  /** The folder the server runs in, where a dispatched session starts. */
+  /** The folder the server runs in, where a dispatched session starts, else the nearest one above it that exists. */
   cwd: string
   find?: FindLive
   timeoutMs?: number
@@ -44,7 +46,7 @@ export async function spawnBoard(
   const child = spawn(
     command,
     [...leading, 'serve', '--root', root, '--no-open', '--json'],
-    { cwd, env, detached: true, stdio: 'ignore' },
+    { cwd: existing(cwd), env, detached: true, stdio: 'ignore' },
   )
   let failed = false
   child.once('error', () => {
@@ -62,4 +64,11 @@ export async function spawnBoard(
     await sleep(POLL_MS)
   }
   return failed ? null : find(root)
+}
+
+/** The folder, or the nearest above it that exists, since a new board's folder is made by the serve it starts. */
+function existing(folder: string): string {
+  let dir = folder
+  while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir)
+  return dir
 }
