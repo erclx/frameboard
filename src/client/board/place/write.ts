@@ -54,7 +54,13 @@ import { type FrameGap, gapUnder, moveGapUnder } from './gap'
 import { placesFree } from './tool'
 
 /** What a placement tool writes, as `POST /api/frames/insert` names it. */
-export type PlacedKind = 'text' | 'rectangle' | 'ellipse' | 'divider' | 'asset'
+export type PlacedKind =
+  | 'text'
+  | 'rectangle'
+  | 'ellipse'
+  | 'divider'
+  | 'asset'
+  | 'component'
 
 export interface PlaceDeps {
   selection?: SelectionStore
@@ -72,6 +78,8 @@ export interface PlaceDeps {
   asset?: { path: string; natural: AssetSize | null }
   /** The top left corner of the box a drag drew, where an element placed out of the flow lands. */
   corner?: BoardPoint
+  /** The main a component copy places, by its tag. */
+  component?: string
 }
 
 interface PlaceFileDeps extends PlaceDeps {
@@ -102,12 +110,15 @@ export async function placeElement(
     size,
     asset,
     corner,
+    component,
   }: PlaceDeps = {},
 ): Promise<ElementKey | null> {
   const under = await gapUnder(container, frames, at, kind === 'text')
   if (!under || (kind === 'asset' && !asset)) return null
+  if (kind === 'component' && component === undefined) return null
   const { gap } = under
-  const free = kind !== 'divider' && placesFree(gap)
+  // A copy's host draws no box of its own, so it joins the flow rather than taking a spot.
+  const free = kind !== 'divider' && kind !== 'component' && placesFree(gap)
   const point = corner ?? at
   const fit = free && asset && !size ? fitAt(asset.natural, point, under) : null
   const spot = free
@@ -118,17 +129,19 @@ export async function placeElement(
       }
     : undefined
   const element =
-    kind === 'asset' && asset
-      ? {
-          kind,
-          path: asset.path,
-          ...(size ?? fit?.size ?? placedSize(asset.natural, gap.room)),
-        }
-      : kind === 'divider'
-        ? { kind, vertical: gap.row }
-        : kind === 'text' || !size
-          ? { kind }
-          : { kind, ...size }
+    kind === 'component'
+      ? { kind, name: component }
+      : kind === 'asset' && asset
+        ? {
+            kind,
+            path: asset.path,
+            ...(size ?? fit?.size ?? placedSize(asset.natural, gap.room)),
+          }
+        : kind === 'divider'
+          ? { kind, vertical: gap.row }
+          : kind === 'text' || !size
+            ? { kind }
+            : { kind, ...size }
   return writeAtGap(
     under,
     'Nothing placed',

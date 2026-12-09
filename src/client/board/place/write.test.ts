@@ -376,6 +376,39 @@ describe('placeElement under each placing mode', () => {
     })
   })
 
+  it('joins a component copy to the flow where a shape would land free', async () => {
+    const container = await mount(COLUMN)
+    const { sent, send } = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 5, hash: ANSWERED },
+    })
+
+    await placeElement(
+      container,
+      'studio/home',
+      [HERO],
+      { x: HERO.box.x + 80, y: HERO.box.y + 70 },
+      'component',
+      {
+        selection: createSelectionStore(),
+        mode: createModeStore(1280),
+        live: createLiveStore(),
+        send,
+        component: 'fb-button',
+      },
+    )
+
+    expect(sent).toEqual([
+      {
+        ref: HERO.ref,
+        hash: HASH,
+        parent: 3,
+        before: null,
+        element: { kind: 'component', name: 'fb-button' },
+      },
+    ])
+  })
+
   it('lands a drawn rectangle at the corner of its box, at its size', async () => {
     const sent = await sendAt(
       COLUMN,
