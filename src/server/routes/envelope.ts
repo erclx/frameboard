@@ -37,6 +37,9 @@ const STATUS: Partial<Record<ErrorCode, ContentfulStatusCode>> = {
   'board-not-found': 404,
   'server-not-running': 404,
   'root-populated': 409,
+  'invalid-component-name': 400,
+  'component-not-found': 404,
+  'component-exists': 409,
 }
 
 /**

@@ -9,6 +9,7 @@ import type { RenderFilmstrip } from './capture/images'
 import type { RenderFrame } from './capture/render'
 import type { ThumbnailStore } from './capture/thumbnails'
 import type { ClipboardFiles } from './clipboard/files'
+import type { LiftRules } from './components/lift'
 import type { History } from './history/stack'
 import type { MeasureFrame } from './live/hug'
 import type { SelectionHolder } from './live/selection'
@@ -22,6 +23,7 @@ import { boardsRoutes } from './routes/boards'
 import { type BrowserChecks, checkRoutes } from './routes/checks'
 import { claimsRoutes } from './routes/claims'
 import { clipboardRoutes } from './routes/clipboard'
+import { componentRoutes } from './routes/components'
 import { editRoutes, type SettledVersion } from './routes/edit'
 import { elementsRoutes } from './routes/elements'
 import { findRoutes } from './routes/find'
@@ -107,6 +109,8 @@ export interface AppOptions {
   thumbnails?: ThumbnailStore
   /** Reads a frame's content on the warm browser for a fit through `POST /api/frame/height`. */
   measure?: MeasureFrame
+  /** Reads the rules reaching an element on the warm browser for `POST /api/components/create`, absent where nothing runs one. */
+  lift?: LiftRules
   /** The frame versions agent writes replaced, which `?at=<hash>` serves. */
   frameVersion?: FrameVersion
   /** The same lookup, read after any watch batch in progress, which the edit route relocates a stale edit from. */
@@ -144,6 +148,7 @@ export function createApp({
   checks,
   thumbnails,
   measure,
+  lift,
   frameVersion,
   settledVersion,
   assetUsage,
@@ -191,6 +196,7 @@ export function createApp({
   app.route('/', sourcingRoutes(root, actions.access, { history }))
   app.route('/', elementsRoutes(root, actions.access, selection, given))
   app.route('/', findRoutes(root))
+  app.route('/', componentRoutes(root, actions.access, history, { lift }))
   app.route('/', claimsRoutes(root, actions.access))
   app.route('/', tokenRoutes(root, actions.access, history, frames.look))
   app.route('/', kitRoutes(root, actions.access, history, { tokens: given }))

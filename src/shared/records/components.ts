@@ -63,3 +63,62 @@ export interface BoardComponentList {
   /** By tag, an orphaned tag carrying no variants and no slots. */
   components: BoardComponent[]
 }
+
+/** One slot of a copy, with the element whose text fills it. */
+export interface CopySlot {
+  /** `''` for the default slot. */
+  name: string
+  /** The element whose own text fills the slot, the copy itself for the default slot, or null where nothing holds plain text for it. */
+  index: number | null
+  text: string
+}
+
+/** What `GET /api/components/copy` answers about one copy in a frame. */
+export interface CopyFacts {
+  ref: string
+  hash: string
+  index: number
+  name: string
+  /** False for a tag whose main is gone, whose copies draw their text alone. */
+  main: boolean
+  /** The main's variant properties, empty where it is gone. */
+  variants: VariantProperty[]
+  /** Each variant property's value on the copy, by name, absent where it sets none. */
+  values: Record<string, string>
+  /** In the main's slot order, empty where it is gone. */
+  slots: CopySlot[]
+}
+
+/** One element of a main's body as the main view edits it. */
+export interface MainElement {
+  /** Its index in the main file, in document order, as the edit route takes it. */
+  index: number
+  tag: string
+  /** Its `data-name`, else its tag. */
+  name: string
+  /** Its own text where it holds text alone, else null. */
+  text: string | null
+  /** Its inline declarations, by property, as written. */
+  style: Record<string, string>
+}
+
+/** What `GET /api/components/main` answers about one main. */
+export interface MainFacts {
+  project: string
+  name: string
+  path: string
+  /** The main file's hash, which an edit names. */
+  hash: string
+  variants: VariantProperty[]
+  slots: string[]
+  /** The body's elements in document order. */
+  elements: MainElement[]
+}
+
+/** What `POST /api/components/edit` answers, the main written. */
+export interface MainEditResult {
+  project: string
+  name: string
+  index: number
+  hash: string
+}
