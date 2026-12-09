@@ -41,11 +41,17 @@ Set a kit on the frames the developer named and no others.
 
 A note asking for a new kit wants a folder, written like any other board content. Write it at `assets/kits/<name>/` in the note's project. The name takes letters, digits, dots, dashes, and underscores, and never `none`, which `frame kit` reads as clearing.
 
-1. Write `kit.json` with `version` set to 1, a `title`, and a `description`.
+1. Write `kit.json` with `version` set to 1, a `title`, and a `description`, plus `modifiers` for each class the kit turns on and off, as below.
 2. Write `tokens.css` defining the tokens the project's sheet names, in a light block and a dark block, so a kit frame's colors follow the kit in both themes.
 3. Write `kit.css` holding the component classes, each named `kit-<part>` and reading its colors through `var()`.
 4. Write `kit.md` saying what to reach for and what to keep to, since the next session reads it before drawing.
 5. Set the kit on the frame the note is pinned to with `frame kit`, capture that frame in both themes, and look at each image.
+
+List in `modifiers` every class `kit.md` offers on top of another, so the developer turns it on with one click in the inspector. Each entry names the `class`, the base class an element carries to take it under `on`, and a `label`, and both classes start with `kit-`.
+
+```json
+{ "class": "kit-primary", "on": "kit-button", "label": "Primary" }
+```
 
 Add sample frames under `kit/` beside a `layout.json` when the kit has more parts than one frame shows.
 
