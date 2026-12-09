@@ -182,13 +182,22 @@ async function openPicked(folder: string, name?: string): Promise<OpenResult> {
       name === undefined ? { folder } : { folder, name },
     )
   } catch (error) {
-    if (error instanceof FrameboardError) {
-      if (error.code === 'root-populated' && name === undefined) {
-        return { ok: false, reason: 'populated', folder }
-      }
-      return { ok: false, reason: 'failed', message: error.message }
+    if (
+      error instanceof FrameboardError &&
+      error.code === 'root-populated' &&
+      name === undefined
+    ) {
+      return { ok: false, reason: 'populated', folder }
     }
-    throw error
+    // A folder the system will not let the app read, among others, answers the card too.
+    return {
+      ok: false,
+      reason: 'failed',
+      message:
+        error instanceof FrameboardError
+          ? error.message
+          : `Frameboard could not read ${folder}. Check that the app may open it, or pick another folder.`,
+    }
   }
   return openRoot(target)
 }
