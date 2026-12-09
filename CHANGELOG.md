@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.61.0](https://github.com/erclx/frameboard/compare/v0.60.0...v0.61.0) (2026-12-09)
+
+
+### Features
+
+* **board:** open one panel at a time in a narrow window ([#547](https://github.com/erclx/frameboard/issues/547)) ([05823af](https://github.com/erclx/frameboard/commit/05823af2cc11d4f196d53afd05dbea89e72b716e))
+* **desktop:** ship an unsigned Electron app for macOS and Linux ([#542](https://github.com/erclx/frameboard/issues/542)) ([7d676d0](https://github.com/erclx/frameboard/commit/7d676d0ff0fa154a20b6e8cd4a7e2e0b1f3d0794))
+* **home:** fit the folder dialog, group Switch project, fix Find ([#544](https://github.com/erclx/frameboard/issues/544)) ([c31cbea](https://github.com/erclx/frameboard/commit/c31cbeac6cb169d544c91dd73162629c073f034c))
+
+
+### Bug Fixes
+
+* **left-panel:** tell hover from current and show a filter's match ([#541](https://github.com/erclx/frameboard/issues/541)) ([4821532](https://github.com/erclx/frameboard/commit/4821532a10c46dc97de6f61d68e2b664a5cb537b))
+* **windows:** unskip the Windows cases and check platforms on each PR ([#543](https://github.com/erclx/frameboard/issues/543)) ([d8e377c](https://github.com/erclx/frameboard/commit/d8e377c19c90290b8359b9badd3b027949ab22ca))
+
 ## [0.60.0](https://github.com/erclx/frameboard/compare/v0.59.0...v0.60.0) (2026-12-09)
 
 
