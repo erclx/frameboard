@@ -1,0 +1,127 @@
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { recordBoard } from '@/server/servers/recent'
+
+import { launch, startBoards } from './main'
+
+let home: string
+let env: NodeJS.ProcessEnv
+
+beforeEach(async () => {
+  home = await mkdtemp(join(tmpdir(), 'frameboard-desktop-'))
+  env = { HOME: home, XDG_STATE_HOME: join(home, 'state') }
+})
+
+afterEach(async () => {
+  await rm(home, { recursive: true, force: true })
+})
+
+/** Records each board in turn, so the last one named is the newest. */
+async function record(...names: string[]): Promise<Record<string, string>> {
+  const roots: Record<string, string> = {}
+  for (const [index, name] of names.entries()) {
+    const root = join(home, name)
+    await mkdir(root, { recursive: true })
+    await recordBoard(root, env, new Date(Date.UTC(2026, 11, 9, 0, index)))
+    roots[name] = root
+  }
+  return roots
+}
+
+/** What the window was asked to show, as a fake window records it. */
+function fakeWindow() {
+  const shown: string[] = []
+  return {
+    shown,
+    showBoard: async (url: string) => {
+      shown.push(url)
+    },
+    showStart: async () => {
+      shown.push('start')
+    },
+  }
+}
+
+describe('launch', () => {
+  it('opens the newest recorded board', async () => {
+    const roots = await record('client-site', 'Portfolio', 'Workshop deck')
+    const window = fakeWindow()
+
+    await launch({
+      env,
+      openBoard: async (root) => `link for ${root}`,
+      ...window,
+    })
+
+    expect(window.shown).toEqual([`link for ${roots['Workshop deck']}`])
+  })
+
+  it('skips a recorded board whose folder was deleted', async () => {
+    const roots = await record('client-site', 'Portfolio', 'Workshop deck')
+    await rm(roots['Workshop deck'] ?? '', { recursive: true })
+    const window = fakeWindow()
+
+    await launch({
+      env,
+      openBoard: async (root) => `link for ${root}`,
+      ...window,
+    })
+
+    expect(window.shown).toEqual([`link for ${roots.Portfolio}`])
+  })
+
+  it('shows the start card when nothing is recorded', async () => {
+    const window = fakeWindow()
+
+    await launch({ env, openBoard: async () => 'never', ...window })
+
+    expect(window.shown).toEqual(['start'])
+  })
+
+  it('shows the start card when every recorded folder is gone', async () => {
+    const roots = await record('client-site')
+    await rm(roots['client-site'] ?? '', { recursive: true })
+    const window = fakeWindow()
+
+    await launch({ env, openBoard: async () => 'never', ...window })
+
+    expect(window.shown).toEqual(['start'])
+  })
+
+  it("shows the start card when the board's server never answers", async () => {
+    await record('client-site')
+    const window = fakeWindow()
+
+    await launch({ env, openBoard: async () => null, ...window })
+
+    expect(window.shown).toEqual(['start'])
+  })
+})
+
+describe('startBoards', () => {
+  it('lists the boards that still exist, newest first, marking a running one', async () => {
+    const roots = await record('client-site', 'Portfolio', 'Workshop deck')
+    await rm(roots.Portfolio ?? '', { recursive: true })
+
+    const boards = await startBoards({ env, find: async () => null })
+
+    expect(boards).toEqual([
+      {
+        root: roots['Workshop deck'],
+        name: 'Workshop deck',
+        folder: '~/Workshop deck',
+        running: false,
+      },
+      {
+        root: roots['client-site'],
+        name: 'client-site',
+        folder: '~/client-site',
+        running: false,
+      },
+    ])
+  })
+})

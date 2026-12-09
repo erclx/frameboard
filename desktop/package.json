@@ -1,0 +1,23 @@
+{
+  "name": "frameboard-desktop",
+  "productName": "Frameboard",
+  "version": "0.60.0",
+  "private": true,
+  "description": "Frameboard as a desktop app, serving boards with the bundled CLI",
+  "license": "MIT",
+  "author": "Frameboard",
+  "homepage": "https://github.com/erclx/frameboard#readme",
+  "type": "module",
+  "main": "out/main.js",
+  "scripts": {
+    "build": "rolldown -c rolldown.config.ts",
+    "dist": "bun run build && electron-builder",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "bun run typecheck && bun run test && bun run build"
+  },
+  "devDependencies": {
+    "electron": "45.6.2",
+    "electron-builder": "26.18.0"
+  }
+}
