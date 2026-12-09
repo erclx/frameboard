@@ -605,6 +605,104 @@ describe('the layers search', () => {
     expect(rowNames()).toEqual(['Select card', 'Select chart', 'Select login'])
   })
 
+  describe('over nested elements', () => {
+    /** Login holds a Container holding a Rectangle, beside a Voice that matches nothing. */
+    function holdNested() {
+      act(() =>
+        trees.store.setState({
+          byRef: {
+            [LOGIN.ref]: {
+              status: 'ready',
+              version: 0,
+              tree: {
+                ref: LOGIN.ref,
+                hash: 'a'.repeat(64),
+                elements: [
+                  { ...elementOf(1, 'Container'), tag: 'div', textOnly: false },
+                  {
+                    ...elementOf(2, 'Rectangle'),
+                    parent: 1,
+                    tag: 'div',
+                    textOnly: false,
+                  },
+                  elementOf(3, 'Voice'),
+                ],
+              },
+            },
+          },
+        }),
+      )
+    }
+
+    const elementRows = () =>
+      within(screen.getByRole('list', { name: 'Elements of login' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent)
+
+    it('shows the path to a match in a collapsed frame', async () => {
+      holdNested()
+      renderRows()
+
+      await search('rect')
+
+      expect(elementRows()).toEqual(['Container', 'Rectangle'])
+    })
+
+    it('shows the path alone in a frame that was open', async () => {
+      holdNested()
+      renderRows()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Show the elements of login' }),
+      )
+
+      await search('rect')
+
+      expect(elementRows()).toEqual(['Container', 'Rectangle'])
+    })
+
+    it('mutes the ancestor and marks the match alone', async () => {
+      holdNested()
+      renderRows()
+
+      await search('rect')
+
+      const container = screen.getByText('Container')
+      const match = screen.getByText('Rect')
+      expect(container.querySelector('mark')).toBeNull()
+      expect(match.tagName).toBe('MARK')
+      expect(getComputedStyle(container).color).not.toBe(
+        getComputedStyle(match.parentElement as HTMLElement).color,
+      )
+    })
+
+    it('lists no elements under an open frame kept for its name alone', async () => {
+      holdNested()
+      renderRows()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Show the elements of login' }),
+      )
+
+      await search('login')
+
+      expect(
+        screen.queryByRole('list', { name: 'Elements of login' }),
+      ).toBeNull()
+    })
+
+    it('brings an open frame back as it was once the search clears', async () => {
+      holdNested()
+      renderRows()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Show the elements of login' }),
+      )
+      const user = await search('rect')
+
+      await user.keyboard('{Escape}')
+
+      expect(elementRows()).toEqual(['Container', 'Voice'])
+    })
+  })
+
   it('marks the matching part of a name', async () => {
     renderRows()
 

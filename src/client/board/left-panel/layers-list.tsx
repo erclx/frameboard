@@ -52,7 +52,7 @@ import {
   useRenamingFrame,
 } from '../structure/actions'
 import { canvasView } from '../view'
-import { ElementRows } from './element-rows'
+import { ElementRows, PathChevron } from './element-rows'
 import { reportRefusal } from './page-actions'
 import { Highlighted } from './pages-list'
 import { HIDDEN_TEXT, RowFlags } from './row-flags'
@@ -191,12 +191,8 @@ export function LayersList({
 
   const frameRow = (frame: FrameRecord, index: number, list: string) => {
     const open = isOpen(frame.ref)
-    // A frame kept for its elements alone lists the matching ones under it.
-    const byElements =
-      needle &&
-      !open &&
-      !frame.name.toLowerCase().includes(needle) &&
-      elementHits(frame).length > 0
+    // Under a search a frame lists the path to each matching element, open or not.
+    const byElements = Boolean(needle) && elementHits(frame).length > 0
     const holdsElement = element?.frame === frame.ref
     const frameSelected =
       !holdsElement &&
@@ -214,29 +210,33 @@ export function LayersList({
         spanFrom={spanFrom}
         needle={needle}
         chevron={
-          <button
-            type="button"
-            aria-label={`${open ? 'Hide' : 'Show'} the elements of ${frame.name}`}
-            aria-expanded={open}
-            onClick={() => toggle(frame.ref)}
-            className="-mr-1.5 -ml-[7px] grid size-6 shrink-0 place-items-center text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {open ? (
-              <ChevronDown aria-hidden className="size-2.5" />
-            ) : (
-              <ChevronRight aria-hidden className="size-2.5" />
-            )}
-          </button>
+          needle ? (
+            <PathChevron open={byElements} />
+          ) : (
+            <button
+              type="button"
+              aria-label={`${open ? 'Hide' : 'Show'} the elements of ${frame.name}`}
+              aria-expanded={open}
+              onClick={() => toggle(frame.ref)}
+              className="-mr-1.5 -ml-[7px] grid size-6 shrink-0 place-items-center text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {open ? (
+                <ChevronDown aria-hidden className="size-2.5" />
+              ) : (
+                <ChevronRight aria-hidden className="size-2.5" />
+              )}
+            </button>
+          )
         }
       >
-        {open || byElements ? (
+        {(needle ? byElements : open) ? (
           <ElementRows
             frame={frame}
             page={pageOf(frame)}
             selected={holdsElement ? held : []}
             isOpen={(index) => isOpen(elementRowKey(frame.ref, index))}
             toggle={(index) => toggle(elementRowKey(frame.ref, index))}
-            needle={byElements ? needle : undefined}
+            needle={needle || undefined}
           />
         ) : null}
       </FrameRow>
