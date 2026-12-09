@@ -789,7 +789,7 @@ describe('editRoutes', () => {
       const BOXED =
         '<!doctype html>\n<html><head><meta charset="utf-8"><title>hero</title></head><body><div data-name="Box"><h1>Hi</h1></div></body></html>\n'
 
-      it('writes the shape out of the flow at the spot inside body, leaving body as it was', async () => {
+      it('writes the shape out of the flow at the spot, last inside body so it stacks over older siblings', async () => {
         const original = read()
 
         const response = await insert({
@@ -800,8 +800,8 @@ describe('editRoutes', () => {
         expect(response.status).toBe(200)
         expect(read()).toBe(
           original.replace(
-            '<p data-name="Caption">',
-            '<div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted); position: absolute; left: 40px; top: 24px"></div><p data-name="Caption">',
+            '</body>',
+            '<div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted); position: absolute; left: 40px; top: 24px"></div></body>',
           ),
         )
       })
@@ -889,6 +889,23 @@ describe('editRoutes', () => {
             ANCHORED.replace(
               'x</span></div>',
               'x</span><div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted)"></div></div>',
+            ),
+          )
+        })
+
+        it('joins the flow before the gap it named under orFlow, not at the end', async () => {
+          writeFileSync(path(), ANCHORED)
+
+          const response = await insert({
+            ...into({ left: 8, top: 12, orFlow: true }),
+            before: INNER + 1,
+          })
+
+          expect(response.status).toBe(200)
+          expect(read()).toBe(
+            ANCHORED.replace(
+              '<div data-name="Box"><h1>',
+              '<div data-name="Box"><div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted)"></div><h1>',
             ),
           )
         })

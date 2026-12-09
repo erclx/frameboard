@@ -425,11 +425,12 @@ export function editRoutes(
     // Ahead of the frame's write, so the script its head links is never missing.
     if (viewer) await ensureViewer(join(root, frame.project))
     const { at } = body
+    // A free element lands last in its parent, so it stacks over every older sibling, and only a flow insert keeps the gap.
     const insert = (place?: PlaceInserted) =>
       insertFrameFile(
         frame.path,
         body.hash,
-        { parent: body.parent, before: body.before },
+        { parent: body.parent, before: place ? null : body.before },
         elementMarkup(element, shapePaint(tokens), textFont(tokens)),
         place,
         viewer,
