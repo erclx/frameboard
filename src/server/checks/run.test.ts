@@ -313,6 +313,38 @@ describe('a rule turned off', () => {
   })
 })
 
+describe('a frame drawing a component', () => {
+  let board: TempBoard
+
+  afterEach(() => {
+    board.cleanup()
+  })
+
+  it("reports a board route named in the main's script at the main's path", () => {
+    board = writeBoard({
+      'site/home/hero.html': '<fb-chip></fb-chip>',
+      'site/assets/components/fb-chip.html':
+        '<span></span><script>fetch("/api/list")</script>',
+    })
+
+    const { findings } = checkFrame({
+      root: board.root,
+      project: 'site',
+      page: 'home',
+      name: 'hero',
+    })
+
+    expect(findings.filter(({ rule }) => rule === 'board-route')).toMatchObject(
+      [
+        {
+          frame: 'site/home/hero',
+          path: 'site/assets/components/fb-chip.html',
+        },
+      ],
+    )
+  })
+})
+
 describe('RULES', () => {
   it('lists every rule id the fixture board trips, once', () => {
     const ids = RULES.map((rule) => rule.id)

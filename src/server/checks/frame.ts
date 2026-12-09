@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { usedMains } from '@/server/components/mains'
 import { PROJECT_FILE } from '@/shared/board-files'
 import type { ProjectChecks } from '@/shared/records/board'
 import type { CheckResult, Finding } from '@/shared/records/check'
@@ -60,7 +61,7 @@ export function checkFrameIn(
       ...checkMalformedTags(source),
       ...checkNesting(source),
       ...checkLinks(source),
-      ...checkBoardRoutes(source),
+      ...[source, ...usedMains(source)].flatMap(checkBoardRoutes),
       ...checkBindings(source),
       ...checkFonts(source, cascade, config),
       ...checkTheme(source),
