@@ -15,6 +15,7 @@ import {
 } from '@/shared/frame-bridge/live-element'
 import { stepAttributes } from '@/shared/present-steps'
 
+import { drawnRect } from './drawn-box'
 import type { Handlers } from './handler'
 
 /** A computed px length to two places. */
@@ -51,9 +52,24 @@ export function readLayout(
       ? flowOf(above.display, above.flexDirection, above.flexWrap)
       : 'block',
     parentAlignItems: above?.alignItems ?? 'normal',
-    width: Math.round(node?.offsetWidth ?? 0),
-    height: Math.round(node?.offsetHeight ?? 0),
+    ...drawnSize(element, node, style),
   }
+}
+
+/** An element's laid out size, read off what it draws where it takes `display: contents`, as a copy's host does. */
+function drawnSize(
+  element: Element,
+  node: HTMLElement | null,
+  style: CSSStyleDeclaration,
+): { width: number; height: number } {
+  if (style.display !== 'contents') {
+    return {
+      width: Math.round(node?.offsetWidth ?? 0),
+      height: Math.round(node?.offsetHeight ?? 0),
+    }
+  }
+  const rect = drawnRect(element)
+  return { width: Math.round(rect.width), height: Math.round(rect.height) }
 }
 
 /** The element as the page computes it, every value the inspector's sections read. */
@@ -189,7 +205,7 @@ function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
     originX = box.left + anchor.clientLeft - anchor.scrollLeft
     originY = box.top + anchor.clientTop - anchor.scrollTop
   }
-  const box = element.getBoundingClientRect()
+  const box = drawnRect(element)
   const marginLeft = parseFloat(style.marginLeft) || 0
   const words = wordsLeft(element, style)
   return {
