@@ -1,0 +1,37 @@
+appId: dev.frameboard.desktop
+productName: Frameboard
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+# The built CLI runs as Node beside the app, so it ships outside the archive,
+# with the root manifest marking its bundle as a module and playwright-core
+# where its dynamic import resolves.
+extraResources:
+  - from: ../dist
+    to: dist
+  - from: ../package.json
+    to: package.json
+  - from: ../node_modules/playwright-core
+    to: node_modules/playwright-core
+publish: null
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  # Ad-hoc, so Apple silicon runs it after one Open Anyway. The built-in
+  # ad-hoc entitlements carry disable-library-validation, which a
+  # hand-written entitlements file would drop.
+  sign:
+    identity: '-'
+linux:
+  category: Development
+  target:
+    - AppImage
+    - deb
+  maintainer: Frameboard

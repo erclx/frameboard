@@ -1,0 +1,115 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+const LATEST_URL =
+  'https://api.github.com/repos/erclx/frameboard/releases/latest'
+const DAY_MS = 24 * 60 * 60 * 1000
+const REQUEST_TIMEOUT_MS = 10_000
+
+/** A release newer than the running app, which the menu links to. */
+export interface NewRelease {
+  version: string
+  url: string
+}
+
+interface CheckState {
+  checkedAt: string
+  latest: NewRelease | null
+}
+
+export interface ReleaseCheckOptions {
+  /** The running app's version. */
+  version: string
+  /** Where the last check is kept, so the app asks at most once a day. */
+  statePath: string
+  fetch?: typeof globalThis.fetch
+  now?: Date
+}
+
+/**
+ * The latest GitHub release when it is newer than the app, asked at most once
+ * a day. It never downloads, and a failed request reads as no news.
+ */
+export async function checkRelease({
+  version,
+  statePath,
+  fetch = globalThis.fetch,
+  now = new Date(),
+}: ReleaseCheckOptions): Promise<NewRelease | null> {
+  const last = await readState(statePath)
+  if (last && now.getTime() - Date.parse(last.checkedAt) < DAY_MS) {
+    return newerOf(last.latest, version)
+  }
+  const latest = await fetchLatest(fetch)
+  if (latest === undefined) return newerOf(last?.latest ?? null, version)
+  await writeState(statePath, { checkedAt: now.toISOString(), latest })
+  return newerOf(latest, version)
+}
+
+/** True when `candidate` is a later `major.minor.patch` than `current`, a leading `v` allowed. */
+export function isNewer(candidate: string, current: string): boolean {
+  const a = parts(candidate)
+  const b = parts(current)
+  if (!a || !b) return false
+  for (const [index, value] of a.entries()) {
+    const other = b[index] ?? 0
+    if (value !== other) return value > other
+  }
+  return false
+}
+
+function newerOf(
+  release: NewRelease | null,
+  version: string,
+): NewRelease | null {
+  return release && isNewer(release.version, version) ? release : null
+}
+
+/** The latest release, null when there is none, or undefined when the request failed. */
+async function fetchLatest(
+  fetch: typeof globalThis.fetch,
+): Promise<NewRelease | null | undefined> {
+  try {
+    const response = await fetch(LATEST_URL, {
+      headers: {
+        accept: 'application/vnd.github+json',
+        'user-agent': 'frameboard-desktop',
+      },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+    if (response.status === 404) return null
+    if (!response.ok) return undefined
+    const body = (await response.json()) as {
+      tag_name?: unknown
+      html_url?: unknown
+    }
+    if (typeof body.tag_name !== 'string' || typeof body.html_url !== 'string')
+      return undefined
+    return { version: body.tag_name.replace(/^v/, ''), url: body.html_url }
+  } catch {
+    return undefined
+  }
+}
+
+function parts(version: string): number[] | null {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version.trim())
+  return match ? match.slice(1).map(Number) : null
+}
+
+async function readState(path: string): Promise<CheckState | null> {
+  try {
+    const state = JSON.parse(await readFile(path, 'utf8')) as CheckState
+    return typeof state.checkedAt === 'string' ? state : null
+  } catch {
+    return null
+  }
+}
+
+async function writeState(path: string, state: CheckState): Promise<void> {
+  try {
+    await mkdir(dirname(path), { recursive: true })
+    await writeFile(path, `${JSON.stringify(state, null, 2)}\n`)
+  } catch {
+    // An unwritable state folder costs the daily limit, never the check.
+  }
+}

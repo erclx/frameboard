@@ -18,6 +18,10 @@ color = "d29922"
 paths = ["web/"]
 color = "bf3989"
 
+[domains.desktop]
+paths = ["desktop/"]
+color = "006b75"
+
 [domains.plugin]
 paths = [
   "plugins/frameboard/skills/",

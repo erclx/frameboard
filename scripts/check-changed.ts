@@ -106,6 +106,65 @@ function webChecks(root: string, changed: string[], files: string[]): Check[] {
   ]
 }
 
+/** Root paths the desktop app compiles in, so a change to one can break its build. */
+const DESKTOP_BUNDLED = [
+  'src/server/',
+  'src/shared/',
+  'package.json',
+  'bun.lock',
+]
+
+/**
+ * The desktop app's typecheck and tied tests, run in its own folder since the
+ * root projects leave it out. Root lint and format already cover it.
+ */
+function desktopChecks(
+  root: string,
+  changed: string[],
+  files: string[],
+): Check[] {
+  const inDesktop = (paths: string[]) =>
+    paths
+      .filter((path) => path.startsWith('desktop/'))
+      .map((path) => path.slice('desktop/'.length))
+  const desktopChanged = inDesktop(changed)
+  const desktop = join(root, 'desktop')
+  if (desktopChanged.length === 0) {
+    return bundledChanged(changed) ? bundledCheck(desktop) : []
+  }
+  if (!existsSync(join(desktop, 'node_modules'))) {
+    fail(
+      "desktop/ changed and its packages are missing. Run 'bun install' in desktop/",
+    )
+  }
+  return [
+    script(desktop, 'Desktop typecheck', 'typecheck'),
+    ...testChecks(
+      desktop,
+      'Desktop tests',
+      tiedTests(desktopChanged, inDesktop(files)),
+    ),
+  ]
+}
+
+function bundledChanged(changed: string[]): boolean {
+  return changed.some((path) =>
+    DESKTOP_BUNDLED.some((prefix) => path.startsWith(prefix)),
+  )
+}
+
+/** The typecheck alone, skipped where desktop/ was never installed, since CI's Desktop Gate runs it. */
+function bundledCheck(desktop: string): Check[] {
+  if (!existsSync(join(desktop, 'package.json'))) return []
+  if (!existsSync(join(desktop, 'node_modules'))) {
+    skip(
+      "Desktop typecheck: desktop/ has no packages, so CI runs it. Run 'bun install' in desktop/ to run it here",
+    )
+    return []
+  }
+  return [script(desktop, 'Desktop typecheck', 'typecheck')]
+}
+
 /** The canon a pass was checked by, as one word in the key. */
 function canonVersion(): string {
   const { stdout } = spawnSync('canon', ['--version'], { encoding: 'utf8' })
@@ -157,7 +216,8 @@ clearPass(root)
 
 const changed = changedSince(root, base)
 const files = presentFiles(root)
-const inRoot = (path: string) => !path.startsWith('web/')
+const inRoot = (path: string) =>
+  !path.startsWith('web/') && !path.startsWith('desktop/')
 const tests = tiedTests(changed.filter(inRoot), files.filter(inRoot))
 
 const checks = [
@@ -166,6 +226,7 @@ const checks = [
   script(root, 'Format check', 'check:format'),
   script(root, 'Shell', 'check:shell'),
   ...webChecks(root, changed, files),
+  ...desktopChecks(root, changed, files),
   ...canonChecks(root),
   ...testChecks(root, 'Tests', tests),
 ]

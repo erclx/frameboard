@@ -23,7 +23,7 @@ Each server prints its address and board folder, and the board the command ran i
 
 - In the palette, Enter opens a board in this tab and Cmd or Ctrl with Enter opens it in a new one, each able to edit
 - The palette's lists leave out the board you are on and the rail marks it, and a tab that only reads has neither
-- Every `serve` records its board folder in `recent.json` beside the `servers/` folder, newest first and 20 at most, which the rail reads
+- Every `serve` records its board folder in `recent.json` beside the `servers/` folder, newest first and 20 at most, which the rail and the desktop app read
 
 ## Refusals
 
