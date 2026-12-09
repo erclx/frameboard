@@ -1,3 +1,5 @@
+import { type DefaultTreeAdapterTypes, parseFragment } from 'parse5'
+
 import { FrameboardError } from '@/shared/errors'
 import type { ImageResult, LicenseFile } from '@/shared/records/sourcing'
 import { version } from '@/shared/version'
@@ -144,7 +146,7 @@ function toImage(raw: unknown): OpenverseImage | null {
   if (id === null || license === null || url === null) return null
   return {
     id,
-    title: text(raw.title),
+    title: plainText(raw.title),
     creator: text(raw.creator),
     creatorUrl: text(raw.creator_url),
     license,
@@ -165,6 +167,30 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null
+}
+
+/**
+ * A field Openverse may hand over as markup, such as a Wikimedia title wrapped
+ * in `<div class='fn'>`, read as its words with entities decoded and spacing
+ * collapsed, null when no words remain.
+ */
+function plainText(value: unknown): string | null {
+  const raw = text(value)
+  if (raw === null) return null
+  const words = textOf(parseFragment(raw)).replace(/\s+/g, ' ').trim()
+  return words === '' ? null : words
+}
+
+function textOf(node: DefaultTreeAdapterTypes.ParentNode): string {
+  return node.childNodes
+    .map((child) =>
+      child.nodeName === '#text'
+        ? (child as DefaultTreeAdapterTypes.TextNode).value
+        : 'childNodes' in child
+          ? textOf(child)
+          : '',
+    )
+    .join('')
 }
 
 function integer(value: unknown): number | null {

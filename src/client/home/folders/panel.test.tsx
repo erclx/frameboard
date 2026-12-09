@@ -10,6 +10,7 @@ import { liveStore } from '@/client/live/store'
 import { createStructure } from '@/client/live/structure'
 import { projectStore } from '@/client/projects/actions'
 import type { ProjectRecord } from '@/shared/records/list'
+import { resizeWindow } from '@/test/viewport'
 
 import { Home } from '../home'
 
@@ -155,5 +156,72 @@ describe('FolderPanel sort', () => {
     const again = await openPanel()
 
     expect(memberNames(again)).toEqual(['app', 'email', 'web'])
+  })
+})
+
+describe('FolderPanel width', () => {
+  /** A folder named Wide holding `count` projects, beside the board's own. */
+  function renderFolderOf(count: number) {
+    const members = Array.from({ length: count }, (_, index) =>
+      project(`wide-${index + 1}`, '2026-10-09T09:00:00.000Z', 'Wide'),
+    )
+    const projects = [...BOARD, ...members]
+    const calls = createStructure(async () =>
+      Response.json({ ok: true, data: {} }),
+    )
+    liveStore.setState({ canWrite: true, board: { root: '/board', projects } })
+    render(
+      <Router hook={memoryLocation({ path: '/' }).hook}>
+        <Home projects={projects} calls={calls} />
+      </Router>,
+    )
+  }
+
+  const width = (panel: HTMLElement) => panel.getBoundingClientRect().width
+  const rows = (panel: HTMLElement) =>
+    new Set(
+      within(panel)
+        .getAllByRole('listitem')
+        .map((card) => card.getBoundingClientRect().top),
+    ).size
+
+  afterEach(async () => {
+    await resizeWindow(1280, 800)
+  })
+
+  it('widens to 1180 px at 1280, showing nine projects with no scroll', async () => {
+    renderFolderOf(9)
+
+    const panel = await openPanel('Wide')
+    const grid = within(panel).getByRole('list')
+
+    expect(width(panel)).toBe(1180)
+    expect(grid.scrollHeight).toBeLessThanOrEqual(grid.clientHeight)
+  })
+
+  it('follows a narrower window, 48 px in from each side', async () => {
+    await resizeWindow(1000, 800)
+    renderFolderOf(9)
+
+    const panel = await openPanel('Wide')
+
+    expect(width(panel)).toBe(904)
+  })
+
+  it('stays at 560 px for a folder of two rather than stretching', async () => {
+    renderFolderOf(2)
+
+    const panel = await openPanel('Wide')
+
+    expect(width(panel)).toBe(560)
+  })
+
+  it('sizes a folder of four to its cards in one row', async () => {
+    renderFolderOf(4)
+
+    const panel = await openPanel('Wide')
+
+    expect(width(panel)).toBeLessThan(1180)
+    expect(rows(panel)).toBe(1)
   })
 })
