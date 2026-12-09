@@ -55,8 +55,7 @@ function note() {
   )
   const cli = run.status === 0 ? run.stdout.trim() : ''
   if (!cli || cli === plugin) return ''
-  // The fix depends on which side is older and where the CLI resolved from, so
-  // the note names the install it found and the side to update.
+  // The fix turns on which side is older and where the CLI resolved from.
   const fix = isAtMost(plugin, cli) ? FIXES.plugin : FIXES[install.from]
   return `frameboard plugin ${plugin} does not match the frameboard ${cli} at ${install.dist}. ${fix}`
 }

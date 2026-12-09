@@ -1,17 +1,12 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { delimiter, dirname, join } from 'node:path'
 
-// Imported by the plugin's hooks and monitor, so they share one lookup and
-// never disagree on where the install lives. Node built-ins alone, since the
-// plugin ships no dependencies.
+// Imported by the plugin's hooks and monitor, so they never disagree on where
+// the install lives. Node built-ins alone, since the plugin ships no packages.
 
 /**
- * The installed frameboard's dist folder and where it came from: the project's
- * own dependency first, then the build of a project that is the frameboard
- * checkout itself, then a global install on PATH. Undefined when there is none.
- *
- * @param {Record<string, string | undefined>} env
- * @returns {{ dist: string, from: 'dependency' | 'checkout' | 'global' } | undefined}
+ * The install's dist folder and its source: the project's dependency, then the
+ * build of the frameboard checkout itself, then a global install on PATH.
  */
 export function findInstall(env = process.env) {
   const project = env.CLAUDE_PROJECT_DIR

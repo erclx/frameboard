@@ -16,8 +16,7 @@ function follow() {
     [join(install.dist, 'cli.js'), 'inbox', '--follow'],
     { stdio: ['ignore', 'inherit', 'ignore'] },
   )
-  // The CLI took this process's place in the shell script, so its exit ends
-  // the monitor and a stop signal reaches it.
+  // The CLI's exit ends the monitor, and a stop signal reaches the CLI.
   child.on('exit', (code) => process.exit(code ?? 0))
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => child.kill(signal))
