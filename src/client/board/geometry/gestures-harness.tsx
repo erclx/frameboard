@@ -170,7 +170,7 @@ export function setup(
         style={{ width: 800, height: 600 }}
       >
         <div data-layer className="absolute top-0 left-0 origin-top-left">
-          <SectionBoxes page={PAGE} sections={sections} />
+          <SectionBoxes page={PAGE} sections={sections} frames={frames} />
           {frames.map((frame) => (
             <div
               key={frame.ref}

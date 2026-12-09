@@ -324,6 +324,9 @@ export const Frame = memo(function Frame({
           'absolute bottom-full left-0 flex origin-bottom-left items-center gap-1.5 pb-1 text-label font-normal [transform:scale(calc(1/var(--zoom,1)))]',
           // Hidden while crowded, unless hovered, selected, or its findings are open.
           '[[data-label-crowded]:not([data-label-hover]):not([data-selected]):not([data-findings-open])>&]:hidden',
+          // Folded into its section's ribbon, which carries it and its controls alone, or beside others until hovered.
+          '[[data-label-folded=alone]:not([data-findings-open])>&]:hidden',
+          '[[data-label-folded=shared]:not([data-label-hover]):not([data-findings-open])>&]:hidden',
           claimed ? 'text-claim' : 'text-muted-foreground',
           'max-w-(--label-room)',
           !playing &&
@@ -456,8 +459,8 @@ export const Frame = memo(function Frame({
           data-severity={severityOf(findings)}
           className={cn(
             'absolute top-0 left-0 hidden size-2.5 rounded-full shadow-[0_0_0_2px_var(--background)] [transform:translate(-50%,-50%)_scale(calc(1/var(--zoom,1)))] data-[severity=error]:bg-destructive data-[severity=warning]:bg-muted-foreground',
-            // Shown while the label hides, top left, since a frame note takes the top right.
-            '[[data-label-crowded]:not([data-label-hover]):not([data-selected]):not([data-findings-open])>&]:block',
+            // Shown while the label hides, top left, since a frame note takes the top right, and left to the ribbon while folded.
+            '[[data-label-crowded]:not([data-label-folded]):not([data-label-hover]):not([data-selected]):not([data-findings-open])>&]:block',
           )}
         />
       ) : null}
@@ -583,7 +586,7 @@ function OpenAlone({
   const label = `Open ${name} alone`
   return (
     <div
-      className="absolute right-0 bottom-full flex origin-bottom-right pb-1 [transform:scale(calc(1/var(--zoom,1)))]"
+      className="absolute right-0 bottom-full flex origin-bottom-right pb-1 [transform:scale(calc(1/var(--zoom,1)))] [[data-label-folded=alone]>&]:hidden"
       style={inset ? { bottom: `calc(100% + ${inset}px)`, right: -inset } : {}}
     >
       <a

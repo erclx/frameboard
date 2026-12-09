@@ -65,7 +65,13 @@ import { followPending, withDrawn } from './geometry/write'
 import { GuideCard } from './guide/card'
 import { useShowsGuide } from './guide/state'
 import { writeElement, writeElements } from './inspector/element/write'
-import { labelRoom, markCrowded, markHovered } from './label-room'
+import {
+  foldRooms,
+  labelRoom,
+  markCrowded,
+  markFolded,
+  markHovered,
+} from './label-room'
 import { reportRefusal } from './left-panel/page-actions'
 import { useMenuActions } from './menus/actions'
 import { CanvasMenu } from './menus/canvas'
@@ -96,6 +102,7 @@ import { PlayShield } from './play/shield'
 import { pressRail, railReach } from './scroll/page'
 import { placeSection } from './sections/actions'
 import { SectionBoxes } from './sections/box'
+import { publishFolds } from './sections/folds'
 import {
   type ElementKey,
   followSelection,
@@ -266,6 +273,20 @@ export function Canvas({
     const layer = layerRef.current
     if (viewport && layer) markCrowded(layer, rooms, zoomTransform(viewport).k)
   }, [rooms])
+  // Read the same way, folding a label that would cross its toned section's edge into the ribbon.
+  const folds = useMemo(
+    () => foldRooms(frames, page.sections),
+    [frames, page.sections],
+  )
+  const foldsRef = useRef(folds)
+  useLayoutEffect(() => {
+    foldsRef.current = folds
+    const viewport = viewportRef.current
+    const layer = layerRef.current
+    if (viewport && layer) {
+      publishFolds(markFolded(layer, folds, zoomTransform(viewport).k))
+    }
+  }, [folds])
   // Ahead of the geometry keys, so Esc goes up from an element before it clears.
   useElementActions(page.ref)
   useGeometryActions(page.ref, frames)
@@ -348,6 +369,7 @@ export function Canvas({
         }
         stepZoom(k)
         markCrowded(layer, roomsRef.current, k)
+        publishFolds(markFolded(layer, foldsRef.current, k))
         pageViews.set(identity, { x, y, k })
         reportZoom(k)
         if (!travelling) {
@@ -512,8 +534,10 @@ export function Canvas({
       if (hoveredFrame && railReach(hoveredFrame, event)) return
       const transform = zoomTransform(viewport)
       const [x, y] = transform.invert(pointer(event, viewport))
+      // A label folded into a ribbon hovers its frame from there.
       hover(
         frameAt(withDrawn(framesRef.current), { x, y }, transform.k)?.ref ??
+          drawnAt(layer, '[data-ribbon-fold]', event)?.dataset.ribbonFold ??
           null,
       )
       // Set here, since the marks' layer takes no pointer and cannot carry a cursor.
@@ -921,7 +945,12 @@ export function Canvas({
       >
         {page.layoutError ? null : (
           <>
-            <SectionBoxes page={page.ref} sections={page.sections} />
+            <SectionBoxes
+              page={page.ref}
+              sections={page.sections}
+              frames={frames}
+              findings={findings}
+            />
             <ReservedBoxes page={page.ref} frames={page.frames} />
             <ElementGhosts frames={frames} container={layer} />
             {frames.map((frame) => {
