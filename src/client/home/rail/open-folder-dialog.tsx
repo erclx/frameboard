@@ -40,6 +40,7 @@ export function OpenFolderDialog({
   onClose,
   calls,
 }: OpenFolderDialogProps) {
+  const popup = useRef<HTMLDivElement>(null)
   return (
     <Dialog
       open={mode !== null}
@@ -47,7 +48,13 @@ export function OpenFolderDialog({
         if (!open) onClose()
       }}
     >
-      <DialogContent showCloseButton={false} className="gap-3 p-4 sm:max-w-120">
+      {/* The popup takes focus, since the list is still loading and the first control would be Cancel. */}
+      <DialogContent
+        ref={popup}
+        initialFocus={popup}
+        showCloseButton={false}
+        className="gap-3 p-4 sm:max-w-120"
+      >
         <DialogTitle className="text-title font-semibold">
           {mode === 'new' ? 'New board' : 'Open folder'}
         </DialogTitle>

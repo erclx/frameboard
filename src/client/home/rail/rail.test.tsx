@@ -556,6 +556,14 @@ describe('Open folder dialog', () => {
     expect(sent.map((call) => call.path)).not.toContain('/api/boards/open')
   })
 
+  it('takes focus on the dialog itself while the folders load, ringing no button', async () => {
+    renderHome([SELF], FOLDERS)
+
+    const dialog = await openDialog('Open folder…')
+
+    expect(document.activeElement).toBe(dialog)
+  })
+
   it('goes up a folder', async () => {
     renderHome([SELF], FOLDERS)
     const dialog = await openDialog('Open folder…')
