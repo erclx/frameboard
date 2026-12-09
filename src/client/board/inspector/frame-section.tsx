@@ -675,7 +675,7 @@ function Switch({ id, on, describedBy, disabled, onTurn }: SwitchProps) {
       onClick={onTurn}
       className={cn(
         'relative h-3.5 w-[26px] shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40',
-        on ? 'bg-primary' : 'bg-input',
+        on ? 'bg-primary' : 'bg-muted-foreground/75',
       )}
     >
       <span

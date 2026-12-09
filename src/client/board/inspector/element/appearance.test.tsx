@@ -5,10 +5,16 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
 import { AppearanceSection } from './appearance'
-import { browserHistory, recorder, rotationOf, scrubBy } from './fixtures'
+import {
+  browserHistory,
+  prefixOf,
+  recorder,
+  rotationOf,
+  scrubBy,
+} from './fixtures'
 
 describe('AppearanceSection', () => {
-  it('scrubs the opacity from its caption, writing once on release', () => {
+  it('scrubs the opacity from its prefix, writing once on release', () => {
     const { changes, write } = recorder()
     render(
       <AppearanceSection
@@ -20,14 +26,14 @@ describe('AppearanceSection', () => {
       />,
     )
 
-    scrubBy(screen.getByText('Opacity'), 3)
+    scrubBy(prefixOf('Opacity'), 3)
 
     expect(changes).toEqual([
       { kind: 'style', property: 'opacity', value: '0.56' },
     ])
   })
 
-  it('scrubs the radius from its caption', () => {
+  it('scrubs the radius from its prefix', () => {
     const { changes, write } = recorder()
     render(
       <AppearanceSection
@@ -39,7 +45,7 @@ describe('AppearanceSection', () => {
       />,
     )
 
-    scrubBy(screen.getByText('Corner radius'), 1)
+    scrubBy(prefixOf('Corner radius'), 1)
 
     expect(changes).toEqual([
       { kind: 'style', property: 'border-radius', value: '6px' },

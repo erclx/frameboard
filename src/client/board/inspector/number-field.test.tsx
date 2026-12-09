@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
+import { TooltipProvider } from '@/client/components/ui/tooltip'
+
 import { type NumberChange, NumberField } from './number-field'
 
 /**
@@ -579,5 +581,85 @@ describe('NumberField', () => {
     expect(field()).toBeDisabled()
     expect(calls.previews).toEqual([])
     expect(calls.writes).toEqual([])
+  })
+
+  describe('its label', () => {
+    it.each([
+      ['a letter', 'X'],
+      ['an icon', <svg key="icon" aria-hidden />],
+    ])(
+      'names its field in a tooltip from %s prefix, as the field’s one label',
+      async (_name, prefix) => {
+        render(
+          <TooltipProvider>
+            <NumberField
+              label="X position"
+              prefix={prefix}
+              value={40}
+              disabled={false}
+              {...recorder()}
+            />
+          </TooltipProvider>,
+        )
+
+        await userEvent.tab()
+
+        expect(field()).toHaveFocus()
+        expect(
+          await screen.findByText('X position', {
+            selector: '[data-slot="tooltip-content"]',
+          }),
+        ).toBeInTheDocument()
+      },
+    )
+
+    it('reads Mixed muted and italic', () => {
+      render(
+        <NumberField
+          label="X position"
+          prefix="X"
+          value={null}
+          disabled={false}
+          {...recorder()}
+        />,
+      )
+
+      const shown = getComputedStyle(field(), '::placeholder')
+      expect(shown.fontStyle).toBe('italic')
+      expect(shown.color).not.toBe(getComputedStyle(field()).color)
+    })
+
+    it('reads Mixed the same way while disabled', () => {
+      render(
+        <NumberField
+          label="X position"
+          prefix="X"
+          value={null}
+          disabled
+          {...recorder()}
+        />,
+      )
+
+      expect(getComputedStyle(field(), '::placeholder').fontStyle).toBe(
+        'italic',
+      )
+    })
+
+    it('reads a value the browser decides upright, as it is no mix', () => {
+      render(
+        <NumberField
+          label="X position"
+          prefix="X"
+          value={null}
+          empty="Auto"
+          disabled={false}
+          {...recorder()}
+        />,
+      )
+
+      expect(getComputedStyle(field(), '::placeholder').fontStyle).toBe(
+        'normal',
+      )
+    })
   })
 })

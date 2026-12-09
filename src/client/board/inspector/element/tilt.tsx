@@ -1,3 +1,6 @@
+import { Plus } from 'lucide-react'
+import { useState } from 'react'
+
 import type { Rotation } from '@/shared/frame-bridge/live-element'
 
 import { type NumberChange, NumberField } from '../number-field'
@@ -63,8 +66,8 @@ interface TiltSectionProps {
 }
 
 /**
- * The 3D section, writing the element's own `transform` and never its parent.
- * A first tilt moves an own `rotate` into Rotate Z and drops it in the same
+ * The 3D section on the element's own `transform`, an untilted one showing a
+ * `+` alone. A first tilt moves an own `rotate` into Rotate Z in the same
  * write, so the picture holds and one undo restores both.
  */
 export function TiltSection({
@@ -78,6 +81,8 @@ export function TiltSection({
   const off = disabled || lock !== null
   const tilt = read ?? UNTILTED
   const tilted = isTilted(tilt)
+  const [opened, setOpened] = useState(false)
+  const open = tilted || opened
   // Only an own `rotate` with no rule under it can be dropped for Rotate Z.
   const carried =
     !tilted && rotation.own.rotate === 0 && rotation.degrees
@@ -124,61 +129,75 @@ export function TiltSection({
       aria-labelledby="inspector-tilt"
       className="border-b border-sidebar-border px-3 pt-2.5 pb-3"
     >
-      <h2 id="inspector-tilt" className="mb-2 text-xs font-semibold">
-        3D
-      </h2>
+      <div className="flex items-center justify-between">
+        <h2 id="inspector-tilt" className="text-xs font-semibold">
+          3D
+        </h2>
+        {open ? null : (
+          <button
+            type="button"
+            aria-label="Add 3D"
+            disabled={off}
+            onClick={() => setOpened(true)}
+            className="grid size-5 place-items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+          >
+            <Plus aria-hidden className="size-[13px]" />
+          </button>
+        )}
+      </div>
       {lock ? (
-        <p className="mb-2 text-caption text-muted-foreground">{lock}</p>
+        <p className="mt-2 text-caption text-muted-foreground">{lock}</p>
       ) : null}
-      <div className="grid grid-cols-2 gap-1.5">
-        <NumberField
-          label="Rotate X"
-          caption="Rotate X"
-          value={shown.rotateX}
-          format={DEGREES}
-          disabled={off}
-          {...field('rotateX')}
-        />
-        <NumberField
-          label="Rotate Y"
-          caption="Rotate Y"
-          value={shown.rotateY}
-          format={DEGREES}
-          disabled={off}
-          {...field('rotateY')}
-        />
-        <NumberField
-          className="mt-1.5"
-          label="Rotate Z"
-          caption="Rotate Z"
-          value={shown.rotateZ}
-          format={DEGREES}
-          disabled={off}
-          {...field('rotateZ')}
-        />
-      </div>
-      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-        <NumberField
-          label="Depth"
-          caption="Depth"
-          value={shown.depth}
-          format={LENGTH}
-          disabled={off}
-          {...field('depth')}
-        />
-        <NumberField
-          label="Perspective"
-          caption="Perspective"
-          // A first tilt writes the default, so an untilted element shows it.
-          value={tilted ? shown.perspective : DEFAULT_PERSPECTIVE}
-          empty="None"
-          min={1}
-          format={LENGTH}
-          // Perspective takes effect only once a rotation or depth is set.
-          disabled={off || !tilted}
-          {...field('perspective')}
-        />
-      </div>
+      {open ? (
+        <div className="mt-2 grid grid-cols-2 gap-1.5">
+          <NumberField
+            label="Rotate X"
+            prefix="X"
+            value={shown.rotateX}
+            format={DEGREES}
+            disabled={off}
+            {...field('rotateX')}
+          />
+          <NumberField
+            label="Rotate Y"
+            prefix="Y"
+            value={shown.rotateY}
+            format={DEGREES}
+            disabled={off}
+            {...field('rotateY')}
+          />
+          <NumberField
+            label="Rotate Z"
+            prefix="Z"
+            value={shown.rotateZ}
+            format={DEGREES}
+            disabled={off}
+            {...field('rotateZ')}
+          />
+          <NumberField
+            // Depth and Perspective start their own row, apart from the rotations.
+            className="col-start-1"
+            label="Depth"
+            prefix="D"
+            value={shown.depth}
+            format={LENGTH}
+            disabled={off}
+            {...field('depth')}
+          />
+          <NumberField
+            label="Perspective"
+            prefix="P"
+            // A first tilt writes the default, so an untilted element shows it.
+            value={tilted ? shown.perspective : DEFAULT_PERSPECTIVE}
+            empty="None"
+            min={1}
+            format={LENGTH}
+            // Perspective takes effect only once a rotation or depth is set.
+            disabled={off || !tilted}
+            {...field('perspective')}
+          />
+        </div>
+      ) : null}
     </section>
   )
 }

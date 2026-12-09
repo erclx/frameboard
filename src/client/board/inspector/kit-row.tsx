@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 
+import { isEnabled, useActions } from '@/client/actions/registry'
 import {
   DropdownMenu,
   DropdownMenuRadioGroup,
@@ -24,6 +25,9 @@ interface KitRowProps {
   calls: Pick<Structure, 'setFrameKit'>
 }
 
+/** The palette's Add kit, which opens the Theme tab's kits with a new one started. */
+const ADD_KIT = 'theme.addKit'
+
 /** The radio value standing for no kit, which no kit folder can be named, since a dot starts none. */
 const NONE = '.none'
 
@@ -33,6 +37,7 @@ const NONE = '.none'
  * longer holds reads as missing until None clears it.
  */
 export function KitRow({ frames, kits, disabled, calls }: KitRowProps) {
+  const [addKit] = useActions([ADD_KIT])
   const refs = frames.map((frame) => frame.ref)
   const values = frames.map((frame) => frame.kit ?? NONE)
   const stored = values.every((value) => value === values[0])
@@ -68,6 +73,26 @@ export function KitRow({ frames, kits, disabled, calls }: KitRowProps) {
       : shown === NONE
         ? 'None'
         : (kits.find(({ name }) => name === shown)?.title ?? shown)
+
+  // With nothing to pick, the row is one line pointing to where a kit is added.
+  if (kits.length === 0 && shown === NONE) {
+    return (
+      <p className="mt-2.5 text-caption leading-[1.45] text-muted-foreground">
+        Kit: none in this project.{' '}
+        {addKit && !disabled && isEnabled(addKit) ? (
+          <button
+            type="button"
+            onClick={() => addKit.run()}
+            className="rounded-sm text-foreground underline underline-offset-2 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            Add one in Theme
+          </button>
+        ) : (
+          'Add one in Theme.'
+        )}
+      </p>
+    )
+  }
 
   return (
     <div className="mt-2.5">
@@ -130,9 +155,7 @@ export function KitRow({ frames, kits, disabled, calls }: KitRowProps) {
       <p className="mt-1.5 text-caption leading-[1.45] text-muted-foreground">
         {missing
           ? `This project holds no kit ${missing}. None takes it off.`
-          : kits.length === 0
-            ? 'Add a kit in the Theme tab to set one here.'
-            : 'None takes the kit off.'}
+          : 'None takes the kit off.'}
       </p>
     </div>
   )

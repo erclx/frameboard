@@ -80,6 +80,14 @@ export function contrastOnPage(element: Element, pseudo?: string): number {
   return ratio(text, ground)
 }
 
+/**
+ * A control's fill, such as a switch's track, against the ground it sits on,
+ * the boundary WCAG 1.4.11 sets at 3:1.
+ */
+export function fillContrastOnPage(element: Element): number {
+  return ratio(groundOf(element), groundOf(element.parentElement))
+}
+
 /** An unblurred box shadow's color and spread, the shape a `ring-*` utility draws. */
 const SPREAD = /((?:rgba?|oklab|color)\([^)]*\)) 0px 0px 0px ([\d.]+)px/g
 

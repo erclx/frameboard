@@ -80,7 +80,7 @@ function MotionControls({ frame, found, hold }: MotionControlsProps) {
       </h2>
       <div className="flex items-center gap-1.5">
         <PlayButton media={control} className="size-6 bg-muted" />
-        <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
+        <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
           {at === null ? '–' : formatMoment(at)} / {formatMoment(span)} s
         </span>
       </div>

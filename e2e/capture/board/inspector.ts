@@ -141,6 +141,12 @@ const MODEL_READ =
   'section[aria-labelledby="inspector-camera"] button[aria-label="Clip"]:not(:disabled)'
 
 /**
+ * An element's Fill row, drawn only once its styles answer. Selection colors
+ * hides for an element whose one color the Fill row already shows.
+ */
+const STYLES_READ = '[aria-labelledby="inspector-fill"] > div + div'
+
+/**
  * Serves hero with a model whose clip never plays, restoring hero on close.
  * Its files stay in the project's assets, since removing the folder reloads
  * the next case's page, so these cases run last among the writing ones.
@@ -642,13 +648,7 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
       excludeViewports: STATE_ONLY,
       mask: [AVATAR],
       // Every element section for hero's headline, once its styles answer.
-      setup: themed(
-        both(
-          asWriter,
-          headlineOnHero,
-          readyWhen('#inspector-selection-colors ~ ul li'),
-        ),
-      ),
+      setup: themed(both(asWriter, headlineOnHero, readyWhen(STYLES_READ))),
     },
     {
       section: 'element-inspector-scrolled',
@@ -657,13 +657,13 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
       evidence: true,
       excludeViewports: STATE_ONLY,
       mask: [AVATAR],
-      // Selection colors at the panel's foot, under the header, tabs, and crumb.
+      // The panel's foot, under the header, tabs, and crumb.
       setup: themed(
         both(
           asWriter,
           headlineOnHero,
           scrolledToEnd('Inspector'),
-          readyWhen(`[${AT_END}] #inspector-selection-colors ~ ul li`),
+          readyWhen(`[${AT_END}] [aria-labelledby="inspector-present-row"]`),
         ),
       ),
     },
@@ -683,9 +683,7 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
           asWriter,
           headlineOnHero,
           // The section draws only for an element, and filled once the tilt is read.
-          readyWhen(
-            'body:has(#inspector-tilt):has(#inspector-selection-colors ~ ul li)',
-          ),
+          readyWhen(`body:has(#inspector-tilt):has(${STYLES_READ})`),
         ),
       ),
     },
@@ -704,7 +702,7 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
           noAgentChanges,
           asWriter,
           headlineOnHero,
-          readyWhen('#inspector-selection-colors ~ ul li'),
+          readyWhen(STYLES_READ),
         ),
       ),
     },

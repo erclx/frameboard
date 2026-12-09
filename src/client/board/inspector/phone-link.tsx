@@ -1,6 +1,7 @@
 import { Smartphone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
+import { Button } from '@/client/components/ui/button'
 import { Popover, PopoverContent } from '@/client/components/ui/popover'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
 import { type QrModules, qrModules } from '@/shared/qr'
@@ -67,9 +68,11 @@ export function PhoneLink({ frame, disabled, send = fetch }: PhoneLinkProps) {
 
   return (
     <div className="mt-2.5">
-      <button
+      <Button
         ref={trigger}
         type="button"
+        variant="outline"
+        size="sm"
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -77,7 +80,8 @@ export function PhoneLink({ frame, disabled, send = fetch }: PhoneLinkProps) {
           setAttempt((count) => count + 1)
           setOpen(true)
         }}
-        className="flex h-[26px] w-full items-center gap-2 rounded-md bg-input px-2 text-xs outline-none hover:ring-1 hover:ring-border focus-visible:ring-2 focus-visible:ring-ring/50 disabled:text-muted-foreground disabled:hover:ring-0 aria-expanded:ring-1 aria-expanded:ring-border"
+        // Export's outlined button, so the tab's two actions read as one kind.
+        className="w-full bg-transparent text-xs dark:bg-transparent"
       >
         <Smartphone
           aria-hidden
@@ -85,7 +89,7 @@ export function PhoneLink({ frame, disabled, send = fetch }: PhoneLinkProps) {
           strokeWidth={1.6}
         />
         Open on a phone
-      </button>
+      </Button>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverContent
           anchor={trigger}
@@ -127,7 +131,7 @@ function LinkCard({ link }: { link: PreviewStart }) {
       <div className="self-center rounded-lg bg-white p-1.5">
         <QrCode modules={qrModules(link.url)} label={`Code for ${link.url}`} />
       </div>
-      <p className="rounded-md bg-input px-2 py-1.5 font-mono text-[11px] leading-snug break-all select-all">
+      <p className="rounded-md bg-input px-2 py-1.5 text-[11px] leading-snug break-all select-all">
         {link.url}
       </p>
       <p className="leading-relaxed text-muted-foreground">

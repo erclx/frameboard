@@ -773,6 +773,15 @@ describe('InspectorPanel with an element selected', () => {
     expect(result.current?.rotation.degrees).toBeNull()
   })
 
+  it('leaves Typography out for a container whose text sits in a child', async () => {
+    await mountFrame('<div><p>Create account</p></div>')
+
+    renderWith(3)
+
+    await screen.findByRole('heading', { name: 'Appearance' })
+    expect(screen.queryByRole('heading', { name: 'Typography' })).toBeNull()
+  })
+
   it('leaves Typography out for an element holding no text', async () => {
     await mountFrame('<div></div>')
 
@@ -812,7 +821,12 @@ describe('InspectorPanel with an element selected', () => {
               backgroundColor: null,
               borderColor: tokenValueOf('--primary'),
               borderWidth: null,
-              boxShadow: null,
+              // A shadow set, so Shadow shows its menu rather than the empty header.
+              boxShadow: {
+                value: '0 1px 2px #0003',
+                token: null,
+                percent: 100,
+              },
               fontFamily: null,
             },
             colors: [],

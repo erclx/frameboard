@@ -156,4 +156,47 @@ describe('flowOf size', () => {
 
     expect(size.width).toBe('hug')
   })
+
+  it('reads an absolutely positioned flex container with no width as Hug', () => {
+    const { size } = flowAt(
+      '<div style="position: relative"><div id="t" style="position: absolute; display: flex; flex-direction: column"></div></div>',
+      't',
+    )
+
+    expect(size).toEqual({ width: 'hug', height: 'hug' })
+  })
+
+  it('reads an absolute child of a row as Hug, since it is no flex item', () => {
+    const { size } = flowAt(
+      '<div style="display: flex"><div id="t" style="position: absolute; flex: 1"></div></div>',
+      't',
+    )
+
+    expect(size).toEqual({ width: 'hug', height: 'hug' })
+  })
+
+  it.each([
+    [
+      'an inline-block',
+      '<div><div id="t" style="display: inline-block"></div></div>',
+    ],
+    ['a span', '<p><span id="t">Hi</span></p>'],
+  ])('reads %s with no width as Hug', (_name, body) => {
+    expect(flowAt(body, 't').size.width).toBe('hug')
+  })
+
+  it('keeps a declared width Fixed on an absolute element', () => {
+    const { size } = flowAt(
+      '<div id="t" style="position: absolute; width: 200px"></div>',
+      't',
+    )
+
+    expect(size.width).toBe('fixed')
+  })
+
+  it('reads an in-flow block with no width as no mode, since it fills the line', () => {
+    const { size } = flowAt('<div><div id="t"></div></div>', 't')
+
+    expect(size.width).toBeNull()
+  })
 })

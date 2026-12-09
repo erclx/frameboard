@@ -151,7 +151,6 @@ export function RotationRow({
       <div className="mt-1.5 grid grid-cols-2 items-end gap-1.5">
         <NumberField
           label="Rotation"
-          caption="Rotation"
           prefix={<AngleIcon />}
           inset="pl-[28px]"
           value={degrees}
@@ -171,7 +170,7 @@ export function RotationRow({
         <div
           role="group"
           aria-label="Rotate and flip"
-          className="grid grid-cols-3 gap-0.5 rounded-md bg-input p-0.5"
+          className="grid grid-cols-3 gap-0.5 p-0.5"
         >
           {buttons.map(({ label, icon: Icon, press }) => (
             <ActionTooltip key={label} label={lock ?? label}>

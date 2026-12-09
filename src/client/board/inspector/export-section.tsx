@@ -116,7 +116,7 @@ export function ExportSection({ frame, element }: ExportSectionProps) {
           autoComplete="off"
           className="min-w-0 flex-1 bg-transparent outline-none"
         />
-        <span className="shrink-0 font-mono text-caption text-muted-foreground">
+        <span className="shrink-0 text-caption text-muted-foreground">
           {suffixes[0]}
         </span>
       </div>
@@ -141,7 +141,7 @@ export function ExportSection({ frame, element }: ExportSectionProps) {
       </Button>
       <ul
         aria-label="Exported files"
-        className="mt-[7px] font-mono text-caption text-muted-foreground"
+        className="mt-[7px] text-caption text-muted-foreground"
       >
         {files.map((file) => (
           <li key={file} title={file} className="truncate">

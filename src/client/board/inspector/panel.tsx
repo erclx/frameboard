@@ -515,6 +515,10 @@ function ElementDesign({ page, element }: ElementProps) {
         selectIn={
           styles ? { page, frame: element.frame, hash: styles.hash } : undefined
         }
+        shown={[
+          live.textOnly ? own?.color : own?.backgroundColor,
+          live.bordered ? own?.borderColor : null,
+        ].filter((value) => value != null)}
       />
     </>
   )

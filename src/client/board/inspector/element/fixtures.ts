@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 
 import type { Rotation } from '@/shared/frame-bridge/live-element'
 import type { StyleValue } from '@/shared/records/elements'
@@ -67,6 +67,15 @@ export function browserHistory(
   act(() => {
     field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }))
   })
+}
+
+/** The scrub zone a field's prefix draws, which labels the field named `name`. */
+export function prefixOf(name: string): HTMLElement {
+  const zone = screen
+    .getByRole('textbox', { name })
+    .parentElement?.querySelector<HTMLElement>('[data-scrub]')
+  if (!zone) throw new Error(`The ${name} field draws no prefix`)
+  return zone
 }
 
 /**

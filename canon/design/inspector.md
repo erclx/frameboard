@@ -11,12 +11,12 @@ description: The right panel for a frame or an element
 
 ## States
 
-- Text element
+- Text element, its empty 3D and Present collapsed to a header with a plus and each field named by its prefix
 - One frame with Selection colors capped at five
-- Several frames
+- Several frames, Mixed muted and italic and Distribute hidden while it cannot act
 - Several elements with Mixed values and partial counts under an Arrange row and the Layout header's Use auto layout button
 - The Preview row idle and active
-- The Layout section on a shared row with its Use auto layout button
+- The Layout section on a shared row with no wrap button and its padding toggle in the label line
 - The Position section placed Absolute with its tip and in flow
 - The Height row on Scroll
 - The Show device switch on, naming Phone, beside its framed phone

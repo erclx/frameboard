@@ -529,6 +529,29 @@ describe('LayoutSection size', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
 
     const modes = await screen.findAllByRole('menuitemradio')
+    expect(modes.map((mode) => mode.textContent)).toEqual([
+      'Auto',
+      'Fixed',
+      'Hug',
+    ])
+  })
+
+  it('checks Auto for a width the browser decides', async () => {
+    renderSection(layoutOf(), flowOf({ width: null, height: 'hug' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+
+    expect(
+      await screen.findByRole('menuitemradio', { name: 'Auto' }),
+    ).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('lists no Auto row once a mode is set', async () => {
+    renderSection(layoutOf(), flowOf({ width: 'fixed', height: 'hug' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+
+    const modes = await screen.findAllByRole('menuitemradio')
     expect(modes.map((mode) => mode.textContent)).toEqual(['Fixed', 'Hug'])
   })
 
@@ -641,6 +664,14 @@ describe('WrapButton', () => {
     )
     return runs
   }
+
+  it('leaves one element’s Layout header to Add flow, wrapping on Shift+A and the menu', () => {
+    register(true)
+    renderSection(layoutOf())
+
+    expect(screen.queryByRole('button', { name: 'Use auto layout' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add flow' })).toBeVisible()
+  })
 
   it('wraps the selection on a click', async () => {
     const runs = register(true)

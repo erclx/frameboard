@@ -16,6 +16,9 @@ import type { PreviewStyle, WriteElement } from './write'
 
 const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
 
+/** The menu's value while neither mode is declared, as `Auto` reads. */
+const AUTO = 'auto'
+
 const MODE_NAMES: Record<SizeMode, string> = {
   fixed: 'Fixed',
   hug: 'Hug',
@@ -86,11 +89,21 @@ export function SizeRow({
           </DropdownMenuTrigger>
           <ChromeMenuContent align="end" sideOffset={6} className="w-auto">
             <DropdownMenuRadioGroup
-              value={mode}
-              onValueChange={(next: SizeMode) => {
-                if (next !== mode) void send(next)
+              value={mode ?? AUTO}
+              onValueChange={(next: SizeMode | typeof AUTO) => {
+                if (next !== AUTO && next !== mode) void send(next)
               }}
             >
+              {mode === null ? (
+                // The browser decides the size, which no mode here writes back.
+                <DropdownMenuRadioItem
+                  value={AUTO}
+                  closeOnClick
+                  className={`${MENU_ROW} pr-8`}
+                >
+                  Auto
+                </DropdownMenuRadioItem>
+              ) : null}
               {modes.map((option) => (
                 <DropdownMenuRadioItem
                   key={option}
@@ -107,15 +120,11 @@ export function SizeRow({
       </div>
     )
   }
+  // W and H label their own fields, so the row takes no caption above it.
   return (
-    <>
-      <p className="mt-1.5 mb-[3px] ml-0.5 text-caption text-muted-foreground">
-        Size
-      </p>
-      <div className="grid grid-cols-2 gap-1.5">
-        {axisField('width')}
-        {axisField('height')}
-      </div>
-    </>
+    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+      {axisField('width')}
+      {axisField('height')}
+    </div>
   )
 }

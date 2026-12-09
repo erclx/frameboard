@@ -47,7 +47,10 @@ export function InspectorTabs({
       value={tab}
       onValueChange={(value) => {
         const picked = INSPECTOR_TABS.find((one) => one === value)
-        if (picked) inspectorTabStore.setState({ tab: picked })
+        // Another tab picked drops a step focus still waiting on its field, and a focus landing on the open one keeps it.
+        if (picked && picked !== inspectorTabStore.getState().tab) {
+          inspectorTabStore.setState({ tab: picked, stepFocus: null })
+        }
       }}
       className="min-h-0 flex-1 gap-0"
     >

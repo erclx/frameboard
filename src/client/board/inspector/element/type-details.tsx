@@ -122,7 +122,7 @@ export function TypeDetailsButton({
         <PopoverTrigger
           aria-label="Type details"
           disabled={disabled}
-          className="grid size-[26px] place-items-center rounded-md bg-input text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-expanded:text-foreground"
+          className="grid size-[26px] place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-expanded:text-foreground"
         >
           <Settings2 aria-hidden className="size-[13px]" />
         </PopoverTrigger>

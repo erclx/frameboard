@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
 import { Input } from '@/client/components/ui/input'
 import { cn } from '@/client/lib/cn'
@@ -20,6 +20,7 @@ import { EditKeyframes } from '../../present/transition'
 import { EffectTiles } from '../effect-tiles'
 import { LabelTip } from '../label-tip'
 import { NumberField } from '../number-field'
+import { takeStepFocus } from '../tab-store'
 import { SwitchRow } from './switch-row'
 import type { WriteElement } from './write'
 
@@ -290,6 +291,12 @@ function StepField({
   onCommit: (number: number | null) => void
 }) {
   const [typed, setTyped] = useState(stored)
+  const field = useRef<HTMLInputElement>(null)
+  // Takes a focus Add a step left while this field waited on its element.
+  useEffect(() => {
+    const asked = takeStepFocus()
+    if (asked) field.current?.focus({ focusVisible: asked.visible })
+  }, [])
   // Set by a commit alone, and cleared by the first change that fixes it.
   const [refused, setRefused] = useState(false)
   const commit = () => {
@@ -322,6 +329,7 @@ function StepField({
         </label>
       </LabelTip>
       <Input
+        ref={field}
         id="inspector-step-field"
         aria-describedby="inspector-step-tip inspector-step-hint"
         inputMode="numeric"

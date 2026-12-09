@@ -210,12 +210,11 @@ export function LayoutSection({
               tabIndex={0}
               className="min-w-0 truncate text-caption text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
-              <code className="font-mono text-foreground">{rule.selector}</code>
+              <code className="font-sans text-foreground">{rule.selector}</code>
               {' · '}shared by {rule.count} elements
             </span>
           </ActionTooltip>
         ) : null}
-        <WrapButton disabled={disabled} />
         {!textOnly && layout.flow === 'block' ? (
           <ActionTooltip label="Add flow">
             <button
@@ -520,14 +519,32 @@ function PaddingRow({ padding, disabled, write, preview }: PaddingRowProps) {
   }
   return (
     <>
-      <p className="mt-1.5 mb-[3px] ml-0.5 text-caption text-muted-foreground">
-        Padding
-      </p>
-      <div className="grid grid-cols-[1fr_1fr_26px] gap-1.5">
+      <div className="mt-1.5 mb-[3px] ml-0.5 flex items-center justify-between">
+        <p className="text-caption text-muted-foreground">Padding</p>
+        <ActionTooltip label="Padding per side">
+          <button
+            type="button"
+            aria-label="Padding per side"
+            aria-pressed={sides}
+            disabled={disabled}
+            onClick={() => setSides(!sides)}
+            className={cn(
+              'grid size-5 place-items-center rounded-[5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
+              sides && 'bg-input text-foreground',
+            )}
+          >
+            <Scan aria-hidden className="size-[13px]" />
+          </button>
+        </ActionTooltip>
+      </div>
+      {/* The pair spans the W and H columns above it. */}
+      <div className="grid grid-cols-2 gap-1.5">
         {sides ? (
           <>
             {field('Left padding', <SideIcon side="left" />, ['left'])}
             {field('Top padding', <SideIcon side="top" />, ['top'])}
+            {field('Right padding', <SideIcon side="right" />, ['right'])}
+            {field('Bottom padding', <SideIcon side="bottom" />, ['bottom'])}
           </>
         ) : (
           <>
@@ -538,27 +555,6 @@ function PaddingRow({ padding, disabled, write, preview }: PaddingRowProps) {
             {field('Vertical padding', <PadIcon vertical />, ['top', 'bottom'])}
           </>
         )}
-        <ActionTooltip label="Padding per side">
-          <button
-            type="button"
-            aria-label="Padding per side"
-            aria-pressed={sides}
-            disabled={disabled}
-            onClick={() => setSides(!sides)}
-            className={cn(
-              'grid h-[26px] place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
-              sides && 'bg-input text-foreground',
-            )}
-          >
-            <Scan aria-hidden className="size-[13px]" />
-          </button>
-        </ActionTooltip>
-        {sides ? (
-          <>
-            {field('Right padding', <SideIcon side="right" />, ['right'])}
-            {field('Bottom padding', <SideIcon side="bottom" />, ['bottom'])}
-          </>
-        ) : null}
       </div>
     </>
   )
