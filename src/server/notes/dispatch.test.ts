@@ -19,6 +19,8 @@ const WINDOWS = process.platform === 'win32'
 const shell = (posix: string, windows: string) => (WINDOWS ? windows : posix)
 // Reads the note from its environment, as cmd.exe expands %VAR% before parsing.
 const node = (script: string) => `"${process.execPath}" -e "${script}"`
+// Long enough for Node to start on Windows, and a command exiting 0 ends it early.
+const WINDOW_MS = 5000
 
 describe('createDispatcher', () => {
   let board: TempBoard
@@ -31,7 +33,7 @@ describe('createDispatcher', () => {
     board.cleanup()
   })
 
-  const dispatcher = (command: string, windowMs = 500) =>
+  const dispatcher = (command: string, windowMs = WINDOW_MS) =>
     createDispatcher({
       command,
       cwd: board.root,
@@ -46,7 +48,9 @@ describe('createDispatcher', () => {
     const dispatch = dispatcher(
       shell(
         'printf "%s\\n%s\\n%s\\n%s" "$FRAMEBOARD_SESSION" "$FRAMEBOARD_NOTE" "$FRAMEBOARD_NOTE_ID" "$FRAMEBOARD_ROOT" > seen.txt',
-        `${node("const e = process.env; process.stdout.write([e.FRAMEBOARD_SESSION, e.FRAMEBOARD_NOTE, e.FRAMEBOARD_NOTE_ID, e.FRAMEBOARD_ROOT].join('\\n'))")} > seen.txt`,
+        node(
+          "const e = process.env; require('fs').writeFileSync('seen.txt', [e.FRAMEBOARD_SESSION, e.FRAMEBOARD_NOTE, e.FRAMEBOARD_NOTE_ID, e.FRAMEBOARD_ROOT].join('\\n'))",
+        ),
       ),
     )
 
@@ -61,7 +65,9 @@ describe('createDispatcher', () => {
     const dispatch = dispatcher(
       shell(
         'printf "%s" "$FRAMEBOARD_NOTE" > seen.txt',
-        `${node('process.stdout.write(process.env.FRAMEBOARD_NOTE)')} > seen.txt`,
+        node(
+          "require('fs').writeFileSync('seen.txt', process.env.FRAMEBOARD_NOTE)",
+        ),
       ),
     )
     const line = `frameboard note n_1 on a/b/c: $(touch pwned) \`touch pwned\` "quoted" 'single'`
@@ -116,10 +122,7 @@ describe('createDispatcher', () => {
 
   it('refuses a command failing as late as claude --bg refusing a folder', async () => {
     const dispatch = createDispatcher({
-      command: shell(
-        'sleep 0.7; exit 1',
-        node('setTimeout(() => process.exit(1), 700)'),
-      ),
+      command: shell('sleep 0.7; exit 1', 'ping -n 2 127.0.0.1 > nul & exit 1'),
       cwd: board.root,
       root: board.root,
       env: { PATH: process.env.PATH },
