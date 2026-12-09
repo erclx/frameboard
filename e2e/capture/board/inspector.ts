@@ -601,6 +601,22 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
       ),
     },
     {
+      // Caption shows muted on the way to the Command it holds.
+      section: 'layers-search-path',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          pressOnLoad('^Show the elements of hero$'),
+          searchList('layers', 'comm'),
+          readyWhen('ul[aria-label="Elements of hero"] mark'),
+        ),
+      ),
+    },
+    {
       section: 'pages-rename',
       theme,
       route: '/p/webapp/home',
