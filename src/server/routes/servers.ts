@@ -124,7 +124,10 @@ export function serversRoutes(
 }
 
 /** Posts to another board's bearer route, resolving its envelope, or null when it does not answer. */
-async function postTarget(target: AddressFile, path: string): Promise<unknown> {
+export async function postTarget(
+  target: AddressFile,
+  path: string,
+): Promise<unknown> {
   try {
     const response = await fetch(`${target.url}${path}`, {
       method: 'POST',
@@ -151,13 +154,20 @@ function gone(c: Context, root: string): Response {
   )
 }
 
+/** How a board reads in a list: the folder it belongs to by name, and where that folder sits. */
+export function boardLabel(
+  root: string,
+  home: string,
+): { name: string; folder: string } {
+  const folder = boardFolder(root)
+  return { name: basename(folder) || folder, folder: tilde(folder, home) }
+}
+
 function otherBoard(entry: ServerEntry, home: string): OtherBoard {
-  const folder = boardFolder(entry.root)
   return {
     url: entry.url,
     root: entry.root,
-    name: basename(folder) || folder,
-    folder: tilde(folder, home),
+    ...boardLabel(entry.root, home),
     port: Number(new URL(entry.url).port),
     startedAt: entry.startedAt,
     version: entry.frameboard,
@@ -165,7 +175,7 @@ function otherBoard(entry: ServerEntry, home: string): OtherBoard {
 }
 
 /** The folder above the first dot-named one in the root, so `compass/.frameboard` reads as `compass`. */
-function boardFolder(root: string): string {
+export function boardFolder(root: string): string {
   const parts = root.split(sep)
   const dotted = parts.findIndex((part) => part.startsWith('.'))
   return dotted > 1 ? parts.slice(0, dotted).join(sep) : root
