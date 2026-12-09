@@ -134,8 +134,9 @@ async function killRun(seen: Map<number, string>): Promise<void> {
   say(
     `killing '${me.command}' after the ${limitMs / 1000} s limit, with ${count} process${count === 1 ? '' : 'es'}. FRAMEBOARD_TEST_LIMIT sets it`,
   )
-  signalAll([...tree, ...command], 'SIGTERM')
+  // Ahead of the signals, since taskkill walks the tree down from a live root.
   if (process.platform === 'win32') killTree(child.pid)
+  signalAll([...tree, ...command], 'SIGTERM')
   // One table a pass, since a Windows read starts PowerShell and takes a second.
   const left = () => {
     const now = processTable(process.platform)
