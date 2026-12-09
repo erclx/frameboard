@@ -13,20 +13,13 @@ import { componentRoutes } from './components'
 const TOKEN = 'a'.repeat(64)
 
 /** `fb-button` in two variants, with a default slot. */
-const BUTTON = [
-  '<!doctype html>',
-  '<html lang="en">',
-  '<head><style>',
-  ':host { display: contents; }',
-  ':host([variant="primary"]) button { background: var(--primary-fill); }',
-  ':host([variant="ghost"]) button { background: none; }',
-  '</style></head>',
-  '<body>',
-  '<button data-name="Button" style="padding: 8px 12px; font-weight: 600"><slot>Button</slot></button>',
-  '</body>',
-  '</html>',
-  '',
-].join('\n')
+const BUTTON = readFileSync(
+  join(
+    import.meta.dirname,
+    '../../../test/fixtures/frames/component-button.html',
+  ),
+  'utf8',
+)
 
 /**
  * The demo state a reel films: a project holding `fb-button` in two variants
