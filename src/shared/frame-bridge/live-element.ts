@@ -117,7 +117,7 @@ export interface LiveElement {
   bordered: boolean
   /** The border width in px, null where the sides differ. */
   borderWidth: number | null
-  /** Whether the element or anything in it shows text. */
+  /** Whether a text node of the element's own shows text, leaving out text held in a child. */
   holdsText: boolean
   /** Whether it holds text and no element, so its text is edited as a whole. */
   textOnly: boolean

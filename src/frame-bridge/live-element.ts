@@ -90,7 +90,7 @@ export function readLive(element: Element): LiveElement {
     borderWidth: sides.every((width) => width === sides[0])
       ? hundredths(style.borderTopWidth)
       : null,
-    holdsText: text.trim() !== '' || emptyParagraph(element, text),
+    holdsText: ownText(element) || emptyParagraph(element, text),
     textOnly:
       element.childElementCount === 0 &&
       (text.trim() !== '' || emptyParagraph(element, text)),
@@ -108,6 +108,18 @@ export function readLive(element: Element): LiveElement {
     inline: inlinePaints(element),
     step: stepAttributes((name) => element.getAttribute(name)),
   }
+}
+
+/**
+ * Whether a text node of `element`'s own holds a word, so a container whose
+ * text sits in a child reads as holding none, as its type never shows.
+ */
+function ownText(element: Element): boolean {
+  return Array.from(element.childNodes).some(
+    (node) =>
+      node.nodeType === Node.TEXT_NODE &&
+      (node.textContent ?? '').trim() !== '',
+  )
 }
 
 /**
