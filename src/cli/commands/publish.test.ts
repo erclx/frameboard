@@ -111,6 +111,85 @@ describe('publish', () => {
     expect(run.json().error?.code).toBe('project-not-found')
   })
 
+  describe('--group', () => {
+    const grouped = (group: string, extra = '') =>
+      `{ "version": 1, "pages": ["home"], "group": "${group}"${extra} }\n`
+
+    beforeEach(() => {
+      board.cleanup()
+      board = writeBoard({
+        'alpha/project.json': grouped('Client'),
+        'alpha/home/layout.json': LAYOUT,
+        'alpha/home/hero.html': '<h1>Alpha</h1>',
+        'beta/project.json': grouped(' client '),
+        'beta/home/layout.json': LAYOUT,
+        'beta/home/hero.html': '<h1>Beta</h1>',
+        'shelved/project.json': grouped('Client', ', "archived": true'),
+        'shelved/home/layout.json': LAYOUT,
+        'shelved/home/hero.html': '<h1>Shelved</h1>',
+        'solo/project.json': '{ "version": 1, "pages": ["home"] }\n',
+        'solo/home/layout.json': LAYOUT,
+        'solo/home/hero.html': '<h1>Solo</h1>',
+      })
+      out = join(board.root, '..', 'site')
+    })
+
+    it('publishes every project home files in that folder, whatever the case', async () => {
+      const run = await publish('--group', 'CLIENT')
+
+      expect(run.exitCode).toBe(0)
+      expect(publishResultSchema.parse(run.json().data).projects).toEqual([
+        'alpha',
+        'beta',
+      ])
+    })
+
+    it('leaves out an archived project, which home shows apart from its folder', async () => {
+      const run = await publish('--group', 'Client')
+
+      expect(run.exitCode).toBe(0)
+      expect(existsSync(join(out, 'frames/shelved'))).toBe(false)
+      expect(existsSync(join(out, 'frames/alpha/home/hero.html'))).toBe(true)
+    })
+
+    it('publishes the union of a group and a project', async () => {
+      const run = await publish('--group', 'Client', '--project', 'solo')
+
+      expect(publishResultSchema.parse(run.json().data).projects).toEqual([
+        'alpha',
+        'beta',
+        'solo',
+      ])
+    })
+
+    it('lists a project named twice, by group and by name, once', async () => {
+      const run = await publish(
+        '--group',
+        'Client',
+        '--group',
+        'client',
+        '--project',
+        'alpha',
+      )
+
+      expect(publishResultSchema.parse(run.json().data).projects).toEqual([
+        'alpha',
+        'beta',
+      ])
+    })
+
+    it('refuses a group the board does not hold, naming the held ones and writing nothing', async () => {
+      const run = await publish('--group', 'Clients')
+
+      expect(run.exitCode).toBe(3)
+      expect(run.json().error).toMatchObject({
+        code: 'group-not-found',
+        details: { group: 'Clients', groups: ['Client'] },
+      })
+      expect(existsSync(out)).toBe(false)
+    })
+  })
+
   it('refuses a folder already holding files, exiting 4', async () => {
     mkdirSync(out)
     writeFileSync(join(out, 'keep.txt'), 'mine')
