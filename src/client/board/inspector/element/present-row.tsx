@@ -7,21 +7,23 @@ import { STEP_EFFECT_LABELS } from '@/shared/present-transition'
 
 import { inspectorTabId, inspectorTabStore } from '../tab-store'
 
-/** The Slides tab's step field, which the `+` lands on so a step is one number away. */
-const STEP_FIELD = 'inspector-step-field'
-
 /**
- * Opens the Slides tab and moves focus into it, since the control leaves with
- * its tab: onto the step field where it shows, else the tab itself, unringed
- * after a pointer.
+ * Opens the Slides tab and moves focus to it, since the control leaves with
+ * its tab, unringed after a pointer. `stepField` also asks the step field to
+ * take focus once it draws, which waits on the element's live read.
  */
-function openSlides(event: MouseEvent, field: string | null) {
-  // Rendered now, so the field the tab draws is in the document to focus.
-  flushSync(() => inspectorTabStore.setState({ tab: 'slides' }))
-  const target =
-    (field ? document.getElementById(field) : null) ??
-    document.getElementById(inspectorTabId('slides'))
-  target?.focus({ focusVisible: event.detail === 0 })
+function openSlides(event: MouseEvent, stepField: boolean) {
+  const visible = event.detail === 0
+  // Rendered now, so the tab trigger is in the document to focus.
+  flushSync(() =>
+    inspectorTabStore.setState({
+      tab: 'slides',
+      stepFocus: stepField ? { visible } : null,
+    }),
+  )
+  document
+    .getElementById(inspectorTabId('slides'))
+    ?.focus({ focusVisible: visible })
 }
 
 /**
@@ -43,7 +45,7 @@ export function PresentRow({ step }: { step: StepAttributes }) {
           <button
             type="button"
             aria-label="Add a step, in Slides"
-            onClick={(event) => openSlides(event, STEP_FIELD)}
+            onClick={(event) => openSlides(event, true)}
             className="grid size-5 place-items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <Plus aria-hidden className="size-[13px]" />
@@ -54,7 +56,7 @@ export function PresentRow({ step }: { step: StepAttributes }) {
         <button
           type="button"
           aria-label={`Step ${held.number}, ${STEP_EFFECT_LABELS[held.effect]}, open in Slides`}
-          onClick={(event) => openSlides(event, null)}
+          onClick={(event) => openSlides(event, false)}
           className="mt-2 flex h-[26px] w-full items-center justify-between gap-2 rounded-md bg-input px-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="truncate">
