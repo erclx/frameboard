@@ -17,8 +17,7 @@ import { editUnrelated, OPEN_PAGE, UNRELATED_FRAME, writeBoard } from './board'
 describe('the generated board', () => {
   let root: string
 
-  // One board for every test, so a test that edits it restores it. A slow
-  // Windows runner can take past the default 10 s to write its files.
+  // Shared, so an editing test restores it. Windows setup can pass 10 s.
   beforeAll(() => {
     root = realpathSync.native(mkdtempSync(join(tmpdir(), 'perf-board-')))
     writeBoard(root)
