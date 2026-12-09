@@ -169,6 +169,45 @@ describe('gap-at', () => {
     })
   })
 
+  it('should land a text inside an empty shape, marked nested', async () => {
+    const frame = await mount(
+      '<main><div style="width:100px;height:100px;background:gray"></div></main>',
+    )
+
+    const asked = await ask(frame, 'gap-at', {
+      at: { x: 50, y: 50 },
+      nests: true,
+    })
+
+    expect(asked.reply).toMatchObject({
+      value: { gap: { parent: 5, before: null, nested: true } },
+    })
+  })
+
+  it('should land a shape tool point beside an empty shape, never nested', async () => {
+    const frame = await mount(
+      '<main><div style="width:100px;height:100px;background:gray"></div></main>',
+    )
+
+    const gap = await gapAt(frame, { x: 50, y: 70 })
+
+    expect(gap).toMatchObject({ parent: 4, before: null })
+    expect(gap).not.toHaveProperty('nested')
+  })
+
+  it('should land a text beside an empty inline box, which holds no block', async () => {
+    const frame = await mount(
+      '<main><span style="display:inline-block;width:100px;height:100px"></span></main>',
+    )
+
+    const asked = await ask(frame, 'gap-at', {
+      at: { x: 50, y: 50 },
+      nests: true,
+    })
+
+    expect(asked.reply).toMatchObject({ value: { gap: { parent: 4 } } })
+  })
+
   it('should count a body placement from the document origin, past the scroll', async () => {
     const frame = await mount('<div style="height:1000px"></div>')
     frame.contentWindow?.scrollTo(0, 120)
@@ -234,6 +273,34 @@ describe('gap-at for a carried element', () => {
     // On the second div's lower half, under the locked container.
     expect(await gapAt(frame, { x: 100, y: 75 }, 4)).toMatchObject({
       parent: 3,
+    })
+  })
+
+  it('moves beside an empty shape from its outer quarter', async () => {
+    const frame = await mount(
+      '<p>Hi</p><div style="width:100px;height:100px;background:gray"></div>',
+    )
+    const shape = frame.contentDocument
+      ?.querySelector('div')
+      ?.getBoundingClientRect()
+    if (!shape) throw new Error('No shape drawn.')
+
+    const gap = await gapAt(frame, { x: 50, y: shape.bottom - 10 }, 4)
+
+    expect(gap).toMatchObject({ parent: 3, before: null })
+    expect(gap).not.toHaveProperty('nested')
+  })
+
+  it('moves into an empty shape under the point, nested', async () => {
+    const frame = await mount(
+      '<p>Hi</p><div style="width:100px;height:100px;background:gray"></div>',
+    )
+
+    // Below the paragraph, on the shape.
+    expect(await gapAt(frame, { x: 50, y: 80 }, 4)).toMatchObject({
+      parent: 5,
+      before: null,
+      nested: true,
     })
   })
 

@@ -37,6 +37,7 @@ import {
 import { mayShow } from '@/server/edit/hide'
 import {
   assetTag,
+  centerInShape,
   elementMarkup,
   type InsertKind,
   textFont,
@@ -199,6 +200,15 @@ const spotFields = {
       top: offset,
       width: side.optional(),
       height: side.optional(),
+      /** For text alone, how it keeps its lines once placed. */
+      line: z.enum(['nowrap', 'wrap']).optional(),
+      /** The parent's size on each axis the element held, frozen so the parent keeps it. */
+      parent: z
+        .object({
+          width: z.number().positive().max(10_000).optional(),
+          height: z.number().positive().max(10_000).optional(),
+        })
+        .optional(),
     })
     .nullable(),
   /** Back in flow, the sizes to drop, being ones a placement wrote that nothing changed since. */
@@ -219,6 +229,13 @@ const placeSchema = z.union([
       .array(z.object({ index: z.int().min(0), ...spotFields }))
       .min(1)
       .max(BATCH),
+    /** Declarations written on one element ahead of the placements, in the same step, such as a container leaving flex. */
+    styles: z
+      .object({
+        index: z.int().min(0),
+        declarations: z.array(z.object({ property: name, value })).max(16),
+      })
+      .optional(),
   }),
 ])
 
@@ -425,11 +442,12 @@ export function editRoutes(
     // Ahead of the frame's write, so the script its head links is never missing.
     if (viewer) await ensureViewer(join(root, frame.project))
     const { at } = body
-    const insert = (place?: PlaceInserted) =>
+    // A free element lands last in its parent, so it stacks over every older sibling, and only a flow insert keeps the gap.
+    const insert = (place?: PlaceInserted, free = false) =>
       insertFrameFile(
         frame.path,
         body.hash,
-        { parent: body.parent, before: body.before },
+        { parent: body.parent, before: free ? null : body.before },
         elementMarkup(element, shapePaint(tokens), textFont(tokens)),
         place,
         viewer,
@@ -457,12 +475,12 @@ export function editRoutes(
           { left: at.left, top: at.top },
           facts,
         )
-      })
+      }, true)
     // A refused placement wrote nothing, so the flow insert goes from the same bytes.
     const result =
       !placed ||
       (!placed.ok && placed.reason === 'reanchors-descendant' && at.orFlow)
-        ? insert()
+        ? insert(element.kind === 'text' ? centerInShape : undefined)
         : placed
     if (!result.ok) {
       return c.json(
@@ -695,6 +713,7 @@ export function editRoutes(
           drop: spot ? [] : (drop ?? []),
         })),
         (html) => elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
+        body.styles,
       )
       if (!result.ok) {
         return c.json(

@@ -1,5 +1,6 @@
 import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { type Command, Option } from 'commander'
 
@@ -12,7 +13,9 @@ import {
 import { resolveBoard, startBoard } from '@/server/board/root'
 import { openBoard } from '@/server/live/open-board'
 import { DISPATCH_ENV } from '@/server/notes/dispatch'
+import { recordBoard } from '@/server/servers/recent'
 import { removeServerEntry, writeServerEntry } from '@/server/servers/registry'
+import type { CliEntry } from '@/server/servers/spawn'
 import { startServer } from '@/server/start'
 import { FrameboardError } from '@/shared/errors'
 
@@ -137,6 +140,7 @@ export function registerServe(
       editButton: options.editButton,
       shutdown: () => stop(),
       env: io.env,
+      cliEntry: resolveCliEntry(),
     })
     const address = newAddress({
       root,
@@ -146,6 +150,7 @@ export function registerServe(
     })
     await writeAddress(root, address)
     await writeServerEntry(address, io.env)
+    await recordBoard(root, io.env)
     let stopping: Promise<void> | undefined
     stop = () => {
       stopping ??= Promise.all([
@@ -191,6 +196,19 @@ function dispatchCommand(
 ): { command: string; cwd: string; env: NodeJS.ProcessEnv } | undefined {
   const command = process.env[DISPATCH_ENV]?.trim()
   return command ? { command, cwd, env: process.env } : undefined
+}
+
+/**
+ * The command a board the home rail starts runs `serve` through: the runtime
+ * and the CLI's own entry, read off this module's place rather than the
+ * process's script, which a dev server or a test runner owns instead.
+ */
+export function resolveCliEntry(moduleUrl: string = import.meta.url): CliEntry {
+  // The bundle is one file, so a built run's module is the entry itself.
+  const entry = moduleUrl.endsWith('.ts')
+    ? new URL('../index.ts', moduleUrl)
+    : new URL(moduleUrl)
+  return [process.execPath, fileURLToPath(entry)]
 }
 
 /** True for a file, and false for a folder or a path that does not exist. */

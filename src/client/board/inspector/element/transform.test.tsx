@@ -56,6 +56,8 @@ const FREE: Placement = {
   height: 110,
   inline: { width: '195px', height: '110px' },
   wordsLeft: null,
+  lines: null,
+  parentHeld: { width: null, height: null },
 }
 
 const ANSWER: ModelStage[] = [

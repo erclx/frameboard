@@ -1,3 +1,5 @@
+import { createStore } from 'zustand/vanilla'
+
 import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import type {
@@ -7,7 +9,7 @@ import type {
 } from '@/shared/frame-bridge/live-element'
 
 import type { Box } from '../geometry/box'
-import { type Corner, resizeBox } from '../geometry/resize'
+import { anchorBox, type Handle, resizeBox } from '../geometry/resize'
 import {
   type Axis,
   sizeDeclarations,
@@ -53,23 +55,38 @@ export function shownResize(
 }
 
 /**
- * The size a corner drag makes, at least 1 px a side and never flipped, with
- * `keepRatio` scaling both sides to `ratio` so an Ellipse stays a circle.
+ * The size a corner or edge drag makes, at least 1 px a side and never
+ * flipped. `keepRatio` scales to `ratio` by the axis the pointer moved
+ * further, or an edge's own, and `fromCenter` grows both sides by the drag.
  */
 export function cornerSize(
   start: Box,
-  corner: Corner,
+  handle: Handle,
   dx: number,
   dy: number,
   keepRatio: boolean,
   ratio: ElementSize = start,
+  fromCenter = false,
 ): ElementSize {
-  const { width, height } = resizeBox(start, corner, dx, dy)
+  const { width, height } = resizeBox(start, handle, dx, dy, fromCenter)
   // A side drawn at 0 px has no ratio to keep.
   if (!keepRatio || ratio.width <= 0 || ratio.height <= 0) {
     return { width, height }
   }
-  const scale = Math.max(width / ratio.width, height / ratio.height)
+  const across = width / ratio.width
+  const down = height / ratio.height
+  const leads =
+    handle === 'e' || handle === 'w'
+      ? 'x'
+      : handle === 'n' || handle === 's'
+        ? 'y'
+        : Math.abs(dx) > Math.abs(dy)
+          ? 'x'
+          : Math.abs(dy) > Math.abs(dx)
+            ? 'y'
+            : null
+  const scale =
+    leads === 'x' ? across : leads === 'y' ? down : Math.max(across, down)
   return {
     width: Math.max(1, Math.round(ratio.width * scale)),
     height: Math.max(1, Math.round(ratio.height * scale)),
@@ -77,22 +94,58 @@ export function cornerSize(
 }
 
 /**
- * The size a corner drag of the element `read` describes makes. Text takes the
- * horizontal drag alone, which keeps a vertical drag from reading as a change,
- * and media holds the ratio it decodes to.
+ * The size a corner or edge drag of the element `read` describes makes. Text
+ * takes the horizontal drag alone, which keeps a vertical drag from reading
+ * as a change, and media holds the ratio it decodes to.
  */
 export function dragSize(
   read: ResizeRead,
   start: Box,
-  corner: Corner,
+  handle: Handle,
   dx: number,
   dy: number,
   keepRatio: boolean,
+  fromCenter = false,
 ): ElementSize {
   return read.kind === 'text'
-    ? cornerSize(start, corner, dx, 0, false)
-    : cornerSize(start, corner, dx, dy, keepRatio, read.natural ?? start)
+    ? cornerSize(start, handle, dx, 0, false, start, fromCenter)
+    : cornerSize(
+        start,
+        handle,
+        dx,
+        dy,
+        keepRatio,
+        read.natural ?? start,
+        fromCenter,
+      )
 }
+
+/**
+ * The offsets a placed element takes once a drag of `handle` gave it `size`,
+ * so the side opposite the handle, or the center, stays where it drew, or
+ * null when they stay as they were.
+ */
+export function resizedOffsets(
+  placed: PlacedOffsets,
+  start: Box,
+  handle: Handle,
+  size: ElementSize,
+  fromCenter: boolean,
+): PlacedOffsets | null {
+  const box = anchorBox(start, handle, size, fromCenter)
+  const left = placed.left + box.x - Math.round(start.x)
+  const top = placed.top + box.y - Math.round(start.y)
+  return left === placed.left && top === placed.top ? null : { left, top }
+}
+
+/**
+ * The element a resize drag is sizing and the size it draws, which the
+ * inspector shows in place of the last reading until the drag ends.
+ */
+export const resizingStore = createStore<{
+  key: ElementKey
+  size: ElementSize
+} | null>()(() => null)
 
 /**
  * The declarations a corner drag writes. A container writes only the sides
@@ -126,11 +179,15 @@ export function resizeDeclarations(
     : [wide, { property: 'height', value: `${px(height, inset.height)}px` }]
 }
 
-/** A corner drag of one element, previewed on its live node and written once on release. */
+/** A corner or edge drag of one element, previewed on its live node and written once on release. */
 export interface ElementResize {
-  preview: (size: ElementSize) => void
-  /** Writes the size as one edit, putting the preview back when it is refused. */
-  commit: (size: ElementSize) => Promise<boolean>
+  /** Shows the size, and on a placed element the offsets that keep its pinned side, on the live node. */
+  preview: (size: ElementSize, offsets?: PlacedOffsets | null) => void
+  /** Writes the size, and any offsets, as one edit, putting the preview back when it is refused. */
+  commit: (
+    size: ElementSize,
+    offsets?: PlacedOffsets | null,
+  ) => Promise<boolean>
   /** Puts the preview back with nothing written. */
   cancel: () => void
 }
@@ -163,27 +220,47 @@ export function startElementResize(
     }
     shown.clear()
   }
+  const declarations = (
+    size: ElementSize,
+    offsets: PlacedOffsets | null | undefined,
+  ) => [
+    ...resizeDeclarations(read, size),
+    ...(offsets
+      ? [
+          { property: 'left', value: `${offsets.left}px` },
+          { property: 'top', value: `${offsets.top}px` },
+        ]
+      : []),
+  ]
+  const done = () => {
+    if (resizingStore.getState()?.key === key) resizingStore.setState(null)
+  }
   return {
-    preview: (size) => {
+    preview: (size, offsets) => {
       putBack()
-      for (const { property, value } of resizeDeclarations(read, size)) {
+      for (const { property, value } of declarations(size, offsets)) {
         shown.add(property)
         previewStyle(key, property, value)
       }
+      resizingStore.setState({ key, size })
     },
-    commit: async (size) => {
+    commit: async (size, offsets) => {
       // The last preview drew this size, so the frame keeps its page.
       const written = await writeElement(
         page,
         key,
-        { kind: 'styles', declarations: resizeDeclarations(read, size) },
+        { kind: 'styles', declarations: declarations(size, offsets) },
         { previewed: true },
       )
+      done()
       // A landed write leaves the frame at the size, so only a refusal puts it back.
       if (!written) putBack()
       return written
     },
-    cancel: putBack,
+    cancel: () => {
+      done()
+      putBack()
+    },
   }
 }
 

@@ -216,19 +216,19 @@ describe('slotPath', () => {
 describe('lockPath', () => {
   it('should sit under Library/Caches on macOS', () => {
     expect(lockPath('darwin', {}, '/Users/me')).toBe(
-      '/Users/me/Library/Caches/frameboard/test.lock',
+      join('/Users/me', 'Library', 'Caches', 'frameboard', 'test.lock'),
     )
   })
 
   it('should sit under XDG_CACHE_HOME on Linux when it is set', () => {
     expect(lockPath('linux', { XDG_CACHE_HOME: '/xdg' }, '/home/me')).toBe(
-      '/xdg/frameboard/test.lock',
+      join('/xdg', 'frameboard', 'test.lock'),
     )
   })
 
   it('should fall back to ~/.cache on Linux', () => {
     expect(lockPath('linux', {}, '/home/me')).toBe(
-      '/home/me/.cache/frameboard/test.lock',
+      join('/home/me', '.cache', 'frameboard', 'test.lock'),
     )
   })
 })

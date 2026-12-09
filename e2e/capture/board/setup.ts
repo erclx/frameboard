@@ -314,12 +314,60 @@ export function onCanvas(
   }
 }
 
+/** The boards `canon/design/home/` draws on the rail, the open one first. */
+export const RAIL_BOARDS = [
+  {
+    root: '/home/ada/repos/studio/.frameboard',
+    name: 'studio',
+    folder: '~/repos/studio',
+    running: true,
+    self: true,
+  },
+  {
+    root: '/home/ada/repos/client-site/.frameboard',
+    name: 'client-site',
+    folder: '~/repos/client-site',
+    running: true,
+    self: false,
+  },
+  {
+    root: '/home/ada/Dropbox/Portfolio',
+    name: 'Portfolio',
+    folder: '~/Dropbox/Portfolio',
+    running: false,
+    self: false,
+  },
+  {
+    root: '/home/ada/Desktop/Workshop deck',
+    name: 'Workshop deck',
+    folder: '~/Desktop/Workshop deck',
+    running: false,
+    self: false,
+  },
+]
+
+/**
+ * Answers the home rail's list with `boards`, so a writing tab's capture reads
+ * the same on every machine rather than the boards it has served. A later
+ * call wins, so a case calls it after `asWriter` to draw another list.
+ */
+export function boardsOnRail(
+  boards: readonly (typeof RAIL_BOARDS)[number][],
+): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.route('**/api/boards/list', (route) =>
+      route.fulfill({ json: { ok: true, data: { boards } } }),
+    )
+  }
+}
+
 /**
  * Redeems a ticket for the preview's board cookie before the harness opens
  * the board, so a move can start. The preview's `serve` writes the address
  * file into the fixture it serves.
  */
 export async function asWriter(page: Page): Promise<void> {
+  await boardsOnRail(RAIL_BOARDS)(page)
   const base = process.env.SCREENSHOT_BASE_URL ?? 'http://localhost:4173'
   const { token } = JSON.parse(
     readFileSync(join(SERVED_BOARD, '.run/address.json'), 'utf8'),
@@ -513,7 +561,9 @@ export function readyWhen(
         const wait = () => {
           if (
             document.querySelector(target) &&
-            !(missing && document.querySelector(missing))
+            !(missing && document.querySelector(missing)) &&
+            // A writing tab's home rail draws its boards a beat after the cards.
+            !document.querySelector('nav[aria-label="Boards"] ul:empty')
           ) {
             const images = [...document.querySelectorAll('svg image')].map(
               (image) => {

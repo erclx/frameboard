@@ -23,6 +23,7 @@ async function askGap(
   frame: FrameRecord,
   at: BoardPoint,
   carried?: number,
+  nests = false,
 ): Promise<FrameGap | null> {
   const iframe = container.querySelector<HTMLIFrameElement>(
     `[data-frame="${CSS.escape(frame.ref)}"] iframe`,
@@ -33,19 +34,27 @@ async function askGap(
   const shown = await request(
     iframe,
     'gap-at',
-    carried === undefined ? { at: point } : { at: point, carried },
+    carried === undefined
+      ? { at: point, ...(nests ? { nests } : {}) }
+      : { at: point, carried },
   )
   return shown ? { frame, ...shown } : null
 }
 
-/** The gap under a board point in the topmost live frame there, which a placement lands in. */
+/**
+ * The gap under a board point in the topmost live frame there, which a
+ * placement lands in, inside an empty shape when it `nests`, as a Text does.
+ */
 export function gapUnder(
   container: ParentNode,
   frames: readonly FrameRecord[],
   at: BoardPoint,
+  nests = false,
 ): Promise<FrameGap | null> {
   const frame = frameUnder(frames, at)
-  return frame ? askGap(container, frame, at) : Promise.resolve(null)
+  return frame
+    ? askGap(container, frame, at, undefined, nests)
+    : Promise.resolve(null)
 }
 
 /**

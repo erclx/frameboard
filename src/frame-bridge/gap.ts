@@ -79,11 +79,51 @@ const LEAVES = new Set([
 const HTML_NS = 'http://www.w3.org/1999/xhtml'
 
 /**
- * Whether a placed element can go inside `element`. An empty box is a leaf, so
- * a click on a placed shape lands beside it rather than inside.
+ * Whether `element` is an empty block `div`, as a drawn Rectangle or Ellipse
+ * is, which a nesting placement goes inside.
  */
-function holds(element: Element): boolean {
+function isEmptyShape(element: Element): boolean {
+  if (
+    element.localName !== 'div' ||
+    element.namespaceURI !== HTML_NS ||
+    element.childElementCount > 0 ||
+    (element.textContent ?? '').trim() !== '' ||
+    element.closest('svg, math')
+  ) {
+    return false
+  }
+  const display = getComputedStyle(element).display
+  return !display.startsWith('inline') && display !== 'contents'
+}
+
+/**
+ * Which empty shapes a placement goes inside: none, as a drawn shape lands
+ * beside one, the whole shape for a Text, or for a carried element its middle
+ * alone, so a press on its outer quarters still reorders beside it.
+ */
+type Nesting = 'none' | 'whole' | 'middle'
+
+function nestsIn(element: Element, nests: Nesting, at: FramePoint): boolean {
+  if (nests === 'none' || !isEmptyShape(element)) return false
+  if (nests === 'whole') return true
+  const box = element.getBoundingClientRect()
+  const insetX = box.width / 4
+  const insetY = box.height / 4
+  return (
+    at.x > box.left + insetX &&
+    at.x < box.right - insetX &&
+    at.y > box.top + insetY &&
+    at.y < box.bottom - insetY
+  )
+}
+
+/**
+ * Whether a placed element can go inside `element`. An empty box is a leaf, so
+ * a shape drawn on a placed shape lands beside it, unless the placement nests.
+ */
+function holds(element: Element, nests: Nesting, at: FramePoint): boolean {
   if (element.localName === 'body') return true
+  if (nestsIn(element, nests, at)) return true
   if (
     element.namespaceURI !== HTML_NS ||
     LEAVES.has(element.localName) ||
@@ -161,16 +201,16 @@ function sitsBefore(
 }
 
 /**
- * The container and gap under a point in the page, a point over an element
- * that cannot hold one taking its parent's gap beside it and a locked one
- * what sits behind it, read along x in a row or grid and along y otherwise.
+ * The container and gap under a point, a point over an element that cannot
+ * hold one taking its parent's gap and a locked one what sits behind it, read
+ * along x in a row or grid, else y. A nested gap inside a shape says so.
  */
-export function gapAt(at: FramePoint): Gap | null {
+export function gapAt(at: FramePoint, nests: Nesting = 'none'): Gap | null {
   const body = document.body
   if (!body) return null
   let container = topAt(at, true)
   if (!container || !body.contains(container)) container = body
-  while (container && !holds(container)) {
+  while (container && !holds(container, nests, at)) {
     container = container.parentElement
   }
   const parent = container && elementIndex(document, container)
@@ -207,6 +247,7 @@ export function gapAt(at: FramePoint): Gap | null {
       after: after?.box,
       ahead: ahead?.box,
     }),
+    ...(nestsIn(container, nests, at) ? { nested: true } : {}),
   }
 }
 
@@ -258,7 +299,7 @@ function lineAt(
  * where the move would change nothing or could not land.
  */
 function moveGapAt(at: FramePoint, index: number): Gap | null {
-  const gap = gapAt(at)
+  const gap = gapAt(at, 'middle')
   const element = elementAt(document, index)
   const parent = gap ? elementAt(document, gap.parent) : null
   if (!gap || !element || !parent || element.contains(parent)) return null
@@ -290,9 +331,12 @@ export const gapHandlers: Handlers = {
     hash: renderedHash(document),
     chain: chainAt(at, unlocked === true),
   }),
-  'gap-at': ({ at, carried }): ShownGap | null => {
+  'gap-at': ({ at, carried, nests }): ShownGap | null => {
     const hash = renderedHash(document)
-    const gap = carried === undefined ? gapAt(at) : moveGapAt(at, carried)
+    const gap =
+      carried === undefined
+        ? gapAt(at, nests === true ? 'whole' : 'none')
+        : moveGapAt(at, carried)
     return hash && gap ? { hash, gap } : null
   },
   paint: ({ fill }) => paintOf(fill),

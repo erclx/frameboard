@@ -102,6 +102,95 @@ describe('placeElement', () => {
     })
   })
 
+  it('keeps one line of text on its line with nowrap and no size', () => {
+    const source = '<body><p>Hello there</p></body>'
+
+    const placed = placeElement(
+      source,
+      3,
+      { left: 1, top: 2, width: 275, height: 18, line: 'nowrap' },
+      factsFor(source),
+    )
+
+    expect(placed).toMatchObject({
+      ok: true,
+      html: '<body><p style="position: absolute; left: 1px; top: 2px; white-space: nowrap">Hello there</p></body>',
+      sized: [],
+    })
+  })
+
+  it('keeps wrapped text at its rendered width and no height', () => {
+    const source = '<body><p>Hello there</p></body>'
+
+    const placed = placeElement(
+      source,
+      3,
+      { left: 1, top: 2, width: 103, height: 36, line: 'wrap' },
+      factsFor(source),
+    )
+
+    expect(placed).toMatchObject({
+      ok: true,
+      html: '<body><p style="position: absolute; left: 1px; top: 2px; width: 103px">Hello there</p></body>',
+      sized: ['width'],
+    })
+  })
+
+  it('freezes a hugging static parent at the size its freed child held, in its one start tag', () => {
+    const source =
+      '<body><div style="display: flex; flex-direction: column"><p>Hi</p><div></div></div></body>'
+
+    const placed = placeElement(
+      source,
+      4,
+      {
+        left: 0,
+        top: 0,
+        line: 'nowrap',
+        parent: { width: 275, height: 72 },
+      },
+      factsFor(source),
+    )
+
+    expect(placed).toMatchObject({
+      ok: true,
+      html: '<body><div style="display: flex; flex-direction: column; position: relative; width: 275px; height: 72px"><p style="position: absolute; left: 0px; top: 0px; white-space: nowrap">Hi</p><div></div></div></body>',
+    })
+    expect(placed.ok && placed.spans.map((span) => span.index)).toEqual([3, 4])
+  })
+
+  it('freezes only the axis the freed child sized on a parent a rule positions', () => {
+    const source = '<body><div class="card"><p>x</p></div></body>'
+
+    const placed = placeElement(
+      source,
+      4,
+      { left: 0, top: 0, parent: { width: 120 } },
+      factsFor(source, { 3: { position: 'relative' } }),
+    )
+
+    expect(placed).toMatchObject({
+      ok: true,
+      html: '<body><div class="card" style="width: 120px"><p style="position: absolute; left: 0px; top: 0px">x</p></div></body>',
+    })
+  })
+
+  it('never freezes body, which the frame itself hugs', () => {
+    const source = '<body><p>x</p></body>'
+
+    const placed = placeElement(
+      source,
+      3,
+      { left: 0, top: 0, parent: { width: 300, height: 40 } },
+      factsFor(source),
+    )
+
+    expect(placed).toMatchObject({
+      ok: true,
+      html: '<body><p style="position: absolute; left: 0px; top: 0px">x</p></body>',
+    })
+  })
+
   it('writes the rendered size on text holding an element', () => {
     const source = '<body><p>Hello <b>there</b></p></body>'
 

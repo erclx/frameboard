@@ -1,6 +1,6 @@
 import { mkdir, readdir, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, win32 } from 'node:path'
 
 import { z } from 'zod'
 
@@ -29,8 +29,21 @@ export type FindLive = (root: string) => Promise<AddressFile | null>
 
 const ENTRY_NAME = /^\d+-\d+\.json$/
 
-/** `$XDG_STATE_HOME/frameboard/servers`, else `~/.local/state/frameboard/servers`, on macOS and Linux alike. */
-export function serversDir(env: NodeJS.ProcessEnv = process.env): string {
+/**
+ * `%LOCALAPPDATA%\frameboard\servers` on Windows. On macOS and Linux alike,
+ * `$XDG_STATE_HOME/frameboard/servers`, else `~/.local/state/frameboard/servers`.
+ */
+export function serversDir(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (platform === 'win32') {
+    const base =
+      env.LOCALAPPDATA && win32.isAbsolute(env.LOCALAPPDATA)
+        ? env.LOCALAPPDATA
+        : win32.join(env.USERPROFILE || homedir(), 'AppData', 'Local')
+    return win32.join(base, 'frameboard', 'servers')
+  }
   const base = env.XDG_STATE_HOME?.startsWith('/')
     ? env.XDG_STATE_HOME
     : join(env.HOME || homedir(), '.local', 'state')

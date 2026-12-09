@@ -22,7 +22,9 @@ describe('lookRoutes', () => {
   let sheet: string | null
 
   beforeEach(() => {
-    parent = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-look-')))
+    parent = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'frameboard-look-')),
+    )
     facesDir = join(parent, 'faces')
     mkdirSync(join(facesDir, 'geist/files'), { recursive: true })
     writeFileSync(join(facesDir, 'geist/index.css'), '@font-face {}')

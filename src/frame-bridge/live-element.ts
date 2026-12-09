@@ -157,6 +157,8 @@ function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
       height,
       inline,
       wordsLeft: null,
+      lines: null,
+      parentHeld: HELD_NONE,
     }
   }
   const parent = element.parentElement
@@ -198,7 +200,67 @@ function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
     height,
     inline,
     wordsLeft: words === null ? null : Math.round(words - originX - marginLeft),
+    lines: textAlone(element) ? linesOf(element) : null,
+    parentHeld: free ? HELD_NONE : parentHeld(element),
   }
+}
+
+const HELD_NONE: Placement['parentHeld'] = { width: null, height: null }
+
+/** Text alone as the server's `ownText` reads it, so a comment child keeps its box. */
+function textAlone(element: Element): boolean {
+  return (
+    element.childNodes.length > 0 &&
+    [...element.childNodes].every((node) => node.nodeType === Node.TEXT_NODE) &&
+    !!element.textContent?.trim()
+  )
+}
+
+/** The line boxes the element's text renders on, counted by their distinct tops. */
+function linesOf(element: Element): number {
+  const words = document.createRange()
+  words.selectNodeContents(element)
+  const tops = new Set(
+    [...words.getClientRects()]
+      .filter((rect) => rect.width > 0)
+      .map((rect) => Math.round(rect.top)),
+  )
+  return tops.size
+}
+
+/**
+ * The parent's CSS sizes the element holds in the flow, read with the
+ * element taken out for one layout and its attribute put back as it was, so
+ * nothing paints between. The frame's own `body` and `html` are never held.
+ */
+function parentHeld(element: Element): Placement['parentHeld'] {
+  const parent = element.parentElement
+  if (
+    !(element instanceof HTMLElement) ||
+    !parent ||
+    parent === document.body ||
+    parent === document.documentElement
+  ) {
+    return HELD_NONE
+  }
+  const sizes = () => {
+    const computed = getComputedStyle(parent)
+    return {
+      width: parseFloat(computed.width),
+      height: parseFloat(computed.height),
+    }
+  }
+  const before = sizes()
+  const attribute = element.getAttribute('style')
+  element.style.setProperty('position', 'absolute', 'important')
+  const after = sizes()
+  if (attribute === null) element.removeAttribute('style')
+  else element.setAttribute('style', attribute)
+  const held = (axis: 'width' | 'height') =>
+    Number.isFinite(before[axis]) && Math.abs(before[axis] - after[axis]) > 0.5
+      ? Math.round(before[axis] * 100) / 100
+      : null
+  return { width: held('width'), height: held('height') }
 }
 
 /**
@@ -210,12 +272,7 @@ function wordsLeft(
   element: Element,
   style: CSSStyleDeclaration,
 ): number | null {
-  // Text alone as the server's `ownText` reads it, so a comment child keeps its box.
-  const textAlone =
-    element.childNodes.length > 0 &&
-    [...element.childNodes].every((node) => node.nodeType === Node.TEXT_NODE) &&
-    !!element.textContent?.trim()
-  if (!textAlone) return null
+  if (!textAlone(element)) return null
   const words = document.createRange()
   words.selectNodeContents(element)
   const inset =

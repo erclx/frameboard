@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { FrameboardError } from '@/shared/errors'
@@ -63,11 +63,12 @@ export async function writeAuthorName(
   await writeConfig(env, config)
 }
 
-/** `$XDG_CONFIG_HOME/frameboard`, else `~/.config/frameboard`, on macOS and Linux alike. */
+/** An absolute `$XDG_CONFIG_HOME/frameboard`, else `~/.config/frameboard`, on every platform. */
 function configDir(env: NodeJS.ProcessEnv): string {
-  const base = env.XDG_CONFIG_HOME?.startsWith('/')
-    ? env.XDG_CONFIG_HOME
-    : join(env.HOME || homedir(), '.config')
+  const base =
+    env.XDG_CONFIG_HOME && isAbsolute(env.XDG_CONFIG_HOME)
+      ? env.XDG_CONFIG_HOME
+      : join(env.HOME || homedir(), '.config')
   return join(base, 'frameboard')
 }
 

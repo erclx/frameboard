@@ -21,6 +21,8 @@ import { referencedFiles, writeFaces } from './write-faces'
 // rename, which is where a second process filling a cold cache lands.
 const race = vi.hoisted(() => ({
   beforeRename: undefined as ((to: string) => void) | undefined,
+  // Stands in for Windows, which throws EPERM renaming onto a filled folder.
+  refuseOccupied: false,
 }))
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -29,6 +31,11 @@ vi.mock('node:fs', async (importOriginal) => {
     ...fs,
     renameSync: (...args: Parameters<typeof fs.renameSync>) => {
       if (typeof args[1] === 'string') race.beforeRename?.(args[1])
+      if (race.refuseOccupied && fs.existsSync(args[1])) {
+        throw Object.assign(new Error('EPERM: operation not permitted'), {
+          code: 'EPERM',
+        })
+      }
       fs.renameSync(...args)
     },
   }
@@ -168,6 +175,10 @@ describe('writeFaces', () => {
   })
 
   describe('with a rival filling the folder before the rename', () => {
+    afterEach(() => {
+      race.refuseOccupied = false
+    })
+
     it('keeps a complete rival folder and throws nothing', () => {
       const rival = join(out, 'rival')
       writeFaces(rival)
@@ -209,6 +220,52 @@ describe('writeFaces', () => {
 
       expect(existsSync(join(target, 'caveat', 'index.css'))).toBe(true)
     })
+
+    describe('on Windows, where the rename throws EPERM', () => {
+      const platform = process.platform
+
+      beforeEach(() => {
+        Object.defineProperty(process, 'platform', { value: 'win32' })
+        race.refuseOccupied = true
+      })
+
+      afterEach(() => {
+        Object.defineProperty(process, 'platform', { value: platform })
+      })
+
+      it('keeps a complete rival folder and throws nothing', () => {
+        const rival = join(out, 'rival')
+        writeFaces(rival)
+        writeFileSync(join(rival, 'marker'), 'x')
+        const target = join(out, 'faces')
+        race.beforeRename = (to) => {
+          race.beforeRename = undefined
+          cpSync(rival, to, { recursive: true })
+        }
+
+        writeFaces(target, { keepComplete: true })
+
+        expect(existsSync(join(target, 'marker'))).toBe(true)
+      })
+    })
+
+    it.skipIf(process.platform === 'win32')(
+      'throws an EPERM rename off Windows, where it names no occupied folder',
+      () => {
+        const rival = join(out, 'rival')
+        writeFaces(rival)
+        const target = join(out, 'faces')
+        race.refuseOccupied = true
+        race.beforeRename = (to) => {
+          race.beforeRename = undefined
+          cpSync(rival, to, { recursive: true })
+        }
+
+        expect(() => writeFaces(target, { keepComplete: true })).toThrow(
+          'EPERM',
+        )
+      },
+    )
 
     it('stops retrying when an incomplete folder keeps coming back', () => {
       const target = join(out, 'faces')

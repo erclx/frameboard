@@ -265,7 +265,8 @@ export interface BridgeOps {
    * move would change nothing.
    */
   'gap-at': {
-    args: { at: FramePoint; carried?: number }
+    /** `nests` lets a placement go inside an empty shape, as a Text does, where a drawn shape lands beside it. */
+    args: { at: FramePoint; carried?: number; nests?: boolean }
     value: ShownGap | null
     push: never
   }
@@ -652,7 +653,11 @@ const SCHEMAS: {
     }),
   },
   'gap-at': {
-    args: z.object({ at: pointSchema, carried: indexSchema.optional() }),
+    args: z.object({
+      at: pointSchema,
+      carried: indexSchema.optional(),
+      nests: z.boolean().optional(),
+    }),
     value: shownGapSchema,
   },
   'hide-strips': { args: noArgsSchema, value: z.boolean() },

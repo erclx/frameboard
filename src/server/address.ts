@@ -54,7 +54,10 @@ export async function ensureRunFolder(root: string): Promise<string> {
   return folder
 }
 
-/** Writes the address file mode 0600, since it holds the token. */
+/**
+ * Writes the address file mode 0600, since it holds the token. Windows ignores
+ * the mode, so the folder's access list guards the file there.
+ */
 export async function writeAddress(
   root: string,
   address: AddressFile,

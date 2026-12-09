@@ -7,10 +7,32 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 const script = join(import.meta.dirname, 'worktree-port.sh')
 
+/**
+ * The POSIX `cksum` CRC of `text`, computed here since a search spawning
+ * `cksum` per candidate outran the test timeout on Windows.
+ */
+function cksum(text: string): number {
+  const bytes = [...Buffer.from(text)]
+  for (
+    let length = bytes.length;
+    length > 0;
+    length = Math.floor(length / 256)
+  ) {
+    bytes.push(length % 256)
+  }
+  let crc = 0
+  for (const byte of bytes) {
+    crc ^= byte << 24
+    for (let bit = 0; bit < 8; bit++) {
+      crc = crc & 0x80000000 ? (crc << 1) ^ 0x04c11db7 : crc << 1
+    }
+  }
+  return ~crc >>> 0
+}
+
 /** The offset the script hashes a worktree's folder name into, 1 to 50. */
 function hashedOffset(name: string): number {
-  const sum = execFileSync('cksum', { input: name, encoding: 'utf8' })
-  return (Number(sum.split(' ')[0]) % 50) + 1
+  return (cksum(name) % 50) + 1
 }
 
 /** The first `wt-<n>` folder name that hashes to `offset`. */

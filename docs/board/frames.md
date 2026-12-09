@@ -47,10 +47,11 @@ The inspector's Show device switch draws a body around the frame and leaves its 
 These reach a frame or an element from outside the canvas.
 
 - The layers panel selects, renames, restacks, hides, and locks frames, does the same to elements, and Cmd+D, Cmd+C, Cmd+X, and Cmd+V duplicate, copy, cut, and paste them across pages and projects
+  - Dropping an element's row on the middle of a container's row puts the element inside that container, last
 - Cmd+F finds a frame, an element, or a line of copy on any page of the project and jumps to it, while the magnifier over Layers filters this page's frames and sections in place
 - Right-click a frame, element, empty canvas, page, or layers row for its actions, such as Copy as PNG, Fit height, or Flip to light, which shows that frame alone in the other theme until reload
 - Right-click the empty space below the pages for New page, or below the layers for New frame and Paste
-- Copy as PNG with several frames selected puts each on the clipboard as its own file under WSL, so one paste lands them all, and elsewhere copies one image laid out as on the canvas
+- Copy as PNG with several frames selected puts each on the clipboard as its own file on Windows or under WSL, so one paste lands them all, and elsewhere copies one image laid out as on the canvas
 
 ## Play
 

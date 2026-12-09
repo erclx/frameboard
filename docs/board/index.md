@@ -11,7 +11,7 @@ What you do by hand on the board, from selecting to exporting
 - [Frames](frames.md): Moving, resizing, and adding frames, sections, widths, height, devices, the layers panel, right-click menus, and Play
 - [Inspector](inspector.md): The Design tab, layout, position, every number field, a 3D model's Transform and Camera sections, the color picker, and selection colors
 - [Notes](notes.md): Pinning a note on a frame or element and sending it to a listening agent
-- [Projects](projects.md): The home view, its cards, folders, sorting, and archive, and the rules a project turned off
+- [Projects](projects.md): The home view, its cards, folders, sorting, and archive, the rail of boards, and the rules a project turned off
 - [Publishing](publishing.md): Writing projects as a static view-only copy, deploying it to Cloudflare Pages, and keeping a private copy behind Cloudflare Access
 - [Selecting and undo](selecting.md): Selecting frames and elements, several at once, and undoing a hand edit
 - [Slides and export](slides-and-export.md): Slide transitions and steps, speaker notes, motion, PNG and filmstrip export, and opening a project on a phone

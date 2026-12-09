@@ -3,7 +3,7 @@ import type { FrameRecord } from '@/shared/records/list'
 
 import type { ElementKey } from '../selection'
 import type { Box, Point } from './box'
-import type { Corner } from './resize'
+import type { Corner, Handle } from './resize'
 
 /** The label strip's height on screen, which a click selects the frame through. */
 export const LABEL_HEIGHT = 20
@@ -33,6 +33,65 @@ export function cornerAt(
 /** The CSS cursor a corner's drag takes, along that corner's diagonal. */
 export function cornerCursor(corner: Corner): 'nwse-resize' | 'nesw-resize' {
   return corner === 'nw' || corner === 'se' ? 'nwse-resize' : 'nesw-resize'
+}
+
+/** How far from an element's edge, in screen pixels, a press still takes it, an 8 px zone across the line. */
+export const EDGE_REACH = 4
+
+/** Below this side on screen, an element's handle zones shrink so its edges and corners stay apart. */
+const THIN_SIDE = 16
+
+/**
+ * The selected element's corner or edge under a canvas point, else null. A
+ * corner wins, and a side under 16 screen pixels keeps each zone to a third
+ * of it, so a thin element's edges and corners never steal each other.
+ */
+export function handleAt(
+  bounds: Box,
+  point: Point,
+  zoom: number,
+): Handle | null {
+  const reach = (side: number, screen: number) =>
+    side * zoom < THIN_SIDE ? side / 6 : screen / zoom
+  const corner = {
+    x: reach(bounds.width, HANDLE_REACH),
+    y: reach(bounds.height, HANDLE_REACH),
+  }
+  const edge = {
+    x: reach(bounds.width, EDGE_REACH),
+    y: reach(bounds.height, EDGE_REACH),
+  }
+  const right = bounds.x + bounds.width
+  const bottom = bounds.y + bounds.height
+  const near = (a: number, b: number, within: number) =>
+    Math.abs(a - b) <= within
+  const west = near(point.x, bounds.x, corner.x)
+  const east = near(point.x, right, corner.x)
+  const north = near(point.y, bounds.y, corner.y)
+  const south = near(point.y, bottom, corner.y)
+  if (north && west) return 'nw'
+  if (north && east) return 'ne'
+  if (south && west) return 'sw'
+  if (south && east) return 'se'
+  const alongX = point.x > bounds.x && point.x < right
+  const alongY = point.y > bounds.y && point.y < bottom
+  if (alongX && near(point.y, bounds.y, edge.y)) return 'n'
+  if (alongX && near(point.y, bottom, edge.y)) return 's'
+  if (alongY && near(point.x, bounds.x, edge.x)) return 'w'
+  if (alongY && near(point.x, right, edge.x)) return 'e'
+  return null
+}
+
+/** The CSS cursor a handle's drag takes, along its diagonal or its own axis. */
+export type HandleCursor =
+  | ReturnType<typeof cornerCursor>
+  | 'ns-resize'
+  | 'ew-resize'
+
+export function handleCursor(handle: Handle): HandleCursor {
+  if (handle === 'n' || handle === 's') return 'ns-resize'
+  if (handle === 'e' || handle === 'w') return 'ew-resize'
+  return cornerCursor(handle)
 }
 
 /**

@@ -21,7 +21,9 @@ describe('author', () => {
   let env: NodeJS.ProcessEnv
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-author-')))
+    root = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'frameboard-author-')),
+    )
     env = {
       ...Object.fromEntries(
         Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),

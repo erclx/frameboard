@@ -25,7 +25,7 @@ import {
 } from '../selection'
 import { heldOutline, holdOutline } from './held'
 import { ElementGhosts, ElementOverlay } from './overlay'
-import { newTextStore } from './text-in-place'
+import { editingTextStore, newTextStore } from './text-in-place'
 
 const HASH = 'c'.repeat(64)
 const HERO = frameOf('hero', {
@@ -40,6 +40,7 @@ let layer: HTMLDivElement | undefined
 afterEach(() => {
   act(() => holdOutline(null))
   act(() => newTextStore.setState({ key: null }))
+  act(() => editingTextStore.setState({ key: null }))
   act(() => clear(selectionStore))
   layer?.remove()
   layer = undefined
@@ -341,6 +342,34 @@ describe('ElementOverlay', () => {
       const drawn = await selecting('<h1>Hello, world</h1>')
 
       expect(outline(drawn)?.style.outline).toBe('none')
+      expect(marks(drawn)).toBe(0)
+      expect(chip(drawn)).toBeNull()
+    })
+
+    it('draws the plain outline with a light hairline just outside it', async () => {
+      const drawn = await selecting('<h1>Hello, world</h1>')
+
+      expect(outline(drawn)?.style.outlineOffset).toBe(
+        'calc(2px / var(--zoom, 1))',
+      )
+      expect(drawn.querySelector('[data-element-hairline]')).not.toBeNull()
+    })
+
+    it('rings a text open for typing further off, with its hairline and no marks or chip', async () => {
+      act(() =>
+        editingTextStore.setState({
+          key: { frame: HERO.ref, index: 3, hash: HASH },
+        }),
+      )
+
+      const drawn = await selecting('<h1>Hello, world</h1>')
+
+      expect(outline(drawn)).toHaveAttribute('data-element-editing')
+      expect(outline(drawn)?.style.outline).toContain('solid')
+      expect(outline(drawn)?.style.outlineOffset).toBe(
+        'calc(3px / var(--zoom, 1))',
+      )
+      expect(drawn.querySelector('[data-element-hairline]')).not.toBeNull()
       expect(marks(drawn)).toBe(0)
       expect(chip(drawn)).toBeNull()
     })
