@@ -145,6 +145,62 @@ describe('placeElement', () => {
     ])
   })
 
+  describe('over an empty shape', () => {
+    // Indices: html 0, head 1, body 2, main 3, the shape 4.
+    const SHAPE =
+      '<main><div style="width:100px;height:100px;background:gray"></div></main>'
+    const ON_SHAPE = { x: HERO.box.x + 50, y: HERO.box.y + 50 }
+
+    it('nests a Text inside it, in its flow, with no spot', async () => {
+      const container = await mount(SHAPE)
+      const { sent, send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, index: 5, hash: ANSWERED },
+      })
+
+      await placeElement(container, 'studio/home', [HERO], ON_SHAPE, 'text', {
+        selection: createSelectionStore(),
+        mode: createModeStore(1280),
+        live: createLiveStore(),
+        send,
+      })
+
+      expect(sent).toEqual([
+        {
+          ref: HERO.ref,
+          hash: HASH,
+          parent: 4,
+          before: null,
+          element: { kind: 'text' },
+        },
+      ])
+    })
+
+    it('lands a Rectangle beside it, free at the point', async () => {
+      const container = await mount(SHAPE)
+      const { sent, send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, index: 5, hash: ANSWERED },
+      })
+
+      await placeElement(
+        container,
+        'studio/home',
+        [HERO],
+        ON_SHAPE,
+        'rectangle',
+        {
+          selection: createSelectionStore(),
+          mode: createModeStore(1280),
+          live: createLiveStore(),
+          send,
+        },
+      )
+
+      expect(sent).toMatchObject([{ parent: 3, at: { left: 0, top: 0 } }])
+    })
+  })
+
   it('refuses a frame another session holds and sends nothing', async () => {
     const container = await mount(COLUMN)
     const live = createLiveStore()
@@ -334,14 +390,18 @@ describe('placeElement under each placing mode', () => {
     })
   })
 
+  // Its children hold words, since a Text nests in an empty shape.
+  const WORDS_COLUMN = COLUMN.replaceAll('></div>', '>a</div>')
+  const WORDS_ROW = ROW.replaceAll('></div>', '>a</div>')
+
   it('places text at the point rather than centered on it', async () => {
-    const sent = await sendAt(COLUMN, 'text', { x: 80, y: 70 })
+    const sent = await sendAt(WORDS_COLUMN, 'text', { x: 80, y: 70 })
 
     expect(sent).toMatchObject({ at: { left: 80, top: 70 } })
   })
 
   it('joins a flex parent at the gap with no spot', async () => {
-    const sent = await sendAt(ROW, 'text', { x: 120, y: 20 })
+    const sent = await sendAt(WORDS_ROW, 'text', { x: 120, y: 20 })
 
     expect(sent).toMatchObject({ parent: 3, before: 5 })
     expect(sent).not.toHaveProperty('at')
@@ -355,7 +415,7 @@ describe('placeElement under each placing mode', () => {
 
   it('counts the spot from a bordered container past its border', async () => {
     const sent = await sendAt(
-      '<main style="margin:20px 0 0 10px;border:5px solid"><div style="height:40px"></div><div style="height:40px"></div></main>',
+      '<main style="margin:20px 0 0 10px;border:5px solid"><div style="height:40px">a</div><div style="height:40px">a</div></main>',
       'text',
       { x: 60, y: 90 },
     )

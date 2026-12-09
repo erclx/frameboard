@@ -74,7 +74,7 @@ export function DropLine({
       const kind = carried ? null : placedKind()
       const asked = carried
         ? moveGapUnder(container, frames(), at, carried)
-        : gapUnder(container, frames(), at)
+        : gapUnder(container, frames(), at, kind === 'text')
       newest(asked, (under) => {
         const spot =
           under && kind ? ghostFor(kind, at, under, armed.current) : null

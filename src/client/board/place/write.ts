@@ -104,7 +104,7 @@ export async function placeElement(
     corner,
   }: PlaceDeps = {},
 ): Promise<ElementKey | null> {
-  const under = await gapUnder(container, frames, at)
+  const under = await gapUnder(container, frames, at, kind === 'text')
   if (!under || (kind === 'asset' && !asset)) return null
   const { gap } = under
   const free = kind !== 'divider' && placesFree(gap)

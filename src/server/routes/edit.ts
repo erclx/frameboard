@@ -37,6 +37,7 @@ import {
 import { mayShow } from '@/server/edit/hide'
 import {
   assetTag,
+  centerInShape,
   elementMarkup,
   type InsertKind,
   textFont,
@@ -479,7 +480,7 @@ export function editRoutes(
     const result =
       !placed ||
       (!placed.ok && placed.reason === 'reanchors-descendant' && at.orFlow)
-        ? insert()
+        ? insert(element.kind === 'text' ? centerInShape : undefined)
         : placed
     if (!result.ok) {
       return c.json(

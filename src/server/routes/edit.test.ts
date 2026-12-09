@@ -924,6 +924,56 @@ describe('editRoutes', () => {
       })
     })
 
+    describe('a text into an empty shape', () => {
+      /** A drawn Rectangle in the body, by `querySelectorAll('*')` order. */
+      const SHAPE = 5
+      const SHAPED =
+        '<!doctype html>\n<html><head><meta charset="utf-8"><title>hero</title></head><body><div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted)"></div></body></html>\n'
+
+      it('centers the text in the shape, writing its flow and no margin, as one step one undo takes out', async () => {
+        writeFileSync(path(), SHAPED)
+
+        const response = await insert({
+          ref: HERO,
+          hash: hash(),
+          parent: SHAPE,
+          before: null,
+          element: { kind: 'text' },
+        })
+
+        expect(response.status).toBe(200)
+        expect(read()).toContain(
+          '<div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted); display: flex; align-items: center; justify-content: center"><p data-name="Text" style="font-family: var(--font-text); width: fit-content; margin: 0"></p></div>',
+        )
+        expect(history.counts().undo).toBe(1)
+        await history.undo()
+        expect(read()).toBe(SHAPED)
+      })
+
+      it('leaves a parent holding anything else as it was', async () => {
+        writeFileSync(
+          path(),
+          SHAPED.replace(
+            'var(--muted)"></div>',
+            'var(--muted)"><b>x</b></div>',
+          ),
+        )
+        const original = read()
+
+        await insert({
+          ref: HERO,
+          hash: hash(),
+          parent: SHAPE,
+          before: null,
+          element: { kind: 'text' },
+        })
+
+        expect(read()).not.toContain('justify-content')
+        await history.undo()
+        expect(read()).toBe(original)
+      })
+    })
+
     it('writes the width and height a drag gave a shape', async () => {
       await insert({
         ...rectangle(),

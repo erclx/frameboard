@@ -27,6 +27,8 @@ export interface Gap {
   /** The container's content width in frame pixels, which a placed file is capped at. */
   room: number
   line: GapLine
+  /** Present when the container is an empty shape the placement nests in, which centers it in the shape's flow. */
+  nested?: true
 }
 
 /** The gap under a frame point, with the hash of the bytes it was read from. */
@@ -50,6 +52,7 @@ export const shownGapSchema: z.ZodType<ShownGap | null> = z
       origin: z.object({ x: finite, y: finite }),
       room: finite,
       line: z.object({ x: finite, y: finite, width: finite, height: finite }),
+      nested: z.literal(true).optional(),
     }),
   })
   .nullable()
