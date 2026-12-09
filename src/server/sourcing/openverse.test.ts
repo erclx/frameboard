@@ -79,6 +79,30 @@ describe('searchImages', () => {
     expect(results.map(({ number, id }) => [number, id])).toEqual([[1, 'b']])
   })
 
+  it('reads a title holding markup as its words', async () => {
+    const { send } = openverse(200, {
+      results: [
+        rawImage('a', {
+          title: "<div class='fn'> <i>Wooden chair</i> &amp; table</div>",
+        }),
+      ],
+    })
+
+    const [result] = await searchImages('chair', { credited: false }, send)
+
+    expect(result?.title).toBe('Wooden chair & table')
+  })
+
+  it('leaves a null title when its markup holds no words', async () => {
+    const { send } = openverse(200, {
+      results: [rawImage('a', { title: "<div class='fn'> </div>" })],
+    })
+
+    const [result] = await searchImages('chair', { credited: false }, send)
+
+    expect(result?.title).toBeNull()
+  })
+
   it('answers an empty list when nothing matches', async () => {
     const { send } = openverse(200, { result_count: 0, results: [] })
 
