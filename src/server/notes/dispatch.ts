@@ -65,8 +65,7 @@ export function createDispatcher({
           FRAMEBOARD_ROOT: root,
         },
       }
-      // Windows has no sh without Git Bash, and a detached child there opens
-      // a console window unless it is hidden.
+      // Windows has no sh without Git Bash, and shows a detached child's console unless hidden.
       const child =
         process.platform === 'win32'
           ? spawn(command, { ...options, shell: true, windowsHide: true })

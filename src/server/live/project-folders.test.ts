@@ -95,9 +95,7 @@ describe('project folders', () => {
     make('studio')
     const before = await readFolders(root, ['studio'])
     const made = statSync(join(root, 'studio'), { bigint: true }).birthtimeNs
-    // A clock can tick this coarsely, and a held identity is a batch old or more.
-    // Each poll takes a fresh name, since NTFS hands a file recreated under a
-    // deleted one's name its creation time for 15 seconds.
+    // Past a coarse clock, on a fresh name each poll, since NTFS hands a reused name its old birth time.
     let probes = 0
     await expect
       .poll(() => {
