@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :host {
+        display: contents;
+      }
+      button {
+        font: 600 14px/1 var(--font-text);
+        padding: 10px 16px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--muted);
+        background: var(--surface);
+        color: var(--text);
+      }
+      :host([variant='primary']) button {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: var(--surface);
+      }
+      :host([variant='ghost']) button {
+        background: transparent;
+        border-color: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <button data-name="Button"><slot>Button</slot></button>
+  </body>
+</html>
