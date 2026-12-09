@@ -136,7 +136,7 @@ test.describe('placing text and shapes into a frame', () => {
       name: 'Rectangle',
       exact: true,
     })
-    /** The 40px row gap just past the hero's first element named `name`, level with One. */
+    /** The row gap just past the hero's first element named `name`, level with One, inside it at any zoom. */
     async function gapAfter(name: string) {
       // Layers lists a placed element before the frame reloads to draw it.
       await expect(
@@ -147,7 +147,8 @@ test.describe('placing text and shapes into a frame', () => {
         hero(page).locator('[data-name="One"]').boundingBox(),
       ])
       if (!box || !one) throw new Error(`${name} has no box on screen`)
-      return { x: box.x + box.width + 20, y: one.y + one.height / 2 }
+      // A Text over the next shape would nest in it, so aim just past this edge.
+      return { x: box.x + box.width + 3, y: one.y + one.height / 2 }
     }
     async function place(tool: string, at: { x: number; y: number }) {
       await tools(page).getByRole('button', { name: tool }).click()
@@ -379,8 +380,8 @@ test.describe('placing text and shapes into a frame', () => {
     await expect(page.locator('[data-element-selection]')).toBeVisible()
     await page.mouse.move(one.x, one.y)
     await page.mouse.down()
-    // Past the second child's middle, so the gap is the row's end.
-    const drop = { x: two.x + two.width - 10, y: two.y + two.height / 2 }
+    // In the second child's right quarter, past its middle half where a carry nests, so the gap is the row's end.
+    const drop = { x: two.x + two.width - 2, y: two.y + two.height / 2 }
     await page.mouse.move(drop.x, drop.y, { steps: 8 })
     await expect(page.locator('[data-drop-line]')).toBeVisible()
     await page.mouse.up()
@@ -653,7 +654,7 @@ test.describe('placing text and shapes into a frame', () => {
     await expect
       .poll(read)
       .toMatch(
-        /<p data-name="Text" style="font-family: var\(--font-text\); width: fit-content; margin: 0; position: absolute; left: [\d.]+px; top: [\d.]+px">Hello<\/p>/,
+        /<p data-name="Text" style="font-family: var\(--font-text\); width: fit-content; margin: 0; position: absolute; left: [\d.]+px; top: [\d.]+px; white-space: nowrap">Hello<\/p>/,
       )
     await expect
       .poll(() => shownHash(page))
