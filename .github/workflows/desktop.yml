@@ -66,14 +66,10 @@ jobs:
     needs: gate
     strategy:
       fail-fast: false
+      # macOS builds on a tag or a dispatch alone, since its runner queue held
+      # pull requests for hours. A pull request builds Linux.
       matrix:
-        include:
-          - name: macOS
-            os: macos-latest
-            target: --mac
-          - name: Linux
-            os: ubuntu-latest
-            target: --linux
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"Linux","os":"ubuntu-latest","target":"--linux"}]' || '[{"name":"macOS","os":"macos-latest","target":"--mac"},{"name":"Linux","os":"ubuntu-latest","target":"--linux"}]') }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write

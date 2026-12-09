@@ -41,7 +41,7 @@ The start card is the one page the app draws and the one page given a preload br
 
 ### Other folders
 
-`.github/workflows/desktop.yml` builds a dmg and zip for macOS arm64 and x64 and an AppImage and deb for Linux on a pull request touching `desktop/` or the root modules it builds from, and attaches them to the release on a `v` tag.
+`.github/workflows/desktop.yml` builds an AppImage and deb for Linux on a pull request touching `desktop/` or the root modules it builds from. A `v` tag or a dispatch also builds a dmg and zip for macOS arm64 and x64, and the tag attaches all of them to the release.
 
 - Every build is ad-hoc signed with `mac.sign.identity: "-"`, so Gatekeeper blocks a downloaded copy until the user chooses Open Anyway
 - A hand-written entitlements file would drop the built-in `disable-library-validation`, which an ad-hoc build needs to launch
