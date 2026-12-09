@@ -133,31 +133,31 @@ describe('image paths', () => {
 
   it('names a 1x frame image with no scale suffix', () => {
     expect(frameImagePath('/out', frame, 'light', 1)).toBe(
-      '/out/studio/home/hero.light.png',
+      join('/out', 'studio', 'home', 'hero.light.png'),
     )
   })
 
   it('names a scaled frame image with its scale', () => {
     expect(frameImagePath('/out', frame, 'dark', 3)).toBe(
-      '/out/studio/home/hero.dark@3x.png',
+      join('/out', 'studio', 'home', 'hero.dark@3x.png'),
     )
   })
 
   it('names a scrolled frame image with its offset ahead of the theme', () => {
     expect(frameImagePath('/out', frame, 'light', 1, 1200)).toBe(
-      '/out/studio/home/hero.scroll-1200.light.png',
+      join('/out', 'studio', 'home', 'hero.scroll-1200.light.png'),
     )
   })
 
   it('names a scrolled image at a scale with both', () => {
     expect(frameImagePath('/out', frame, 'dark', 2, 1200)).toBe(
-      '/out/studio/home/hero.scroll-1200.dark@2x.png',
+      join('/out', 'studio', 'home', 'hero.scroll-1200.dark@2x.png'),
     )
   })
 
   it('names a linked width ahead of its offset, theme, and scale', () => {
     expect(frameImagePath('/out', frame, 'dark', 2, 1200, 390)).toBe(
-      '/out/studio/home/hero@390.scroll-1200.dark@2x.png',
+      join('/out', 'studio', 'home', 'hero@390.scroll-1200.dark@2x.png'),
     )
   })
 
@@ -166,13 +166,13 @@ describe('image paths', () => {
       frameImagePath('/out', frame, 'light', 1, undefined, undefined, {
         at: 1000,
       }),
-    ).toBe('/out/studio/home/hero.at-1000.light.png')
+    ).toBe(join('/out', 'studio', 'home', 'hero.at-1000.light.png'))
   })
 
   it('names a linked width ahead of the moment, theme, and scale', () => {
     expect(
       frameImagePath('/out', frame, 'dark', 2, undefined, 390, { at: 250 }),
-    ).toBe('/out/studio/home/hero@390.at-250.dark@2x.png')
+    ).toBe(join('/out', 'studio', 'home', 'hero@390.at-250.dark@2x.png'))
   })
 
   it('names a filmstrip with its frame count', () => {
@@ -180,12 +180,12 @@ describe('image paths', () => {
       frameImagePath('/out', frame, 'light', 1, undefined, undefined, {
         filmstrip: 4,
       }),
-    ).toBe('/out/studio/home/hero.filmstrip-4.light.png')
+    ).toBe(join('/out', 'studio', 'home', 'hero.filmstrip-4.light.png'))
   })
 
   it('names a scaled composite with its scale', () => {
     expect(compositeImagePath('/out', PAGE, 'light', 2)).toBe(
-      '/out/studio/home.light@2x.png',
+      join('/out', 'studio', 'home.light@2x.png'),
     )
   })
 })

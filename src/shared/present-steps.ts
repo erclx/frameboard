@@ -77,6 +77,22 @@ export function stepOf(tag: string, held: StepAttributes): Step | null {
   }
 }
 
+/**
+ * The highest step a slide's elements other than `index` hold, 0 when none
+ * holds one, which a typed step past the slide settles one after.
+ */
+export function lastStepBeside(
+  elements: readonly { index: number; step?: { number: number } }[],
+  index: number,
+): number {
+  return Math.max(
+    0,
+    ...elements.flatMap((element) =>
+      element.index !== index && element.step ? [element.step.number] : [],
+    ),
+  )
+}
+
 function wholeNumber(value: string | null | undefined): number | null {
   const trimmed = value?.trim() ?? ''
   return /^\d+$/.test(trimmed) ? Number(trimmed) : null

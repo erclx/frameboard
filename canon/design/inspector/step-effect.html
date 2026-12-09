@@ -960,6 +960,12 @@
       .stage {
         height: 400px;
       }
+      .fhint {
+        color: var(--muted);
+        font-size: 10px;
+        line-height: 1.45;
+        margin: -6px 0 10px;
+      }
     </style>
   </head>
   <body>
@@ -988,8 +994,12 @@
         <h4>Present</h4>
         <div class="fl">Appears on step<span class="q">?</span></div>
         <div class="fld">2</div>
+        <div class="fhint">
+          A whole number from 1. Leave it empty to show the element on every
+          step.
+        </div>
         <div class="fl">Effect</div>
-        <div class="gal five">
+        <div class="gal">
           <div class="t">
             <div class="ic step appear"><i></i><b></b></div>
             Appear

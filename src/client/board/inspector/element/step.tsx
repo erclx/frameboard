@@ -34,7 +34,14 @@ const MILLISECONDS: Intl.NumberFormatOptions = {
 const MS_STEP = 50
 
 interface StepSectionProps {
+  /** Which element the section edits, so a typed entry never carries to another holding the same step. */
+  element: string
   step: StepAttributes
+  /**
+   * The highest step another element of the slide holds, 0 for none, so a
+   * number typed past it settles one after. Absent while the slide is unread.
+   */
+  lastStep?: number
   /** Whether the element's clip can start with its step, absent on an element that holds none. */
   clip?: 'held' | 'none'
   disabled: boolean
@@ -58,7 +65,9 @@ function parseStep(value: string): number | null | undefined {
  * `data-step`, which takes the element out of the steps whatever else it holds.
  */
 export function StepSection({
+  element,
   step,
+  lastStep,
   clip,
   disabled,
   write,
@@ -80,8 +89,9 @@ export function StepSection({
         Present
       </h2>
       <StepField
-        key={step.step ?? ''}
+        key={`${element}\n${step.step ?? ''}`}
         stored={step.step ?? ''}
+        lastStep={lastStep}
         disabled={disabled}
         onCommit={(number) =>
           void write(
@@ -112,7 +122,7 @@ export function StepSection({
               picture: { kind: 'step', effect: value },
             }))}
             current={effect}
-            columns={5}
+            columns={4}
             disabled={disabled}
             onPick={(value) =>
               void write({
@@ -264,28 +274,38 @@ function PlaySwitch({
 }
 
 /**
- * The step number as typed, written on Enter or blur. An empty field drops
- * the step, and anything but a positive whole number puts the stored value
- * back. Keyed by the stored value, so an undo or an agent's write resets it.
+ * The step number, written on Enter or blur, empty dropping the step and one
+ * past the slide settling after its last. A bad entry stays typed for the hint
+ * to refuse. Keyed by the stored value, so an undo or agent write resets it.
  */
 function StepField({
   stored,
+  lastStep,
   disabled,
   onCommit,
 }: {
   stored: string
+  lastStep: number | undefined
   disabled: boolean
   onCommit: (number: number | null) => void
 }) {
   const [typed, setTyped] = useState(stored)
-  const invalid = parseStep(typed) === undefined
+  // Set by a commit alone, and cleared by the first change that fixes it.
+  const [refused, setRefused] = useState(false)
   const commit = () => {
-    const number = parseStep(typed)
-    if (number === undefined) {
-      setTyped(stored)
+    // An untouched field writes nothing, even a stored step the settle would move.
+    if (typed.trim() === stored.trim()) return
+    const parsed = parseStep(typed)
+    if (parsed === undefined) {
+      setRefused(true)
       return
     }
-    if (String(number ?? '') !== stored.trim()) onCommit(number)
+    const number =
+      parsed === null || lastStep === undefined
+        ? parsed
+        : Math.min(parsed, lastStep + 1)
+    if (String(number ?? '') === stored.trim()) setTyped(stored)
+    else onCommit(number)
   }
   return (
     <div className="flex flex-col gap-1">
@@ -303,19 +323,37 @@ function StepField({
       </LabelTip>
       <Input
         id="inspector-step-field"
-        aria-describedby="inspector-step-tip"
+        aria-describedby="inspector-step-tip inspector-step-hint"
         inputMode="numeric"
-        placeholder="Always shown"
+        placeholder="Not a step"
         value={typed}
         disabled={disabled}
-        aria-invalid={invalid || undefined}
-        onChange={(event) => setTyped(event.target.value)}
+        aria-invalid={refused || undefined}
+        onChange={(event) => {
+          setTyped(event.target.value)
+          if (parseStep(event.target.value) !== undefined) setRefused(false)
+        }}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === 'Enter') commit()
-          if (event.key === 'Escape') setTyped(stored)
+          if (event.key === 'Escape') {
+            setTyped(stored)
+            setRefused(false)
+          }
         }}
       />
+      <p
+        id="inspector-step-hint"
+        aria-live="polite"
+        className={cn(
+          'text-caption',
+          refused ? 'text-destructive' : 'text-muted-foreground',
+        )}
+      >
+        {refused
+          ? 'Type a whole number from 1, or leave it empty'
+          : 'A whole number from 1. Leave it empty to show the element on every step.'}
+      </p>
     </div>
   )
 }

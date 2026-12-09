@@ -1,7 +1,21 @@
 {
   "version": 1,
   "frames": {
-    "pass": { "x": 0, "y": 0, "width": 400, "height": 300, "order": 0 },
-    "fail": { "x": 480, "y": 0, "width": 400, "height": 300, "order": 1 }
+    "pass": {
+      "x": 0,
+      "y": 0,
+      "width": 400,
+      "height": 300,
+      "order": 0,
+      "hugHeight": true
+    },
+    "fail": {
+      "x": 480,
+      "y": 0,
+      "width": 400,
+      "height": 300,
+      "order": 1,
+      "hugHeight": true
+    }
   }
 }

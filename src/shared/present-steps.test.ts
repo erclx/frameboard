@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   groupSteps,
+  lastStepBeside,
   reorderSteps,
   type Step,
   type StepAttributes,
@@ -384,5 +385,32 @@ describe('reorderSteps', () => {
 
   it('writes nothing for a row that is not there', () => {
     expect(reorderSteps(steps({ id: 'a', step: '1' }), 4, 0)).toEqual([])
+  })
+})
+
+describe('the slide’s last step', () => {
+  it('reads the highest step the other elements hold', () => {
+    const elements = [
+      { index: 1, step: { number: 3 } },
+      { index: 2, step: { number: 1 } },
+      { index: 3 },
+    ]
+
+    expect(lastStepBeside(elements, 3)).toBe(3)
+  })
+
+  it('leaves out the element’s own step', () => {
+    const elements = [
+      { index: 1, step: { number: 1 } },
+      { index: 2, step: { number: 4 } },
+    ]
+
+    expect(lastStepBeside(elements, 2)).toBe(1)
+  })
+
+  it('reads 0 on a slide holding no other step', () => {
+    const elements = [{ index: 1, step: { number: 2 } }, { index: 2 }]
+
+    expect(lastStepBeside(elements, 1)).toBe(0)
   })
 })

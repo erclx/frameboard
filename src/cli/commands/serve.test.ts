@@ -27,7 +27,7 @@ describe('serve', () => {
   let stops: AbortController[]
 
   beforeEach(() => {
-    cwd = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-serve-')))
+    cwd = realpathSync.native(mkdtempSync(join(tmpdir(), 'frameboard-serve-')))
     stops = []
   })
 
@@ -95,7 +95,7 @@ describe('serve', () => {
     const run = await cli(['serve', '--json', '--port', '0', '--no-open'], {
       cwd,
       signal: stop.signal,
-      env: { ...process.env, XDG_STATE_HOME: state },
+      env: { ...process.env, XDG_STATE_HOME: state, LOCALAPPDATA: state },
     })
     const { token, port } = JSON.parse(
       readFileSync(join(cwd, '.frameboard/.run/address.json'), 'utf8'),

@@ -72,7 +72,7 @@ This record holds at most 700 words.
 
 ## Constraints
 
-- Runs on macOS and Linux
+- Runs on macOS, Linux, and Windows
 - A hand edit writes ordinary HTML and CSS on each element it names, its parent when placing one freely, a token sheet, or a renamed asset's links, and the browser lays out the rest.
 - Human and agent edits never silently overwrite each other.
 - Frameboard knows no consumer, which hands it a board folder and token stylesheet.

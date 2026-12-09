@@ -16,7 +16,7 @@ export const THEME_RULES: RuleDoc[] = [
     tier: 'selector',
     severity: 'error',
     description:
-      'A frame setting literal colors defines the other theme too, through a [data-theme] selector, a prefers-color-scheme query, or light-dark()',
+      'A frame setting literal colors defines the other theme too, through a [data-theme] selector, a .dark or .light class selector, a prefers-color-scheme query, or light-dark()',
   },
 ]
 
@@ -42,7 +42,7 @@ export function checkTheme(source: FrameSource): Finding[] {
       frame: source.ref,
       path,
       message:
-        'The frame sets its own colors for one theme alone. Define the other through [data-theme] or prefers-color-scheme, or take the colors from token variables.',
+        'The frame sets its own colors for one theme alone. Define the other through [data-theme], a .dark or .light class, or prefers-color-scheme, or take the colors from token variables.',
       location,
     }),
   ]
@@ -105,9 +105,10 @@ export function readThemeColors(source: FrameSource): ThemeColors {
   return { firstColor, bothThemes }
 }
 
+const THEME_SELECTOR = /\[\s*data-theme\b|\.(dark|light)(?![\w-])/i
+
 function definesTheme(node: Node): boolean {
-  if (node.type === 'rule')
-    return /\[\s*data-theme\b/i.test((node as Rule).selector)
+  if (node.type === 'rule') return THEME_SELECTOR.test((node as Rule).selector)
   if (node.type === 'atrule') {
     return /prefers-color-scheme/i.test((node as AtRule).params)
   }

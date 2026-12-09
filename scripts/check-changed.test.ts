@@ -21,15 +21,40 @@ let home: string
 let root: string
 let bin: string
 
+const WINDOWS = process.platform === 'win32'
+// Git Bash's `which` answers a path only its own shell reads, so Windows asks `where`.
+const BUN = process.versions.bun
+  ? process.execPath
+  : (execFileSync(WINDOWS ? 'where' : 'which', ['bun'], { encoding: 'utf8' })
+      .split(/\r?\n/)[0]
+      ?.trim() ?? 'bun')
+
 /** The project's package scripts, each logging its name and arguments. */
 function packageJson(scripts: Record<string, string> = {}): string {
   const names = ['typecheck', 'lint', 'check:format', 'check:shell', 'test:run']
   return JSON.stringify({
     scripts: {
-      ...Object.fromEntries(names.map((name) => [name, `../log.sh ${name}`])),
+      ...Object.fromEntries(
+        names.map((name) => [name, `bun ../log.ts ${name}`]),
+      ),
       ...scripts,
     },
   })
+}
+
+/** A Bun script logging its arguments, which a Windows shell runs as a POSIX one would. */
+function logScript(): string {
+  return `require('node:fs').appendFileSync(${JSON.stringify(join(home, 'log'))}, process.argv.slice(2).join(' ') + '\\n')\n`
+}
+
+/** A PATH with no canon on it, so no case runs the machine's own gate. */
+function barePath(): string {
+  if (!WINDOWS) return `${bin}:/usr/bin:/bin`
+  const git = execFileSync('where', ['git'], { encoding: 'utf8' })
+    .split(/\r?\n/)[0]
+    ?.trim()
+  const system = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
+  return [bin, dirname(BUN), dirname(git ?? 'git'), system].join(';')
 }
 
 function write(path: string, text: string): void {
@@ -51,11 +76,10 @@ function commit(): void {
 }
 
 function run(...args: string[]) {
-  const result = spawnSync('bun', [SCRIPT, ...args], {
+  const result = spawnSync(BUN, [SCRIPT, ...args], {
     cwd: root,
     encoding: 'utf8',
-    // A PATH with no canon on it, so no case runs the machine's own gate.
-    env: { ...gitEnv(), PATH: `${bin}:/usr/bin:/bin` },
+    env: { ...gitEnv(), PATH: barePath() },
   })
   return { code: result.status, output: `${result.stdout}${result.stderr}` }
 }
@@ -64,7 +88,7 @@ function run(...args: string[]) {
 function ran(): string[] {
   const log = join(home, 'log')
   if (!existsSync(log)) return []
-  return readFileSync(log, 'utf8').trim().split('\n')
+  return readFileSync(log, 'utf8').trim().split(/\r?\n/)
 }
 
 beforeEach(() => {
@@ -73,13 +97,8 @@ beforeEach(() => {
   bin = join(home, 'bin')
   mkdirSync(bin)
   mkdirSync(root)
-  const bun = execFileSync('which', ['bun'], { encoding: 'utf8' }).trim()
-  symlinkSync(bun, join(bin, 'bun'))
-  writeFileSync(
-    join(home, 'log.sh'),
-    `#!/bin/sh\necho "$@" >> '${join(home, 'log')}'\n`,
-    { mode: 0o755 },
-  )
+  if (!WINDOWS) symlinkSync(BUN, join(bin, 'bun'))
+  writeFileSync(join(home, 'log.ts'), logScript())
   git(root, ['init', '-q', '-b', 'main'])
   write('package.json', packageJson())
   write('src/a.ts', 'one')
@@ -129,7 +148,7 @@ describe('the phases', () => {
   it('should check web/ when a file under it changed', () => {
     write(
       'web/package.json',
-      packageJson().replaceAll('../log.sh', '../../log.sh web'),
+      packageJson().replaceAll('../log.ts', '../../log.ts web'),
     )
     write('web/node_modules/.keep', '')
     write('web/src/b.test.ts', 'x')
@@ -150,7 +169,7 @@ describe('the phases', () => {
   })
 
   it('should stop at the first failing check and name it', () => {
-    write('package.json', packageJson({ lint: 'false' }))
+    write('package.json', packageJson({ lint: 'bun -e "process.exit(1)"' }))
 
     const { code, output } = run()
 
@@ -188,18 +207,22 @@ describe('a tree that already passed', () => {
     expect(ran()).toEqual(first)
   })
 
-  it('should run again once a canon is on PATH after a pass without one', () => {
-    run()
-    writeFileSync(
-      join(bin, 'canon'),
-      `#!/bin/sh\necho 'Usage: canon gate run'\necho "canon $*" >> '${join(home, 'log')}'\n`,
-      { mode: 0o755 },
-    )
+  // A shebang stub stands in for canon, and Windows runs no shebang script.
+  it.skipIf(WINDOWS)(
+    'should run again once a canon is on PATH after a pass without one',
+    () => {
+      run()
+      writeFileSync(
+        join(bin, 'canon'),
+        `#!/bin/sh\necho 'Usage: canon gate run'\necho "canon $*" >> '${join(home, 'log')}'\n`,
+        { mode: 0o755 },
+      )
 
-    run()
+      run()
 
-    expect(ran()).toContain('canon gate run --nested')
-  })
+      expect(ran()).toContain('canon gate run --nested')
+    },
+  )
 
   it('should run again on a tree that was edited while it ran', () => {
     const edits = packageJson({ lint: 'echo edit >> src/a.ts' })
@@ -224,7 +247,7 @@ describe('a tree that already passed', () => {
 
   it('should run again after a later failure on the same tree', () => {
     run()
-    writeFileSync(join(home, 'log.sh'), '#!/bin/sh\nexit 1\n')
+    writeFileSync(join(home, 'log.ts'), 'process.exit(1)\n')
     run('--force')
 
     expect(run().code).toBe(1)

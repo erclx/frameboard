@@ -13,7 +13,7 @@ Owns what one board knows of the other boards served on the machine, and how a w
 
 ### `src/server/servers/`
 
-Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `~/.local/state/frameboard/servers/`, where `serve` writes one entry after its address file and removes it on stop, and `recent.json` beside it, where every `serve` puts its root first by realpath, keeping 20, which a stop leaves and Remove from list drops.
+Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `~/.local/state/frameboard/servers/`, or `%LOCALAPPDATA%\frameboard\servers\` on Windows, where `serve` writes one entry after its address file and removes it on stop. `recent.json` beside it keeps the 20 newest served roots by realpath, until Remove from list drops one.
 
 - An entry holds url, root, pid, start time, and version, and never the token, which a server reads only from the target board's own address file
 - An entry is named `<pid>-<port>.json`, since several servers in one process, as the CLI tests run, share a pid
@@ -33,4 +33,4 @@ Holds the tab's calls to its own server, which lists the other boards, opens or 
 
 - The tab's list is `POST /api/servers/list`, since a same-origin GET carries no `Origin` and the writer guard refuses it
 - The running-boards list leaves out the board's own server and the rail's list marks it `self`, while `frameboard servers` lists it marked `self`
-- The CLI's `io.env` picks the state folder, and the CLI tests, the e2e servers, and the evidence capture each point it at a temp one, so no test run joins the developer's recent boards
+- The CLI's `io.env` picks the state folder, and the CLI tests, e2e servers, and evidence capture set `XDG_STATE_HOME` and `LOCALAPPDATA` to a temp one, so no run writes the developer's own

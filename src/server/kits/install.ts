@@ -7,6 +7,7 @@ import { isCopied } from '@/server/board/pages'
 import { assertValidName, matchName, resolveProject } from '@/server/board/refs'
 import { FrameboardError } from '@/shared/errors'
 import type { KitInstallRecord } from '@/shared/kits'
+import { toPosix } from '@/shared/posix-path'
 
 import { type FoundKit, readKitFile } from './list'
 import { projectKitDir, projectKitNames } from './project'
@@ -99,7 +100,8 @@ function isKitFile(kitPath: string, path: string): boolean {
   const inside = relative(kitPath, path)
   if (inside === '') return true
   return (
-    !inside.split('/').some((part) => part.startsWith('.')) &&
-    isCopied(basename(path))
+    !toPosix(inside)
+      .split('/')
+      .some((part) => part.startsWith('.')) && isCopied(basename(path))
   )
 }

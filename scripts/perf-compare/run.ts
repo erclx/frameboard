@@ -38,7 +38,9 @@ if (
   process.exit(2)
 }
 
-const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'perf-compare-')))
+const scratch = realpathSync.native(
+  mkdtempSync(join(tmpdir(), 'perf-compare-')),
+)
 const sides = {
   base: { dir: resolve(baseDir), root: join(scratch, 'base') },
   head: { dir: resolve(headDir), root: join(scratch, 'head') },

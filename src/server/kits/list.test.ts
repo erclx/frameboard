@@ -1,4 +1,5 @@
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -158,6 +159,11 @@ describe('readKit', () => {
 
 describe('shippedKitsDir', () => {
   it('reads the kits folder beside a built bundle', () => {
-    expect(shippedKitsDir('file:///pkg/dist/cli.js')).toBe('/pkg/dist/kits')
+    // Resolved, so the fixture carries a drive letter on Windows.
+    const dist = resolve('/pkg/dist')
+
+    expect(shippedKitsDir(pathToFileURL(join(dist, 'cli.js')).href)).toBe(
+      join(dist, 'kits'),
+    )
   })
 })
