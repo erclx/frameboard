@@ -9,7 +9,7 @@ import { boardOf, frameOf, pageOf } from '@/test/board'
 import { BRIDGE } from '@/test/frame-bridge'
 
 import { trees } from '../element/tree'
-import { clear, selectElement, selectionStore } from '../selection'
+import { clear, selectElements, selectionStore } from '../selection'
 import { InspectorPanel } from './panel'
 import { inspectorTabStore } from './tab-store'
 
@@ -39,7 +39,7 @@ describe('the inspector of a view-only tab', () => {
   })
 })
 
-describe('the inspector of one element', () => {
+describe('the inspector of an element', () => {
   const HASH = 'c'.repeat(64)
   const HERO = frameOf('hero', {
     kit: 'sketch',
@@ -74,8 +74,12 @@ describe('the inspector of one element', () => {
     }
   }
 
-  /** Shows the hero holding `body` with its first element selected, index 3 past html, head, and body. */
-  async function mount(body: string, elements: TreeElement[]) {
+  /** Shows the hero holding `body` with its elements at `selected` selected, 3 the first past html, head, and body. */
+  async function mount(
+    body: string,
+    elements: TreeElement[],
+    selected: readonly number[] = [3],
+  ) {
     const tree: ElementTree = { ref: HERO.ref, hash: HASH, body: 2, elements }
     vi.stubGlobal(
       'fetch',
@@ -105,11 +109,11 @@ describe('the inspector of one element', () => {
     document.body.append(layer)
     await loaded
     act(() =>
-      selectElement(selectionStore, 'studio/home', {
-        frame: HERO.ref,
-        index: 3,
-        hash: HASH,
-      }),
+      selectElements(
+        selectionStore,
+        'studio/home',
+        selected.map((index) => ({ frame: HERO.ref, index, hash: HASH })),
+      ),
     )
     render(
       <TooltipProvider>
@@ -162,6 +166,17 @@ describe('the inspector of one element', () => {
       index: 3,
       change: { kind: 'class', name: 'kit-primary', on: true },
     })
+  })
+
+  it('offers no modifier with several buttons selected', async () => {
+    await mount(
+      '<a class="kit-button">Save</a><a class="kit-button">Cancel</a>',
+      [row(3), row(4)],
+      [3, 4],
+    )
+
+    await screen.findByRole('region', { name: 'Position' })
+    expect(screen.queryByRole('button', { name: 'Primary' })).toBeNull()
   })
 
   it('settles a step typed past the slide’s last on the next free one', async () => {

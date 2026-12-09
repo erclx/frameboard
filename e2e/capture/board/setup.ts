@@ -754,7 +754,7 @@ export function seededChanges(
 /**
  * Focuses the first control matching `selector` once it draws, then sends
  * `key` to it, so a shot shows where a keyboard user's focus rests. A focus
- * from script draws its ring only while no real pointer has moved the page.
+ * from script draws no ring on its own once a real pointer moved the page.
  */
 export function focusOnLoad(
   selector: string,
@@ -779,7 +779,9 @@ export function focusOnLoad(
           const afterFrames = (run: () => void) =>
             requestAnimationFrame(() => requestAnimationFrame(run))
           afterFrames(() => {
-            target.focus()
+            // A frame that held the focus reads as a pointer's, which draws no ring.
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }))
+            target.focus({ focusVisible: true })
             // Sent in the focus's own task, the key strands the tooltip it opened.
             if (key) {
               afterFrames(() =>

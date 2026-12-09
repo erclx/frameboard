@@ -707,6 +707,30 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
       ),
     },
     {
+      section: 'kit-modifiers-focus',
+      writes: 'board',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      // The plain Cancel button selected, its Primary chip off and ringed by the keyboard.
+      setup: themed(
+        both(
+          buttonsOnHero,
+          noAgentChanges,
+          asWriter,
+          elementInFrame('webapp/home/hero', '.kit-primary + .kit-button'),
+          focusOnLoad(
+            '[aria-labelledby="inspector-kit-modifiers"] button:not([disabled])',
+          ),
+          readyWhen(
+            '[aria-labelledby="inspector-kit-modifiers"] [aria-pressed="false"]:focus-visible',
+          ),
+        ),
+      ),
+    },
+    {
       section: 'element-inspector-scrolled',
       theme,
       route: '/p/webapp/home',
