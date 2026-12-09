@@ -49,11 +49,11 @@ export function Swatch({
 }
 
 /** The hatched swatch of a row whose colors differ across the selected elements. */
-function MixedSwatch() {
+function MixedSwatch({ className }: { className?: string }) {
   return (
     <span
       aria-hidden
-      className={cn('size-3.5 shrink-0 rounded-[3px]', SWATCH_RING)}
+      className={cn('size-3.5 shrink-0 rounded-[3px]', SWATCH_RING, className)}
       style={{
         background:
           'repeating-linear-gradient(45deg, var(--faint) 0 3px, transparent 3px 6px)',
@@ -92,6 +92,10 @@ export function UseToken({
     </button>
   )
 }
+
+/** The color button's focus ring, drawn on the swatch rather than its wider target. */
+const SWATCH_FOCUS =
+  'group-focus-visible/swatch:ring-2 group-focus-visible/swatch:ring-ring/50'
 
 interface ColorRowProps {
   /** Names the row's controls, such as `Fill` or `Stroke`. */
@@ -236,9 +240,14 @@ export function ColorRow({
         aria-label={`${label} color`}
         disabled={disabled}
         onClick={() => open('custom')}
-        className="grid shrink-0 place-items-center rounded-[3px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        // The padding makes a 24px target, uneven so it stops short of a token chip 4px away.
+        className="group/swatch -my-[5px] -mr-[3px] -ml-[7px] shrink-0 py-[5px] pr-[3px] pl-[7px] outline-none"
       >
-        {mixed ? <MixedSwatch /> : <Swatch color={swatch} />}
+        {mixed ? (
+          <MixedSwatch className={cn('block', SWATCH_FOCUS)} />
+        ) : (
+          <Swatch color={swatch} className={cn('block', SWATCH_FOCUS)} />
+        )}
       </button>
       <button
         type="button"

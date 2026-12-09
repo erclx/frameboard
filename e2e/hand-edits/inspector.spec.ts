@@ -422,6 +422,22 @@ test.describe('filling a selected frame by hand', () => {
       ).toBeVisible({ timeout: 1000 })
     }).toPass({ timeout: 10_000 })
 
+    // Only a browser lays the buttons out, so no component test reaches the 24px target size.
+    const targets = await page
+      .getByRole('button', { name: /^(About .+|Fill color)$/ })
+      .evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { width, height } = button.getBoundingClientRect()
+          return { name: button.getAttribute('aria-label'), width, height }
+        }),
+      )
+    expect(targets.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['About Clip content', 'Fill color']),
+    )
+    expect(
+      targets.filter(({ width, height }) => width < 24 || height < 24),
+    ).toEqual([])
+
     await page.getByRole('button', { name: 'Fill token' }).click()
     await page
       .getByRole('list', { name: 'Fill tokens' })
