@@ -47,6 +47,10 @@ describe('the inspector sections page', () => {
     expect(seeded.seeds['inspector-sections']).toBe('laid')
     expect(html).toContain('data-name="Badges"')
     expect(html).toContain('data-name="Signup"')
+    // Two more placed elements at their own X, and a Rectangle in one token.
+    expect(html).toContain('data-name="Pin"')
+    expect(html).toContain('data-name="Flag"')
+    expect(html).toContain('data-name="Swatch"')
     expect(html).toContain('box-shadow: var(--shadow-sm);')
   })
 
