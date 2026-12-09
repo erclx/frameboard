@@ -6,6 +6,7 @@ import { version } from '@/shared/version'
 import { resolveClientDir } from './client-dir'
 import { registerCapture } from './commands/capture'
 import { registerCheck } from './commands/check'
+import { registerComponent } from './commands/component'
 import { registerDocs } from './commands/docs'
 import { registerEdit } from './commands/edit'
 import { registerEditing } from './commands/editing'
@@ -181,6 +182,7 @@ export function createProgram(context: ProgramContext): Command {
   registerList(program, context)
   registerProject(program, context)
   registerKit(program, context)
+  registerComponent(program, faced)
   registerImage(program, context)
   registerModel(program, context)
   registerFont(program, context)
