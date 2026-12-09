@@ -631,6 +631,14 @@ describe('WrapButton', () => {
     return runs
   }
 
+  it('leaves one element’s Layout header to Add flow, wrapping on Shift+A and the menu', () => {
+    register(true)
+    renderSection(layoutOf())
+
+    expect(screen.queryByRole('button', { name: 'Use auto layout' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add flow' })).toBeVisible()
+  })
+
   it('wraps the selection on a click', async () => {
     const runs = register(true)
     render(
