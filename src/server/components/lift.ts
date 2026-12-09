@@ -20,14 +20,17 @@ import { COMPONENTS_FOLDER, isComponentName } from '@/shared/components'
 import { FrameboardError } from '@/shared/errors'
 import type { ComponentAddResult } from '@/shared/records/components'
 import type { FrameRecord } from '@/shared/records/list'
+import type { Theme } from '@/shared/theme'
 
 import { componentsDir, mainPath } from './mains'
 
 /** The frame's own rules reaching an element, rewritten to stand in a main. */
 export interface LiftedRules {
   css: string
-  /** Selectors that reached the element only from outside it, in sheet order. */
+  /** Selectors that reached the element only from outside it, or under an outside theme or state, in sheet order. */
   dropped: string[]
+  /** The kit sheets reaching the element, relative to `assets/components/`, which the main links. */
+  sheets: string[]
 }
 
 /** Reads the rules reaching element `index` of a frame, rendered in its page. */
@@ -36,19 +39,30 @@ export type LiftRules = (
   index: number,
 ) => Promise<LiftedRules>
 
-/** A lift through `browser` on the frames `baseUrl` serves. */
+/**
+ * A lift through `browser` on the frames `baseUrl` serves, keeping the light read's rules
+ * and dropping what either theme drops, so a rule only dark reaches is still reported.
+ */
 export function liftThrough(browser: Browser, baseUrl: string): LiftRules {
-  return async (frame, index) => {
+  const read = async (frame: FrameRecord, index: number, theme: Theme) => {
     const opened = await openFrame(browser, {
       baseUrl,
       ref: frame.ref,
       box: pageSize(frame.box, frame.device, frame.turn),
-      theme: 'light',
+      theme,
     })
     try {
       return await opened.page.evaluate(liftRules, index)
     } finally {
       await opened.close()
+    }
+  }
+  return async (frame, index) => {
+    const light = await read(frame, index, 'light')
+    const dark = await read(frame, index, 'dark')
+    return {
+      ...light,
+      dropped: [...new Set([...light.dropped, ...dark.dropped])],
     }
   }
 }
@@ -99,7 +113,7 @@ export async function addComponent(
   const lifted = await lift(frame, index)
   mkdirSync(componentsDir(projectDir), { recursive: true })
   try {
-    writeFileSync(path, mainFile(lifted.css, body), { flag: 'wx' })
+    writeFileSync(path, mainFile(lifted, body), { flag: 'wx' })
   } catch (error) {
     if (isCode(error, 'EEXIST')) throw exists()
     throw error
@@ -162,12 +176,15 @@ function liftedParts(taken: ExtractedElement): { body: string; text: string } {
   }
 }
 
-function mainFile(css: string, body: string): string {
+function mainFile({ css, sheets }: LiftedRules, body: string): string {
+  const links = sheets.map(
+    (sheet) => `<link rel="stylesheet" href="${escapeAttribute(sheet)}">\n`,
+  )
   // canon-allow-embedded: the main is built around the lifted rules and element, never read as a fixed page
   return [
     '<!doctype html>',
     '<html lang="en">',
-    `<head>\n<style>\n${css}\n</style>\n</head>`,
+    `<head>\n${links.join('')}<style>\n${css}\n</style>\n</head>`,
     `<body>\n${body}\n</body>`,
     '</html>\n',
   ].join('\n')
@@ -184,7 +201,7 @@ function liftRules(index: number): LiftedRules {
     (element) => !element.closest('[data-frameboard]'),
   )
   const root = own[index]
-  if (!root) return { css: '', dropped: [] }
+  if (!root) return { css: '', dropped: [], sheets: [] }
   const subtree = [root, ...root.querySelectorAll('*')]
   // A fragment has no element above the clone, and the host stands for every ancestor.
   const alone = document.createDocumentFragment()
@@ -260,11 +277,16 @@ function liftRules(index: number): LiftedRules {
             : ` ${before} ${compound}`,
       )
       .join('')
-  /** The selector as it stands in a main, or null where only an outside element reaches it. */
+  // A theme or a state on an outside element gates the rule, which :host would drop.
+  const THEMES = /\[data-theme\b|\.(?:dark|light)(?![\w-])/i
+  const gated = (outside: string): boolean =>
+    settled(outside) !== outside || THEMES.test(outside)
+  /** The selector as it stands in a main, or null where only an outside element reaches it or gates it. */
   const rewrite = (selector: string): string | null => {
     if (finds(alone, settled(selector))) return selector
     const parts = steps(selector)
     for (let cut = 1; cut < parts.length; cut++) {
+      if (gated(joined(parts.slice(0, cut)))) return null
       const rest = parts.slice(cut)
       const before = rest[0]?.before ?? ' '
       const tail = joined([
@@ -321,10 +343,32 @@ function liftRules(index: number): LiftedRules {
       return []
     }
   }
+  /** Whether any style rule in a list reaches the element, at any depth. */
+  const touches = (list: CSSRuleList): boolean =>
+    [...list].some((rule) =>
+      rule instanceof CSSStyleRule
+        ? split(rule.selectorText, (char) => char === ',').some((selector) =>
+            reaches(settled(selector.trim())),
+          )
+        : 'cssRules' in rule && touches(rule.cssRules as CSSRuleList),
+    )
+  // The look's own imports under the project's assets/ are its kit sheets, linked from the main.
+  const sheets: string[] = []
   for (const sheet of document.styleSheets) {
     const owner = sheet.ownerNode
-    if (owner instanceof Element && owner.closest('[data-frameboard]')) continue
-    rules.push(...readSheet(sheet))
+    if (!(owner instanceof Element) || !owner.closest('[data-frameboard]')) {
+      rules.push(...readSheet(sheet))
+      continue
+    }
+    for (const rule of sheet.cssRules) {
+      if (!(rule instanceof CSSImportRule) || !rule.styleSheet) continue
+      const path = decodeURIComponent(
+        new URL(rule.href, location.href).pathname,
+      )
+      const at = path.indexOf('/assets/')
+      if (at === -1 || !touches(rule.styleSheet.cssRules)) continue
+      sheets.push(`../${path.slice(at + '/assets/'.length)}`)
+    }
   }
   const named = [...keyframes].filter(([name]) =>
     rules.some((rule) => rule.includes(name)),
@@ -336,5 +380,6 @@ function liftRules(index: number): LiftedRules {
       ...named.map(([, text]) => text),
     ].join('\n'),
     dropped,
+    sheets,
   }
 }

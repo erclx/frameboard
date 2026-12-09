@@ -24,12 +24,13 @@ afterEach(() => {
 })
 
 const STYLE =
-  '<style>.btn { color: rgb(1, 2, 3) } .bar .btn { padding: 4px } .bar .btn .icon { width: 8px } .tip + .btn { margin: 9px } .other { color: red }</style>'
+  '<style>.btn { color: rgb(1, 2, 3) } .bar .btn { padding: 4px } .bar .btn .icon { width: 8px } .tip + .btn { margin: 9px } .other { color: red } .light .btn { border-width: 1px } .bar:hover .btn { opacity: 0.5 } [data-theme="dark"] .btn { color: rgb(9, 9, 9) }</style>'
 
-/** `site/home/hero` holding `body`, under `STYLE`, with its record and hash. */
-async function heroOf(body: string) {
+/** `site/home/hero` holding `body`, under `STYLE`, with `files` beside it, its record, and its hash. */
+async function heroOf(body: string, files: Record<string, string> = {}) {
   board = writeBoard({
     'site/home/hero.html': `<!doctype html><html lang="en"><head><title>hero</title>${STYLE}</head><body>${body}</body></html>`,
+    ...files,
   })
   const frame = await readFrame(board.root, 'site/home/hero', {
     cwd: board.root,
@@ -41,7 +42,7 @@ async function heroOf(body: string) {
   }
 }
 
-const noRules: LiftRules = async () => ({ css: '', dropped: [] })
+const noRules: LiftRules = async () => ({ css: '', dropped: [], sheets: [] })
 
 describe('addComponent', () => {
   it('swaps a text-only element for a copy carrying its text, and slots that text in the main', async () => {
@@ -71,6 +72,23 @@ describe('addComponent', () => {
       index: 6,
       hash: contentHash(readFileSync(frame.path)),
     })
+  })
+
+  it('links each kit sheet the lift found ahead of the main’s own style', async () => {
+    const { root, frame, hash } = await heroOf('<button>Go</button>')
+    const kit: LiftRules = async () => ({
+      css: ':host { display: contents; }',
+      dropped: [],
+      sheets: ['../kits/sketch/kit.css'],
+    })
+
+    await addComponent(root, frame, { index: 5, hash, name: 'fb-go' }, kit)
+
+    expect(
+      readFileSync(join(root, 'site/assets/components/fb-go.html'), 'utf8'),
+    ).toContain(
+      '<head>\n<link rel="stylesheet" href="../kits/sketch/kit.css">\n<style>',
+    )
   })
 
   it('keeps an element holding other elements whole in the main, its copy empty', async () => {
@@ -147,7 +165,7 @@ describe('addComponent', () => {
       await import('node:fs').then(({ writeFileSync }) =>
         writeFileSync(frame.path, '<p>rewritten</p>'),
       )
-      return { css: '', dropped: [] }
+      return { css: '', dropped: [], sheets: [] }
     }
 
     const adding = addComponent(
@@ -174,8 +192,12 @@ describe.skipIf(shell === null)(
   'liftThrough',
   { timeout: SHELL_TEST_TIMEOUT_MS },
   () => {
-    async function lifted(body: string, index: number) {
-      const { root, frame } = await heroOf(body)
+    async function lifted(
+      body: string,
+      index: number,
+      files: Record<string, string> = {},
+    ) {
+      const { root, frame } = await heroOf(body, files)
       const faces = mkdtempSync(join(tmpdir(), 'frameboard-faces-'))
       const host = await startFrameHost({ root, facesDir: faces })
       try {
@@ -206,7 +228,46 @@ describe.skipIf(shell === null)(
         7,
       )
 
-      expect(dropped).toEqual(['.tip + .btn'])
+      expect(dropped[0]).toBe('.tip + .btn')
+    })
+
+    it('drops a rule an outside theme or hover gates, reading dark as well as light', async () => {
+      const { css, dropped } = await lifted(
+        '<div class="bar"><button class="btn"></button></div>',
+        6,
+      )
+
+      expect(dropped).toEqual([
+        '.light .btn',
+        '.bar:hover .btn',
+        '[data-theme="dark"] .btn',
+      ])
+      expect(css).not.toContain('border-width')
+      expect(css).not.toContain('opacity')
+    })
+
+    it('links the kit sheet a frame draws the element with', async () => {
+      const { sheets } = await lifted(
+        '<button class="kit-button"></button>',
+        5,
+        {
+          'site/home/layout.json': JSON.stringify({
+            version: 1,
+            frames: { hero: { kit: 'sketch' } },
+          }),
+          'site/assets/kits/sketch/kit.json': '{ "version": 1 }',
+          'site/assets/kits/sketch/tokens.css': ':root { --ink: #111 }',
+          'site/assets/kits/sketch/kit.css': '.kit-button { color: red }',
+        },
+      )
+
+      expect(sheets).toEqual(['../kits/sketch/kit.css'])
+    })
+
+    it('links no kit sheet for a frame naming no kit', async () => {
+      const { sheets } = await lifted('<button class="btn"></button>', 5)
+
+      expect(sheets).toEqual([])
     })
   },
 )
