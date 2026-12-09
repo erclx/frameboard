@@ -235,7 +235,7 @@ function ContextMenuSeparator({
   )
 }
 
-/** A key hint at the row's end, drawn as the key cap `canon/design/menus/home` shows. */
+/** A key hint at the row's end, drawn as a key cap. */
 function ContextMenuShortcut({
   className,
   ...props

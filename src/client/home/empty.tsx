@@ -3,7 +3,7 @@ import { useActions } from '@/client/actions/registry'
 import { NewProjectButton } from './header'
 
 /**
- * The home view of a board with no projects, per `canon/design/home/empty`.
+ * The home view of a board with no projects.
  * The terminal command keeps it usable while New project waits on the row
  * that registers `project.new`.
  */

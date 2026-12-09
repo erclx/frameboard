@@ -124,7 +124,7 @@ function ToastAction({
   )
 }
 
-/** Shows on hover or focus alone, so a toast at rest matches `menus/toast`. */
+/** Shows on hover or focus alone, so a toast at rest carries no close button. */
 function ToastClose({
   className,
   children,

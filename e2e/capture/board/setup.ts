@@ -314,7 +314,7 @@ export function onCanvas(
   }
 }
 
-/** The boards `canon/design/home/` draws on the rail, the open one first. */
+/** The boards the home rail lists, the open one first. */
 export const RAIL_BOARDS = [
   {
     root: '/home/ada/repos/studio/.frameboard',

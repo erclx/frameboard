@@ -4,8 +4,8 @@ import { type RefObject, useLayoutEffect, useState } from 'react'
 export type ToolbarStage = 'full' | 'folded' | 'tools' | 'active' | 'more'
 
 /**
- * Each stage's room in the bundled Geist face, wider than
- * `canon/design/toolbar/narrow`, which draws no Present button.
+ * Each stage's room in the bundled Geist face, measured with the Present
+ * button the full bar carries.
  */
 const STAGE_FLOORS = [
   [601, 'full'],

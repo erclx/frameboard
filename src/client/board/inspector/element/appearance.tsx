@@ -62,7 +62,7 @@ interface AppearanceSectionProps {
 }
 
 /**
- * The Appearance section of `inspector/text`, its opacity and corner radius
+ * The element's Appearance section, its opacity and corner radius
  * over the Rotation row, with the 3D section under it. The layer name is
  * renamed in Layers rather than here.
  */

@@ -40,7 +40,7 @@ interface AssetMenuProps {
 }
 
 /**
- * An Assets tile's right-click menu per `canon/design/tabs/assets-menu`,
+ * An Assets tile's right-click menu,
  * offering Copy path alone in a tab that cannot write.
  */
 export function AssetMenu({ trigger, acts, frames, canWrite }: AssetMenuProps) {

@@ -56,7 +56,7 @@ export const ROW =
   'grid h-12 items-center px-4 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-popup-open:ring-2 data-popup-open:ring-primary data-popup-open:ring-inset'
 
 /**
- * A project's card per `canon/design/home/grid`, with its corner buttons per
+ * A project's card in the grid, with its corner buttons per
  * `card-hover-buttons-720`.
  */
 export function ProjectCard({
@@ -162,7 +162,7 @@ function ProjectCorner({ project, pinned, calls }: ProjectCornerProps) {
   )
 }
 
-/** A project's row in the list, per `canon/design/home/list`. */
+/** A project's row in the list. */
 export function ProjectRow({
   project,
   tabbable,
@@ -438,7 +438,7 @@ function formatAgo(then: number, now: number): string {
   return 'just now'
 }
 
-/** The local day as `YYYY-MM-DD`, as `canon/design/home/list` prints it. */
+/** The local day as `YYYY-MM-DD`, as the list's date column prints it. */
 function formatDay(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
