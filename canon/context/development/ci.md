@@ -24,7 +24,7 @@ Owns the merge checks, the release, and the landing page deploy. `verify.yml` ho
 | Browser Component Tests     | `frameboard-checks.yml` | `bunx vitest run --project browser`                                         | the Vitest `browser` project passes in headless Chromium                                                             |
 | CLI on Node and Bun         | `frameboard-checks.yml` | `node` and `bun` on `dist/cli.js --version`                                 | the bundle runs on both runtimes from outside the checkout                                                           |
 | Edit Writer on Node and Bun | `frameboard-checks.yml` | `property.test.ts` under `bunx vitest` and `bun --bun vitest`, then `cmp`   | the edit property run passes and writes the same output digest on both runtimes                                      |
-| macOS Unit and CLI Smoke    | `platforms.yml`         | `bunx vitest run --project node`, then `bash scripts/smoke-cli.sh dist`     | the `node` project passes on Apple Silicon, and `serve`, the structure verbs, and `check` run from an outside bundle |
+| macOS Unit and CLI Smoke    | `platforms.yml`, main   | `bunx vitest run --project node`, then `bash scripts/smoke-cli.sh dist`     | the `node` project passes on Apple Silicon, and `serve`, the structure verbs, and `check` run from an outside bundle |
 | Windows Unit and CLI Smoke  | `platforms.yml`         | `bunx vitest run --project node`, then `bash scripts/smoke-cli.sh dist`     | the same on Windows, with LF line endings kept and the smoke run through Git Bash                                    |
 | Landing Page Gate           | `frameboard-checks.yml` | `bun run check` in `web/`                                                   | the landing page typechecks, lints, formats, passes its unit tests, builds to valid HTML, and embeds no long code    |
 
@@ -37,8 +37,10 @@ The workflows the table leaves out own releases, labels, the landing page, the p
 
 ### `.github/workflows/platforms.yml`
 
-Runs the macOS and Windows jobs on every pull request, a push to `main`, and dispatch, as informational checks the ruleset does not require. They carry no browser or E2E layer.
+Runs the macOS and Windows jobs as informational checks the ruleset does not require. They carry no browser or E2E layer.
 
+- Windows runs on every pull request, a push to `main`, and dispatch, since the breaks that put it on pull requests were Windows ones that showed only on `main`
+- macOS runs on a push to `main` and dispatch, and skips on a pull request, since its runner queued 6 to 14 minutes and held every check that workers and reviewers wait on
 - Its `changes` job runs `scripts/platform-changes.sh`, and both jobs skip when every changed path ends in `.md`
 - The skip sits on each job, since a workflow `paths:` filter leaves a check pending where a skipped job passes
 
