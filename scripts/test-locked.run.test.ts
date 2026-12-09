@@ -17,9 +17,11 @@ const BUN = process.versions.bun
   : (execFileSync(WINDOWS ? 'where' : 'which', ['bun'], { encoding: 'utf8' })
       .split(/\r?\n/)[0]
       ?.trim() ?? 'bun')
-// Under the time limit cases' own 20 s. A process the wrapper leaves alive
+// Under the time limit cases' own bound. A process the wrapper leaves alive
 // holds the pipe `spawnSync` reads, and a blocked worker trips no test timeout.
-const WRAP_TIMEOUT_MS = 15_000
+// Windows reads each process table through PowerShell, a second or more a read.
+const WRAP_TIMEOUT_MS = WINDOWS ? 40_000 : 15_000
+const CASE_TIMEOUT_MS = WRAP_TIMEOUT_MS + 5000
 
 interface Run {
   code: number | null
@@ -125,7 +127,7 @@ function windowsMatches(pattern: string, action: string): string {
 }
 
 // Each case waits out a limit plus up to the wrapper's 3 s grace before KILL.
-describe('the time limit', { timeout: 20_000 }, () => {
+describe('the time limit', { timeout: CASE_TIMEOUT_MS }, () => {
   it('should kill a command past the limit, free its slot, report, and exit 124', () => {
     const token = marker()
 
