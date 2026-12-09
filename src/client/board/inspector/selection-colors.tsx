@@ -4,7 +4,7 @@ import { type ReactNode, useRef, useState } from 'react'
 import { Popover, PopoverContent } from '@/client/components/ui/popover'
 import { toast } from '@/client/components/ui/toast'
 import { cn } from '@/client/lib/cn'
-import type { UsedColor } from '@/shared/records/elements'
+import type { StyleValue, UsedColor } from '@/shared/records/elements'
 import type { TokenRow } from '@/shared/records/tokens'
 import type { Theme } from '@/shared/theme'
 
@@ -50,6 +50,19 @@ interface SelectionColorsProps {
    * since one selection holds one frame's elements at one hash.
    */
   selectIn?: SelectIn
+  /**
+   * The colors the element's own Fill and Stroke rows already show. While
+   * every color repeats one of them the section shows nothing, since it would
+   * add no color.
+   */
+  shown?: readonly StyleValue[]
+}
+
+/** Whether two colors read alike: one token, or one raw value, at one strength. */
+function sameColor(a: StyleValue, b: StyleValue): boolean {
+  if (a.percent !== b.percent) return false
+  if (a.token || b.token) return a.token === b.token
+  return a.value.trim().toLowerCase() === b.value.trim().toLowerCase()
 }
 
 /**
@@ -63,9 +76,13 @@ export function SelectionColors({
   theme,
   onReplace,
   selectIn,
+  shown: above = [],
 }: SelectionColorsProps) {
   const [open, setOpen] = useState(false)
   if (colors.length === 0) return null
+  if (colors.every((color) => above.some((row) => sameColor(color, row)))) {
+    return null
+  }
   const ordered = [
     ...colors.filter((color) => !color.token),
     ...colors.filter((color) => color.token),
