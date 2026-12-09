@@ -1,8 +1,8 @@
 name: Platforms
 
-# The macOS and Windows jobs, informational on a pull request. They live apart
-# from frameboard-checks.yml, so a queued macOS runner never holds a rerun of
-# the Linux jobs.
+# The macOS and Windows jobs, informational. Windows runs on a pull request and
+# on main, and macOS on main alone. They live apart from frameboard-checks.yml,
+# so a queued runner never holds a rerun of the Linux jobs.
 
 on:
   pull_request:
@@ -48,10 +48,12 @@ jobs:
           SHA: ${{ github.sha }}
         run: bash scripts/platform-changes.sh >> "$GITHUB_OUTPUT"
 
+  # Off a pull request, since its runner queued 6 to 14 minutes and held every
+  # check a worker or reviewer waits on.
   macos:
     name: 🍎 macOS Unit and CLI Smoke
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
