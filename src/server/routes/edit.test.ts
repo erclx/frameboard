@@ -1419,6 +1419,79 @@ describe('editRoutes', () => {
         expect(read()).toBe(original)
       })
 
+      it('freezes a parent the siblings each held once, which one undo puts back', async () => {
+        writeFileSync(
+          path(),
+          read().replace(
+            '</body>',
+            '<div data-name="Box" style="display: inline-flex"><span>a</span><span>b</span></div>\n  </body>',
+          ),
+        )
+        const original = read()
+        const spans = parseFrame(original).elements.flatMap((element, index) =>
+          element.tagName === 'span' ? [index] : [],
+        )
+
+        await place({
+          ref: HERO,
+          hash: hash(),
+          places: spans.map((index) => ({
+            index,
+            spot: { left: 1, top: 2, parent: { width: 40.5 } },
+          })),
+        })
+
+        expect(read()).toContain(
+          '<div data-name="Box" style="display: inline-flex; position: relative; width: 40.5px">',
+        )
+        expect(history.counts().undo).toBe(1)
+        await history.undo()
+        expect(read()).toBe(original)
+      })
+
+      it('writes the container styles and places its children as one step one undo puts back', async () => {
+        const ROW =
+          '<div data-name="Row" style="display: flex; flex-direction: row; gap: 70px"><span>a</span><span>b</span><span>c</span></div>'
+        writeFileSync(path(), read().replace('</body>', `${ROW}\n  </body>`))
+        const original = read()
+        const elements = parseFrame(original).elements
+        const row = elements.findIndex((element) =>
+          element.attrs.some(
+            ({ name, value }) => name === 'data-name' && value === 'Row',
+          ),
+        )
+        const spans = elements.flatMap((element, index) =>
+          element.tagName === 'span' ? [index] : [],
+        )
+
+        const response = await place({
+          ref: HERO,
+          hash: hash(),
+          styles: {
+            index: row,
+            declarations: [
+              { property: 'display', value: 'block' },
+              { property: 'flex-direction', value: '' },
+              { property: 'gap', value: '' },
+              { property: 'height', value: '87px' },
+            ],
+          },
+          places: spans.map((index, at) => ({
+            index,
+            spot: { left: at * 120, top: 0 },
+          })),
+        })
+
+        expect(response.status).toBe(200)
+        expect(read()).toContain(
+          '<div data-name="Row" style="display: block; height: 87px; position: relative"><span style="position: absolute; left: 0px; top: 0px">a</span>',
+        )
+        expect(read()).not.toContain('flex-direction')
+        expect(history.counts().undo).toBe(1)
+        await history.undo()
+        expect(read()).toBe(original)
+      })
+
       it('refuses whole on one bad index, writing nothing', async () => {
         const original = read()
 

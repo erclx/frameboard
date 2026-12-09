@@ -228,6 +228,13 @@ const placeSchema = z.union([
       .array(z.object({ index: z.int().min(0), ...spotFields }))
       .min(1)
       .max(BATCH),
+    /** Declarations written on one element ahead of the placements, in the same step, such as a container leaving flex. */
+    styles: z
+      .object({
+        index: z.int().min(0),
+        declarations: z.array(z.object({ property: name, value })).max(16),
+      })
+      .optional(),
   }),
 ])
 
@@ -705,6 +712,7 @@ export function editRoutes(
           drop: spot ? [] : (drop ?? []),
         })),
         (html) => elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
+        body.styles,
       )
       if (!result.ok) {
         return c.json(
