@@ -48,7 +48,8 @@ interface ArrangeSectionProps {
 /**
  * Align and distribute for several selected frames, or several selected
  * elements, each button running its registered action and naming it and its
- * key on hover. Distribute stays disabled until a third is selected.
+ * key on hover. A group where no button can act hides, as Distribute does
+ * until a third is selected.
  */
 export function ArrangeSection({ note }: ArrangeSectionProps) {
   const elements = useSelection((state) => (state.elements?.length ?? 0) > 1)
@@ -58,6 +59,13 @@ export function ArrangeSection({ note }: ArrangeSectionProps) {
       action ? [[IDS[at] ?? action.id, action] as const] : [],
     ),
   )
+  // A group where no button can act hides, so Distribute shows from three selected.
+  const live = GROUPS.filter((group) =>
+    group.some(({ id }) => {
+      const action = byId.get(id)
+      return action !== undefined && isEnabled(action)
+    }),
+  )
   return (
     <section
       aria-labelledby="inspector-arrange"
@@ -66,8 +74,8 @@ export function ArrangeSection({ note }: ArrangeSectionProps) {
       <h2 id="inspector-arrange" className="mb-2 text-xs font-semibold">
         Arrange
       </h2>
-      <div className="flex flex-wrap gap-1.5">
-        {GROUPS.map((group) => (
+      <div className="flex flex-wrap gap-1.5 empty:hidden">
+        {live.map((group) => (
           <div
             key={group[0]?.id}
             role="group"
