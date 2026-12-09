@@ -276,6 +276,26 @@ describe('root', () => {
       expect(existsSync(join(dir, 'Documents', 'Frameboard'))).toBe(false)
     })
 
+    it("makes the named board folder beside a repository's .frameboard/ board", async () => {
+      marker('repo', '.frameboard')
+      folder('repo', 'src')
+
+      expect(
+        await openFolderTarget({ folder: join(dir, 'repo'), name: 'Sketches' }),
+      ).toBe(join(dir, 'repo', 'Sketches'))
+    })
+
+    it('refuses a named board folder inside a board, so boards never nest', async () => {
+      marker('canvas')
+
+      await expect(
+        openFolderTarget({ folder: join(dir, 'canvas'), name: 'Sketches' }),
+      ).rejects.toMatchObject({
+        code: 'usage',
+        details: { root: join(dir, 'canvas') },
+      })
+    })
+
     it('refuses a board folder name the naming rule refuses', async () => {
       await expect(
         openFolderTarget({ folder: folder('empty'), name: '../out' }),

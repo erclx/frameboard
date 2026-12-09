@@ -107,9 +107,9 @@ export interface OpenFolder {
 }
 
 /**
- * The board Open folder serves for a picked folder: the folder itself when it
- * holds `board.json` or nothing stray, its `.frameboard/` board when it has
- * one, else the named board folder inside it, never made here.
+ * The board Open folder serves for a picked folder: the named board folder
+ * inside it when a name is given, never made here, else the folder itself
+ * when it holds `board.json` or nothing stray, or its `.frameboard/` board.
  */
 export async function openFolderTarget({
   folder,
@@ -121,12 +121,21 @@ export async function openFolderTarget({
     })
   }
   const picked = await realpath(folder)
-  if (existsSync(join(picked, BOARD_FILE))) return picked
-  const hidden = join(picked, DEFAULT_BOARD_FOLDER)
-  if (existsSync(join(hidden, BOARD_FILE))) return hidden
+  const isBoard = existsSync(join(picked, BOARD_FILE))
   if (name === undefined) {
+    if (isBoard) return picked
+    const hidden = join(picked, DEFAULT_BOARD_FOLDER)
+    if (existsSync(join(hidden, BOARD_FILE))) return hidden
     await refusePopulated(picked)
     return picked
+  }
+  // A folder inside a board reads as one of its projects, so a board never nests in another.
+  if (isBoard) {
+    throw new FrameboardError(
+      'usage',
+      `${picked} is a board already, so a new board cannot go inside it. Open it, or pick another folder.`,
+      { root: picked },
+    )
   }
   if (!isValidName(name)) {
     throw new FrameboardError(
