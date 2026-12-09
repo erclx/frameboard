@@ -303,6 +303,26 @@ describe.skipIf(shell === null)(
       const findings = await checkHero(
         'body { margin: 0 }',
         '<div id="spacer"></div><script>const size = () => { spacer.style.height = `${innerHeight}px` }; size(); addEventListener("resize", size)</script>',
+        { hugHeight: true },
+      )
+
+      expect(findings).toMatchObject([{ rule: 'viewport' }])
+    })
+
+    it('reads a fixed-height frame growing with the viewport as no finding', async () => {
+      const findings = await checkHero(
+        'body { margin: 0 }',
+        '<div id="spacer"></div><script>const size = () => { spacer.style.height = `${innerHeight}px` }; size(); addEventListener("resize", size)</script>',
+      )
+
+      expect(findings).toEqual([])
+    })
+
+    it('warns on a hugging frame whose section uses 100vh', async () => {
+      const findings = await checkHero(
+        'body { margin: 0 } section { height: 100vh }',
+        '<section>Hero</section>',
+        { hugHeight: true },
       )
 
       expect(findings).toMatchObject([{ rule: 'viewport' }])

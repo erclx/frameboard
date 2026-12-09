@@ -38,7 +38,7 @@ Owns the browser tier, the rules that read a rendered page. `checkRendered` open
 The server's checker runs every rule once per box through `acrossWidths` in `rendered-findings.ts`, and the bullets below hold what the code does not say.
 
 - A finding read at a linked width carries `width`, which `formatFinding` prints as `<path>@<width>`, and one the frame's own box already reported is left out
-- A `scroll` frame overflows on purpose, so `clipped` reads its width alone and `viewport` skips it
+- A `scroll` frame overflows on purpose, so `clipped` reads its width alone and `viewport` skips it, and `viewport` skips a frame holding a fixed height, reading only one whose height hugs its content
 - `dropped-declaration` skips custom properties, `@supports`, other at-rules, the `-moz-`, `-ms-`, and `-o-` prefixes, and a `-webkit-` fallback beside its standard property
 - A frame holds its static findings, then its last agent write's change findings, then its last browser findings, in `src/server/live/`, which `canon/context/board/server.md` owns
 - A frame queued for recheck again before its result lands drops that result, a failed recheck lands an empty list, and a reading of a file since rewritten lands nothing

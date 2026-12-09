@@ -45,8 +45,17 @@ describe('checkTheme', () => {
       '@media (prefers-color-scheme: dark) { h1 { color: #eee } }',
     ],
     ['light-dark()', 'p { color: light-dark(#111, #eee) }'],
+    ['a .dark class rule', '.dark h1 { color: #eee }'],
+    ['a :root.dark rule', ':root.dark h1 { color: #eee }'],
+    ['a .light class rule', '.light h1 { color: #111 }'],
   ])('passes literal colors beside %s', (_label, rule) => {
     expect(themeOf(`<style>h1 { color: #111 } ${rule}</style>`)).toEqual([])
+  })
+
+  it('still reports a class whose name only contains dark', () => {
+    expect(
+      themeOf('<style>h1 { color: #111 } .darkroom { color: #eee }</style>'),
+    ).toMatchObject([{ rule: 'theme' }])
   })
 
   it('passes colors taken through var() alone', () => {
