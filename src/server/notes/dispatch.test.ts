@@ -56,8 +56,7 @@ describe('createDispatcher', () => {
     expect(existsSync(join(board.root, 'pwned'))).toBe(false)
   })
 
-  // Dispatch runs through sh, which a Windows runner has only as Git Bash, and
-  // that shell rewrites the folder and holds the log, so these run on POSIX.
+  // Git Bash, a Windows runner's sh, rewrites the folder and holds the log.
   describe.skipIf(process.platform === 'win32')('through a POSIX sh', () => {
     it('runs the command in the folder it was given', async () => {
       const dispatch = dispatcher('pwd > seen.txt')

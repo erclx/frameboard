@@ -19,10 +19,9 @@ import { referencedFiles, writeFaces } from './write-faces'
 
 // Lets a test fill the target in the window between the staging write and the
 // rename, which is where a second process filling a cold cache lands.
-// `refuseOccupied` stands in for Windows, whose rename onto a folder with files
-// in it throws EPERM where POSIX throws ENOTEMPTY.
 const race = vi.hoisted(() => ({
   beforeRename: undefined as ((to: string) => void) | undefined,
+  // Stands in for Windows, which throws EPERM renaming onto a filled folder.
   refuseOccupied: false,
 }))
 
