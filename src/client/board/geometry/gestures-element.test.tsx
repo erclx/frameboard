@@ -1014,6 +1014,41 @@ describe('attachGestures', () => {
         ])
       })
 
+      it('resizes the width alone from its east edge', () => {
+        const canvas = setupWithShape()
+
+        canvas.pointer.drag([251, 175], [291, 205])
+
+        expect(canvas.resizes[0]?.commits).toEqual([{ width: 140, height: 50 }])
+        expect(canvas.moves).toEqual([])
+      })
+
+      it('resizes the height alone from its south edge', () => {
+        const canvas = setupWithShape()
+
+        canvas.pointer.drag([200, 201], [230, 221])
+
+        expect(canvas.resizes[0]?.commits).toEqual([{ width: 100, height: 70 }])
+      })
+
+      it('grows both sides from the center while Alt is held', () => {
+        const canvas = setupWithShape()
+
+        canvas.pointer.drag([251, 175], [271, 175], { altKey: true })
+
+        expect(canvas.resizes[0]?.commits).toEqual([{ width: 140, height: 50 }])
+      })
+
+      it('shows the resize cursor along the axis of the edge under the pointer', () => {
+        const canvas = setupWithShape()
+
+        expect([
+          canvas.cursorOver(251, 175),
+          canvas.cursorOver(200, 149),
+          canvas.cursorOver(200, 175),
+        ]).toEqual(['ew-resize', 'ns-resize', null])
+      })
+
       it('writes nothing on a drag that ends at the size it started', () => {
         const canvas = setupWithShape()
 

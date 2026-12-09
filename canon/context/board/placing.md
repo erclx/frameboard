@@ -17,8 +17,8 @@ Moving and resizing an element once placed is in `canon/context/board/hand-actio
 
 Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which drop one element at the gap `gap.ts` reads, and the drop of a tile or an element over bare canvas, which makes a frame, an element's through `POST /api/frames/extract` under its source's head and kit. `write.ts` posts a kind, never markup, then selects what landed.
 
-- A point over a leaf, an inline element, an element holding text, an empty box, or anything in an SVG takes its parent and the gap beside it, so a click on a placed shape lands beside it
-- `placesFree` in `tool.ts` lands an element free at the drawn point unless its container is flex or grid or its static parent would move an element anchored above it, and a Divider joins the flow
+- A point over a leaf, an inline element, text, an empty box, or an SVG takes its parent's gap beside it, but a Text nests in an empty `div` and a carried element in its middle half
+- `placesFree` in `tool.ts` lands an element free and last at the point, unless its container is flex, grid, or a nesting shape, which centers a Text, and a Divider joins the flow
 - `drop-line.tsx` marks the gap with a 2px blue line, never over a loading frame or a carried element's own spot, and gives way to `drop-ghost.tsx` over bare canvas or where a free click lands
 - A placed Text opens as an empty `p`, read as text-only, under a bare caret, deleted left blank once the edit ends or the page leaves. A break is a newline, never a `<br>`, with `white-space: pre-line`
 - `asset-size.ts` caps a file at its container and, placed free, at the frame past the point, and `asset-drop.ts` swallows a system file dropped on the hit layer so it never opens in place of the board

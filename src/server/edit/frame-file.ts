@@ -10,6 +10,7 @@ import {
   type HiddenChange,
   refuse,
   scopeOf,
+  type StyleDeclaration,
 } from './apply'
 import { type ElementSpan, relocate, spanText } from './element-span'
 import { hideElement, type MayShow } from './hide'
@@ -584,21 +585,38 @@ export type FrameFilePlaceAll =
     }
   | EditRefused
 
+/** Declarations one element takes ahead of a batch of placements, in the same write. */
+export interface PlaceStyles {
+  readonly index: number
+  readonly declarations: readonly StyleDeclaration[]
+}
+
 /**
  * Places several elements as one write in file order, so a placed parent comes
- * first and no second span strands the undo.
+ * first and no second span strands the undo. `styles` writes ahead of them.
  */
 export function placeFrameFileAll(
   path: string,
   hash: string,
   places: readonly ElementPlace[],
   factsOf: (html: string) => readonly PlaceFacts[],
+  styles?: PlaceStyles,
 ): FrameFilePlaceAll {
   const read = readSource(path)
   if (!read.ok) return read
   if (read.hash !== hash) return stale(path)
   let html = read.source
   const spans: ElementSpan[] = []
+  if (styles) {
+    const written = applyEdit(
+      html,
+      { index: styles.index },
+      { kind: 'styles', declarations: styles.declarations },
+    )
+    if (!written.ok) return written
+    html = written.html
+    spans.push(written.span)
+  }
   const sized = new Map<ElementPlace, readonly PlacedSize[]>()
   for (const place of places.toSorted((a, b) => a.index - b.index)) {
     const { index, spot, drop } = place
@@ -612,10 +630,28 @@ export function placeFrameFileAll(
   return {
     ok: true,
     hash: contentHash(html),
-    spans,
+    spans: mergedTags(spans),
     sized: places.map((place) => sized.get(place) ?? []),
     remap: identity,
   }
+}
+
+/**
+ * One span per start tag, from its first bytes to its last, since siblings
+ * placed together each write their shared parent and the undo checks every
+ * span against the file as the batch left it.
+ */
+function mergedTags(spans: readonly ElementSpan[]): ElementSpan[] {
+  const merged: ElementSpan[] = []
+  for (const span of spans) {
+    const at = merged.findIndex(
+      (held) => held.scope === span.scope && held.index === span.index,
+    )
+    const held = merged[at]
+    if (held) merged[at] = { ...held, after: span.after }
+    else merged.push(span)
+  }
+  return merged
 }
 
 export type FrameFileWrap =

@@ -9,6 +9,7 @@ import type { ElementChange } from '../inspector/element/write'
 import { createSelectionStore, selectElement } from '../selection'
 import { heldMeasures, useMeasures } from './measures'
 import {
+  editingTextStore,
   editTextInPlace,
   editTextWhenShown,
   newTextStore,
@@ -399,6 +400,69 @@ describe('editTextInPlace', () => {
     await editTextInPlace(container, KEY, recorder().write).opened
 
     expect(document.activeElement).not.toBe(iframe)
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('marks the text open for typing until its edit ends', async () => {
+    const { container, iframe, heading } = await mount()
+    await editTextInPlace(container, KEY, recorder().write).opened
+
+    expect(editingTextStore.getState().key).toEqual(KEY)
+    press(heading, 'Escape')
+    await settled(iframe)
+
+    expect(editingTextStore.getState().key).toBeNull()
+  })
+
+  it('hides the browser focus ring while open and leaves no style once closed', async () => {
+    const { container, iframe, heading } = await mount()
+    await editTextInPlace(container, KEY, recorder().write).opened
+
+    expect(heading.style.outline).toBe('none')
+    press(heading, 'Escape')
+    await settled(iframe)
+
+    expect(heading.hasAttribute('style')).toBe(false)
+  })
+
+  it('puts back an outline the element states once closed', async () => {
+    const { container, iframe, heading } = await mount(
+      '<h1 style="outline: 2px solid red">Old</h1>',
+    )
+    await editTextInPlace(container, KEY, recorder().write).opened
+
+    press(heading, 'Escape')
+    await settled(iframe)
+
+    expect(heading.style.outline).toBe('2px solid red')
+  })
+
+  it('hands focus back to the board once Esc commits typed text', async () => {
+    const { container, iframe, heading } = await mount()
+    const field = document.createElement('input')
+    container.append(field)
+    field.focus()
+    const { changes, write } = recorder()
+    await editTextInPlace(container, KEY, write).opened
+    expect(document.activeElement).toBe(iframe)
+
+    heading.textContent = 'New'
+    press(heading, 'Escape')
+
+    await expect.poll(() => changes.length).toBe(1)
+    expect(document.activeElement).toBe(field)
+  })
+
+  it('hands focus back to the board once Esc ends an unchanged edit', async () => {
+    const { container, iframe, heading } = await mount()
+    const field = document.createElement('input')
+    container.append(field)
+    field.focus()
+    await editTextInPlace(container, KEY, recorder().write).opened
+
+    press(heading, 'Escape')
+    await settled(iframe)
+
     expect(document.activeElement).toBe(field)
   })
 })

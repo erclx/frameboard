@@ -13,9 +13,10 @@ import type { ShapePaint } from '@/shared/shape-paint'
 import { STARTER_FONTS } from '@/shared/starter-tokens'
 
 import { type Element, type FrameTree, hasTag, parseFrame } from './address'
-import { type EditRefused, refuse } from './apply'
+import { applyEdit, type EditRefused, refuse } from './apply'
 import { spanText } from './element-span'
 import { statedName } from './elements'
+import type { Placed } from './place'
 
 /** What a placement tool writes, as `POST /api/frames/insert` names it. */
 export type InsertKind =
@@ -875,5 +876,53 @@ export function relocateMoved(
       side === 'before'
         ? { from: written.span, to: removed.span }
         : { from: removed.span, to: written.span },
+  }
+}
+
+/**
+ * Centers a text just placed into an empty `div`, as a drawn shape is, both
+ * ways in the shape's flow, with no margin on the text, leaving a parent that
+ * holds anything else as it was.
+ */
+export function centerInShape(source: string, index: number): Placed {
+  const unchanged: Placed = { ok: true, html: source, spans: [], sized: [] }
+  const tree = parseFrame(source)
+  const element = tree.elements[index]
+  const parent = element?.parentNode
+  if (!element || !parent || !hasTag(parent) || parent.tagName !== 'div') {
+    return unchanged
+  }
+  const alone = parent.childNodes.every(
+    (node) =>
+      node === element ||
+      (node.nodeName === '#text' &&
+        'value' in node &&
+        node.value.trim() === ''),
+  )
+  if (!alone) return unchanged
+  const shaped = applyEdit(
+    source,
+    { index: tree.elements.indexOf(parent) },
+    {
+      kind: 'styles',
+      declarations: [
+        { property: 'display', value: 'flex' },
+        { property: 'align-items', value: 'center' },
+        { property: 'justify-content', value: 'center' },
+      ],
+    },
+  )
+  if (!shaped.ok) return shaped
+  const bare = applyEdit(
+    shaped.html,
+    { index },
+    { kind: 'style', property: 'margin', value: '0' },
+  )
+  if (!bare.ok) return bare
+  return {
+    ok: true,
+    html: bare.html,
+    spans: [shaped.span, bare.span],
+    sized: [],
   }
 }

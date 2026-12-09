@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { resizeBox, scaleBoxes } from './resize'
+import { anchorBox, resizeBox, scaleBoxes } from './resize'
 
 describe('scaleBoxes', () => {
   it('keeps each box its share of the bounds', () => {
@@ -78,6 +78,80 @@ describe('resizeBox', () => {
       x: 100,
       y: 100,
       width: 211,
+      height: 100,
+    })
+  })
+})
+
+describe('resizeBox from an edge', () => {
+  const START = { x: 100, y: 100, width: 200, height: 100 }
+
+  it('moves the east edge alone, whatever the vertical drag', () => {
+    expect(resizeBox(START, 'e', 40, 30)).toEqual({
+      x: 100,
+      y: 100,
+      width: 240,
+      height: 100,
+    })
+  })
+
+  it('moves the west edge and its side alone, the east edge pinned', () => {
+    expect(resizeBox(START, 'w', 40, 30)).toEqual({
+      x: 140,
+      y: 100,
+      width: 160,
+      height: 100,
+    })
+  })
+
+  it('moves the south edge alone, whatever the horizontal drag', () => {
+    expect(resizeBox(START, 's', 25, 20)).toEqual({
+      x: 100,
+      y: 100,
+      width: 200,
+      height: 120,
+    })
+  })
+
+  it('grows both sides by the drag from the center, the center pinned', () => {
+    expect(resizeBox(START, 'e', 20, 0, true)).toEqual({
+      x: 80,
+      y: 100,
+      width: 240,
+      height: 100,
+    })
+    expect(resizeBox(START, 'nw', -10, -10, true)).toEqual({
+      x: 90,
+      y: 90,
+      width: 220,
+      height: 120,
+    })
+  })
+})
+
+describe('anchorBox', () => {
+  const START = { x: 100, y: 100, width: 200, height: 100 }
+
+  it('pins the side opposite the handle', () => {
+    expect(anchorBox(START, 'nw', { width: 100, height: 50 })).toEqual({
+      x: 200,
+      y: 150,
+      width: 100,
+      height: 50,
+    })
+    expect(anchorBox(START, 'se', { width: 100, height: 50 })).toEqual({
+      x: 100,
+      y: 100,
+      width: 100,
+      height: 50,
+    })
+  })
+
+  it('pins the center from the center', () => {
+    expect(anchorBox(START, 'e', { width: 100, height: 100 }, true)).toEqual({
+      x: 150,
+      y: 100,
+      width: 100,
       height: 100,
     })
   })

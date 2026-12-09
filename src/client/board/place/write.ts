@@ -2,6 +2,7 @@ import { toast } from '@/client/components/ui/toast'
 import { type LiveStore, liveStore } from '@/client/live/store'
 import { type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
+import type { Placement } from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
 import { elementFrameName, NAME_MAX_LENGTH, nextFreeName } from '@/shared/names'
 import type {
@@ -17,10 +18,14 @@ import type { FrameRecord } from '@/shared/records/list'
 
 import { assetUrl } from '../assets/describe'
 import type { PlaceableFile } from '../assets/drag'
+import { request } from '../bridge/channel'
+import { shownHashOf } from '../bridge/shown'
 import { WaitDropped, whenFree } from '../claims/waiting'
 import { catchUpTree, fetchTree, treeOf } from '../element/tree'
 import { siblingGap } from '../element/walk'
+import { liveIframe } from '../frame-dom'
 import type { Box } from '../geometry/box'
+import { freeSpot } from '../inspector/element/styles'
 import { inFrameTurn, type Landed, sentence } from '../inspector/element/write'
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
@@ -99,7 +104,7 @@ export async function placeElement(
     corner,
   }: PlaceDeps = {},
 ): Promise<ElementKey | null> {
-  const under = await gapUnder(container, frames, at)
+  const under = await gapUnder(container, frames, at, kind === 'text')
   if (!under || (kind === 'asset' && !asset)) return null
   const { gap } = under
   const free = kind !== 'divider' && placesFree(gap)
@@ -538,9 +543,12 @@ export async function moveElementTo(
     send = fetch,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
     tree = treeAtHash,
+    into,
   }: Omit<PlaceDeps, 'mode' | 'size'> & {
     /** The frame's tree at a hash, null when it no longer holds those bytes. */
     tree?: (ref: string, hash: string) => Promise<ElementTree | null>
+    /** The element, by its index at the key's bytes, that it moves inside as the last child, in place of a sibling place. */
+    into?: number
   } = {},
 ): Promise<ElementKey | null> {
   const ref = key.frame
@@ -575,7 +583,25 @@ export async function moveElementTo(
       })
       return null
     }
-    const gap = siblingGap(held.elements, index, to, held.body)
+    const parent =
+      into === undefined
+        ? undefined
+        : rebased
+          ? (before.moves?.get(slot(key.hash, into)) ??
+            (before.shifted ? undefined : (before.at.get(into) ?? into)))
+          : into
+    if (into !== undefined && parent === undefined) {
+      notify({
+        title: 'Nothing moved',
+        description:
+          'The frame changed since it was read, so nothing was written.',
+      })
+      return null
+    }
+    const gap =
+      parent === undefined
+        ? siblingGap(held.elements, index, to, held.body)
+        : nestGap(held.elements, index, parent)
     // Nothing written keeps every index, so a write behind goes as it would have.
     if (!gap) {
       return before ?? { from: [from], to: from, at: new Map(), shifted: false }
@@ -827,6 +853,10 @@ export interface FreeSpot {
   top: number
   width?: number
   height?: number
+  /** For text alone, `nowrap` keeps one line on its line and `wrap` keeps wrapped lines at the rendered width. */
+  line?: 'nowrap' | 'wrap'
+  /** The parent's CSS size on each axis the element held in the flow, which the placement freezes. */
+  parent?: { width?: number; height?: number }
 }
 
 /** The element's own `width` and `height` as its style attribute states them, empty when unset. */
@@ -844,6 +874,23 @@ const sizesWritten = new Map<string, Partial<InlineSize>>()
 
 function sizeSlot({ frame, index }: Pick<ElementKey, 'frame' | 'index'>) {
   return `${frame}\n${index}`
+}
+
+/**
+ * The gap that puts the element at `index` last inside `parent`, null where it
+ * already sits there or `parent` is itself or inside it.
+ */
+function nestGap(
+  elements: ElementTree['elements'],
+  index: number,
+  parent: number,
+): { parent: number; before: null } | null {
+  for (let at: number | null = parent; at !== null;) {
+    if (at === index) return null
+    at = elements.find((element) => element.index === at)?.parent ?? null
+  }
+  const siblings = elements.filter((element) => element.parent === parent)
+  return siblings.at(-1)?.index === index ? null : { parent, before: null }
 }
 
 /**
@@ -941,6 +988,85 @@ export async function placeFree(
   return landed !== null
 }
 
+/** One CSS declaration a write sets, an empty value dropping it from the element's own style. */
+export interface Declaration {
+  property: string
+  value: string
+}
+
+/** A child of a container as its live frame renders it. */
+export interface RenderedChild {
+  key: ElementKey
+  placement: Placement
+}
+
+/**
+ * The in-flow children of the container `key` names, as the frame showing
+ * its bytes renders them, null when no frame or tree shows those bytes.
+ */
+export async function renderedChildren(
+  key: ElementKey,
+  readTree: (ref: string) => Promise<ElementTree | null> = async (ref) =>
+    treeOf(ref) ?? (await fetchTree(ref).catch(() => null)),
+): Promise<RenderedChild[] | null> {
+  const tree = await readTree(key.frame)
+  if (tree?.hash !== key.hash) return null
+  const indexes = tree.elements
+    .filter(({ parent, placed }) => parent === key.index && !placed)
+    .map(({ index }) => index)
+  if (indexes.length === 0) return []
+  const iframe = liveIframe(key.frame)
+  if (!iframe || shownHashOf(iframe) !== key.hash) return null
+  const live = await request(iframe, 'live-element', {
+    hash: key.hash,
+    indexes,
+  })
+  if (!live || live.length !== indexes.length) return null
+  return live.map((element, at) => ({
+    key: { ...key, index: indexes[at] ?? key.index },
+    placement: element.placement,
+  }))
+}
+
+/**
+ * Takes a container off flex in one step, writing `declarations` and `hold`,
+ * its size on each axis it hugged, and placing each in-flow child free where
+ * it renders. Null, sending nothing, when no child is in the flow or readable.
+ */
+export async function flowOffInPlace(
+  page: string,
+  key: ElementKey,
+  declarations: readonly Declaration[],
+  hold: { width?: number; height?: number },
+  {
+    read = renderedChildren,
+    ...deps
+  }: Omit<PlaceDeps, 'mode' | 'size'> & {
+    read?: (key: ElementKey) => Promise<RenderedChild[] | null>
+  } = {},
+): Promise<boolean | null> {
+  const children = await read(key)
+  if (!children || children.length === 0) return null
+  const sizes = (['width', 'height'] as const).flatMap((axis) => {
+    const size = hold[axis]
+    return size === undefined
+      ? []
+      : [{ property: axis, value: `${Math.round(size * 100) / 100}px` }]
+  })
+  return placeFreeAll(
+    page,
+    children.map(({ key: child, placement }) => {
+      // The container's own sizes hold it, so no child freezes it again.
+      const { parent: _held, ...spot } = freeSpot(placement, false)
+      return { key: child, spot, inline: placement.inline }
+    }),
+    {
+      ...deps,
+      styles: { index: key.index, declarations: [...declarations, ...sizes] },
+    },
+  )
+}
+
 /** One element's placement in a batch: where it goes, null for back in flow, and the sizes its style holds. */
 export interface FreePlace {
   key: ElementKey
@@ -961,7 +1087,11 @@ export async function placeFreeAll(
     live = liveStore,
     send = fetch,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
-  }: Omit<PlaceDeps, 'mode' | 'size'> = {},
+    styles,
+  }: Omit<PlaceDeps, 'mode' | 'size'> & {
+    /** Declarations one element of the frame takes in the same step, ahead of the placements. */
+    styles?: { index: number; declarations: readonly Declaration[] }
+  } = {},
 ): Promise<boolean> {
   const key = places[0]?.key
   if (!key) return false
@@ -1000,9 +1130,20 @@ export async function placeFreeAll(
           ...(drop.length > 0 ? { drop } : {}),
         }
       })
+      const restyled = styles && {
+        ...styles,
+        index: rebased
+          ? (before.at.get(styles.index) ?? styles.index)
+          : styles.index,
+      }
       const answer = await writeBoard<PlaceResult>(
         '/api/frames/place',
-        { ref, hash: from, places: sent },
+        {
+          ref,
+          hash: from,
+          places: sent,
+          ...(restyled ? { styles: restyled } : {}),
+        },
         'POST',
         send,
       )

@@ -15,7 +15,7 @@ Drag an element to move it, press Delete to take it out, or double-click text to
 
 - Text beside another element, such as words around a `code`, retypes only the run you double-clicked, and Enter adds a line there only where the element already keeps its breaks
 
-Drag a corner of selected upright text, a shape, an image, a video, a model, or a container to resize it. Text wraps to the new width with its height following, a container sets each side you drag to Fixed, and Shift keeps a shape's or media's ratio.
+Drag a corner or an edge of selected upright text, a shape, an image, a video, a model, or a container to resize it, text by its left and right edges only. Text wraps to the new width, a container sets each side you drag to Fixed, Shift keeps a shape's or media's ratio, and Alt resizes from the center.
 
 - Inline text and a divider draw no corner marks, nor does anything under 24px on a side, whose outline corner still resizes it
 
@@ -23,7 +23,8 @@ Drag a corner of selected upright text, a shape, an image, a video, a model, or 
 
 Past a frame's edge, an Absolute element shows as a dashed ghost a press drags back, unless the frame scrolls or shows its device. The ghost holds the element's picture.
 
-- A new element lands where you drew it unless its parent lays out as flex or grid, where it joins the flow, and a divider always joins the flow
+- A new element lands where you drew it, on top of what it overlaps, unless its parent lays out as flex or grid, where it joins the flow, and a divider always joins the flow
+- A Text placed on an empty shape goes inside it, centered, as does an element dragged onto its middle, while a shape drawn on a shape lands beside it
 - Position's In flow and Absolute move it either way afterward
 - An element dragged out of its frame and released over bare canvas moves into a frame of its own there, sized to it, and one undo moves it back
 
