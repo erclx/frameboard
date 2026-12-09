@@ -187,6 +187,35 @@ describe('the phases', () => {
     )
   })
 
+  it('should typecheck desktop/ when a root module it bundles changed', () => {
+    write(
+      'desktop/package.json',
+      packageJson().replaceAll('../log.ts', '../../log.ts desktop'),
+    )
+    write('desktop/node_modules/.keep', '')
+    commit()
+    git(root, ['update-ref', 'refs/remotes/origin/main', 'HEAD'])
+    write('src/server/b.ts', 'x')
+
+    const { code } = run()
+
+    expect(code).toBe(0)
+    expect(ran()).toContain('desktop typecheck')
+    expect(ran()).not.toContainEqual(expect.stringContaining('desktop test'))
+  })
+
+  it('should leave desktop/ to CI when a root module changed and its packages are missing', () => {
+    write('desktop/package.json', packageJson())
+    commit()
+    git(root, ['update-ref', 'refs/remotes/origin/main', 'HEAD'])
+    write('src/shared/b.ts', 'x')
+
+    const { code, output } = run()
+
+    expect(code).toBe(0)
+    expect(output).toContain('Desktop typecheck: desktop/ has no packages')
+  })
+
   it('should name the install desktop/ is missing', () => {
     write('desktop/package.json', packageJson())
 

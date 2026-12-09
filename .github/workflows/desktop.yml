@@ -7,9 +7,16 @@ name: Desktop App
 on:
   pull_request:
     branches: [main]
+    # The app compiles the server's modules and bundles the built CLI, so a
+    # change to either breaks it as surely as one under desktop/.
     paths:
       - 'desktop/**'
       - '.github/workflows/desktop.yml'
+      - 'src/server/**'
+      - 'src/shared/**'
+      - 'package.json'
+      - 'bun.lock'
+      - 'rolldown.config.ts'
   push:
     tags: ['v*']
   workflow_dispatch:
