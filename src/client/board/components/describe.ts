@@ -8,10 +8,8 @@ const TAG_SHAPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/
 const SUGGESTED_WORDS = 3
 
 /**
- * The name Create component offers for an element: its text or tag as
- * lowercase words joined by hyphens, `fb-` ahead where that leaves one word,
- * since every component tag holds a hyphen. A name already taken gains a
- * number.
+ * The name Create component offers: the element's text as hyphened lowercase
+ * words, `fb-` ahead of a lone word, and a number where the name is taken.
  */
 export function suggestName(label: string, taken: readonly string[]): string {
   const words = label

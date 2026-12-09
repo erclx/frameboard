@@ -20,10 +20,8 @@ export type Tool =
   | 'image'
 
 /**
- * The main view, editing one component's main in isolation over the canvas,
- * with the frame Done returns to. It stands beside `mode` rather than in it,
- * so every reader of Edit and Play keeps the state it handles, and Play
- * entered from it shows the canvas until Play ends.
+ * The main view over the canvas and the frame Done returns to, beside `mode`
+ * rather than in it, so every reader of Edit and Play keeps what it handles.
  */
 export interface MainView {
   project: string

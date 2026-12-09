@@ -58,9 +58,7 @@ export interface MainViewProps {
 
 /**
  * The main view over the canvas: a breadcrumb back to the frame, a live copy
- * of each variant drawn from the main, the frames its copies stand in, and
- * Done. The main's elements are edited once, from the inspector beside it,
- * and every copy follows. Esc outside a field leaves, as Done does.
+ * per variant, the frames its copies stand in, and Done, which Esc also runs.
  */
 export function MainView({
   main,
@@ -177,10 +175,8 @@ export interface MainInspectorProps {
 }
 
 /**
- * The inspector beside the main view: the main's variants and slots, a
- * picker for one of its elements, and that element's text and inline styles,
- * each written on Enter or on leaving the field. A refused write stays as a
- * toast until dismissed, so leaving the view never drops it.
+ * The inspector beside the main view, writing one element's text and inline
+ * styles, a refused write kept as a toast until dismissed so Done never drops it.
  */
 export function MainInspector({
   main,

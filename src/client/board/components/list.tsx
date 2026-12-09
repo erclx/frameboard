@@ -23,10 +23,8 @@ export interface ComponentsSectionProps {
 }
 
 /**
- * The Components section leading the Assets tab, a tile per main with its
- * live variants, its variant and copy counts, and a click placing a copy in
- * the selected frame. It reads the list again whenever the board or one of
- * the project's frames reloads, so a main an agent wrote shows at once.
+ * The Components section leading the Assets tab, a tile per main whose press
+ * places a copy, read again on every board message and project reload.
  */
 export function ComponentsSection({
   project,

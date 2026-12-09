@@ -34,10 +34,8 @@ export interface PropertiesSectionProps {
 }
 
 /**
- * The Properties section leading the inspector for a component copy: a
- * segmented control per variant property of three values or fewer and a menu
- * past three, a text field per slot, each label above its control, and Edit
- * main. A copy whose main is gone names the missing main instead.
+ * Properties for a component copy: segments per variant of three values or
+ * fewer, a menu past three, a field per slot, and Edit main, or the missing main.
  */
 export function PropertiesSection({
   page,
