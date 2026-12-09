@@ -271,10 +271,9 @@ function PlaySwitch({
 }
 
 /**
- * The step number as typed, written on Enter or blur. An empty field drops
- * the step, a number past the slide settles one after its last step, and
- * anything but a positive whole number stays typed while the hint refuses
- * it. Keyed by the stored value, so an undo or an agent's write resets it.
+ * The step number, written on Enter or blur, empty dropping the step and one
+ * past the slide settling after its last. A bad entry stays typed for the hint
+ * to refuse. Keyed by the stored value, so an undo or agent write resets it.
  */
 function StepField({
   stored,
