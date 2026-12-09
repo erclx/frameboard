@@ -113,6 +113,6 @@ Owns the `frameboard:draw` skill in `skills/draw/`, the check hook, the version 
 
 - The inbox monitor starts with `when: "always"`, because with `on-skill-invoke` it never started
 - Claude Code runs plugin monitors only in interactive sessions and not on Bedrock, Google Cloud, or Foundry, where a sent note waits as a pinned one
-- The hooks run in exec form as `node` plus the script, so Windows needs no Git Bash, and run the check on that Node, never a package runner, which costs ten times the check
+- The hooks run in exec form as `node` plus the script, never a package runner, so Windows needs no Git Bash, and with no `node` on PATH every write shows a hook that failed to start
 - `--no-open` opens nothing on either `serve` path, which is how tests, `preview`, and capture run, so a test never launches a browser
 - A `frames.json` key is `<group>/<name>` or `<group>/<section>/<name>`, a fourth segment refusing `frame-map-invalid`, and `toReference` climbs one `../` per folder
