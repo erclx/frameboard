@@ -13,7 +13,7 @@ import type {
   MainFacts,
 } from '@/shared/records/components'
 
-import { createModeStore } from '../mode'
+import { createModeStore, modeStore } from '../mode'
 import { createSelectionStore } from '../selection'
 import { enterMain } from './actions'
 import type { EditMain } from './calls'
@@ -71,9 +71,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  act(() =>
-    liveStore.setState({ canWrite: false, framePort: null, frameHost: null }),
-  )
+  act(() => {
+    liveStore.setState({ canWrite: false, framePort: null, frameHost: null })
+    modeStore.setState({ narrow: false, hideUi: false, sheet: null })
+  })
 })
 
 describe('MainView', () => {
@@ -138,6 +139,44 @@ describe('MainView', () => {
     await user.click(screen.getByRole('button', { name: 'home / settings' }))
 
     expect(onDone).toHaveBeenCalledOnce()
+  })
+
+  it('keeps Done inside a 360 pixel board, the breadcrumb giving way first', async () => {
+    const { container } = render(
+      <div style={{ position: 'relative', width: 360, height: 640 }}>
+        <MainView main={MAIN} load={async () => LIST} />
+      </div>,
+    )
+    await screen.findByRole('button', {
+      name: /follow every change|in 2 frames/,
+    })
+
+    const board = container.firstElementChild?.getBoundingClientRect()
+    const done = screen
+      .getByRole('button', { name: 'Done' })
+      .getBoundingClientRect()
+
+    expect(board).toBeDefined()
+    expect(done.right).toBeLessThanOrEqual(board?.right ?? 0)
+    expect(done.width).toBeGreaterThan(40)
+  })
+
+  it('offers the editor while the inspector is off screen', async () => {
+    const user = userEvent.setup()
+    const onEditor = vi.fn()
+    act(() => modeStore.setState({ narrow: true }))
+    render(<MainView main={MAIN} load={async () => LIST} onEditor={onEditor} />)
+
+    await user.click(screen.getByRole('button', { name: 'Editor' }))
+
+    expect(onEditor).toHaveBeenCalledOnce()
+  })
+
+  it('offers no editor button beside a shown inspector', () => {
+    act(() => modeStore.setState({ narrow: false, hideUi: false }))
+    render(<MainView main={MAIN} load={async () => LIST} />)
+
+    expect(screen.queryByRole('button', { name: 'Editor' })).toBeNull()
   })
 
   it('returns to the frame on Esc outside a field', async () => {

@@ -24,7 +24,7 @@ import type {
 
 import { frameLabel } from '../assets/describe'
 import { ExportMenu } from '../inspector/export-section'
-import type { MainView as MainViewState } from '../mode'
+import { type MainView as MainViewState, showPanel, useMode } from '../mode'
 import { leaveMain } from './actions'
 import {
   type EditMain,
@@ -54,6 +54,8 @@ export interface MainViewProps {
   load?: (project: string) => Promise<BoardComponentList | null>
   /** Leaves the view for the frame it was opened from, `leaveMain` in the app. */
   onDone?: () => void
+  /** Shows the inspector holding the main's editor where no panel is on screen, `showPanel` in the app. */
+  onEditor?: () => void
 }
 
 /**
@@ -64,7 +66,10 @@ export function MainView({
   main,
   load = fetchComponents,
   onDone = () => leaveMain(),
+  onEditor = () => showPanel('right'),
 }: MainViewProps) {
+  // A narrow window or Hide UI keeps the inspector off screen, so the bar offers it.
+  const editorHidden = useMode((state) => state.narrow || state.hideUi)
   const origin = useFrameOrigin()
   const theme = useShownTheme()
   const count = useStore(written, (state) => state.count)
@@ -99,35 +104,48 @@ export function MainView({
   return (
     <section
       aria-label={`Main of ${main.name}`}
-      className="absolute inset-0 z-30 flex flex-col bg-background"
+      className="absolute inset-0 z-[15] flex flex-col bg-background"
     >
       <nav
         aria-label="Breadcrumb"
         className="flex h-11 shrink-0 items-center gap-2 border-b border-sidebar-border bg-sidebar px-3 text-body"
       >
-        <button
-          type="button"
-          onClick={onDone}
-          className="truncate rounded-md px-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {frameLabel(main.frame)}
-        </button>
-        <ChevronRight
-          aria-hidden
-          className="size-3 shrink-0 text-muted-foreground"
-        />
-        <span aria-current="page" className="truncate font-mono font-semibold">
-          {main.name}
-        </span>
-        <span className="flex-1" />
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <button
+            type="button"
+            onClick={onDone}
+            className="min-w-0 shrink truncate rounded-md px-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {frameLabel(main.frame)}
+          </button>
+          <ChevronRight
+            aria-hidden
+            className="size-3 shrink-0 text-muted-foreground"
+          />
+          <span
+            aria-current="page"
+            className="min-w-0 truncate font-mono font-semibold"
+          >
+            {main.name}
+          </span>
+        </div>
         <Popover>
           <PopoverTrigger
-            render={<Button variant="ghost" size="sm" />}
+            render={<Button variant="ghost" size="sm" className="shrink-0" />}
             disabled={holders.length === 0}
           >
-            {holders.length === 0
-              ? 'No copies yet'
-              : `Copies ${usedIn(entry?.frames.length ?? 0, entry?.components.length ?? 0)} follow every change`}
+            {holders.length === 0 ? (
+              'No copies yet'
+            ) : (
+              <>
+                <span className="max-sm:hidden">Copies </span>
+                {usedIn(
+                  entry?.frames.length ?? 0,
+                  entry?.components.length ?? 0,
+                )}
+                <span className="max-sm:hidden"> follow every change</span>
+              </>
+            )}
           </PopoverTrigger>
           <PopoverContent align="end" className="w-64 p-2">
             <p className="px-1.5 pb-1 text-label text-muted-foreground">
@@ -147,7 +165,17 @@ export function MainView({
             </ul>
           </PopoverContent>
         </Popover>
-        <Button size="sm" onClick={onDone}>
+        {editorHidden ? (
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            onClick={onEditor}
+          >
+            Editor
+          </Button>
+        ) : null}
+        <Button size="sm" className="shrink-0" onClick={onDone}>
           Done
         </Button>
       </nav>

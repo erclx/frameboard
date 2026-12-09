@@ -185,6 +185,20 @@ describe('useMainOnPage', () => {
   })
 })
 
+describe('enterMain in a narrow window', () => {
+  it('closes the sheet it was opened from, so the main view takes the screen', () => {
+    const mode = createModeStore(360)
+    mode.setState({ sheet: 'right' })
+
+    enterMain('site', 'fb-button', SETTINGS, {
+      mode,
+      selection: createSelectionStore(),
+    })
+
+    expect(mode.getState().sheet).toBeNull()
+  })
+})
+
 describe('enterMain and leaveMain', () => {
   it('opens the main view with the selection cleared, and Done selects the frame again', () => {
     const mode = createModeStore(1280)

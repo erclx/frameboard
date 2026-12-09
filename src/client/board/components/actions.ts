@@ -128,7 +128,7 @@ export function enterMain(
   { mode = modeStore, selection = selectionStore } = {},
 ): void {
   clear(selection)
-  mode.setState({ main: { project, name, frame } })
+  mode.setState({ main: { project, name, frame }, sheet: null })
 }
 
 /** Leaves the main view, selecting the frame it was opened from again. */
