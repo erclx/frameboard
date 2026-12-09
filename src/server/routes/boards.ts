@@ -141,10 +141,15 @@ export function boardsRoutes(
 
   app.post('/api/boards/start', async (c) => {
     const { root: wanted } = await parseBody(c.req.raw, RootBody)
-    const recorded = (await readRecentBoards(env)).some(
-      (entry) => entry.root === wanted,
-    )
-    if (!recorded && wanted !== root) {
+    // A running board the record lacks opens too, since `launch` finds it live and spawns nothing.
+    const [recent, running] = await Promise.all([
+      readRecentBoards(env),
+      listServers({ env, find }),
+    ])
+    const listed =
+      wanted === root ||
+      [...recent, ...running].some((entry) => entry.root === wanted)
+    if (!listed) {
       throw new FrameboardError(
         'board-not-found',
         `${wanted} is not on the recent boards, so it cannot be started from here.`,

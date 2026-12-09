@@ -266,6 +266,17 @@ describe('boards routes', () => {
       expect(spawned).toEqual([canon])
     })
 
+    it('opens a running board the record lacks, spawning nothing', async () => {
+      const running = await runningBoard(compass)
+
+      const response = await post('/api/boards/start', { root: compass })
+
+      expect((await response.json()).data.url).toBe(
+        `${running.url}/api/access/redeem?ticket=t1`,
+      )
+      expect(spawned).toEqual([])
+    })
+
     it('refuses a root off the record and starts nothing', async () => {
       const response = await post('/api/boards/start', { root: '/etc' })
 
