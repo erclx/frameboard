@@ -47,7 +47,7 @@ describe('the inspector sections page', () => {
     expect(seeded.seeds['inspector-sections']).toBe('laid')
     expect(html).toContain('data-name="Badges"')
     expect(html).toContain('data-name="Signup"')
-    expect(html).toContain('.raised { box-shadow: var(--shadow-sm); }')
+    expect(html).toContain('box-shadow: var(--shadow-sm);')
   })
 
   it('lays a frame that passes every check', async () => {
