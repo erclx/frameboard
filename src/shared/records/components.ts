@@ -40,3 +40,26 @@ export interface ComponentRemoveResult {
   frames: string[]
   components: string[]
 }
+
+/** A variant property a main's sheets switch on, with each value a copy may take. */
+export interface VariantProperty {
+  /** The attribute a copy sets, such as `variant`. */
+  name: string
+  /** In the order the main's sheets first name them. */
+  values: string[]
+}
+
+/** One component as the board's Components section lists it. */
+export interface BoardComponent extends ComponentEntry {
+  /** By name. */
+  variants: VariantProperty[]
+  /** The default slot as `''` first where the main has one, then each named slot in document order. */
+  slots: string[]
+}
+
+/** What `GET /api/components` answers. */
+export interface BoardComponentList {
+  project: string
+  /** By tag, an orphaned tag carrying no variants and no slots. */
+  components: BoardComponent[]
+}
