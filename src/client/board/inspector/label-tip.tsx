@@ -41,8 +41,8 @@ export function LabelTip({
               type="button"
               aria-label={`About ${label}`}
               aria-describedby={tipId}
-              // The padding widens the target past the 12px mark it draws.
-              className="group/tip -m-1 grid shrink-0 place-items-center rounded-full p-1 outline-none"
+              // The padding widens the target to 24px around the 12px mark it draws.
+              className="group/tip -m-1.5 grid shrink-0 place-items-center rounded-full p-1.5 outline-none"
             >
               <span
                 aria-hidden
@@ -56,7 +56,7 @@ export function LabelTip({
         <TooltipContent
           // Below, so the sentence never covers the tab strip or a heading above its label.
           side="bottom"
-          sideOffset={6}
+          sideOffset={4}
           className="max-w-[220px] rounded-md px-2 py-[5px] text-[11px] leading-snug [overflow-wrap:anywhere]"
         >
           {tip}
