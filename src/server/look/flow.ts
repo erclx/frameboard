@@ -14,16 +14,35 @@ export const FLOW_PROPERTIES: ReadonlySet<string> = new Set([
   'align-items',
   'width',
   'height',
+  'position',
 ])
 
 const HUGGING = new Set(['fit-content', 'max-content', 'min-content'])
+
+/** `position` values that take an element out of flow, where it shrinks to its content. */
+const OUT_OF_FLOW = new Set(['absolute', 'fixed'])
+
+/** Tags the browser lays out inline by default, which size to their content. */
+const INLINE_TAGS = new Set([
+  'a',
+  'abbr',
+  'b',
+  'code',
+  'em',
+  'i',
+  'label',
+  'small',
+  'span',
+  'strong',
+])
 
 /** `align-items` and `align-self` values a child stretches across the cross axis under. */
 const STRETCHING = new Set(['normal', 'stretch'])
 
 /**
  * The selected element's flow and sizing per axis, Fill reading only under a
- * flex parent, as Figma offers it only inside auto layout.
+ * flex parent, as Figma offers it only inside auto layout. An undeclared width
+ * reads Hug for an element out of flow or inline, which shrinks to its content.
  */
 export function flowOf(cascade: Cascade, element: Element): ElementFlow {
   const container = layoutOf(cascade, element) !== 'block'
@@ -33,12 +52,16 @@ export function flowOf(cascade: Cascade, element: Element): ElementFlow {
   const parent =
     element.parent?.type === 'tag' ? (element.parent as Element) : null
   const parentLayout = parent ? layoutOf(cascade, parent) : 'block'
-  const flex = parentLayout === 'row' || parentLayout === 'column'
+  const shrinks = outOfFlow(cascade, element) || inline(cascade, element)
+  // An element out of flow is no flex item, whatever its parent lays out.
+  const flex =
+    (parentLayout === 'row' || parentLayout === 'column') &&
+    !outOfFlow(cascade, element)
   const main = parentLayout === 'column' ? 'height' : 'width'
   const axis = (property: 'width' | 'height'): SizeMode | null => {
     const declared = declaredMode(cascade, element, property)
     if (!flex || !parent) {
-      return declared ?? (property === 'height' ? 'hug' : null)
+      return declared ?? (property === 'height' || shrinks ? 'hug' : null)
     }
     if (property === main) {
       if (grows(cascade, element)) return 'fill'
@@ -48,6 +71,20 @@ export function flowOf(cascade: Cascade, element: Element): ElementFlow {
     return stretches(cascade, element, parent) ? 'fill' : 'hug'
   }
   return { rule, size: { width: axis('width'), height: axis('height') } }
+}
+
+/** Whether its `position` takes it out of flow. */
+function outOfFlow(cascade: Cascade, element: Element): boolean {
+  const value = cascade.specified(element, 'position')?.value
+  return OUT_OF_FLOW.has(value?.trim().toLowerCase() ?? '')
+}
+
+/** Whether it lays out inline, by its declared `display` or else its tag's default. */
+function inline(cascade: Cascade, element: Element): boolean {
+  const value = cascade.specified(element, 'display')?.value
+  const display = value?.trim().toLowerCase()
+  if (display) return display.startsWith('inline')
+  return INLINE_TAGS.has(element.name)
 }
 
 /** `fixed` for a declared length, `hug` for a content keyword, null for `auto` or nothing. */
