@@ -188,7 +188,7 @@ export function LayoutSection({
               tabIndex={0}
               className="min-w-0 truncate text-caption text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
-              <code className="font-mono text-foreground">{rule.selector}</code>
+              <code className="font-sans text-foreground">{rule.selector}</code>
               {' · '}shared by {rule.count} elements
             </span>
           </ActionTooltip>
