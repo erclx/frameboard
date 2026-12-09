@@ -411,6 +411,35 @@ describe('frames', () => {
       expect(existsSync(join(root, 'webapp/home/team.html'))).toBe(true)
     })
 
+    it('rename rewrites a title that reads the old name', async () => {
+      const root = open()
+
+      await renameFrame(root, 'webapp/home/hero', 'signup', { cwd: root })
+
+      expect(file('webapp/home/signup.html')).toContain('<title>signup</title>')
+      expect(file('webapp/home/signup.html')).not.toContain(
+        '<title>hero</title>',
+      )
+    })
+
+    it('rename keeps a title the developer wrote', async () => {
+      const root = open()
+      const path = join(root, 'webapp/home/hero.html')
+      writeFileSync(
+        path,
+        file('webapp/home/hero.html').replace(
+          '<title>hero</title>',
+          '<title>Welcome page</title>',
+        ),
+      )
+
+      await renameFrame(root, 'webapp/home/hero', 'signup', { cwd: root })
+
+      expect(file('webapp/home/signup.html')).toContain(
+        '<title>Welcome page</title>',
+      )
+    })
+
     it('delete removes the file and its entry', async () => {
       const root = open()
 
@@ -1887,7 +1916,7 @@ describe('frames', () => {
       expect(calls[1]).toMatchObject({ frame: 'new', before: undefined })
     })
 
-    it('rename moves the file through the journal and reports both entries', async () => {
+    it('rename moves the file through the journal, reports both entries, and the title rewrite', async () => {
       board = copyFixtureBoard('basic')
       const { journal, calls } = recordingJournal(board.root)
 
@@ -1915,6 +1944,11 @@ describe('frames', () => {
           frame: 'banner',
           before: undefined,
           after: heroEntry,
+        },
+        {
+          kind: 'rewritten',
+          path: 'webapp/home/banner.html',
+          ref: 'webapp/home/banner',
         },
       ])
     })
