@@ -128,6 +128,24 @@ describe('previewApp', () => {
       expect(font.status).toBe(200)
     })
 
+    it('serves the component script from under the link, as its frame loads it', async () => {
+      mkdirSync(join(board.root, 'studio/assets/components'), {
+        recursive: true,
+      })
+      writeFileSync(
+        join(board.root, 'studio/assets/components/fb-chip.html'),
+        '<span><slot></slot></span>',
+      )
+      const script = `/v/${TOKEN}/frames/studio/components.js`
+
+      const frame = await request(`/v/${TOKEN}/frames/studio/home/hero.html`)
+      const response = await request(script)
+
+      expect(await frame.text()).toContain(`type="module" src="${script}"`)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain('"fb-chip"')
+    })
+
     it('answers HEAD for a frame', async () => {
       const response = await request(
         `/v/${TOKEN}/frames/studio/home/hero.html`,

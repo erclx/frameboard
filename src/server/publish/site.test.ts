@@ -105,6 +105,30 @@ describe('publishSite', () => {
     expect(read('frames/my studio/assets/dot.svg')).toBe('<svg/>')
   })
 
+  it('writes the component script and each main beside the frames loading them', async () => {
+    mkdirSync(join(board.root, 'my studio/assets/components'))
+    writeFileSync(
+      join(board.root, 'my studio/assets/components/fb-chip.html'),
+      '<span><slot></slot></span>',
+    )
+
+    await publish()
+
+    expect(read('frames/my studio/v1.2/hero.html')).toContain(
+      'type="module" src="/frames/my%20studio/components.js"',
+    )
+    expect(read('frames/my studio/components.js')).toContain('"fb-chip"')
+    expect(read('frames/my studio/assets/components/fb-chip.html')).toBe(
+      '<span><slot></slot></span>',
+    )
+  })
+
+  it('writes no component script for a project with no main', async () => {
+    await publish()
+
+    expect(existsSync(join(out, 'frames/my studio/components.js'))).toBe(false)
+  })
+
   it('leaves out the records, the run folder, and any 404 page', async () => {
     await publish()
 

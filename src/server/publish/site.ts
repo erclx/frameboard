@@ -10,6 +10,7 @@ import { boardSheetPath } from '@/server/checks/tokens'
 import { BRIDGE_URL } from '@/server/look/inject'
 import { BOARD_SHEET_URL } from '@/server/routes/frames'
 import { servedFrames } from '@/server/routes/look'
+import { COMPONENT_SCRIPT } from '@/shared/components'
 import { FrameboardError } from '@/shared/errors'
 import { FACES_URL } from '@/shared/faces'
 import { FONT_SHEET } from '@/shared/fonts'
@@ -216,9 +217,8 @@ function withMarker(page: Uint8Array): Uint8Array {
 }
 
 /**
- * Copies every file of a project the frame routes serve, each frame as the
- * route renders it with its sheets and bridge, every sheet with its imports
- * made servable, and the project's font sheet where it holds fonts.
+ * Copies every file of a project the frame routes serve, each frame as the route renders it with its sheets and bridge,
+ * every sheet with its imports made servable, and the font sheet and component script where the project holds fonts or a main.
  */
 async function copyProject(
   root: string,
@@ -229,11 +229,11 @@ async function copyProject(
 ): Promise<void> {
   const dir = join(root, project)
   const files = await filesUnder(dir)
-  const named = files.some(
-    (path) => path.length === 1 && path[0] === FONT_SHEET,
+  // The route builds these from the installed fonts and the mains, held as a file or not.
+  const built = [FONT_SHEET, COMPONENT_SCRIPT].filter(
+    (name) => !files.some((path) => path.length === 1 && path[0] === name),
   )
-  // The route writes the font sheet from the installed fonts, held as a file or not.
-  const paths = named ? files : [...files, [FONT_SHEET]]
+  const paths = [...files, ...built.map((name) => [name])]
   for (const path of paths) {
     const url = `/frames/${[project, ...path].map(encodeURIComponent).join('/')}`
     const bytes = await served(routes, url)
