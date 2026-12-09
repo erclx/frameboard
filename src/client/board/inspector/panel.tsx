@@ -22,6 +22,7 @@ import { useAuthor, useAuthorSource } from '../chrome/author'
 import { AvatarMenu } from '../chrome/avatar-menu'
 import { ZoomControl } from '../chrome/zoom-control'
 import { ClaimAvatars } from '../claims/avatars'
+import { MainInspector } from '../components/main-view'
 import { PropertiesSection } from '../components/properties'
 import { useLiveMedia } from '../element/media'
 import { useLiveModel, type WriteStaged, writeStaged } from '../element/model'
@@ -83,6 +84,7 @@ export function InspectorPanel({
   const name = useAuthor()
   const source = useAuthorSource()
   const playing = useMode((state) => state.mode === 'play')
+  const mainView = useMode((state) => state.main)
   const framing = useMode(
     (state) => state.mode === 'edit' && state.tool === 'frame',
   )
@@ -145,7 +147,12 @@ export function InspectorPanel({
           )}
         </p>
       ) : null}
-      {framing || playing ? (
+      {mainView && !playing ? (
+        <MainInspector
+          key={`${mainView.project}/${mainView.name}`}
+          main={mainView}
+        />
+      ) : framing || playing ? (
         <div
           // Unfocusable, since Firefox puts a scroll body in the Tab order, and filled as a tab is.
           tabIndex={-1}

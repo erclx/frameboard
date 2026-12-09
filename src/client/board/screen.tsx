@@ -41,6 +41,7 @@ import { ChangesToast } from './changes/toast'
 import { HiddenPills } from './chrome/hidden-pills'
 import { PlayBanner } from './chrome/play-banner'
 import { Toolbar } from './chrome/toolbar'
+import { MainView } from './components/main-view'
 import { useFindActions } from './find/actions'
 import { InspectorPanel } from './inspector/panel'
 import { usePageActions } from './left-panel/page-actions'
@@ -107,6 +108,7 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
   const clearFocus = useCallback(() => liveStore.setState({ focus: null }), [])
   const hideUi = useMode((state) => state.hideUi)
   const playing = useMode((state) => state.mode === 'play')
+  const mainView = useMode((state) => state.main)
   const layout = useDefaultLayout({
     id: LAYOUT_ID,
     // Hide UI renders the canvas alone, so the shown layout keeps its own record.
@@ -243,6 +245,7 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
           {playing ? (
             <PlayBanner frames={current?.frames ?? NO_FRAMES} />
           ) : null}
+          {mainView && !playing ? <MainView main={mainView} /> : null}
           {hideUi ? <HiddenPills project={record} page={page ?? ''} /> : null}
         </main>
       </ResizablePanel>
