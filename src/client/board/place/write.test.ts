@@ -8,6 +8,7 @@ import { BRIDGE } from '@/test/frame-bridge'
 
 import { request } from '../bridge/channel'
 import { writeElement } from '../inspector/element/write'
+import { elementRowKey, leftTabStore } from '../left-panel/tab-store'
 import { createModeStore } from '../mode'
 import { createSelectionStore, selectElement } from '../selection'
 import type { FrameGap } from './gap'
@@ -46,6 +47,7 @@ let layer: HTMLDivElement | undefined
 afterEach(() => {
   layer?.remove()
   layer = undefined
+  leftTabStore.setState({ open: {} })
 })
 
 /** A canvas layer holding one live frame showing `body`, resolved once it has loaded. */
@@ -1479,6 +1481,25 @@ describe('wrapSelection', () => {
       index: 4,
       hash: ANSWERED,
     })
+  })
+
+  it('opens the Layers row of the container it selects', async () => {
+    const selection = createSelectionStore()
+    selectElement(selection, 'studio/home', FIRST)
+    const { send } = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 4, members: [5, 6], hash: ANSWERED },
+    })
+
+    await wrapSelection('studio/home', [FIRST, SECOND], ROW_FLOW, {
+      selection,
+      live: createLiveStore(),
+      send,
+    })
+
+    expect(leftTabStore.getState().open['studio/home']).toContain(
+      elementRowKey(HERO.ref, 4),
+    )
   })
 
   it('sends an edit queued behind it to the member where it landed', async () => {

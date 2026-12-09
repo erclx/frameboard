@@ -64,7 +64,7 @@ interface ElementRowsProps {
   /** Whether the row of the element at this index shows its children. */
   isOpen: (index: number) => boolean
   toggle: (index: number) => void
-  /** A lowercased search, which lists the matching elements alone, one level in, with no reorder. */
+  /** A lowercased search, which lists the path to each matching element alone, ancestors muted, with no reorder. */
   needle?: string
 }
 
@@ -122,9 +122,7 @@ export function ElementRows({
   }
   if (!tree) return <Notice depth={1}>Reading elements</Notice>
   const rows = needle
-    ? tree.elements
-        .filter((element) => element.name.toLowerCase().includes(needle))
-        .map((element) => ({ element, depth: 1 }))
+    ? pathRows(tree.elements, needle)
     : visibleRows(tree.elements, isOpen)
   if (rows.length === 0) return <Notice depth={1}>No elements</Notice>
   const parents = new Set(tree.elements.map((element) => element.parent))
@@ -151,7 +149,7 @@ export function ElementRows({
   }
   return (
     <ul aria-label={`Elements of ${frame.name}`}>
-      {rows.map(({ element, depth }) => (
+      {rows.map(({ element, depth, onPath }) => (
         <ElementRow
           key={element.index}
           page={page}
@@ -176,7 +174,9 @@ export function ElementRows({
           canWrite={canWrite}
           renaming={renaming === element.index}
           setRenaming={(on) => setRenaming(on ? element.index : null)}
-          needle={needle ?? ''}
+          needle={onPath ? '' : (needle ?? '')}
+          filtered={Boolean(needle)}
+          onPath={onPath}
         />
       ))}
     </ul>
@@ -210,8 +210,12 @@ interface ElementRowProps {
   canWrite: boolean
   renaming: boolean
   setRenaming: (on: boolean) => void
-  /** The lowercased search, empty when the rows are not filtered. */
+  /** The lowercased search this row's name matches, empty when it is not marked. */
   needle: string
+  /** True under a search, which draws each chevron as the open path it shows rather than a toggle. */
+  filtered: boolean
+  /** True for an ancestor a search shows only on the way to a match, which mutes it. */
+  onPath: boolean
 }
 
 function ElementRow({
@@ -234,6 +238,8 @@ function ElementRow({
   renaming,
   setRenaming,
   needle,
+  filtered,
+  onPath,
 }: ElementRowProps) {
   const row = useRef<HTMLLIElement>(null)
   const [nestOver, setNestOver] = useState(false)
@@ -255,7 +261,7 @@ function ElementRow({
   const edge = useReorderRow(row, {
     list,
     index: place,
-    enabled: canWrite && !renaming && !needle,
+    enabled: canWrite && !renaming && !filtered,
     nest,
   })
   const icon = (
@@ -276,13 +282,16 @@ function ElementRow({
           className={cn(
             'group relative flex h-[26px] items-center gap-1.5 pr-1 text-foreground',
             unseen && HIDDEN_TEXT,
+            onPath && !unseen && 'text-muted-foreground',
             tint,
             nestOver && 'ring-1 ring-primary ring-inset',
           )}
           style={{ paddingLeft: FRAME_INSET + depth * INDENT }}
         >
           <DropLine edge={edge} />
-          {holds ? (
+          {filtered ? (
+            <PathChevron open={onPath} />
+          ) : holds ? (
             <button
               type="button"
               aria-label={`${open ? 'Hide' : 'Show'} what ${element.name} holds`}
@@ -357,6 +366,20 @@ function ElementRow({
   )
 }
 
+/** A search's chevron, drawn open on a row it shows the way through and as a gap on a match. */
+export function PathChevron({ open }: { open: boolean }) {
+  return open ? (
+    <span
+      aria-hidden
+      className="-mr-1.5 -ml-[7px] grid size-6 shrink-0 place-items-center text-muted-foreground"
+    >
+      <ChevronDown className="size-2.5" />
+    </span>
+  ) : (
+    <span aria-hidden className="w-2.5 shrink-0" />
+  )
+}
+
 function RowGlyph({
   icon: Icon,
   selected,
@@ -422,24 +445,59 @@ function unseenIndexes(elements: readonly TreeElement[]): Set<number> {
   return unseen
 }
 
+/**
+ * The rows a search shows, in tree order: each element whose name holds the
+ * needle, and the elements holding one, marked as on the path.
+ */
+function pathRows(
+  elements: readonly TreeElement[],
+  needle: string,
+): { element: TreeElement; depth: number; onPath: boolean }[] {
+  const byIndex = new Map(elements.map((element) => [element.index, element]))
+  const matches = new Set<number>()
+  const path = new Set<number>()
+  for (const element of elements) {
+    if (!element.name.toLowerCase().includes(needle)) continue
+    matches.add(element.index)
+    for (
+      let parent = element.parent;
+      parent !== null && !path.has(parent);
+      parent = byIndex.get(parent)?.parent ?? null
+    ) {
+      path.add(parent)
+    }
+  }
+  const depthOf = new Map<number, number>()
+  const rows: { element: TreeElement; depth: number; onPath: boolean }[] = []
+  for (const element of elements) {
+    const matched = matches.has(element.index)
+    if (!matched && !path.has(element.index)) continue
+    const depth =
+      element.parent === null ? 1 : (depthOf.get(element.parent) ?? 0) + 1
+    depthOf.set(element.index, depth)
+    rows.push({ element, depth, onPath: !matched })
+  }
+  return rows
+}
+
 /** The rows an open path shows, in tree order, each with its depth below the frame row. */
 function visibleRows(
   elements: readonly TreeElement[],
   isOpen: (index: number) => boolean,
-): { element: TreeElement; depth: number }[] {
+): { element: TreeElement; depth: number; onPath: boolean }[] {
   const depthOf = new Map<number, number>()
-  const rows: { element: TreeElement; depth: number }[] = []
+  const rows: { element: TreeElement; depth: number; onPath: boolean }[] = []
   for (const element of elements) {
     if (element.parent === null) {
       depthOf.set(element.index, 1)
-      rows.push({ element, depth: 1 })
+      rows.push({ element, depth: 1, onPath: false })
       continue
     }
     const parentDepth = depthOf.get(element.parent)
     // A row whose parent is hidden or closed stays out, and so do its own children.
     if (parentDepth === undefined || !isOpen(element.parent)) continue
     depthOf.set(element.index, parentDepth + 1)
-    rows.push({ element, depth: parentDepth + 1 })
+    rows.push({ element, depth: parentDepth + 1, onPath: false })
   }
   return rows
 }

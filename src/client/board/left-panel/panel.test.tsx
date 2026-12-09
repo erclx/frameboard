@@ -166,7 +166,12 @@ afterEach(() => {
     clear(selectionStore)
     trees.store.setState({ byRef: {} })
     stopFrameRename()
-    leftTabStore.setState({ tab: 'design', project: null })
+    leftTabStore.setState({
+      tab: 'design',
+      project: null,
+      open: {},
+      splits: {},
+    })
   })
 })
 
@@ -622,6 +627,33 @@ describe('LeftPanel', () => {
           .getByRole('separator', { name: 'Resize the pages list' })
           .getAttribute('aria-valuenow'),
       ).toBe(moved)
+    })
+
+    it('holds the split across a tab switch', async () => {
+      const five = project(
+        ['home', 'pricing', 'about', 'blog', 'docs'].map((name, index) =>
+          page(name, [], index),
+        ),
+      )
+      renderPanel(five, 'home', <p>Files</p>)
+      const before = splitAt()
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Assets' }))
+      await userEvent.click(screen.getByRole('tab', { name: 'Design' }))
+
+      expect(splitAt()).toBe(before)
+    })
+
+    it('holds a dragged split across a tab switch', async () => {
+      renderPanel(THREE(), 'home', <p>Files</p>)
+      act(() => divider().focus())
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
+      const moved = splitAt()
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Assets' }))
+      await userEvent.click(screen.getByRole('tab', { name: 'Design' }))
+
+      expect(splitAt()).toBe(moved)
     })
 
     it('fits the split with room under the last page', () => {
