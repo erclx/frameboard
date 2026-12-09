@@ -443,11 +443,11 @@ export function editRoutes(
     if (viewer) await ensureViewer(join(root, frame.project))
     const { at } = body
     // A free element lands last in its parent, so it stacks over every older sibling, and only a flow insert keeps the gap.
-    const insert = (place?: PlaceInserted) =>
+    const insert = (place?: PlaceInserted, free = false) =>
       insertFrameFile(
         frame.path,
         body.hash,
-        { parent: body.parent, before: place ? null : body.before },
+        { parent: body.parent, before: free ? null : body.before },
         elementMarkup(element, shapePaint(tokens), textFont(tokens)),
         place,
         viewer,
@@ -475,7 +475,7 @@ export function editRoutes(
           { left: at.left, top: at.top },
           facts,
         )
-      })
+      }, true)
     // A refused placement wrote nothing, so the flow insert goes from the same bytes.
     const result =
       !placed ||

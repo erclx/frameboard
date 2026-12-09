@@ -950,6 +950,29 @@ describe('editRoutes', () => {
         expect(read()).toBe(SHAPED)
       })
 
+      it('keeps a Text joining a flex parent at the gap it was dropped in', async () => {
+        writeFileSync(
+          path(),
+          SHAPED.replace(
+            '<div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted)"></div>',
+            '<div data-name="Row" style="display: flex"><b>a</b><b>b</b></div>',
+          ),
+        )
+
+        const response = await insert({
+          ref: HERO,
+          hash: hash(),
+          parent: SHAPE,
+          before: SHAPE + 2,
+          element: { kind: 'text' },
+        })
+
+        expect(response.status).toBe(200)
+        expect(read()).toMatch(
+          /<div data-name="Row" style="display: flex"><b>a<\/b><p data-name="Text"[^>]*><\/p><b>b<\/b><\/div>/,
+        )
+      })
+
       it('leaves a parent holding anything else as it was', async () => {
         writeFileSync(
           path(),
