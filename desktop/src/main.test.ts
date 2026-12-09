@@ -5,6 +5,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { recordBoard } from '@/server/servers/recent'
+import { writeServerEntry } from '@/server/servers/registry'
+import type { AddressFile } from '@/shared/records/address'
 
 import { launch, startBoards } from './main'
 
@@ -103,7 +105,7 @@ describe('launch', () => {
 })
 
 describe('startBoards', () => {
-  it('lists the boards that still exist, newest first, marking a running one', async () => {
+  it('lists the boards that still exist, newest first', async () => {
     const roots = await record('client-site', 'Portfolio', 'Workshop deck')
     await rm(roots.Portfolio ?? '', { recursive: true })
 
@@ -124,4 +126,35 @@ describe('startBoards', () => {
       },
     ])
   })
+
+  it('marks a board whose server answers as running', async () => {
+    const roots = await record('client-site', 'Portfolio')
+    const live = liveAddress(roots.Portfolio ?? '')
+    await writeServerEntry(live, env)
+
+    const boards = await startBoards({
+      env,
+      find: async (root) => (root === live.root ? live : null),
+    })
+
+    expect(boards.map((board) => [board.name, board.running])).toEqual([
+      ['Portfolio', true],
+      ['client-site', false],
+    ])
+  })
 })
+
+/** A running server's address for a board, as its address file records it. */
+function liveAddress(root: string): AddressFile {
+  return {
+    version: 1,
+    url: 'http://127.0.0.1:41000',
+    host: '127.0.0.1',
+    port: 41000,
+    pid: process.pid,
+    token: 'a'.repeat(64),
+    root,
+    startedAt: '2026-12-09T00:00:00.000Z',
+    frameboard: '0.60.0',
+  }
+}
