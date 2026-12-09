@@ -166,6 +166,29 @@ describe('opening the overview', () => {
     )
     expect(cell(2).querySelector('img')).toBeNull()
   })
+
+  it('fits a portrait slide whole inside its landscape tile', async () => {
+    present([
+      frameOf('phone', { box: { x: 0, y: 0, width: 390, height: 844 } }),
+    ])
+    act(() =>
+      liveStore.setState({
+        thumbnails: { light: { 'studio/home/phone': 's1' }, dark: {} },
+      }),
+    )
+    await userEvent.keyboard('g')
+    const image = cell(1).querySelector('img') as HTMLImageElement
+    // The stored capture is half the frame's size, a 195 by 422 portrait.
+    image.src = `data:image/svg+xml,${encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="195" height="422"/>',
+    )}`
+    await image.decode()
+
+    const tile = (image.parentElement as HTMLElement).getBoundingClientRect()
+    const drawn = image.getBoundingClientRect()
+    expect(drawn.top).toBeGreaterThanOrEqual(tile.top)
+    expect(drawn.bottom).toBeLessThanOrEqual(tile.bottom)
+  })
 })
 
 describe('moving and jumping', () => {
