@@ -38,8 +38,14 @@ interface Box {
 }
 
 interface Layout {
-  frames: { 'arm-b-1280': Box & { showDevice?: boolean } }
-  sections: { 'operator-arm-b': Box & { tone?: string } }
+  frames: {
+    'arm-b-1280': Box & { showDevice?: boolean }
+    'arm-c-1280': Box & { showDevice?: boolean }
+  }
+  sections: {
+    'operator-arm-b': Box & { tone?: string }
+    'operator-arm-c': Box & { tone?: string }
+  }
 }
 
 describe('the ribbon page', () => {
@@ -60,6 +66,23 @@ describe('the ribbon page', () => {
     ])
     expect(section.x).toBeLessThan(body.x)
     expect(section.x + section.width).toBeGreaterThan(body.x + body.width)
+  })
+
+  it('lays a lone frame in a current section over three times its width', async () => {
+    await seedDrive(root, new Date())
+    const layout = JSON.parse(
+      readFileSync(join(root, 'webapp/ribbon/layout.json'), 'utf8'),
+    ) as Layout
+    const frame = layout.frames['arm-c-1280']
+    const section = layout.sections['operator-arm-c']
+    const above = layout.sections['operator-arm-b']
+
+    expect(section.tone).toBe('current')
+    expect(section.width).toBeGreaterThan(frame.width * 3)
+    expect(section.x).toBeLessThan(frame.x)
+    expect(section.y).toBeLessThan(frame.y)
+    expect(section.y + section.height).toBeGreaterThan(frame.y + frame.height)
+    expect(section.y).toBeGreaterThan(above.y + above.height)
   })
 
   it('writes a frame carrying two missing files for the checks to report', async () => {
