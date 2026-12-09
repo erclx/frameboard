@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.60.0](https://github.com/erclx/frameboard/compare/v0.59.0...v0.60.0) (2026-12-09)
+
+
+### Features
+
+* **components:** draw component files in frames and add agent verbs ([#537](https://github.com/erclx/frameboard/issues/537)) ([b7f2006](https://github.com/erclx/frameboard/commit/b7f2006abde9f158f89697ff3dc01658eb9f3fb9))
+* **publish:** publish a home folder's projects with --group ([#539](https://github.com/erclx/frameboard/issues/539)) ([9234427](https://github.com/erclx/frameboard/commit/9234427e89d97ab7a90705286c4f46c08ef9184b))
+
 ## [0.59.0](https://github.com/erclx/frameboard/compare/v0.58.0...v0.59.0) (2026-12-09)
 
 
