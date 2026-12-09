@@ -112,7 +112,7 @@ export function StepSection({
               picture: { kind: 'step', effect: value },
             }))}
             current={effect}
-            columns={5}
+            columns={4}
             disabled={disabled}
             onPick={(value) =>
               void write({
@@ -265,8 +265,8 @@ function PlaySwitch({
 
 /**
  * The step number as typed, written on Enter or blur. An empty field drops
- * the step, and anything but a positive whole number puts the stored value
- * back. Keyed by the stored value, so an undo or an agent's write resets it.
+ * the step, and anything but a positive whole number stays typed while the hint refuses
+ * it. Keyed by the stored value, so an undo or an agent's write resets it.
  */
 function StepField({
   stored,
@@ -278,11 +278,12 @@ function StepField({
   onCommit: (number: number | null) => void
 }) {
   const [typed, setTyped] = useState(stored)
-  const invalid = parseStep(typed) === undefined
+  // Set by a commit alone, and cleared by the first change that fixes it.
+  const [refused, setRefused] = useState(false)
   const commit = () => {
     const number = parseStep(typed)
     if (number === undefined) {
-      setTyped(stored)
+      setRefused(true)
       return
     }
     if (String(number ?? '') !== stored.trim()) onCommit(number)
@@ -303,19 +304,37 @@ function StepField({
       </LabelTip>
       <Input
         id="inspector-step-field"
-        aria-describedby="inspector-step-tip"
+        aria-describedby="inspector-step-tip inspector-step-hint"
         inputMode="numeric"
-        placeholder="Always shown"
+        placeholder="Not a step"
         value={typed}
         disabled={disabled}
-        aria-invalid={invalid || undefined}
-        onChange={(event) => setTyped(event.target.value)}
+        aria-invalid={refused || undefined}
+        onChange={(event) => {
+          setTyped(event.target.value)
+          if (parseStep(event.target.value) !== undefined) setRefused(false)
+        }}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === 'Enter') commit()
-          if (event.key === 'Escape') setTyped(stored)
+          if (event.key === 'Escape') {
+            setTyped(stored)
+            setRefused(false)
+          }
         }}
       />
+      <p
+        id="inspector-step-hint"
+        aria-live="polite"
+        className={cn(
+          'text-caption',
+          refused ? 'text-destructive' : 'text-muted-foreground',
+        )}
+      >
+        {refused
+          ? 'Type a whole number from 1, or leave it empty'
+          : 'A whole number from 1. Leave it empty to show the element on every step.'}
+      </p>
     </div>
   )
 }

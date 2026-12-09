@@ -36,13 +36,21 @@ function mount(
 
 const field = () => screen.getByRole('textbox', { name: 'Appears on step' })
 
+const REFUSAL = 'Type a whole number from 1, or leave it empty'
+
 describe('the step field', () => {
   it('describes the field as a place in the order, which is not a press', () => {
     mount(NO_STEP)
 
     expect(field()).toHaveAccessibleDescription(
-      'Its place in the order a slide’s steps show while presenting. Edit mode and export show every step.',
+      'Its place in the order a slide’s steps show while presenting. Edit mode and export show every step. A whole number from 1. Leave it empty to show the element on every step.',
     )
+  })
+
+  it('reads Not a step while the element holds none', () => {
+    mount(NO_STEP)
+
+    expect(field()).toHaveAttribute('placeholder', 'Not a step')
   })
 
   it('focuses the field on a click of its label', async () => {
@@ -74,14 +82,62 @@ describe('the step field', () => {
     ])
   })
 
-  it('puts the stored value back on a number below one, writing nothing', async () => {
-    const written = mount({ step: '2', effect: null, start: null })
+  it.each(['0', '-3', 'abc', '2.5'])(
+    'refuses %s in the hint, keeping it typed and writing nothing',
+    async (typed) => {
+      const written = mount({ step: '2', effect: null, start: null })
 
-    await userEvent.clear(field())
+      await userEvent.clear(field())
+      await userEvent.type(field(), `${typed}{Enter}`)
+
+      expect(written).toEqual([])
+      expect(field()).toHaveValue(typed)
+      expect(field()).toBeInvalid()
+      expect(field()).toHaveAccessibleDescription(
+        expect.stringContaining(REFUSAL),
+      )
+    },
+  )
+
+  it('waits for Enter before refusing a value', async () => {
+    mount(NO_STEP)
+
+    await userEvent.type(field(), 'abc')
+
+    expect(field()).toBeValid()
+    expect(screen.queryByText(REFUSAL)).toBeNull()
+  })
+
+  it('clears the refusal once the value is fixed', async () => {
+    mount(NO_STEP)
     await userEvent.type(field(), '0{Enter}')
 
-    expect(written).toEqual([])
+    await userEvent.clear(field())
+    await userEvent.type(field(), '3')
+
+    expect(field()).toBeValid()
+    expect(screen.queryByText(REFUSAL)).toBeNull()
+  })
+
+  it('puts the stored step back on Escape after a refusal', async () => {
+    mount({ step: '2', effect: null, start: null })
+    await userEvent.clear(field())
+    await userEvent.type(field(), 'abc{Enter}')
+
+    await userEvent.keyboard('{Escape}')
+
     expect(field()).toHaveValue('2')
+    expect(screen.queryByText(REFUSAL)).toBeNull()
+  })
+
+  it('lays Effect four to a row, as the transition tiles are', () => {
+    mount({ step: '1', effect: null, start: null })
+    const effects = screen.getByRole('radiogroup', { name: 'Effect' })
+    const tops = within(effects)
+      .getAllByRole('radio')
+      .map((tile) => tile.getBoundingClientRect().top)
+
+    expect(tops.filter((top) => top === tops[0])).toHaveLength(4)
   })
 
   it('offers Effect and Starts only once the element holds a step', () => {
