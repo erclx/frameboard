@@ -945,6 +945,55 @@ const tonedSections = sectionsOn(
 )
 
 /**
+ * Once `ready` draws, zooms the canvas out by `notches` ctrl+wheel notches at
+ * its center, as a pinch out does, waiting in an init script since `setup`
+ * runs before the harness navigates.
+ */
+function zoomedOutOnLoad(
+  ready: string,
+  notches: number,
+): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.addInitScript(
+      ({ ready, notches, frames }) => {
+        if (window !== window.top) return
+        let left = frames
+        const zoom = () => {
+          const viewport = document.querySelector(ready)
+            ? document.querySelector('[data-layer]')?.parentElement
+            : null
+          if (!viewport) {
+            if (--left > 0) requestAnimationFrame(zoom)
+            else console.error(`${ready} never drew to zoom out from`)
+            return
+          }
+          const {
+            left: x,
+            top: y,
+            width,
+            height,
+          } = viewport.getBoundingClientRect()
+          for (let notch = 0; notch < notches; notch++) {
+            viewport.dispatchEvent(
+              new WheelEvent('wheel', {
+                deltaY: 300,
+                ctrlKey: true,
+                clientX: x + width / 2,
+                clientY: y + height / 2,
+                bubbles: true,
+                cancelable: true,
+              }),
+            )
+          }
+        }
+        document.addEventListener('DOMContentLoaded', zoom)
+      },
+      { ready, notches, frames: ROW_FRAMES },
+    )
+  }
+}
+
+/**
  * Adds `sections` to the page `ref` on every board the server sends, so the
  * tracked fixture holds no section.
  */
@@ -1185,6 +1234,22 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
       mask: [AVATAR],
       setup: themed(
         both(tonedSections, readyWhen('[data-section-tone="current"]')),
+      ),
+    },
+    {
+      // Zoomed out past the 200 px pad, each frame label folds into its ribbon.
+      section: 'section-ribbon-fold',
+      theme,
+      route: '/p/marketing/states',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          tonedSections,
+          zoomedOutOnLoad('[data-section-tone="current"]', 10),
+          readyWhen('[data-frame][data-label-folded]'),
+        ),
       ),
     },
     {
