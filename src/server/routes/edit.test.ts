@@ -211,6 +211,48 @@ describe('editRoutes', () => {
     expect(read()).toBe(original.replace(' data-name="Headline"', ''))
   })
 
+  it('turns one class on as one step an undo puts back byte for byte', async () => {
+    writeFileSync(
+      path(),
+      read().replace('<h1 ', "<h1  class='a  kit-button'  "),
+    )
+    const original = read()
+
+    const response = await post({
+      ref: HERO,
+      index: HEADLINE,
+      hash: hash(),
+      change: { kind: 'class', name: 'kit-primary', on: true },
+    })
+
+    expect(response.status).toBe(200)
+    expect(read()).toContain("<h1  class='a  kit-button kit-primary'  ")
+    await history.undo()
+    expect(read()).toBe(original)
+  })
+
+  it('turns one class off as one step an undo puts back byte for byte', async () => {
+    writeFileSync(
+      path(),
+      read().replace(
+        '<h1 ',
+        '<h1 class="kit-primary  kit-button kit-primary" ',
+      ),
+    )
+    const original = read()
+
+    await post({
+      ref: HERO,
+      index: HEADLINE,
+      hash: hash(),
+      change: { kind: 'class', name: 'kit-primary', on: false },
+    })
+
+    expect(read()).toContain('<h1 class="kit-button" ')
+    await history.undo()
+    expect(read()).toBe(original)
+  })
+
   it('refuses an attribute change naming a value and a removal together, writing nothing', async () => {
     const original = read()
 

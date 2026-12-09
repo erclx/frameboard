@@ -246,6 +246,11 @@ export const changeArbitrary: fc.Arbitrary<SingleChange> = fc.oneof(
     remove: fc.constant(true as const),
   }),
   fc.record({
+    kind: fc.constant('class' as const),
+    name: fc.constantFrom('a', 'b', 'kit-primary', 'x&y', '"q"'),
+    on: fc.boolean(),
+  }),
+  fc.record({
     kind: fc.constant('text' as const),
     value: fc.constantFrom(
       '',

@@ -38,6 +38,12 @@ export type SingleChange =
       readonly name: string
       readonly remove: true
     }
+  /** Turns one class on or off, keeping every other the attribute states. */
+  | {
+      readonly kind: 'class'
+      readonly name: string
+      readonly on: boolean
+    }
   | {
       readonly kind: 'text'
       readonly value: string
@@ -103,6 +109,12 @@ const PROPERTY_NAME = /^(?:--[\w-]+|-?[a-z][a-z0-9-]*)$/i
 /** What the tokenizer reads as one attribute name. */
 const ATTRIBUTE_NAME = /^[^\s"'<>/=]+$/
 
+/** What HTML reads as one class, its spaces alone splitting a list of them. */
+const CLASS_NAME = /^[^\t\n\f\r ]+$/
+
+/** One class with the spaces ahead of it, or the spaces after the last. */
+const CLASS_RUN = /[\t\n\f\r ]*[^\t\n\f\r ]+|[\t\n\f\r ]+$/g
+
 export function refuse(reason: EditRefusal, detail: string): EditRefused {
   return { ok: false, reason, detail }
 }
@@ -158,6 +170,12 @@ function checkChange(change: EditChange): EditRefused | undefined {
     const invalid = checkValue(change.value)
     if (invalid) return invalid
   }
+  if (change.kind === 'class') {
+    if (!CLASS_NAME.test(change.name)) {
+      return refuse('invalid-edit', `${change.name} is not a class name`)
+    }
+    return checkValue(change.name)
+  }
   if (
     change.kind === 'text' &&
     change.run !== undefined &&
@@ -211,7 +229,27 @@ export function scopeOf(change: EditChange | HiddenChange): SpanScope {
 function editedAttribute(change: EditChange): string | undefined {
   if (change.kind === 'style' || change.kind === 'styles') return 'style'
   if (change.kind === 'attribute') return change.name
+  if (change.kind === 'class') return 'class'
   return undefined
+}
+
+/** The classes an attribute's value states. */
+function classesOf(value: string): string[] {
+  return (value.match(CLASS_RUN) ?? []).flatMap((run) => run.trim() || [])
+}
+
+/** A raw `class` value with one class turned on after the others, or every mention of it off. */
+function turnClass(raw: string, name: string, on: boolean): string {
+  if (on) {
+    if (classesOf(raw).includes(name)) return raw
+    return raw === '' || /[\t\n\f\r ]$/.test(raw)
+      ? `${raw}${name}`
+      : `${raw} ${name}`
+  }
+  const runs = raw.match(CLASS_RUN) ?? []
+  const kept = runs.filter((run) => run.trim() !== name).join('')
+  // The spaces that split a leading class from the next lead nothing once it is gone.
+  return runs[0]?.trim() === name ? kept.trimStart() : kept
 }
 
 function write(source: string, element: Element, change: EditChange): Written {
@@ -231,6 +269,18 @@ function write(source: string, element: Element, change: EditChange): Written {
         change.name,
         escapeAttribute(change.value),
       ),
+    }
+  }
+  if (change.kind === 'class') {
+    const raw = rawAttribute(source, element, 'class') ?? ''
+    const next = turnClass(raw, escapeAttribute(change.name), change.on)
+    if (next === raw) return { ok: true, html: source }
+    return {
+      ok: true,
+      html:
+        next.trim() === ''
+          ? removeAttribute(source, element, 'class')
+          : setRawAttribute(source, element, 'class', next),
     }
   }
   const declarations = change.kind === 'styles' ? change.declarations : [change]
@@ -338,6 +388,10 @@ function holdsValue(element: Element, change: EditChange): boolean {
     return 'remove' in change
       ? stated === undefined
       : stated?.value === change.value
+  }
+  if (change.kind === 'class') {
+    const stated = element.attrs.find(({ name }) => name === 'class')
+    return classesOf(stated?.value ?? '').includes(change.name) === change.on
   }
   const style =
     element.attrs.find((attribute) => attribute.name === 'style')?.value ?? ''

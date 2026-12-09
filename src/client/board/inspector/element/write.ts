@@ -28,6 +28,8 @@ export type ElementChange =
   | { kind: 'attribute'; name: string; value: string }
   /** Drops the attribute, since an empty value still states a boolean one. */
   | { kind: 'attribute'; name: string; remove: true }
+  /** Turns one class on or off, keeping every other the element carries. */
+  | { kind: 'class'; name: string; on: boolean }
   /** A `run` writes one text node among the element's text-node children, the rest kept. */
   | { kind: 'text'; value: string; run?: number }
   /** Several declarations written as one edit, which one undo puts back. */

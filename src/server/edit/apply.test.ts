@@ -445,6 +445,104 @@ describe('applyEdit', () => {
     )
   })
 
+  describe('class', () => {
+    const turn = (name: string, on: boolean) =>
+      ({ kind: 'class', name, on }) as const
+
+    it.each([
+      [
+        'after the others',
+        '<a  class="kit-button"\n id=a>x</a>',
+        '<a  class="kit-button kit-primary"\n id=a>x</a>',
+      ],
+      [
+        'into an attribute the element lacks',
+        '<a id=a>x</a>',
+        '<a id=a class="kit-primary">x</a>',
+      ],
+      [
+        'into an unquoted attribute',
+        '<a class=kit-button>x</a>',
+        '<a class="kit-button kit-primary">x</a>',
+      ],
+      [
+        'into a single-quoted attribute',
+        "<a class='kit-button'>x</a>",
+        "<a class='kit-button kit-primary'>x</a>",
+      ],
+      [
+        'past a trailing space',
+        '<a class="kit-button ">x</a>',
+        '<a class="kit-button kit-primary">x</a>',
+      ],
+    ])('should turn a class on %s', (_case, source, html) => {
+      expect(applyEdit(source, FIRST, turn('kit-primary', true))).toMatchObject(
+        { ok: true, html },
+      )
+    })
+
+    it.each([
+      ['the last', 'kit-button kit-primary', 'kit-button'],
+      ['the first', 'kit-primary kit-button', 'kit-button'],
+      ['one between two', 'a kit-primary b', 'a b'],
+      ['one stated twice', 'kit-primary a kit-primary b', 'a b'],
+      ['one among extra spaces', ' a   kit-primary  b ', ' a  b '],
+    ])(
+      'should turn a class off where it is %s, keeping the rest',
+      (_case, before, after) => {
+        expect(
+          applyEdit(
+            `<a class="${before}">x</a>`,
+            FIRST,
+            turn('kit-primary', false),
+          ),
+        ).toMatchObject({ ok: true, html: `<a class="${after}">x</a>` })
+      },
+    )
+
+    it('should drop an attribute left with no class', () => {
+      expect(
+        applyEdit(
+          '<a id=a class=" kit-primary ">x</a>',
+          FIRST,
+          turn('kit-primary', false),
+        ),
+      ).toMatchObject({ ok: true, html: '<a id=a>x</a>' })
+    })
+
+    it.each([
+      ['on', true, '<a class="b  kit-primary">x</a>'],
+      ['off', false, '<a class="b  kit-primary-big KIT-PRIMARY">x</a>'],
+    ])(
+      'should leave the source as it was when the class is already %s',
+      (_case, on, source) => {
+        expect(applyEdit(source, FIRST, turn('kit-primary', on))).toMatchObject(
+          { ok: true, html: source },
+        )
+      },
+    )
+
+    it('should refuse a class the file spells as an entity, writing nothing', () => {
+      expect(
+        applyEdit(
+          '<a class="kit&#45;primary">x</a>',
+          FIRST,
+          turn('kit-primary', false),
+        ),
+      ).toMatchObject({ ok: false, reason: 'verify-failed' })
+    })
+
+    it.each(['', 'a b', 'a\tb', 'x'.repeat(201)])(
+      'should refuse the name %j, which no one class could have',
+      (name) => {
+        expect(applyEdit('<p>x</p>', FIRST, turn(name, true))).toMatchObject({
+          ok: false,
+          reason: 'invalid-edit',
+        })
+      },
+    )
+  })
+
   describe('text', () => {
     it('should replace the text of an element holding text alone', () => {
       expect(

@@ -93,6 +93,7 @@ const changeSchema = z.union([
     name,
     remove: z.literal(true),
   }),
+  z.object({ kind: z.literal('class'), name, on: z.boolean() }),
   z.object({
     kind: z.literal('text'),
     value,
