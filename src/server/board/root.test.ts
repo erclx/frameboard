@@ -13,7 +13,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { resolveBoard, startBoard } from './root'
+import { openFolderTarget, resolveBoard, startBoard } from './root'
 
 describe('root', () => {
   let dir: string
@@ -111,7 +111,7 @@ describe('root', () => {
     })
 
     it('writes board.json alone into a folder that already has projects', async () => {
-      folder('canvas', 'web', 'home')
+      writeFileSync(join(folder('canvas', 'web', 'home'), 'hero.html'), '')
 
       const result = await startBoard({ root: 'canvas', cwd: dir })
 
@@ -144,6 +144,156 @@ describe('root', () => {
         created: false,
       })
       expect(existsSync(join(dir, 'repo', 'src', '.frameboard'))).toBe(false)
+    })
+  })
+  describe('the populated-root guard', () => {
+    /** The Documents-like folder groundwork 70's spike 1 built. */
+    function documents(): string {
+      folder('Documents', 'Taxes 2025', 'receipts')
+      writeFileSync(join(folder('Documents', 'notes'), 'todo.txt'), '')
+      writeFileSync(join(folder('Documents', 'Photos'), 'old.html'), '')
+      return join(dir, 'Documents')
+    }
+
+    it('refuses a Documents-like --root with root-populated and writes nothing', async () => {
+      const root = documents()
+
+      await expect(startBoard({ root, cwd: dir })).rejects.toMatchObject({
+        code: 'root-populated',
+        exitCode: 16,
+        details: { root, entries: ['Photos', 'Taxes 2025', 'notes'] },
+      })
+      expect(readdirSync(root).sort()).toEqual([
+        'Photos',
+        'Taxes 2025',
+        'notes',
+      ])
+    })
+
+    it('refuses a loose file beside the projects', async () => {
+      writeFileSync(join(folder('canvas', 'web', 'home'), 'hero.html'), '')
+      writeFileSync(join(dir, 'canvas', 'README.txt'), '')
+
+      await expect(
+        startBoard({ root: 'canvas', cwd: dir }),
+      ).rejects.toMatchObject({
+        code: 'root-populated',
+        details: { entries: ['README.txt'] },
+      })
+    })
+
+    it('serves a hand-made board with no board.json', async () => {
+      writeFileSync(join(folder('canvas', 'web'), 'project.json'), '{}')
+      folder('canvas', 'app', 'home')
+      writeFileSync(join(dir, 'canvas', 'app', 'home', 'layout.json'), '{}')
+      writeFileSync(join(dir, 'canvas', 'tokens.css'), '')
+
+      const result = await startBoard({ root: 'canvas', cwd: dir })
+
+      expect(result).toEqual({ root: join(dir, 'canvas'), created: false })
+    })
+
+    it('starts a board in an empty folder', async () => {
+      folder('empty', '.DS_Store')
+
+      const result = await startBoard({ root: 'empty', cwd: dir })
+
+      expect(result).toEqual({ root: join(dir, 'empty'), created: true })
+    })
+
+    it('serves a folder holding board.json beside unrelated folders', async () => {
+      marker('canvas')
+      folder('canvas', 'Photos')
+
+      const result = await startBoard({ root: 'canvas', cwd: dir })
+
+      expect(result.root).toBe(join(dir, 'canvas'))
+    })
+
+    it('names the .frameboard/ board of a populated --root in its refusal', async () => {
+      marker('repo', '.frameboard')
+      folder('repo', 'src')
+
+      await expect(
+        startBoard({ root: 'repo', cwd: dir }),
+      ).rejects.toMatchObject({
+        code: 'root-populated',
+        details: { board: join(dir, 'repo', '.frameboard') },
+      })
+    })
+
+    it('leaves the walk alone, since it only ever lands on a marker or a new .frameboard/', async () => {
+      documents()
+
+      const result = await startBoard({ cwd: join(dir, 'Documents') })
+
+      expect(result.root).toBe(join(dir, 'Documents', '.frameboard'))
+    })
+  })
+
+  describe('openFolderTarget', () => {
+    it('opens a folder holding board.json as itself', async () => {
+      marker('canvas')
+      folder('canvas', 'Photos')
+
+      expect(await openFolderTarget({ folder: join(dir, 'canvas') })).toBe(
+        join(dir, 'canvas'),
+      )
+    })
+
+    it('opens the .frameboard/ board of a repository', async () => {
+      marker('repo', '.frameboard')
+      folder('repo', 'src')
+
+      expect(await openFolderTarget({ folder: join(dir, 'repo') })).toBe(
+        join(dir, 'repo', '.frameboard'),
+      )
+    })
+
+    it('opens an empty folder as itself', async () => {
+      expect(await openFolderTarget({ folder: folder('empty') })).toBe(
+        join(dir, 'empty'),
+      )
+    })
+
+    it('refuses a populated folder named without a board folder', async () => {
+      folder('Documents', 'Photos')
+
+      await expect(
+        openFolderTarget({ folder: join(dir, 'Documents') }),
+      ).rejects.toMatchObject({ code: 'root-populated' })
+    })
+
+    it('opens a named board folder inside a populated one', async () => {
+      folder('Documents', 'Photos')
+
+      expect(
+        await openFolderTarget({
+          folder: join(dir, 'Documents'),
+          name: 'Frameboard',
+        }),
+      ).toBe(join(dir, 'Documents', 'Frameboard'))
+      expect(existsSync(join(dir, 'Documents', 'Frameboard'))).toBe(false)
+    })
+
+    it('refuses a board folder name the naming rule refuses', async () => {
+      await expect(
+        openFolderTarget({ folder: folder('empty'), name: '../out' }),
+      ).rejects.toMatchObject({ code: 'invalid-name' })
+    })
+
+    it('refuses a named board folder that is itself populated', async () => {
+      folder('Documents', 'Photos', 'raw')
+
+      await expect(
+        openFolderTarget({ folder: join(dir, 'Documents'), name: 'Photos' }),
+      ).rejects.toMatchObject({ code: 'root-populated' })
+    })
+
+    it('refuses a folder that does not exist', async () => {
+      await expect(
+        openFolderTarget({ folder: join(dir, 'missing') }),
+      ).rejects.toMatchObject({ code: 'board-not-found' })
     })
   })
 })
