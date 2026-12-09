@@ -10,10 +10,9 @@ import type { FreeSpot } from '../../place/write'
 import type { ElementKey } from '../../selection'
 
 /**
- * The spot Free places an element at, where it renders at the size it renders
- * at, keeping text alone on the lines it renders on and its parent at the
- * size the element held. One line takes its left from its words when `hugs`
- * says no length sizes its width, and wrapped lines keep their own box.
+ * The spot Free places an element at, where and at the size it renders,
+ * keeping text alone on its lines and its parent at the size it held. One
+ * line starts at its words when `hugs` says no length sizes its width.
  */
 export function freeSpot(
   { left, top, width, height, wordsLeft, lines, parentHeld }: Placement,

@@ -991,12 +991,9 @@ export async function renderedChildren(
 }
 
 /**
- * Takes a container out of its flex or grid flow as one write and one undo
- * step, writing `declarations` on it and placing each in-flow child free
- * where it renders, so nothing moves. `hold` fixes the container's own size
- * on each axis it hugged, since its children no longer give it one. Answers
- * null with nothing sent when it holds no child in the flow or the frame
- * cannot be read, for the caller to write the flow alone.
+ * Takes a container off flex in one step, writing `declarations` and `hold`,
+ * its size on each axis it hugged, and placing each in-flow child free where
+ * it renders. Null, sending nothing, when no child is in the flow or readable.
  */
 export async function flowOffInPlace(
   page: string,
