@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createLiveStore } from '@/client/live/store'
 import type { Gap } from '@/shared/frame-bridge/gap'
+import type { Claim } from '@/shared/records/claims'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
 import { boardOf, frameOf, pageOf } from '@/test/board'
 import { BRIDGE } from '@/test/frame-bridge'
@@ -1749,9 +1750,12 @@ describe('placeAtCenter', () => {
   const PHOTO = { project: 'studio', path: 'photo.png', kind: 'image' } as const
 
   /** Places PHOTO at the center of a view over 0, 0 to 1000, 800 on a page holding `frames`, answering the box sent. */
-  async function landing(frames: Parameters<typeof pageOf>[0]) {
+  async function landing(
+    frames: Parameters<typeof pageOf>[0],
+    claims: Record<string, Claim> = {},
+  ) {
     const live = createLiveStore()
-    live.setState({ board: boardOf(pageOf(frames)) })
+    live.setState({ board: boardOf(pageOf(frames)), claims })
     const sent: unknown[][] = []
     await placeAtCenter(PHOTO, {
       live,
@@ -1805,6 +1809,23 @@ describe('placeAtCenter', () => {
     })
 
     expect(await landing([aside])).toMatchObject({ x: 400, y: 350 })
+  })
+
+  it("slides past a frame an agent reserved but hasn't written yet", async () => {
+    const reserved: Claim = {
+      frame: 'studio/home/pricing',
+      session: 'agent-1',
+      agent: 'claude',
+      tag: 'drawing',
+      claimedAt: '2026-12-09T00:00:00.000Z',
+      expiresAt: '2026-12-10T00:00:00.000Z',
+      box: { x: 300, y: 250, width: 400, height: 300 },
+    }
+
+    expect(await landing([], { [reserved.frame]: reserved })).toMatchObject({
+      x: 780,
+      y: 350,
+    })
   })
 })
 

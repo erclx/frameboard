@@ -21,6 +21,7 @@ import { assetUrl } from '../assets/describe'
 import type { PlaceableFile } from '../assets/drag'
 import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
+import { reservedOn } from '../claims/reservations'
 import { WaitDropped, whenFree } from '../claims/waiting'
 import { catchUpTree, fetchTree, treeOf } from '../element/tree'
 import { siblingGap } from '../element/walk'
@@ -292,21 +293,29 @@ export function fileFrameBox(natural: AssetSize | null, at: BoardPoint): Box {
 }
 
 /**
- * The box slid right past each page frame's drawn extent it overlaps until it
- * overlaps none, as `frame add` lands past a frame on the server.
+ * The box slid right past each taken box it overlaps until it overlaps none,
+ * as `frame add` lands past a frame on the server.
  */
-export function clearOf(box: Box, frames: readonly FrameRecord[]): Box {
-  const extents = frames.map((frame) =>
-    drawnExtent(frame.box, frame.widths, frame),
-  )
+export function clearOf(box: Box, taken: readonly Box[]): Box {
   let x = box.x
   for (;;) {
     const at = { ...box, x }
-    const hit = extents.filter((extent) => overlaps(at, extent))
+    const hit = taken.filter((extent) => overlaps(at, extent))
     if (hit.length === 0) return at
     const edge = Math.max(...hit.map((extent) => extent.x + extent.width))
     x = xPast(edge, box.width)
   }
+}
+
+/** What a page's canvas draws: each frame's drawn extent and each reserved frame's box. */
+function takenOn(page: string, live: LiveStore): Box[] {
+  const frames = pageFrames(page, live)
+  return [
+    ...frames.map((frame) => drawnExtent(frame.box, frame.widths, frame)),
+    ...reservedOn(live.getState().claims, frames, page).map(
+      ({ claim }) => claim.box,
+    ),
+  ]
 }
 
 function overlaps(a: Box, b: Box): boolean {
@@ -343,15 +352,15 @@ export async function placeFileFrame(
     selection = selectionStore,
     calls = structure,
     report = reportRefusal("Couldn't add a frame"),
-    clear = false,
+    taken,
   }: FileFrameDeps & {
-    /** Slides the frame clear of `frames` where it would land over one. */
-    clear?: boolean
+    /** Boxes the frame slides clear of where it would land over one. */
+    taken?: readonly Box[]
   } = {},
 ): Promise<FrameRecord | null> {
   const natural = await measure(assetUrl(file.project, file.path), file.kind)
   const box = fileFrameBox(natural, at)
-  const { x, y, width, height } = clear ? clearOf(box, frames) : box
+  const { x, y, width, height } = taken ? clearOf(box, taken) : box
   const name = nextFreeName(
     fileFrameName(file.path),
     frames.map((frame) => frame.name),
@@ -394,7 +403,7 @@ export async function placeAtCenter(
   }
   return placeFileFrame(page, pageFrames(page, live), at, file, {
     ...deps,
-    clear: true,
+    taken: takenOn(page, live),
   })
 }
 
