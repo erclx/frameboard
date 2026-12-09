@@ -50,7 +50,8 @@ A right-click on an Assets tile, or its ⋯, places the file, lists the frames u
 
 - Find searches Openverse for public domain photos, or Poly Haven for CC0 3D models, beside a larger look at the result you pick. Save to assets brings it into `assets/` with its license.
 - Generate shows the provider and its price before anything runs, and one press makes the image into `assets/` with its license, spending on that provider's key
-- Insert saves what you picked and lands it in the middle of the selected frame's part in view, or in a frame of its own with no one frame selected, then closes the dialog
+- Insert saves what you picked and lands it in the middle of the selected frame's part in view, then closes the dialog
+- With no one frame selected, Insert lands it in a frame of its own, moved right of any frame it would cover
 - Both keep their last search, run, and pictures after the dialog closes, until the board reloads
 
 ## Drawn controls
