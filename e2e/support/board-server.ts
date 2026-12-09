@@ -1,8 +1,13 @@
 import { type ChildProcess, spawn } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const CLI = resolve('dist/cli.js')
+
+/** One state folder per worker, so a spec's temp board never joins the developer's recent boards. */
+const STATE = mkdtempSync(join(tmpdir(), 'frameboard-e2e-state-'))
 
 export interface BoardServer {
   url: string
@@ -36,7 +41,7 @@ export function serveBoard(
       '--json',
       ...flags,
     ],
-    { env: { ...process.env, ...env } },
+    { env: { ...process.env, XDG_STATE_HOME: STATE, ...env } },
   )
   return new Promise((done, fail) => {
     let stdout = ''
