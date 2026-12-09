@@ -1,6 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 
+import { MetaParts } from '@/client/board/meta-parts'
 import { Button } from '@/client/components/ui/button'
 import { toast } from '@/client/components/ui/toast'
 import { useLive } from '@/client/live/store'
@@ -65,8 +66,15 @@ export function FindingsList({
           />
           <div className="min-w-0">
             <p className="text-xs break-words">
-              <span className="font-semibold">{finding.rule}</span>
-              <Where finding={finding} />
+              <MetaParts
+                muted
+                parts={[
+                  <span key="rule" className="font-semibold">
+                    {finding.rule}
+                  </span>,
+                  ...whereOf(finding),
+                ]}
+              />
             </p>
             <p className="mt-0.5 text-[11px] break-words text-muted-foreground">
               {finding.message}
@@ -91,12 +99,12 @@ export function FindingsList({
   )
 }
 
-function Where({ finding }: { finding: Finding }) {
+/** Where a finding sits, as one part or none. */
+function whereOf(finding: Finding): string[] {
   const file = otherFile(finding)
   const line = finding.location ? `line ${finding.location.line}` : null
   const where = [file, line].filter(Boolean).join(', ')
-  if (!where) return null
-  return <span className="text-muted-foreground"> · {where}</span>
+  return where ? [where] : []
 }
 
 /**

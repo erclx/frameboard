@@ -7,6 +7,7 @@ import {
   type AssetMenuActs,
   AssetMore,
 } from '@/client/board/menus/asset'
+import { MetaParts } from '@/client/board/meta-parts'
 import { RenameField } from '@/client/components/rename-field'
 import {
   Popover,
@@ -119,16 +120,21 @@ export function Tile({
 
   const caption = (
     <span className="block text-[10px] text-muted-foreground">
-      {usage === null ? (
-        describeAsset(file)
-      ) : (
-        <>
-          {kindLabel(kind)} ·{' '}
-          <span className={file.frames === 0 ? UNUSED : undefined}>
-            {usage}
-          </span>
-        </>
-      )}
+      <MetaParts
+        parts={
+          usage === null
+            ? describeAsset(file)
+            : [
+                kindLabel(kind),
+                <span
+                  key="usage"
+                  className={file.frames === 0 ? UNUSED : undefined}
+                >
+                  {usage}
+                </span>,
+              ]
+        }
+      />
     </span>
   )
 

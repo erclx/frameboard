@@ -1,3 +1,4 @@
+import { MetaParts } from '@/client/board/meta-parts'
 import { Kbd } from '@/client/components/ui/kbd'
 
 import {
@@ -55,8 +56,8 @@ export function CameraSection({ model, disabled, write }: CameraSectionProps) {
   // A file with no clip drops the count rather than reading zero beside an off list.
   const clipCaption =
     reading.clips.length === 0
-      ? 'Clip in this file'
-      : `Clip in this file · ${reading.clips.length}`
+      ? ['Clip in this file']
+      : ['Clip in this file', reading.clips.length]
 
   return (
     <section
@@ -102,7 +103,9 @@ export function CameraSection({ model, disabled, write }: CameraSectionProps) {
         />
       </div>
       <div className="mt-1.5">
-        <span className={CAPTION}>{clipCaption}</span>
+        <span className={CAPTION}>
+          <MetaParts muted parts={clipCaption} />
+        </span>
         <TypePicker
           label="Clip"
           className="w-full"

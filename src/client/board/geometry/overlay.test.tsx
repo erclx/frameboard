@@ -60,7 +60,7 @@ describe('SelectionOverlay', () => {
     const { container } = render(<SelectionOverlay frames={[before, after]} />)
 
     expect(container.querySelector('[data-chip]')).toHaveTextContent(
-      /^before · 1 of 2$/,
+      /^before 1 of 2$/,
     )
   })
 
@@ -82,7 +82,7 @@ describe('SelectionOverlay', () => {
     )
 
     expect(container.querySelector('[data-chip]')).toHaveTextContent(
-      /^left · 1 of 2$/,
+      /^left 1 of 2$/,
     )
   })
 
@@ -93,7 +93,7 @@ describe('SelectionOverlay', () => {
     const { container } = render(<SelectionOverlay frames={[LEFT, hidden]} />)
 
     expect(container.querySelector('[data-chip]')).toHaveTextContent(
-      /^left · 1 of 1$/,
+      /^left 1 of 1$/,
     )
   })
 
@@ -315,7 +315,7 @@ describe('SelectionOverlay', () => {
     const { container } = render(<SelectionOverlay frames={[LEFT]} />)
 
     expect(container.querySelector('[data-chip]')).toHaveTextContent(
-      /^left · 1 of 1$/,
+      /^left 1 of 1$/,
     )
   })
 
@@ -334,7 +334,7 @@ describe('SelectionOverlay', () => {
         container.querySelector<HTMLElement>('[data-selection]')?.style.width,
       ).toBe('390px')
       expect(container.querySelector('[data-chip]')).toHaveTextContent(
-        /^left · 1 of 2$/,
+        /^left 1 of 2$/,
       )
     })
   })

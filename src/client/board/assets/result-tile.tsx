@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { MetaParts } from '@/client/board/meta-parts'
 import { Skeleton } from '@/client/components/ui/skeleton'
 
 import type { SaveState } from './sourcing'
@@ -8,7 +9,7 @@ interface ResultTileProps {
   picture: ReactNode
   title: string
   /** The line under the title, as its size and license. */
-  meta: string
+  meta: readonly string[]
   picked: boolean
   /** The result's save, which marks the tile, absent for one already in `assets/`. */
   save?: SaveState
@@ -44,10 +45,10 @@ export function ResultTile({
             {title}
           </span>
           <span
-            title={meta}
+            title={meta.join(', ')}
             className="block truncate text-caption leading-[13px] text-muted-foreground"
           >
-            {meta}
+            <MetaParts parts={meta} />
           </span>
         </span>
       </button>

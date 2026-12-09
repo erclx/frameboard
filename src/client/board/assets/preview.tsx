@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect } from 'react'
 import { useStore } from 'zustand'
 
+import { MetaParts } from '@/client/board/meta-parts'
 import {
   frameInView,
   placeAtCenter,
@@ -29,7 +30,8 @@ interface PreviewProps {
   id: string
   picture: ReactNode
   title: string
-  lines: readonly string[]
+  /** Each line under the title, as the values it sets side by side. */
+  lines: readonly (readonly string[])[]
   /** The result's save, absent for a file already in `assets/`. */
   save?: { state: SaveState | undefined; run: () => void }
   /** Answers the file Insert lands, saving it first where it is not saved yet. */
@@ -76,10 +78,10 @@ export function Preview({
         <h3 className="text-panel [overflow-wrap:anywhere]">{title}</h3>
         {lines.map((line) => (
           <p
-            key={line}
+            key={line.join()}
             className="[overflow-wrap:anywhere] text-muted-foreground"
           >
-            {line}
+            <MetaParts parts={line} />
           </p>
         ))}
         <p role="status" className="text-muted-foreground">

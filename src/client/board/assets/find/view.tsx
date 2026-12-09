@@ -221,7 +221,7 @@ export function FindView({
             id={saveKey(project, shown.id, shown.kind)}
             picture={shown.picture('contain')}
             title={shown.title}
-            lines={[`${shown.meta} · ${KIND[kind].source}`]}
+            lines={[[...shown.meta, KIND[kind].source]]}
             save={{
               state: saveOf(shown),
               // A refusal shows from the save's own state.
@@ -244,7 +244,7 @@ interface Found {
   kind: ResultKind
   title: string
   /** Its size and license, the size left out where the source reports none. */
-  meta: string
+  meta: readonly string[]
   picture: (fit: 'cover' | 'contain') => ReactNode
 }
 
@@ -274,8 +274,9 @@ function foundModel(result: ModelResult): Found {
   }
 }
 
-function metaLine(size: string | null, license: string): string {
-  return [size, license.toUpperCase()].filter(Boolean).join(' · ')
+function metaLine(size: string | null, license: string): string[] {
+  const shown = license.toUpperCase()
+  return size === null ? [shown] : [size, shown]
 }
 
 function sizeOf({

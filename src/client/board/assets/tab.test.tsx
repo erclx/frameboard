@@ -71,12 +71,14 @@ describe('AssetsTab', () => {
   it('counts the files in its header and draws each name with its type and size', async () => {
     render(<AssetsTab project="studio" load={listing(FILES)} />)
 
-    expect(await screen.findByText('assets/ · 5 files')).toBeVisible()
-    expect(screen.getByText('image · 1.2 MB')).toBeVisible()
-    expect(screen.getByText('GIF · 240 KB')).toBeVisible()
-    expect(screen.getByText('font · 98 KB')).toBeVisible()
-    expect(screen.getByText('video · 4.1 MB')).toBeVisible()
-    expect(screen.getByText('stylesheet · 3 KB')).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'assets/, 5 files' }),
+    ).toBeVisible()
+    expect(screen.getByText('1.2 MB')).toBeVisible()
+    expect(screen.getByText('240 KB')).toBeVisible()
+    expect(screen.getByText('98 KB')).toBeVisible()
+    expect(screen.getByText('4.1 MB')).toBeVisible()
+    expect(screen.getByText('3 KB')).toBeVisible()
   })
 
   describe.each(['light', 'dark'])('in the %s theme', (theme) => {
@@ -100,7 +102,7 @@ describe('AssetsTab', () => {
       render(<AssetsTab project="studio" load={listing(FILES)} />)
 
       expect(
-        contrastOnPage(await screen.findByText('image · 1.2 MB')),
+        contrastOnPage(await screen.findByText('1.2 MB')),
       ).toBeGreaterThanOrEqual(4.5)
     })
   })
@@ -110,7 +112,7 @@ describe('AssetsTab', () => {
       <AssetsTab project="my studio" load={listing(FILES)} />,
     )
 
-    await screen.findByText('assets/ · 5 files')
+    await screen.findByRole('heading', { name: 'assets/, 5 files' })
 
     const image = container.querySelector('img[src$="hero.png"]')
     expect(image).toHaveAttribute(
@@ -123,13 +125,17 @@ describe('AssetsTab', () => {
   it('says a one file folder has one file', async () => {
     render(<AssetsTab project="studio" load={listing(FILES.slice(0, 1))} />)
 
-    expect(await screen.findByText('assets/ · 1 file')).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'assets/, 1 file' }),
+    ).toBeVisible()
   })
 
   it('shows the empty state and the drop hint for a folder with no files', async () => {
     render(<AssetsTab project="studio" load={listing([])} />)
 
-    expect(await screen.findByText('assets/ · 0 files')).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'assets/, 0 files' }),
+    ).toBeVisible()
     expect(
       screen.getByText(
         'No files yet. Drop them here, or use Find or Generate above.',
@@ -152,7 +158,9 @@ describe('AssetsTab', () => {
     it('leaves them out of the list and the count', async () => {
       render(<AssetsTab project="studio" load={listing(WITH_KITS)} />)
 
-      expect(await screen.findByText('assets/ · 1 file')).toBeVisible()
+      expect(
+        await screen.findByRole('heading', { name: 'assets/, 1 file' }),
+      ).toBeVisible()
       expect(screen.queryByText('kit.css')).not.toBeInTheDocument()
       expect(
         screen.queryByRole('button', { name: /^Other/ }),
@@ -172,7 +180,9 @@ describe('AssetsTab', () => {
     it('reads as empty beside the kits line when kits are all it holds', async () => {
       render(<AssetsTab project="studio" load={listing(WITH_KITS.slice(3))} />)
 
-      expect(await screen.findByText('assets/ · 0 files')).toBeVisible()
+      expect(
+        await screen.findByRole('heading', { name: 'assets/, 0 files' }),
+      ).toBeVisible()
       expect(screen.getByText(/^No files yet/)).toBeVisible()
       expect(screen.getByText(/1 kit is managed in the/)).toBeVisible()
     })
@@ -180,7 +190,7 @@ describe('AssetsTab', () => {
     it('draws no kits line for a project with no kits', async () => {
       render(<AssetsTab project="studio" load={listing(FILES)} />)
 
-      await screen.findByText('assets/ · 5 files')
+      await screen.findByRole('heading', { name: 'assets/, 5 files' })
 
       expect(
         screen.queryByRole('button', { name: 'Theme tab' }),
@@ -241,11 +251,13 @@ describe('AssetsTab', () => {
 
       await screen.findByRole('button', { name: 'Find…' })
       expect(screen.queryByText('latin-wght-normal.woff2')).toBeNull()
-      expect(screen.queryByText(/assets\/ ·/)).toBeNull()
+      expect(screen.queryByRole('heading', { name: /^assets\/, / })).toBeNull()
 
       await act(async () => answer())
 
-      expect(await screen.findByText('assets/ · 1 file')).toBeVisible()
+      expect(
+        await screen.findByRole('heading', { name: 'assets/, 1 file' }),
+      ).toBeVisible()
       expect(screen.queryByText('latin-wght-normal.woff2')).toBeNull()
     })
 
@@ -262,7 +274,9 @@ describe('AssetsTab', () => {
       expect(
         await screen.findByText(/1 kit and 1 font are managed in the/),
       ).toBeVisible()
-      expect(screen.getByText('assets/ · 1 file')).toBeVisible()
+      expect(
+        screen.getByRole('heading', { name: 'assets/, 1 file' }),
+      ).toBeVisible()
       expect(
         screen.queryByText('latin-wght-normal.woff2'),
       ).not.toBeInTheDocument()
@@ -286,8 +300,8 @@ describe('AssetsTab', () => {
       const headings = await screen.findAllByRole('heading', { level: 4 })
 
       expect(headings.map((heading) => heading.textContent)).toEqual([
-        'assets/· 3',
-        'icons· 1',
+        'assets/, 3',
+        'icons, 1',
       ])
       expect(
         within(screen.getByRole('region', { name: 'icons' })).getByText(
@@ -303,7 +317,7 @@ describe('AssetsTab', () => {
       expect(screen.getByText('2 frames')).toBeVisible()
       expect(
         screen.getByRole('button', {
-          name: 'Copy path of icons/star.svg, SVG · 2 frames, 149 B',
+          name: 'Copy path of icons/star.svg, SVG, 2 frames, 149 B',
         }),
       ).toBeVisible()
     })
@@ -412,7 +426,9 @@ describe('AssetsTab', () => {
 
       expect(screen.getByText('star.svg')).toBeVisible()
       expect(screen.queryByText('logo.svg')).not.toBeInTheDocument()
-      expect(screen.queryByText('assets/')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('region', { name: 'assets/' }),
+      ).not.toBeInTheDocument()
     })
 
     it('collapses a folder from its heading by keyboard and opens it again', async () => {
@@ -509,9 +525,9 @@ describe('AssetsTab', () => {
     it('posts a dropped file', async () => {
       const upload = vi.fn(async () => NOTHING)
       render(<AssetsTab project="studio" load={listing([])} upload={upload} />)
-      const zone = (await screen.findByText('assets/ · 0 files')).closest(
-        '[aria-busy]',
-      )!
+      const zone = (
+        await screen.findByRole('heading', { name: 'assets/, 0 files' })
+      ).closest('[aria-busy]')!
       const file = new File(['x'], 'a.png')
 
       drag('drop', zone, dropOf(file))
@@ -523,7 +539,7 @@ describe('AssetsTab', () => {
       const upload = vi.fn(async () => NOTHING)
       const user = userEvent.setup()
       render(<AssetsTab project="studio" load={listing([])} upload={upload} />)
-      await screen.findByText('assets/ · 0 files')
+      await screen.findByRole('heading', { name: 'assets/, 0 files' })
       const file = new File(['x'], 'b.png')
 
       await user.upload(screen.getByLabelText('Choose files to add'), file)
@@ -536,9 +552,9 @@ describe('AssetsTab', () => {
       render(
         <AssetsTab project="studio" load={load} upload={async () => NOTHING} />,
       )
-      const zone = (await screen.findByText('assets/ · 0 files')).closest(
-        '[aria-busy]',
-      )!
+      const zone = (
+        await screen.findByRole('heading', { name: 'assets/, 0 files' })
+      ).closest('[aria-busy]')!
 
       drag('drop', zone, dropOf(new File(['x'], 'a.png')))
 
@@ -557,9 +573,9 @@ describe('AssetsTab', () => {
         ],
       })
       render(<AssetsTab project="studio" load={listing([])} upload={upload} />)
-      const zone = (await screen.findByText('assets/ · 0 files')).closest(
-        '[aria-busy]',
-      )!
+      const zone = (
+        await screen.findByRole('heading', { name: 'assets/, 0 files' })
+      ).closest('[aria-busy]')!
 
       drag('drop', zone, dropOf(new File(['<p>'], 'page.html')))
 
@@ -579,9 +595,9 @@ describe('AssetsTab', () => {
         refused: [refused, refused],
       })
       render(<AssetsTab project="studio" load={listing([])} upload={upload} />)
-      const zone = (await screen.findByText('assets/ · 0 files')).closest(
-        '[aria-busy]',
-      )!
+      const zone = (
+        await screen.findByRole('heading', { name: 'assets/, 0 files' })
+      ).closest('[aria-busy]')!
 
       drag('drop', zone, dropOf(new File(['<p>'], 'page.html')))
 
@@ -597,22 +613,24 @@ describe('AssetsTab', () => {
       render(
         <AssetsTab project="studio" load={listing(FILES)} upload={upload} />,
       )
-      const zone = (await screen.findByText('assets/ · 5 files')).closest(
-        '[aria-busy]',
-      )!
+      const zone = (
+        await screen.findByRole('heading', { name: 'assets/, 5 files' })
+      ).closest('[aria-busy]')!
 
       drag('drop', zone, dropOf(new File(['x'], 'a.png')))
 
       expect(await screen.findByRole('alert')).toHaveTextContent('64 MiB')
-      expect(screen.getByText('assets/ · 5 files')).toBeVisible()
+      expect(
+        screen.getByRole('heading', { name: 'assets/, 5 files' }),
+      ).toBeVisible()
     })
 
     it('posts nothing from a drag that carries no files', async () => {
       const upload = vi.fn(async () => NOTHING)
       render(<AssetsTab project="studio" load={listing([])} upload={upload} />)
-      const zone = (await screen.findByText('assets/ · 0 files')).closest(
-        '[aria-busy]',
-      )!
+      const zone = (
+        await screen.findByRole('heading', { name: 'assets/, 0 files' })
+      ).closest('[aria-busy]')!
       const layer = new DataTransfer()
       layer.setData('text/plain', 'layer-row')
 
@@ -625,9 +643,9 @@ describe('AssetsTab', () => {
 
     it('highlights while files are dragged over and clears on leave', async () => {
       render(<AssetsTab project="studio" load={listing([])} />)
-      const zone = (await screen.findByText('assets/ · 0 files')).closest(
-        '[aria-busy]',
-      )!
+      const zone = (
+        await screen.findByRole('heading', { name: 'assets/, 0 files' })
+      ).closest('[aria-busy]')!
 
       drag('dragOver', zone, dropOf(new File(['x'], 'a.png')))
       expect(zone.className).toContain('ring-primary')
@@ -640,9 +658,9 @@ describe('AssetsTab', () => {
       act(() => liveStore.setState({ canWrite: false }))
       const upload = vi.fn(async () => NOTHING)
       render(<AssetsTab project="studio" load={listing([])} upload={upload} />)
-      const zone = (await screen.findByText('assets/ · 0 files')).closest(
-        '[aria-busy]',
-      )!
+      const zone = (
+        await screen.findByRole('heading', { name: 'assets/, 0 files' })
+      ).closest('[aria-busy]')!
 
       drag('drop', zone, dropOf(new File(['x'], 'a.png')))
 

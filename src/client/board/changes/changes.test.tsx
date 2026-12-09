@@ -125,7 +125,7 @@ describe('toastCopy', () => {
 
     expect(copy).toMatchObject({
       title: 'Claude changed 3 frames',
-      detail: 'on 2 pages · 2 of 3',
+      detail: 'on 2 pages, 2 of 3',
       show: true,
       next: true,
     })
@@ -336,7 +336,7 @@ describe('ChangesToast', () => {
 
     await userEvent.click(next)
     expect(store.getState().cursor).toBe('studio/home/about')
-    expect(screen.getByText('on 1 page · 2 of 2')).toBeVisible()
+    expect(screen.getByText('on 1 page, 2 of 2')).toBeVisible()
 
     await userEvent.click(next)
     expect(store.getState().cursor).toBe('studio/home/hero')

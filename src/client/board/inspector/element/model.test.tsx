@@ -112,7 +112,9 @@ describe('CameraSection', () => {
   it('counts the clips the file holds', () => {
     renderSection(readingOf())
 
-    expect(screen.getByText('Clip in this file · 2')).toBeVisible()
+    expect(
+      screen.getByText('Clip in this file').parentElement,
+    ).toHaveTextContent('Clip in this file, 2')
   })
 
   it('drops the count for a model with no clip', () => {

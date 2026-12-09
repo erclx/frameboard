@@ -125,7 +125,7 @@ test.describe('a side panel taller than the window', () => {
     await page.goto(BOARD)
     const panel = leftPanel(page)
     await panel.getByRole('tab', { name: 'Theme' }).click()
-    await expect(panel.getByRole('button', { name: /^Colors ·/ })).toBeVisible()
+    await expect(panel.getByRole('button', { name: /^Colors, / })).toBeVisible()
 
     await wheelTo(page, panel, panel.getByRole('button', { name: /theme…$/ }))
 

@@ -205,7 +205,7 @@ describe('InspectorPanel with several elements selected', () => {
       'Arrange',
       'Layout',
       'Appearance',
-      'Typography · 1 of 3',
+      'Typography, 1 of 3',
     ])
     expect(screen.getByText('in hero')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Frame' })).toBeNull()
@@ -241,7 +241,7 @@ describe('InspectorPanel with several elements selected', () => {
     await mountAndSelect([4, 5], '222222')
 
     expect(screen.getByRole('heading', { name: '2 elements' })).toBeVisible()
-    expect(screen.getByText('· using 222222')).toBeVisible()
+    expect(screen.getByText('using 222222')).toBeVisible()
     expect(screen.getByText('in hero')).toBeVisible()
   })
 
@@ -258,7 +258,7 @@ describe('InspectorPanel with several elements selected', () => {
       { frame: HERO.ref, index: 4, hash: HASH },
       { frame: HERO.ref, index: 5, hash: HASH },
     ])
-    expect(await screen.findByText('· using 222222')).toBeVisible()
+    expect(await screen.findByText('using 222222')).toBeVisible()
   })
 
   it('shows a shared value, and Mixed where they differ', async () => {
@@ -279,7 +279,7 @@ describe('InspectorPanel with several elements selected', () => {
   it('counts the members holding a fill, once their styles answer', async () => {
     await mountAndSelect([3, 4, 5])
 
-    await waitFor(() => expect(headings()).toContain('Fill · 2 of 3'))
+    await waitFor(() => expect(headings()).toContain('Fill, 2 of 3'))
     expect(
       screen.getByRole('button', { name: 'Fill token' }),
     ).toHaveTextContent('Mixed')
