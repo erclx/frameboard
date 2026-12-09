@@ -27,7 +27,7 @@ describe('loadBoardKey', () => {
 
   const keyPath = () => join(root, '.run', KEY_FILE)
 
-  it('writes 64 hex at mode 0600 and reads the same key on a second load', async () => {
+  it('writes 64 hex and reads the same key on a second load', async () => {
     const first = await loadBoardKey(root)
     const second = await loadBoardKey(root)
 
@@ -37,8 +37,29 @@ describe('loadBoardKey', () => {
       version: 1,
       key: first,
     })
-    expect(statSync(keyPath()).mode & 0o777).toBe(0o600)
   })
+
+  // Windows reads no POSIX mode back, and the folder's access list guards the file there.
+  it.skipIf(process.platform === 'win32')(
+    'writes the key file at mode 0600',
+    async () => {
+      await loadBoardKey(root)
+
+      expect(statSync(keyPath()).mode & 0o777).toBe(0o600)
+    },
+  )
+
+  it.skipIf(process.platform === 'win32')(
+    'keeps mode 0600 on a key it replaces',
+    async () => {
+      await loadBoardKey(root)
+      writeFileSync(keyPath(), 'nope')
+
+      await loadBoardKey(root)
+
+      expect(statSync(keyPath()).mode & 0o777).toBe(0o600)
+    },
+  )
 
   it.each([
     ['not JSON', 'nope'],
@@ -52,7 +73,6 @@ describe('loadBoardKey', () => {
 
     expect(key).toMatch(/^[0-9a-f]{64}$/)
     expect(await loadBoardKey(root)).toBe(key)
-    expect(statSync(keyPath()).mode & 0o777).toBe(0o600)
   })
 
   it('gives concurrent loads one key and leaves no draft behind', async () => {

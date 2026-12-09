@@ -30,6 +30,7 @@ export async function loadBoardKey(root: string): Promise<string> {
   const key = randomBytes(32).toString('hex')
   await writeFile(draft, JSON.stringify({ version: 1, key }), {
     flag: 'wx',
+    // Windows ignores the mode, so the folder's access list guards the key there.
     mode: 0o600,
   })
   try {
