@@ -17,6 +17,8 @@ server=
 cleanup() {
   if [[ -n "$server" ]]; then
     kill "$server" 2>/dev/null || true
+    # Windows refuses to remove a folder a live process sits in.
+    wait "$server" 2>/dev/null || true
   fi
   rm -rf "$work"
 }
@@ -31,7 +33,8 @@ field() {
   node -p "JSON.parse(require('fs').readFileSync('$1', 'utf8')).data.$2"
 }
 
-expected=$(node -p "require('$repo/package.json').version")
+# Node reads each path itself, since Git Bash on Windows would hand it a POSIX one.
+expected=$(cd "$repo" && node -p "require('./package.json').version")
 test "$(node "$cli" --version)" = "$expected"
 
 node "$cli" serve --no-open --json >serve.json 2>serve.err &
@@ -53,8 +56,9 @@ test -n "$url" || {
   exit 1
 }
 
-# realpath both sides, since a temp folder on macOS sits under the /var symlink.
-test "$(field serve.json root)" = "$(pwd -P)/.frameboard"
+# Resolved natively, past the macOS /var symlink and a Windows short path.
+root=$(node -p "require('path').join(require('fs').realpathSync.native('.'), '.frameboard')")
+test "$(field serve.json root)" = "$root"
 curl --fail --silent "$url" | grep -q '<title>Frameboard</title>'
 
 node "$cli" page add home --json >page.json

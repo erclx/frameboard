@@ -126,7 +126,9 @@ describe('references sync', () => {
   let folder: string
 
   beforeEach(() => {
-    parent = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-refs-')))
+    parent = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'frameboard-refs-')),
+    )
     folder = join(parent, 'refs')
     mkdirSync(folder)
   })

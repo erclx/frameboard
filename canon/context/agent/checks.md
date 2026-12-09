@@ -55,7 +55,7 @@ Owns `POST /api/checks`, behind the write token, which `check` calls with the re
 
 The plugin side of the hook sits outside `src/`.
 
-- `plugins/frameboard/hooks/` owns `hooks.json` and the `check.sh` resolver the plugin runs after every agent write
+- `plugins/frameboard/hooks/` owns `hooks.json` and the `check.mjs` entry the plugin runs on Node after every agent write
 
 ## Gotchas
 

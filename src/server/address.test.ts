@@ -31,7 +31,9 @@ describe('address', () => {
   let server: RunningServer | undefined
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-address-')))
+    root = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'frameboard-address-')),
+    )
     writeFileSync(join(root, 'index.html'), '<title>Frameboard</title>')
   })
 
@@ -53,7 +55,7 @@ describe('address', () => {
   }
 
   describe('writeAddress', () => {
-    it('writes a record its schema accepts, mode 0600, in a self-ignored folder', async () => {
+    it('writes a record its schema accepts in a self-ignored folder', async () => {
       await writeAddress(
         root,
         newAddress({ root, host: '127.0.0.1', port: 4173 }),
@@ -61,9 +63,21 @@ describe('address', () => {
 
       const record = JSON.parse(readFileSync(addressPath(root), 'utf8'))
       expect(addressFileSchema.safeParse(record).success).toBe(true)
-      expect(statSync(addressPath(root)).mode & 0o777).toBe(0o600)
       expect(readFileSync(join(root, '.run/.gitignore'), 'utf8')).toBe('*\n')
     })
+
+    // Windows reads no POSIX mode back, and the folder's access list guards the file there.
+    it.skipIf(process.platform === 'win32')(
+      'writes the address file at mode 0600',
+      async () => {
+        await writeAddress(
+          root,
+          newAddress({ root, host: '127.0.0.1', port: 4173 }),
+        )
+
+        expect(statSync(addressPath(root)).mode & 0o777).toBe(0o600)
+      },
+    )
   })
 
   describe('removeAddress', () => {

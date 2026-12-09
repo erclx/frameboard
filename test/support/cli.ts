@@ -24,9 +24,11 @@ const STUB_CLIENT = mkdtempSync(join(tmpdir(), 'frameboard-stub-client-'))
 writeFileSync(join(STUB_CLIENT, 'index.html'), '<title>Frameboard</title>')
 
 // Every in-process `serve` records itself here, never in the developer's own state folder.
+const STUB_STATE = mkdtempSync(join(tmpdir(), 'frameboard-stub-state-'))
 const STUB_ENV = {
   ...process.env,
-  XDG_STATE_HOME: mkdtempSync(join(tmpdir(), 'frameboard-stub-state-')),
+  XDG_STATE_HOME: STUB_STATE,
+  LOCALAPPDATA: STUB_STATE,
 }
 
 /** Runs one command line in process, the way the bin does, collecting its output. */

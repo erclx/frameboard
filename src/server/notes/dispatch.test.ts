@@ -56,23 +56,32 @@ describe('createDispatcher', () => {
     expect(existsSync(join(board.root, 'pwned'))).toBe(false)
   })
 
-  it('runs the command in the folder it was given', async () => {
-    const dispatch = dispatcher('pwd > seen.txt')
+  // Git Bash, a Windows runner's sh, rewrites the folder and holds the log.
+  describe.skipIf(process.platform === 'win32')('through a POSIX sh', () => {
+    it('runs the command in the folder it was given', async () => {
+      const dispatch = dispatcher('pwd > seen.txt')
 
-    await dispatch(NOTE)
+      await dispatch(NOTE)
 
-    expect(read('seen.txt').trim()).toBe(board.root)
-  })
+      expect(read('seen.txt').trim()).toBe(board.root)
+    })
 
-  it("appends the command's output to .run/dispatch.log", async () => {
-    const dispatch = dispatcher('echo "started $FRAMEBOARD_NOTE_ID"')
+    it("appends the command's output to .run/dispatch.log", async () => {
+      const dispatch = dispatcher('echo "started $FRAMEBOARD_NOTE_ID"')
 
-    await dispatch(NOTE)
-    await dispatch({ ...NOTE, id: 'n_0000beef' })
+      await dispatch(NOTE)
+      await dispatch({ ...NOTE, id: 'n_0000beef' })
 
-    expect(read('.run/dispatch.log')).toBe(
-      'started n_0000abcd\nstarted n_0000beef\n',
-    )
+      expect(read('.run/dispatch.log')).toBe(
+        'started n_0000abcd\nstarted n_0000beef\n',
+      )
+    })
+
+    it('counts a command still running past the window as started', async () => {
+      const dispatch = dispatcher('sleep 1; exit 7', 50)
+
+      await expect(dispatch(NOTE)).resolves.toBeUndefined()
+    })
   })
 
   it('refuses a command exiting non-zero at once as dispatch-failed', async () => {
@@ -95,11 +104,5 @@ describe('createDispatcher', () => {
     await expect(dispatch(NOTE)).rejects.toMatchObject({
       code: 'dispatch-failed',
     })
-  })
-
-  it('counts a command still running past the window as started', async () => {
-    const dispatch = dispatcher('sleep 1; exit 7', 50)
-
-    await expect(dispatch(NOTE)).resolves.toBeUndefined()
   })
 })

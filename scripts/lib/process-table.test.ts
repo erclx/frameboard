@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { parseStat, processTable } from './process-table.ts'
+import { parseCimLines, parseStat, processTable } from './process-table.ts'
 
 describe('parseStat', () => {
   it('should read the parent pid and the start in ticks', () => {
@@ -46,10 +46,39 @@ describe('processTable', () => {
     },
   )
 
-  it('should list this process under its parent from ps elsewhere', () => {
-    const row = processTable('darwin').get(process.pid)
+  it.skipIf(process.platform === 'win32')(
+    'should list this process under its parent from ps elsewhere',
+    () => {
+      const row = processTable('darwin').get(process.pid)
 
-    expect(row?.ppid).toBe(process.ppid)
-    expect(row?.started).toMatch(/\d{4}$/)
+      expect(row?.ppid).toBe(process.ppid)
+      expect(row?.started).toMatch(/\d{4}$/)
+    },
+  )
+
+  it.runIf(process.platform === 'win32')(
+    'should list this process under its parent from Win32_Process on Windows',
+    () => {
+      const row = processTable('win32').get(process.pid)
+
+      expect(row?.ppid).toBe(process.ppid)
+      expect(row?.started).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    },
+  )
+})
+
+describe('parseCimLines', () => {
+  it('should read each pid, parent, and creation time', () => {
+    const out =
+      '4 0 2026-12-09T09:44:31.5010000+00:00\r\n8368 6012 2026-12-09T09:45:36.1234567+00:00\r\n'
+
+    expect([...parseCimLines(out)]).toEqual([
+      [4, { ppid: 0, started: '2026-12-09T09:44:31.5010000+00:00' }],
+      [8368, { ppid: 6012, started: '2026-12-09T09:45:36.1234567+00:00' }],
+    ])
+  })
+
+  it('should skip a process with no creation time, as the idle process has', () => {
+    expect([...parseCimLines('0 0 \r\n')]).toEqual([])
   })
 })

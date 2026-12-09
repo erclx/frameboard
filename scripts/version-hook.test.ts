@@ -1,6 +1,5 @@
 import { spawnSync } from 'node:child_process'
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -8,7 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -18,27 +17,20 @@ const hook = join(
   'plugins',
   'frameboard',
   'hooks',
-  'version.sh',
+  'version.mjs',
 )
 
 const PLUGIN = '0.23.0'
 const OLDER = '0.22.0'
 const NEWER = '0.24.0'
 
-function findOnPath(name: string): string | undefined {
-  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
-    const candidate = join(dir, name)
-    if (existsSync(candidate)) return candidate
-  }
-}
-
 let root: string
 let bin: string
 let plugin: string
 let project: string
 
-// The hook runs on a PATH of linked tools only, so a developer's own global
-// frameboard can never answer for the fixture.
+// The hook runs on a PATH of the fixture's folder alone, so a developer's own
+// global frameboard can never answer for the fixture.
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'version-hook-'))
   bin = join(root, 'bin')
@@ -46,10 +38,6 @@ beforeEach(() => {
   project = join(root, 'project')
   mkdirSync(bin)
   mkdirSync(project)
-  const tools = ['bash', 'sed', 'head', 'sort', 'dirname', 'grep', 'realpath']
-  for (const tool of tools) symlinkSync(findOnPath(tool)!, join(bin, tool))
-  const runtime = findOnPath('bun') ?? findOnPath('node')
-  symlinkSync(runtime!, join(bin, 'bun'))
   writePluginManifest(plugin, PLUGIN)
 })
 
@@ -78,7 +66,7 @@ function writeProjectManifest(name: string) {
 }
 
 function runHook(env: Record<string, string> = {}) {
-  const run = spawnSync(join(bin, 'bash'), [hook], {
+  const run = spawnSync(process.execPath, [hook], {
     env: { PATH: bin, CLAUDE_PLUGIN_ROOT: plugin, ...env },
     encoding: 'utf8',
   })
