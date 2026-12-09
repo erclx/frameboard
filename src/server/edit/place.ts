@@ -16,10 +16,17 @@ import { declaredValues } from './style'
 export interface Spot {
   readonly left: number
   readonly top: number
-  /** Its rendered size, written only on an axis no rule sizes, and never on text alone. */
+  /** Its rendered size, written only on an axis no rule sizes, and on text alone only as `line` says. */
   readonly width?: number
   readonly height?: number
+  /** For text alone, `nowrap` keeps one line on its line and `wrap` keeps wrapped lines at the rendered width. */
+  readonly line?: SpotLine
+  /** The parent's rendered size on each axis the element sized while in the flow, frozen so the parent keeps it. */
+  readonly parent?: { readonly width?: number; readonly height?: number }
 }
+
+/** How text alone keeps its lines once placed. */
+export type SpotLine = 'nowrap' | 'wrap'
 
 /** What the static cascade says about one element, by the edit index. */
 export interface PlaceFacts {
@@ -138,18 +145,30 @@ export function placeElement(
 
   const spans: ElementSpan[] = []
   let html = source
-  if (spot && !FRAME_ROOTS.has(parent.tagName) && isStatic(factsOf(parent))) {
-    const anchored = reanchored(parent, element, factsOf)
-    if (anchored) {
-      return refuse(
-        'reanchors-descendant',
-        `a positioned <${parent.tagName}> would move the <${anchored.tagName}> anchored above it, so nothing was written`,
-      )
+  const parentDeclarations: StyleDeclaration[] = []
+  if (spot && !FRAME_ROOTS.has(parent.tagName)) {
+    if (isStatic(factsOf(parent))) {
+      const anchored = reanchored(parent, element, factsOf)
+      if (anchored) {
+        return refuse(
+          'reanchors-descendant',
+          `a positioned <${parent.tagName}> would move the <${anchored.tagName}> anchored above it, so nothing was written`,
+        )
+      }
+      parentDeclarations.push({ property: 'position', value: 'relative' })
     }
+    // A hugging parent would shrink once its sizing child leaves the flow.
+    for (const axis of ['width', 'height'] as const) {
+      const size = spot.parent?.[axis]
+      if (size !== undefined)
+        parentDeclarations.push({ property: axis, value: px(size) })
+    }
+  }
+  if (parentDeclarations.length > 0) {
     const written = applyEdit(
       html,
       { index: at.get(parent) ?? -1 },
-      { kind: 'style', property: 'position', value: 'relative' },
+      { kind: 'styles', declarations: parentDeclarations },
     )
     if (!written.ok) return written
     html = written.html
@@ -157,13 +176,16 @@ export function placeElement(
   }
 
   const own = facts[index]
-  // Text alone sizes itself, and a frozen flow width runs it past its frame.
-  const sized: PlacedSize[] =
-    spot && ownText(element) === null
-      ? (['width', 'height'] as const).filter(
-          (axis) => spot[axis] !== undefined && !own?.[axis],
-        )
+  const text = ownText(element) !== null
+  // Text alone sizes itself, and a frozen flow width runs it past its frame, so only wrapped lines keep a width.
+  const axes: readonly PlacedSize[] = !text
+    ? ['width', 'height']
+    : spot?.line === 'wrap'
+      ? ['width']
       : []
+  const sized: PlacedSize[] = spot
+    ? axes.filter((axis) => spot[axis] !== undefined && !own?.[axis])
+    : []
   const declarations: StyleDeclaration[] = spot
     ? [
         { property: 'position', value: 'absolute' },
@@ -173,6 +195,9 @@ export function placeElement(
           property: axis,
           value: px(spot[axis] ?? 0),
         })),
+        ...(text && spot.line === 'nowrap'
+          ? [{ property: 'white-space', value: 'nowrap' }]
+          : []),
       ]
     : [
         { property: 'position', value: inFlow(source, element, own) },

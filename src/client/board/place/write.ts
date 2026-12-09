@@ -827,6 +827,10 @@ export interface FreeSpot {
   top: number
   width?: number
   height?: number
+  /** For text alone, `nowrap` keeps one line on its line and `wrap` keeps wrapped lines at the rendered width. */
+  line?: 'nowrap' | 'wrap'
+  /** The parent's CSS size on each axis the element held in the flow, which the placement freezes. */
+  parent?: { width?: number; height?: number }
 }
 
 /** The element's own `width` and `height` as its style attribute states them, empty when unset. */

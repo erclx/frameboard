@@ -199,6 +199,15 @@ const spotFields = {
       top: offset,
       width: side.optional(),
       height: side.optional(),
+      /** For text alone, how it keeps its lines once placed. */
+      line: z.enum(['nowrap', 'wrap']).optional(),
+      /** The parent's size on each axis the element held, frozen so the parent keeps it. */
+      parent: z
+        .object({
+          width: z.number().positive().max(10_000).optional(),
+          height: z.number().positive().max(10_000).optional(),
+        })
+        .optional(),
     })
     .nullable(),
   /** Back in flow, the sizes to drop, being ones a placement wrote that nothing changed since. */

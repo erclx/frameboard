@@ -11,17 +11,26 @@ import type { ElementKey } from '../../selection'
 
 /**
  * The spot Free places an element at, where it renders at the size it renders
- * at, its left taken from its words when `hugs` says no length sizes its width.
+ * at, keeping text alone on the lines it renders on and its parent at the
+ * size the element held. One line takes its left from its words when `hugs`
+ * says no length sizes its width, and wrapped lines keep their own box.
  */
 export function freeSpot(
-  { left, top, width, height, wordsLeft }: Placement,
+  { left, top, width, height, wordsLeft, lines, parentHeld }: Placement,
   hugs: boolean,
 ): FreeSpot {
+  const line = lines === null ? undefined : lines > 1 ? 'wrap' : 'nowrap'
+  const parent = {
+    ...(parentHeld.width === null ? {} : { width: parentHeld.width }),
+    ...(parentHeld.height === null ? {} : { height: parentHeld.height }),
+  }
   return {
-    left: hugs && wordsLeft !== null ? wordsLeft : left,
+    left: hugs && wordsLeft !== null && line !== 'wrap' ? wordsLeft : left,
     top,
     ...(width === null ? {} : { width }),
     ...(height === null ? {} : { height }),
+    ...(line === undefined ? {} : { line }),
+    ...(Object.keys(parent).length === 0 ? {} : { parent }),
   }
 }
 
