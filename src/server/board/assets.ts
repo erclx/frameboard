@@ -14,6 +14,7 @@ import {
 import { basename, dirname, join, sep } from 'node:path'
 
 import { type FrameTarget, readFrame } from '@/server/checks/frame-source'
+import { listMains, readMain } from '@/server/components/mains'
 import { readFont } from '@/server/fonts/installed'
 import {
   assetKind,
@@ -24,6 +25,7 @@ import {
   type PlaceableKind,
 } from '@/shared/asset-kinds'
 import { ASSETS_FOLDER } from '@/shared/board-files'
+import { COMPONENTS_FOLDER } from '@/shared/components'
 import { FrameboardError } from '@/shared/errors'
 import { FONTS_FOLDER } from '@/shared/fonts'
 import { PROJECT_KITS } from '@/shared/kits'
@@ -352,10 +354,26 @@ export async function renameAsset(
       ? []
       : [{ path: source.path, ref: ref(frame), before: source.html, after }]
   })
+  // A main links its own files, so each copy keeps them only once the main is rewritten too.
+  const mains = (await listMains(join(root, project))).flatMap((main) => {
+    const source = readMain(root, project, main)
+    const after =
+      source === null ? null : rewriteAssetLinks(source, file, target)
+    return source === null || after === null
+      ? []
+      : [
+          {
+            path: source.path,
+            ref: `${project}/${ASSETS_FOLDER}/${COMPONENTS_FOLDER}/${main}`,
+            before: source.html,
+            after,
+          },
+        ]
+  })
   const written: typeof rewrites = []
   const license = licenseOf(file)
   try {
-    for (const rewrite of rewrites) {
+    for (const rewrite of [...rewrites, ...mains]) {
       await writeFrameWhole(rewrite.path, rewrite.before, rewrite.after)
       written.push(rewrite)
     }
@@ -379,7 +397,7 @@ export async function renameAsset(
     }
     throw error
   }
-  return { path: renamed, frames: written.map((each) => each.ref) }
+  return { path: renamed, frames: rewrites.map((each) => each.ref) }
 }
 
 /**

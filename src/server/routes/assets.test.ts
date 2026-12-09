@@ -455,6 +455,25 @@ describe('assetsRoutes', () => {
       )
     })
 
+    it('points a component main at the new name, leaving each copy as written', async () => {
+      writeAsset('components/logo.png', 'pixels')
+      writeAsset('components/fb-card.html', '<img src="logo.png" alt="">')
+      writeFileSync(frame('home/hero.html'), '<fb-card></fb-card>')
+
+      const response = await rename('components/logo.png', 'mark.png')
+
+      expect(await response.json()).toEqual({
+        ok: true,
+        data: { path: 'components/mark.png', frames: [] },
+      })
+      expect(readFileSync(asset('components/fb-card.html'), 'utf8')).toBe(
+        '<img src="mark.png" alt="">',
+      )
+      expect(readFileSync(frame('home/hero.html'), 'utf8')).toBe(
+        '<fb-card></fb-card>',
+      )
+    })
+
     it('rewrites a style url and a srcset candidate, keeping a query and the other candidates', async () => {
       writeAsset('lake.jpg', 'pixels')
       writeAsset('lake-2x.jpg', 'pixels')
