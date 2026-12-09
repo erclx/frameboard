@@ -1,6 +1,6 @@
 ---
 title: Projects
-description: The home view, its cards, folders, sorting, and archive, and the rules a project turned off
+description: The home view, its cards, folders, sorting, and archive, the rail of boards, and the rules a project turned off
 ---
 
 # Projects
@@ -23,6 +23,16 @@ A card names its project and holds its quickest actions.
 
 - A project's name can hold spaces and any other characters. Its folder takes a safe name made from it, which the rename field shows under what you type.
 - Hover a card for Rename, Pin, and More on its corner, More opening the same menu a right-click does
+
+## Board rail
+
+The rail beside home lists every board served on this machine, so you switch between boards without a terminal.
+
+- The open board is marked, a filled dot marks a running board and a hollow one a stopped board, and a press on a stopped one starts it
+- The toggle beside the board's name narrows the rail to a strip of initials, a hover naming each board and its folder
+- Open folder opens a folder as a board, and asks a name for a new board folder inside one that holds other files
+- New board makes a board in a new folder you name, and a row's More menu removes a board from the list without touching its folder
+- A tab that only reads shows no rail
 
 ## Rules turned off
 
