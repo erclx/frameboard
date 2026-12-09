@@ -15,7 +15,7 @@ Drag an element to move it, press Delete to take it out, or double-click text to
 
 - Text beside another element, such as words around a `code`, retypes only the run you double-clicked, and Enter adds a line there only where the element already keeps its breaks
 
-Drag a corner or an edge of selected upright text, a shape, an image, a video, a model, or a container to resize it, an edge moving its own side alone. Text wraps to the new width with its height following, a container sets each side you drag to Fixed, Shift keeps a shape's or media's ratio, and Alt resizes from the center.
+Drag a corner or an edge of selected upright text, a shape, an image, a video, a model, or a container to resize it, text by its left and right edges only. Text wraps to the new width, a container sets each side you drag to Fixed, Shift keeps a shape's or media's ratio, and Alt resizes from the center.
 
 - Inline text and a divider draw no corner marks, nor does anything under 24px on a side, whose outline corner still resizes it
 
