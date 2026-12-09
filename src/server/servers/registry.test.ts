@@ -60,12 +60,18 @@ describe('server registry', () => {
 
   describe('serversDir', () => {
     it('falls back to ~/.local/state when XDG_STATE_HOME is unset or relative', () => {
-      expect(serversDir({ HOME: '/home/ada' }, 'linux')).toBe(
-        '/home/ada/.local/state/frameboard/servers',
+      const expected = join(
+        '/home/ada',
+        '.local',
+        'state',
+        'frameboard',
+        'servers',
       )
+
+      expect(serversDir({ HOME: '/home/ada' }, 'linux')).toBe(expected)
       expect(
         serversDir({ HOME: '/home/ada', XDG_STATE_HOME: 'relative' }, 'linux'),
-      ).toBe('/home/ada/.local/state/frameboard/servers')
+      ).toBe(expected)
     })
 
     it('reads LOCALAPPDATA on Windows', () => {

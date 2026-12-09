@@ -2,7 +2,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,8 +16,10 @@ import { serversRoutes } from './servers'
 const TOKEN = 'a'.repeat(64)
 const KEY = 'b'.repeat(64)
 const COOKIE = 'frameboard-key-111111111111'
-const OWN_ROOT = '/home/ada/repos/frameboard/.canon/board'
-const COMPASS = '/home/ada/repos/compass/.frameboard'
+// Resolved, so each fixture is a native path with a drive letter on Windows.
+const HOME = resolve('/home/ada')
+const OWN_ROOT = join(HOME, 'repos', 'frameboard', '.canon', 'board')
+const COMPASS = join(HOME, 'repos', 'compass', '.frameboard')
 
 const access: Access = {
   token: () => TOKEN,
@@ -50,7 +52,7 @@ describe('servers routes', () => {
     state = realpathSync.native(
       mkdtempSync(join(tmpdir(), 'frameboard-routes-')),
     )
-    env = { XDG_STATE_HOME: state, LOCALAPPDATA: state, HOME: '/home/ada' }
+    env = { XDG_STATE_HOME: state, LOCALAPPDATA: state, HOME }
     targets = []
     live = []
     heard = []
@@ -137,7 +139,7 @@ describe('servers routes', () => {
               url: compass.url,
               root: COMPASS,
               name: 'compass',
-              folder: '~/repos/compass',
+              folder: join('~', 'repos', 'compass'),
               port: compass.port,
               startedAt: compass.startedAt,
               version: compass.frameboard,
@@ -209,7 +211,7 @@ describe('servers routes', () => {
     })
 
     it('refuses a board no server lists', async () => {
-      const response = await post('/api/servers/stop', '/home/ada/elsewhere')
+      const response = await post('/api/servers/stop', join(HOME, 'elsewhere'))
 
       expect(response.status).toBe(404)
     })
