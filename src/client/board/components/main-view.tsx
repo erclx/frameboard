@@ -3,7 +3,6 @@ import { useEffect, useId, useState } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
-import { MetaParts } from '@/client/board/meta-parts'
 import { Button } from '@/client/components/ui/button'
 import { Input } from '@/client/components/ui/input'
 import {
@@ -261,17 +260,8 @@ export function MainInspector({
           className="mb-2 flex items-center gap-1.5 text-xs font-semibold"
         >
           <Component aria-hidden className="size-3 text-muted-foreground" />
-          <span>
-            <MetaParts
-              muted
-              parts={[
-                <span key="name" className="font-mono">
-                  {main.name}
-                </span>,
-                'main',
-              ]}
-            />
-          </span>
+          <span className="font-mono">{main.name}</span>
+          <span className="pl-0.5 font-normal text-muted-foreground">main</span>
         </h2>
         <dl className="grid gap-1.5 text-xs">
           {facts.variants.length === 0 ? null : (
