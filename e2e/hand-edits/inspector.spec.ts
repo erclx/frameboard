@@ -100,8 +100,8 @@ test.describe('editing a selected element by hand', () => {
       .click()
     await expect.poll(read).toContain('color: var(--accent)')
 
-    await page.getByRole('button', { name: 'Shadow' }).click()
-    await page.getByRole('menuitem', { name: 'shadow-sm' }).click()
+    // The board's one shadow token is the first, which the + writes.
+    await page.getByRole('button', { name: 'Add shadow' }).click()
     await expect.poll(read).toContain('box-shadow: var(--shadow-sm)')
 
     const text = page.getByRole('textbox', { name: 'Text' })

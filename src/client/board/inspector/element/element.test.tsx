@@ -761,7 +761,12 @@ describe('InspectorPanel with an element selected', () => {
               backgroundColor: null,
               borderColor: tokenValueOf('--primary'),
               borderWidth: null,
-              boxShadow: null,
+              // A shadow set, so Shadow shows its menu rather than the empty header.
+              boxShadow: {
+                value: '0 1px 2px #0003',
+                token: null,
+                percent: 100,
+              },
               fontFamily: null,
             },
             colors: [],

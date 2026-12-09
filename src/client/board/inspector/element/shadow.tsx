@@ -13,6 +13,7 @@ import type { TokenRow } from '@/shared/records/tokens'
 import type { Theme } from '@/shared/theme'
 
 import { ChromeMenuContent, MENU_ROW } from '../../chrome/menu'
+import { ColorSection } from './fill'
 import {
   chipName,
   COLOR_ROW,
@@ -36,8 +37,15 @@ interface ShadowSectionProps {
 }
 
 /**
- * Shadow writes `box-shadow: none` for None, which also covers a rule's
- * shadow, and writes nothing while no shadow is set.
+ * The shadow the `+` writes where the project names no `--shadow*` token: a
+ * soft drop reading on a light and a dark frame alike.
+ */
+const TOKENLESS_SHADOW = '0 1px 3px rgb(0 0 0 / 0.2)'
+
+/**
+ * Shadow. While none is set it shows the header and a `+` alone, which writes
+ * the first `--shadow*` token, else a raw soft shadow. None writes
+ * `box-shadow: none`, which also covers a rule's shadow.
  */
 export function ShadowSection({
   boxShadow,
@@ -56,63 +64,61 @@ export function ShadowSection({
       : boxShadow.value
   const set = (value: string) =>
     void write({ kind: 'style', property: 'box-shadow', value })
+  const first = shadows[0]?.name
   return (
-    <section
-      aria-labelledby="inspector-shadow"
-      className="border-b border-sidebar-border px-3 pt-2.5 pb-3"
+    <ColorSection
+      title="Shadow"
+      note={note}
+      add={{
+        label: 'Add shadow',
+        disabled: disabled || mixed || !none,
+        onAdd: () =>
+          set(first === undefined ? TOKENLESS_SHADOW : `var(${first})`),
+      }}
     >
-      <h2 id="inspector-shadow" className="mb-2 text-xs font-semibold">
-        Shadow
-        {note}
-      </h2>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label="Shadow"
-          disabled={disabled}
-          className={`${COLOR_ROW} w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50`}
-        >
-          <ShadowSwatch shadow={mixed ? null : shown} />
-          {mixed ? (
-            <span className="flex-1 text-muted-foreground italic">Mixed</span>
-          ) : none ? (
-            <span className="flex-1 text-muted-foreground">None</span>
-          ) : boxShadow.token ? (
-            <span className={TOKEN_CHIP}>{chipName(boxShadow.token)}</span>
-          ) : (
-            <span className="flex-1 truncate">{boxShadow.value}</span>
-          )}
-          <ChevronDown
-            aria-hidden
-            className="ml-auto size-2.5 shrink-0 text-muted-foreground"
-          />
-        </DropdownMenuTrigger>
-        <ChromeMenuContent
-          align="start"
-          sideOffset={6}
-          className="w-(--anchor-width)"
-        >
-          {shadows.map((row) => (
-            <DropdownMenuItem
-              key={row.name}
-              className={MENU_ROW}
-              onClick={() => set(`var(${row.name})`)}
-            >
-              <ShadowSwatch shadow={row[theme]} />
-              {chipName(row.name)}
-            </DropdownMenuItem>
-          ))}
-          {shadows.length > 0 ? <DropdownMenuSeparator /> : null}
-          <DropdownMenuItem
-            className={MENU_ROW}
-            onClick={() => {
-              if (!none) set('none')
-            }}
+      {none && !mixed ? null : (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="Shadow"
+            disabled={disabled}
+            className={`${COLOR_ROW} w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50`}
           >
-            None
-          </DropdownMenuItem>
-        </ChromeMenuContent>
-      </DropdownMenu>
-    </section>
+            <ShadowSwatch shadow={mixed ? null : shown} />
+            {mixed ? (
+              <span className="flex-1 text-muted-foreground italic">Mixed</span>
+            ) : boxShadow?.token ? (
+              <span className={TOKEN_CHIP}>{chipName(boxShadow.token)}</span>
+            ) : (
+              <span className="flex-1 truncate">{boxShadow?.value}</span>
+            )}
+            <ChevronDown
+              aria-hidden
+              className="ml-auto size-2.5 shrink-0 text-muted-foreground"
+            />
+          </DropdownMenuTrigger>
+          <ChromeMenuContent
+            align="start"
+            sideOffset={6}
+            className="w-(--anchor-width)"
+          >
+            {shadows.map((row) => (
+              <DropdownMenuItem
+                key={row.name}
+                className={MENU_ROW}
+                onClick={() => set(`var(${row.name})`)}
+              >
+                <ShadowSwatch shadow={row[theme]} />
+                {chipName(row.name)}
+              </DropdownMenuItem>
+            ))}
+            {shadows.length > 0 ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem className={MENU_ROW} onClick={() => set('none')}>
+              None
+            </DropdownMenuItem>
+          </ChromeMenuContent>
+        </DropdownMenu>
+      )}
+    </ColorSection>
   )
 }
 
