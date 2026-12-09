@@ -5,7 +5,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 
 import { type Action, registerActions } from '@/client/actions/registry'
 
-import { type ModeStore, modeStore } from '../mode'
+import { type ModeStore, modeStore, showPanel } from '../mode'
 
 export interface FindState {
   /** The find panel stands in for the left panel's tabs. */
@@ -27,12 +27,12 @@ export function useFind<T>(selector: (state: FindState) => T): T {
   return useStore(findStore, selector)
 }
 
-/** Opens find with the panels shown, since the field lives in the left panel. */
+/** Opens find with the left panel shown, since the field lives in the left panel. */
 export function openFind(
   store: FindStore = findStore,
   mode: ModeStore = modeStore,
 ): void {
-  mode.setState({ hideUi: false })
+  showPanel('left', mode)
   store.setState((state) => ({
     open: true,
     focusRequest: state.focusRequest + 1,

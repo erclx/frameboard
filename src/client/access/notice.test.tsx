@@ -41,7 +41,7 @@ afterEach(() => {
       accessKnown: false,
       editButton: false,
     })
-    modeStore.setState({ mode: 'edit' })
+    modeStore.setState({ mode: 'edit', narrow: false })
     closeEditAccess()
   })
 })
@@ -98,6 +98,20 @@ describe('ViewOnlyNotice', () => {
     live({ connected: true, accessKnown: true, canWrite: false })
 
     expect(screen.getByRole('status')).toHaveTextContent(COPY)
+  })
+
+  it.each([
+    ['a board', '/p/studio/home', true],
+    ['home', '/', false],
+  ])('sits below the pills on a narrow window of %s', (_, path, below) => {
+    live({ connected: true, accessKnown: true, canWrite: false })
+    act(() => modeStore.setState({ narrow: true }))
+    renderAt(path)
+
+    const { top } = screen.getByRole('status').getBoundingClientRect()
+
+    // The project pill's foot, 12px down and 42px tall.
+    expect(top >= 54).toBe(below)
   })
 
   it('steps aside for the Play banner on the board', () => {

@@ -42,7 +42,7 @@ Owns a page's sections on the canvas, apart from `left-panel/section.tsx`, which
 Owns what floats over the canvas, being the toolbar, the Play banner, the Hide UI pills, the zoom control, and the avatar menu. The toolbar floats bottom center on the canvas column and publishes its top edge as `--toast-lift`, so the toast stack sits above it and layers over a dialog's overlay.
 
 - The Move, Frame, and Shape buttons show the tool chosen last, Hand, Section, or a shape, and each caret opens its tools, keys V and H, F and Shift+S, and R, O, and L
-- The Hide UI pill renders the header's own `ProjectTitle` between the way home and Show UI, so the two project menus never drift
+- The Hide UI pill renders the header's own `ProjectTitle` after the way home, and a narrow window trades its Show UI for one sheet button per panel
 - A primary drag on the canvas pans under the Hand tool, or under any tool while Space is held outside a field, a button, a menu, or a dialog
 - `toolbar-stage.ts` picks one of five stages from the column's width, never the window's, and below 601 px Undo, Redo, Zoom to fit, and the theme toggle fold into `more-menu.tsx`
 - The stages hold widths measured against the bundled Geist faces, so a new control or a face swap means re-measuring, which the clip test in `toolbar.test.tsx` catches
@@ -53,7 +53,7 @@ Owns the app shell and the controls around the canvas.
 
 - The inspector header shows the zoom level and zoom menu, beside an avatar with the initials of the name that signs notes, which a writing tab edits in place from the avatar menu's name row
 - Both side panels resize by dragging from 200 to 400px, default 240, remember their width, and reset on a double-click
-- Hide UI, through Cmd+\ or a button, hides both panels and keeps the way home, the project name with its menu, the toolbar, the avatar, and the zoom level
+- Hide UI, through Cmd+\ or a button, hides both panels and keeps two pills and the toolbar, and under 1024 px one panel at a time opens over an inert canvas as `chrome/panel-sheet.tsx`
 - `focus/pointer-mark.ts` marks a control focused after a pointer press with `data-pointer-focus`, cleared on blur, and a field that takes typing is never marked
 - `styles.css` redefines the `focus-visible` variant to skip a marked control, so a ring shows for keyboard focus alone
 
@@ -65,7 +65,7 @@ Owns `cn.ts`, the one import of `cn`, which registers the `--text-*` steps as fo
 
 Owns what a tab shows about its write access, mirroring `src/server/access/`.
 
-- The View only pill takes the Reconnecting pill's slot once the server answers that the tab reads, and Play hides it on the board, where its banner holds that spot
+- The View only pill takes the Reconnecting pill's slot once the server answers that the tab reads, below the pills in a narrow window, and Play hides it on the board
 - The inspector opens on one View only line in the same state, read through `view-only.ts`, so neither shows before the first answer
 - Where the server offers it, both hold an Edit button in place of the command, and `edit-access.tsx` confirms once, posts the grant, and reloads the tab
 - `expired-link.ts` reads the redeem route's `link=expired` flag, strips it once access is answered, and raises a toast that stays until dismissed in a reading tab, with that button if offered

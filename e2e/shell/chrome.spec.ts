@@ -108,7 +108,10 @@ test.describe('the board shell', () => {
 
     await page.goto(BOARD)
 
-    await expect(page.getByRole('button', { name: 'Show UI' })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Pages and layers' }),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Inspector' })).toBeVisible()
     await expect(page.getByRole('complementary')).toHaveCount(0)
   })
 })

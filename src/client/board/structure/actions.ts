@@ -24,7 +24,7 @@ import { type Structure, structure } from '@/client/live/structure'
 import type { FrameRecord } from '@/shared/records/list'
 
 import { reportRefusal } from '../left-panel/page-actions'
-import { type ModeStore, modeStore } from '../mode'
+import { type ModeStore, modeStore, panelShown } from '../mode'
 import { select, type SelectionStore, selectionStore } from '../selection'
 
 /** How many frames the server holds to paste, zero until a copy or cut and again once the socket drops. */
@@ -146,9 +146,11 @@ export function structureActions(context: StructureContext): Action[] {
       group: 'frame',
       keys: ['F2'],
       command: { label: 'Rename frame', icon: PencilLine },
-      // The inspector's name field shows whenever the panels do, unlike a layers row.
+      // The inspector's name field shows whenever the inspector does, unlike a layers row.
       enabled: () =>
-        writable() && chosen().length === 1 && !mode.getState().hideUi,
+        writable() &&
+        chosen().length === 1 &&
+        panelShown(mode.getState(), 'right'),
       run: () => {
         const [frame] = chosen()
         if (!frame) return

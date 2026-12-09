@@ -29,6 +29,7 @@ import {
   useRunningBoards,
 } from '@/client/servers/servers'
 import { boardUrl } from '@/shared/board-urls'
+import { folderKey } from '@/shared/folders'
 import type { ProjectRecord } from '@/shared/records/list'
 
 import { ActionTooltip } from '../chrome/action-tooltip'
@@ -86,7 +87,7 @@ export function ProjectTitle({ project, page, calls }: ProjectHeaderProps) {
   const projects = useLive((state) => state.board?.projects ?? NO_PROJECTS)
   const canWrite = useLive((state) => state.canWrite)
   const [, navigate] = useLocation()
-  const others = projects.filter((other) => other.name !== project.name)
+  const switchTo = switchGroups(projects)
   const canRename = rename !== undefined && isEnabled(rename)
   if (renaming) {
     return (
@@ -132,20 +133,45 @@ export function ProjectTitle({ project, page, calls }: ProjectHeaderProps) {
           <ActionMenuItem action={duplicate} label="Duplicate" />
           <DropdownMenuSub>
             <DropdownMenuSubTrigger
-              disabled={others.length === 0}
+              disabled={projects.length < 2}
               className={MENU_ROW}
             >
               Switch project
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-56 rounded-[10px] p-1 text-xs shadow-[0_12px_40px_rgba(0,0,0,.3)] ring-border">
-              {others.map((other) => (
-                <DropdownMenuItem
+            <DropdownMenuSubContent className={SUBMENU}>
+              {switchTo.folders.map((folder) => {
+                const holdsOpen = folder.projects.some(
+                  (member) => member.name === project.name,
+                )
+                return (
+                  <DropdownMenuSub key={folder.key}>
+                    <DropdownMenuSubTrigger className={MENU_ROW}>
+                      <span className="flex-1 truncate">{folder.name}</span>
+                      {holdsOpen ? <CurrentMark /> : null}
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        {folder.projects.length}
+                      </span>
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className={SUBMENU}>
+                      {folder.projects.map((member) => (
+                        <SwitchItem
+                          key={member.name}
+                          project={member}
+                          current={member.name === project.name}
+                          onPick={() => navigate(projectHref(member))}
+                        />
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )
+              })}
+              {switchTo.loose.map((other) => (
+                <SwitchItem
                   key={other.name}
-                  onClick={() => navigate(projectHref(other))}
-                  className={MENU_ROW}
-                >
-                  <span className="truncate">{projectLabel(other)}</span>
-                </DropdownMenuItem>
+                  project={other}
+                  current={other.name === project.name}
+                  onPick={() => navigate(projectHref(other))}
+                />
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
@@ -155,7 +181,7 @@ export function ProjectTitle({ project, page, calls }: ProjectHeaderProps) {
               <DropdownMenuSubTrigger className={MENU_ROW}>
                 Running boards
               </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-56 rounded-[10px] p-1 text-xs shadow-[0_12px_40px_rgba(0,0,0,.3)] ring-border">
+              <DropdownMenuSubContent className={SUBMENU}>
                 <RunningBoardItems />
               </DropdownMenuSubContent>
             </DropdownMenuSub>
@@ -167,6 +193,65 @@ export function ProjectTitle({ project, page, calls }: ProjectHeaderProps) {
       </DropdownMenu>
     </span>
   )
+}
+
+/** The projects Switch project offers, those in a home folder apart from those in none. */
+interface SwitchGroups {
+  /** By name, each holding its projects in the board's order. */
+  folders: { key: string; name: string; projects: ProjectRecord[] }[]
+  /** In the board's order. */
+  loose: ProjectRecord[]
+}
+
+/**
+ * Sorts the board's projects into the folders home shows, one per group
+ * whatever its case, spelled as its first member spells it.
+ */
+function switchGroups(projects: readonly ProjectRecord[]): SwitchGroups {
+  const folders = new Map<string, SwitchGroups['folders'][number]>()
+  const loose: ProjectRecord[] = []
+  for (const project of projects) {
+    if (project.group === null) {
+      loose.push(project)
+      continue
+    }
+    const key = folderKey(project.group)
+    const folder = folders.get(key)
+    if (folder) folder.projects.push(project)
+    else folders.set(key, { key, name: project.group, projects: [project] })
+  }
+  return {
+    folders: [...folders.values()].sort((a, b) =>
+      a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
+    ),
+    loose,
+  }
+}
+
+/** One project to switch to, the open one marked current. */
+function SwitchItem({
+  project,
+  current,
+  onPick,
+}: {
+  project: ProjectRecord
+  current: boolean
+  onPick: () => void
+}) {
+  return (
+    <DropdownMenuItem
+      onClick={onPick}
+      aria-current={current ? 'true' : undefined}
+      className={MENU_ROW}
+    >
+      <span className="flex-1 truncate">{projectLabel(project)}</span>
+      {current ? <CurrentMark /> : null}
+    </DropdownMenuItem>
+  )
+}
+
+function CurrentMark() {
+  return <span className="text-[11px] text-muted-foreground">current</span>
 }
 
 /**
@@ -211,6 +296,9 @@ function RunningBoardItems() {
     </>
   )
 }
+
+const SUBMENU =
+  'w-56 rounded-[10px] p-1 text-xs shadow-[0_12px_40px_rgba(0,0,0,.3)] ring-border'
 
 const ICON_BUTTON =
   'grid size-[26px] shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50'
