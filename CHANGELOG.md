@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.59.0](https://github.com/erclx/frameboard/compare/v0.58.0...v0.59.0) (2026-12-09)
+
+
+### Features
+
+* **home:** add a board rail that opens, starts, and adds boards ([#530](https://github.com/erclx/frameboard/issues/530)) ([ab92cd1](https://github.com/erclx/frameboard/commit/ab92cd1c62841d7e315ee0e6fe033b4e04d46ce0))
+* **inspector:** collapse empty styles and tidy each inspector state ([#535](https://github.com/erclx/frameboard/issues/535)) ([d7e6538](https://github.com/erclx/frameboard/commit/d7e6538838b7e21920ca8457bc05c809acc76251))
+* **inspector:** settle and refuse step numbers, fit overview slides ([#532](https://github.com/erclx/frameboard/issues/532)) ([9760e5b](https://github.com/erclx/frameboard/commit/9760e5bc171efca927eb3a32286b874cd79cc253))
+* **sections:** keep toned ribbons clear of frame labels at any zoom ([#536](https://github.com/erclx/frameboard/issues/536)) ([603ce32](https://github.com/erclx/frameboard/commit/603ce3211e1285ff14b230c6eec8b80aa7361a98))
+* **windows:** run Frameboard on native Windows ([#533](https://github.com/erclx/frameboard/issues/533)) ([a6dbf14](https://github.com/erclx/frameboard/commit/a6dbf14cca5c3cb6df2d750f410ba68be89f1114))
+
+
+### Bug Fixes
+
+* **checks:** stop flagging class-themed and fixed-height frames ([#529](https://github.com/erclx/frameboard/issues/529)) ([8044b34](https://github.com/erclx/frameboard/commit/8044b34595bcaa23a7a7806f4a0559bbe417b154))
+* **editing:** stop hand edits breaking layout, stacking, and keys ([#534](https://github.com/erclx/frameboard/issues/534)) ([4e49058](https://github.com/erclx/frameboard/commit/4e490586bf2c72f1f049e340467e02648ba69207))
+
 ## [0.58.0](https://github.com/erclx/frameboard/compare/v0.57.0...v0.58.0) (2026-11-30)
 
 
