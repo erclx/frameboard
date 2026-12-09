@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { wrapBox } from '@/shared/sections'
@@ -16,6 +16,9 @@ const RIBBON = {
   frame: 'arm-b-1280',
   section: 'operator-arm-b',
 } as const
+
+/** A dialog whose two pictures point at files that are not there. */
+const RIBBON_PAGE = join(import.meta.dirname, '../drive-ribbon.html')
 
 export async function lay(root: string): Promise<'laid' | 'kept'> {
   const { project, page, frame, section } = RIBBON
@@ -43,7 +46,7 @@ export async function lay(root: string): Promise<'laid' | 'kept'> {
     sections: { [section]: { ...box, order: 0, tone: 'picked' } },
   }
   await Promise.all([
-    writeFile(join(folder, `${frame}.html`), RIBBON_HTML),
+    copyFile(RIBBON_PAGE, join(folder, `${frame}.html`)),
     writeFile(
       join(folder, 'layout.json'),
       `${JSON.stringify(layout, null, 2)}\n`,
@@ -52,13 +55,3 @@ export async function lay(root: string): Promise<'laid' | 'kept'> {
   await listPage(root, project, page)
   return 'laid'
 }
-
-/** A dialog over a dark page, its two pictures pointing at files that are not there. */
-const RIBBON_HTML = `<!doctype html>
-<html lang="en">
-  <head><meta charset="utf-8" /><title>arm-b-1280</title></head>
-  <body style="margin: 0; height: 800px; display: grid; place-items: center; font-family: var(--font-text); background: var(--surface); color: var(--text)">
-    <div><img src="hero.png" alt="" /><img src="avatar.png" alt="" /><p>Dialog</p></div>
-  </body>
-</html>
-`
