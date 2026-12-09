@@ -18,7 +18,7 @@ Owns the head spliced into a served frame, the Theme dialog's token table, and t
 - One `<style data-frameboard>` goes first in `head`, importing the faces, the project's font sheet, the board sheet, the project sheet, then the frame's kit sheets, so its own stylesheet still wins
 - It lands after a stated `head` start tag, else `html`, else the doctype, else byte 0 past a BOM, in the response alone, and the file on disk never changes
 - The style carries the served bytes' hash as `data-hash`, so a live frame names the exact file an address was read from
-- A self-removing script applies the `?theme=` query through `setFrameTheme`, setting `data-theme`, `color-scheme`, and `.dark` or `.light`, so a live frame keeps only the style
+- A self-removing script applies the `?theme=` query through `setFrameTheme`, and a project holding a component main loads its `components.js` last as a marked module
 - The rows of a `--tokens` sheet outside the board folder stay read-only, and an edit's `hash` is the named sheet's, or null for a project with no sheet of its own
 
 ### `src/server/fonts/`

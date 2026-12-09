@@ -24,21 +24,25 @@ export const THEME_SCRIPT = `(function(s,t){if(t==='light'||t==='dark')(${setFra
 export const BRIDGE_URL = `/frameboard/bridge/v${version}/frame-bridge.js`
 
 /**
- * The frame route's injected `head`, one stylesheet carrying `hash` as its one
- * other attribute, since another element would shift every live index. Given
- * no `bridge`, as a kit preview's policy allows none, it loads no bridge.
+ * The frame route's injected `head`, one stylesheet carrying `hash`, since another element would shift every live index.
+ * No `bridge` loads none, as a kit preview's policy allows none, and `components` loads the project's script as a module.
  */
 export function frameHead(
   sheets: readonly string[],
   hash: string,
   bridge?: string,
+  components?: string,
 ): string {
   const imports = sheets.map((url) => `@import url(${JSON.stringify(url)});`)
   const script =
     bridge === undefined
       ? ''
       : `<script ${LOOK_MARKER} src=${JSON.stringify(bridge)}></script>`
-  return `<style ${LOOK_MARKER} ${RENDERED_HASH}="${hash}">${imports.join('')}</style><script ${LOOK_MARKER}>${THEME_SCRIPT}</script>${script}`
+  const module =
+    components === undefined
+      ? ''
+      : `<script ${LOOK_MARKER} type="module" src=${JSON.stringify(components)}></script>`
+  return `<style ${LOOK_MARKER} ${RENDERED_HASH}="${hash}">${imports.join('')}</style><script ${LOOK_MARKER}>${THEME_SCRIPT}</script>${script}${module}`
 }
 
 /**

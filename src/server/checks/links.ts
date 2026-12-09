@@ -3,6 +3,12 @@ import { join } from 'node:path'
 
 import postcss from 'postcss'
 
+import {
+  componentsDir,
+  mainNamesIn,
+  usedMains,
+} from '@/server/components/mains'
+import { FRAME_EXTENSION } from '@/shared/board-files'
 import type { Finding, FindingLocation } from '@/shared/records/check'
 
 import {
@@ -94,11 +100,18 @@ export function checkLinks(source: FrameSource): Finding[] {
 }
 
 /**
- * Every resource a frame loads, from its elements' attributes and inline
- * styles and from each sheet it renders with, unjudged. The link check and the
- * asset usage count read this one list, so they never disagree on a load.
+ * Every resource a frame loads, from its elements' attributes and inline styles, each sheet it renders with, and each component's main, unjudged.
+ * The link check and the asset usage count read this one list, so they never disagree on a load.
  */
 export function frameLoads(source: FrameSource): Load[] {
+  return [source, ...usedMains(source)].flatMap(ownLoads)
+}
+
+/**
+ * The loads one file makes, a main counting as a load of each tag holding it.
+ * A tag load has no location, since a tag is no link a rename could rewrite.
+ */
+function ownLoads(source: FrameSource): Load[] {
   const framePath = boardPath(source.root, source.path)
   const loads: Load[] = []
 
@@ -135,6 +148,16 @@ export function frameLoads(source: FrameSource): Load[] {
   }
 
   for (const sheet of source.sheets) loads.push(...sheetLoads(source, sheet))
+
+  for (const name of mainNamesIn(source)) {
+    loads.push({
+      url: `${name}${FRAME_EXTENSION}`,
+      base: componentsDir(source.projectDir),
+      path: framePath,
+      location: null,
+      via: `<${name}>`,
+    })
+  }
 
   return loads
 }

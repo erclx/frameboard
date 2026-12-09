@@ -19,6 +19,7 @@ import {
   insertFrameFile,
   moveFrameFile,
   removeFrameFile,
+  swapFrameFile,
 } from './frame-file'
 import { removeInserted } from './insert'
 
@@ -645,5 +646,54 @@ describe('the remap a write answers', () => {
 
     if (!result.ok) throw new Error(result.detail)
     expect([3, 4, 5, 6, 7].map(result.remap)).toEqual([3, 7, 4, 5, 6])
+  })
+
+  it('should keep a swapped element in place and drop its descendants', () => {
+    const result = swapFrameFile(frame, hash, 5, () => '<fb-box></fb-box>')
+
+    if (!result.ok) throw new Error(result.detail)
+    expect([3, 4, 5, 6, 7].map(result.remap)).toEqual([3, 4, 5, null, 6])
+  })
+})
+
+describe('swapFrameFile', () => {
+  const SOURCE =
+    '<main>\n  <h1>A</h1>\n  <button class="b">Go</button>\n  <p>B</p>\n</main>'
+
+  beforeEach(() => {
+    writeFileSync(frame, SOURCE)
+  })
+
+  it('writes the markup in place of the element, keeping every other byte', () => {
+    const result = swapFrameFile(
+      frame,
+      contentHash(SOURCE),
+      5,
+      () => '<fb-button>Go</fb-button>',
+    )
+
+    if (!result.ok) throw new Error(result.detail)
+    expect(readFileSync(frame, 'utf8')).toBe(
+      '<main>\n  <h1>A</h1>\n  <fb-button>Go</fb-button>\n  <p>B</p>\n</main>',
+    )
+    expect(result.hash).toBe(contentHash(readFileSync(frame)))
+  })
+
+  it('hands the markup the element it takes out', () => {
+    let taken = ''
+
+    swapFrameFile(frame, contentHash(SOURCE), 5, (element) => {
+      taken = element.span.markup
+      return '<fb-button></fb-button>'
+    })
+
+    expect(taken).toBe('<button class="b">Go</button>')
+  })
+
+  it('refuses a hash the file no longer has and writes nothing', () => {
+    const result = swapFrameFile(frame, contentHash('<p>old</p>'), 5, () => '')
+
+    expect(result).toMatchObject({ ok: false, reason: 'stale-address' })
+    expect(readFileSync(frame, 'utf8')).toBe(SOURCE)
   })
 })

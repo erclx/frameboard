@@ -37,6 +37,7 @@ import { DOWNLOAD_LIMIT } from '@/server/sourcing/save'
 import { FOREIGN_MODELS } from '@/shared/asset-kinds'
 import { BINDS_ATTRIBUTE, UNIT_ATTRIBUTE } from '@/shared/bindings'
 import { ADDRESS_FILE, RUN_FOLDER, TOKEN_FILE } from '@/shared/board-files'
+import { COMPONENTS_FOLDER } from '@/shared/components'
 import {
   LOCKED_ATTRIBUTE,
   SHOWN_DISPLAY_ATTRIBUTE,
@@ -164,6 +165,11 @@ export function contentFormat() {
       `A frame draws with a kit only where its ${LAYOUT_FILE} entry names one under kit. frame kit <frame-ref> <kit> sets it and frame kit <frame-ref> ${NO_KIT_WORD} clears it, each writing ${LAYOUT_FILE} alone, and it refuses kit-not-found for a kit the project lacks. The frame file never names the kit, so rewriting the frame keeps it. list --json answers kit on each frame naming one and kits on each project, with every kit's name, title, and frameCount.`,
       `The server imports ${ASSETS_FOLDER}/${PROJECT_KITS}/<kit>/${TOKEN_FILE} then ${KIT_SHEET} into a frame naming that kit, after the project sheet, and check reads the same sheets. A plain frame beside it loads neither, and a frame naming a kit whose folder is gone loads none and keeps the name. Read ${ASSETS_FOLDER}/${PROJECT_KITS}/<kit>/${KIT_NOTE} and the sample frames under its ${KIT_PAGE}/ folder before drawing a frame that names it.`,
       `A project holding ${ASSETS_FOLDER}/${KIT_ASSETS}/${KIT_FILE} took its kit before a frame could name one, and every frame in it still loads ${ASSETS_FOLDER}/${KIT_ASSETS}/${KIT_SHEET} after the project sheet. An ${ASSETS_FOLDER}/${KIT_ASSETS}/ holding no ${KIT_FILE} is loaded into no frame, so a frame using it links it itself.`,
+    ],
+    components: [
+      `A component is a main file at ${ASSETS_FOLDER}/${COMPONENTS_FOLDER}/<name>.html, its name a custom element's, lowercase with at least one hyphen such as fb-button, and never ${VIEWER_TAG}. Each copy draws the main's head <style> blocks and its body in its own shadow root, so the main's styles reach only its copies, a frame's styles never reach inside one, and tokens still do. A relative link in the main resolves against ${ASSETS_FOLDER}/${COMPONENTS_FOLDER}/.`,
+      `A copy is the tag alone in any frame of the project, such as <fb-button>Save</fb-button>, and the frame never holds the main's markup. Write variants as :host([variant="primary"]) rules in the main and set variant on the copy, let the copy's text fill the main's <slot>, and style a named part from the frame with ::part(). An edit to the main redraws every copy, and a frame opened outside Frameboard draws each copy's text alone.`,
+      `component add <frame-ref> --index --hash --name lifts an element and the frame's own rules reaching it into a new main, reading both themes, linking each kit sheet reaching it, and rewriting an ungated outside ancestor to :host, and swaps the element for a copy, answering as dropped each selector only an outside element reached or an outside theme or state gated. component list answers each component with the frames and components holding a copy, marking a tag those hold with no main as orphaned, and component remove refuses component-in-use while any does, unless --force. check reads each main a frame draws as the frame's own file, so a main's missing file, network load, or board route is reported on the frame at the main's path.`,
     ],
     images: [
       `image find searches Openverse under ${DEFAULT_LICENSES.join(', ')} alone, and --credited widens it to ${CREDITED_LICENSES.join(', ')}. It lists up to ${PAGE_SIZE} results numbered from 1 and writes nothing. --save <number> runs the search again and saves that result, and --save <id> saves the Openverse image with that id with no search, refusing result-not-found for an id under a license the flags do not allow. Openverse allows an address 200 anonymous requests a day, so save by id.`,

@@ -188,6 +188,18 @@ describe('frameHead', () => {
   it('loads no bridge when given none', () => {
     expect(frameHead([], HASH)).not.toContain(' src=')
   })
+
+  it('loads the component script last as a marked module', () => {
+    const head = frameHead([], HASH, '/bridge.js', '/frames/site/components.js')
+
+    expect(head).toMatch(
+      /<script data-frameboard src="\/bridge\.js"><\/script><script data-frameboard type="module" src="\/frames\/site\/components\.js"><\/script>$/,
+    )
+  })
+
+  it('loads no module when given no component script', () => {
+    expect(frameHead([], HASH, '/bridge.js')).not.toContain('type="module"')
+  })
 })
 
 describe('the injected bridge script', () => {

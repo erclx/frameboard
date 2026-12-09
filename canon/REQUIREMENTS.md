@@ -2,7 +2,7 @@
 
 Developers working with coding agents, and designers working by hand, need a local board where agents draw screens as plain HTML files people review and edit.
 
-This record holds at most 700 words.
+This record holds at most 750 words.
 
 ## Goals
 
@@ -29,6 +29,7 @@ This record holds at most 700 words.
 - A developer places text, shapes, images, video, audio, or 3D models in a frame, sizes and deletes them, and edits text in place
 - A developer places, turns, and scales a 3D model along each axis, by field or by a handle on the canvas
 - A developer sets a container's flow, spacing, and alignment and each child's size, places an element freely or in the flow, and wraps a selection in one container
+- A developer or agent makes a component from a selection, places copies, and sets each copy's variant and overrides
 - A developer builds a slide in steps, setting each element's order, effect, start, duration, and delay
 
 ### Working with the agent
@@ -63,7 +64,7 @@ This record holds at most 700 words.
 
 - Vector or mesh editing, pen and path tools, or image editing
 - Edge constraints, grid tracks, a stacking order beside the file's, or editing a shared style rule
-- Components and variants
+- Editing inside a component copy
 
 ### Deferred
 
@@ -73,6 +74,6 @@ This record holds at most 700 words.
 ## Constraints
 
 - Runs on macOS, Linux, and Windows
-- A hand edit writes ordinary HTML and CSS on each element it names, its parent when placing one freely, a token sheet, or a renamed asset's links, and the browser lays out the rest.
+- A hand edit writes ordinary HTML and CSS on each element it names, its parent when placing one freely, a token sheet, a component's file, or a renamed asset's links, and the browser lays out the rest.
 - Human and agent edits never silently overwrite each other.
 - Frameboard knows no consumer, which hands it a board folder and token stylesheet.

@@ -87,6 +87,8 @@ function formatLines(format: ReturnType<typeof contentFormat>): string[] {
     ...format.controls.map((line) => `${INDENT}${line}`),
     'Kits',
     ...format.kits.map((line) => `${INDENT}${line}`),
+    'Components',
+    ...format.components.map((line) => `${INDENT}${line}`),
     'Images',
     ...format.images.map((line) => `${INDENT}${line}`),
     'Models',

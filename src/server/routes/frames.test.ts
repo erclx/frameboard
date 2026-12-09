@@ -134,6 +134,78 @@ describe('frameRoutes', () => {
       ])
     })
 
+    describe('with components', () => {
+      function addMain(name: string, html: string): void {
+        mkdirSync(join(board.root, 'studio/assets/components'), {
+          recursive: true,
+        })
+        writeFileSync(
+          join(board.root, `studio/assets/components/${name}.html`),
+          html,
+        )
+      }
+
+      it("loads the project's component script into a frame as a module", async () => {
+        addMain('fb-button', '<button><slot></slot></button>')
+
+        const served = await (await get('/frames/studio/home/hero.html')).text()
+
+        expect(served).toContain(
+          '<script data-frameboard type="module" src="/frames/studio/components.js"></script>',
+        )
+      })
+
+      it('loads no component script into a frame of a project with no main', async () => {
+        const served = await (await get('/frames/studio/home/hero.html')).text()
+
+        expect(served).not.toContain('components.js')
+      })
+
+      it('serves a script defining each main by its tag, never cached', async () => {
+        addMain('fb-button', '<button><slot></slot></button>')
+        addMain('fb-chip', '<span part="chip"><slot></slot></span>')
+
+        const response = await get('/frames/studio/components.js')
+        const script = await response.text()
+
+        expect(response.headers.get('content-type')).toBe(
+          'text/javascript; charset=utf-8',
+        )
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        expect(script).toContain('"fb-button":"<button><slot></slot></button>"')
+        expect(script).toContain(
+          '"fb-chip":"<span part=\\"chip\\"><slot></slot></span>"',
+        )
+      })
+
+      it('serves the main as it reads after an edit', async () => {
+        addMain('fb-button', '<button>One</button>')
+        await get('/frames/studio/components.js')
+        addMain('fb-button', '<button>Two</button>')
+
+        const script = await (await get('/frames/studio/components.js')).text()
+
+        expect(script).toContain('<button>Two</button>')
+      })
+
+      it('leaves out a file whose name no custom element may take', async () => {
+        addMain('button', '<button>Plain</button>')
+
+        const response = await get('/frames/studio/components.js')
+
+        expect(response.status).toBe(404)
+      })
+
+      it.each([
+        ['a project with no main', '/frames/studio/components.js'],
+        ['a project that does not exist', '/frames/nope/components.js'],
+      ])('answers 404 for the component script of %s', async (_case, path) => {
+        const response = await get(path)
+
+        expect(response.status).toBe(404)
+      })
+    })
+
     describe('with installed fonts', () => {
       function install(): void {
         const files = installedFontFiles('studio', 'lora', 'Lora')

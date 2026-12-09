@@ -1,11 +1,13 @@
 import { symlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative, sep } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { rewriteAssetLinks } from '@/server/board/asset-links'
+
 import { type TempBoard, writeBoard } from '../../../test/support/temp-board'
-import { readFrame } from './frame-source'
-import { checkLinks } from './links'
+import { localTarget, readFrame } from './frame-source'
+import { checkLinks, frameLoads } from './links'
 
 let board: TempBoard | undefined
 
@@ -208,5 +210,104 @@ describe('checkLinks', () => {
     )
 
     expect(findings).toEqual([])
+  })
+})
+
+describe('a component copy', () => {
+  /** The board paths of every file the hero frame loads, with `files` beside it. */
+  function loadedBy(html: string, files: Record<string, string>): string[] {
+    board = writeBoard({ 'site/home/hero.html': html, ...files })
+    const root = board.root
+    const source = readFrame({
+      root,
+      project: 'site',
+      page: 'home',
+      name: 'hero',
+    })
+    return frameLoads(source).map(({ url, base }) =>
+      relative(root, localTarget(url, base) ?? '')
+        .split(sep)
+        .join('/'),
+    )
+  }
+
+  it('loads its main and each file the main loads from the components folder', () => {
+    const loaded = loadedBy('<fb-chip>Draft</fb-chip>', {
+      'site/assets/components/fb-chip.html': '<img src="dot.svg" alt="">',
+      'site/assets/components/dot.svg': '<svg/>',
+    })
+
+    expect(loaded).toEqual([
+      'site/assets/components/fb-chip.html',
+      'site/assets/components/dot.svg',
+    ])
+  })
+
+  it('loads a main that another main holds', () => {
+    const loaded = loadedBy('<fb-card></fb-card>', {
+      'site/assets/components/fb-card.html': '<fb-chip></fb-chip>',
+      'site/assets/components/fb-chip.html': '<span></span>',
+    })
+
+    expect(loaded).toEqual([
+      'site/assets/components/fb-card.html',
+      'site/assets/components/fb-chip.html',
+    ])
+  })
+
+  it('counts a custom tag with no main as no load', () => {
+    const loaded = loadedBy(
+      '<model-viewer></model-viewer><x-unknown></x-unknown>',
+      {},
+    )
+
+    expect(loaded).toEqual([])
+  })
+
+  it("reports a file the main loads that does not exist, at the main's path", () => {
+    const findings = linksOf('<fb-chip></fb-chip>', {
+      'site/assets/components/fb-chip.html': '<img src="gone.svg" alt="">',
+    })
+
+    expect(findings).toMatchObject([
+      {
+        rule: 'missing-file',
+        frame: 'site/home/hero',
+        path: 'site/assets/components/fb-chip.html',
+      },
+    ])
+  })
+
+  it('reports a main loading over the network', () => {
+    const findings = linksOf('<fb-chip></fb-chip>', {
+      'site/assets/components/fb-chip.html':
+        '<img src="https://example.com/a.png" alt="">',
+    })
+
+    expect(findings).toMatchObject([
+      { rule: 'network', path: 'site/assets/components/fb-chip.html' },
+    ])
+  })
+
+  it('leaves the frame unwritten when its main is renamed, since a tag is no link', () => {
+    board = writeBoard({
+      'site/home/hero.html': '<fb-chip data-name="fb-chip.html"></fb-chip>',
+      'site/assets/components/fb-chip.html': '<span></span>',
+    })
+    const assets = join(board.root, 'site/assets/components')
+    const source = readFrame({
+      root: board.root,
+      project: 'site',
+      page: 'home',
+      name: 'hero',
+    })
+
+    const rewritten = rewriteAssetLinks(
+      source,
+      join(assets, 'fb-chip.html'),
+      join(assets, 'fb-tag.html'),
+    )
+
+    expect(rewritten).toBe(null)
   })
 })
