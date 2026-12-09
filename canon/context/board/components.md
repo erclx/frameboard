@@ -23,6 +23,6 @@ Owns the four component surfaces and the calls behind them, each write going thr
 
 ## Gotchas
 
-- A copy's host takes `display: contents`, so the canvas draws no outline for it and the inspector's Layout reads its size as 0
+- A copy's host takes `display: contents` and draws no box, so the bridge's `drawnRect` measures what its shadow root renders for its outline and Layout size
 - The main view's editor writes inline styles alone, so a rule under `:host([variant])` stays the agent's to change
 - A failed main write stays as a toast until dismissed, since Done unmounts the editor that sent it
