@@ -44,11 +44,14 @@ function flowOf(
   return { rule, size }
 }
 
-/** Renders the section over a write that records each change. */
+/** Renders the section over a write that records each change, and a flow-off that records each call when given. */
 function renderSection(
   layout: LiveLayout,
   flow: ElementFlow | undefined = flowOf(),
-  { textOnly = false } = {},
+  {
+    textOnly = false,
+    flowOffs,
+  }: { textOnly?: boolean; flowOffs?: unknown[][] } = {},
 ) {
   const changes: ElementChange[] = []
   render(
@@ -62,11 +65,24 @@ function renderSection(
           changes.push(change)
           return true
         }}
+        flowOff={
+          flowOffs ? (declarations) => flowOffs.push(declarations) : undefined
+        }
       />
     </TooltipProvider>,
   )
   return changes
 }
+
+/** What Block writes on a flex row: block, and every flex declaration dropped. */
+const ROW_TO_BLOCK = [
+  { property: 'display', value: 'block' },
+  { property: 'flex-direction', value: '' },
+  { property: 'flex-wrap', value: '' },
+  { property: 'gap', value: '' },
+  { property: 'justify-content', value: '' },
+  { property: 'align-items', value: '' },
+]
 
 describe('LayoutSection flow', () => {
   it('writes only the direction when a row turns vertical', async () => {
@@ -96,6 +112,24 @@ describe('LayoutSection flow', () => {
         ],
       },
     ])
+  })
+
+  it('turns a row to Block through the flow-off, dropping every flex declaration and writing nothing itself', async () => {
+    const flowOffs: unknown[][] = []
+    const changes = renderSection(ROW, flowOf(), { flowOffs })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }))
+
+    expect(flowOffs).toEqual([ROW_TO_BLOCK])
+    expect(changes).toEqual([])
+  })
+
+  it('writes Block with the flex declarations dropped when no flow-off is given', async () => {
+    const changes = renderSection(ROW)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }))
+
+    expect(changes).toEqual([{ kind: 'styles', declarations: ROW_TO_BLOCK }])
   })
 
   it('writes display alone for Grid, so no track is written', async () => {

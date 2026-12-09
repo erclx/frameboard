@@ -24,7 +24,7 @@ import { useLiveModel, type WriteStaged, writeStaged } from '../element/model'
 import { type TreeEntry, useElementTree } from '../element/tree'
 import { usePendingFrames } from '../geometry/write'
 import { useMode } from '../mode'
-import { type FreeSpot, placeFree } from '../place/write'
+import { flowOffInPlace, type FreeSpot, placeFree } from '../place/write'
 import { previewStepOn, stopPreview } from '../present/preview'
 import { type ElementKey, useSelection } from '../selection'
 import { choosePreset, usePreset } from '../structure/tool'
@@ -404,6 +404,19 @@ function ElementDesign({ page, element }: ElementProps) {
         disabled={disabled}
         write={write}
         preview={preview}
+        flowOff={(declarations) => {
+          const size = own?.flow?.size
+          const { width, height } = live.placement
+          const hold = {
+            ...(size?.width === 'hug' && width !== null ? { width } : {}),
+            ...(size?.height === 'hug' && height !== null ? { height } : {}),
+          }
+          void flowOffInPlace(page, element, declarations, hold).then(
+            (placed) => {
+              if (placed === null) void write({ kind: 'styles', declarations })
+            },
+          )
+        }}
       />
       <AppearanceSection
         opacity={live.opacity}

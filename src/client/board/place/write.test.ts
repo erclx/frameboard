@@ -16,6 +16,7 @@ import {
   elementGhost,
   extractElement,
   fileFrameName,
+  flowOffInPlace,
   ghostFor,
   moveElement,
   moveElementTo,
@@ -24,6 +25,7 @@ import {
   placeFileFrame,
   placeFree,
   placeInFrame,
+  renderedChildren,
   wrapSelection,
 } from './write'
 
@@ -1089,6 +1091,110 @@ describe('deleteElement', () => {
     expect(deleted).toBe(false)
     expect(notes).toEqual(['Nothing deleted'])
     expect(selection.getState().element).toEqual(KEY)
+  })
+})
+
+describe('flowOffInPlace', () => {
+  const ROW_KEY = { frame: HERO.ref, index: 3, hash: HASH }
+  const placementAt = (left: number, held: number | null = 452) => ({
+    free: false,
+    left,
+    top: 10,
+    width: 104,
+    height: 67,
+    inline: { width: '', height: '' },
+    wordsLeft: null,
+    lines: null,
+    parentHeld: { width: held, height: null },
+  })
+  const BLOCK = [
+    { property: 'display', value: 'block' },
+    { property: 'gap', value: '' },
+  ]
+
+  it('writes the container and places each in-flow child where it renders, as one step', async () => {
+    const { sent, send } = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 6, hash: ANSWERED, sized: [] },
+    })
+
+    const placed = await flowOffInPlace(
+      'studio/home',
+      ROW_KEY,
+      BLOCK,
+      { height: 87 },
+      {
+        selection: createSelectionStore(),
+        live: createLiveStore(),
+        send,
+        read: async () =>
+          [10, 184, 358].map((left, at) => ({
+            key: { ...ROW_KEY, index: 4 + at },
+            placement: placementAt(left),
+          })),
+      },
+    )
+
+    expect(placed).toBe(true)
+    expect(sent).toEqual([
+      {
+        ref: HERO.ref,
+        hash: HASH,
+        places: [10, 184, 358].map((left, at) => ({
+          index: 4 + at,
+          spot: { left, top: 10, width: 104, height: 67 },
+        })),
+        styles: {
+          index: 3,
+          declarations: [...BLOCK, { property: 'height', value: '87px' }],
+        },
+      },
+    ])
+  })
+
+  it('sends nothing and answers null for a container holding no child in the flow', async () => {
+    const { sent, send } = server(200, { ok: true, data: {} })
+
+    const placed = await flowOffInPlace(
+      'studio/home',
+      ROW_KEY,
+      BLOCK,
+      {},
+      {
+        send,
+        read: async () => [],
+      },
+    )
+
+    expect(placed).toBeNull()
+    expect(sent).toEqual([])
+  })
+
+  it('reads the in-flow children of a live row as the frame renders them', async () => {
+    await mount(ROW)
+    const tree: ElementTree = {
+      ref: HERO.ref,
+      hash: HASH,
+      elements: [3, 4, 5].map((index) => ({
+        index,
+        parent: index === 3 ? null : 3,
+        tag: 'div',
+        name: 'div',
+        textOnly: false,
+        layout: index === 3 ? 'row' : 'block',
+        round: false,
+        placed: false,
+      })),
+    }
+
+    const children = await renderedChildren(ROW_KEY, async () => tree)
+
+    expect(
+      children?.map(({ key, placement }) => [key.index, placement.left]),
+    ).toEqual([
+      [4, 0],
+      [5, 100],
+    ])
   })
 })
 
