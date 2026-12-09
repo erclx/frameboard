@@ -13,7 +13,7 @@ Owns what one board knows of the other boards served on the machine, and how a w
 
 ### `src/server/servers/`
 
-Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `~/.local/state/frameboard/servers/`, where `serve` writes one entry after its address file and removes it on stop, and `recent.json` beside it, where every `serve` puts its root first by realpath, keeping 20, and nothing removes it.
+Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `~/.local/state/frameboard/servers/`, where `serve` writes one entry after its address file and removes it on stop, and `recent.json` beside it, where every `serve` puts its root first by realpath, keeping 20, which a stop leaves and Remove from list drops.
 
 - An entry holds url, root, pid, start time, and version, and never the token, which a server reads only from the target board's own address file
 - An entry is named `<pid>-<port>.json`, since several servers in one process, as the CLI tests run, share a pid
