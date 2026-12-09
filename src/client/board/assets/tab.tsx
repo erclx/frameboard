@@ -1,5 +1,6 @@
 import { type ComponentProps, useRef } from 'react'
 
+import { ComponentsSection } from '@/client/board/components/list'
 import { Button } from '@/client/components/ui/button'
 
 import { FilesView } from './files'
@@ -9,10 +10,21 @@ import { SourcingDialog } from './sourcing-dialog'
 const BUTTON = 'min-w-0 flex-1 bg-card text-xs dark:bg-card'
 
 type AssetsTabProps = Omit<ComponentProps<typeof FilesView>, 'hint'> &
-  Pick<ComponentProps<typeof SourcingDialog>, 'find' | 'generate'>
+  Pick<ComponentProps<typeof SourcingDialog>, 'find' | 'generate'> & {
+    /** Reads the project's components, the API in the app. */
+    loadComponents?: ComponentProps<typeof ComponentsSection>['load']
+  }
 
-/** The left panel's Assets tab, the project's files under the buttons opening Find and Generate. */
-export function AssetsTab({ find, generate, ...files }: AssetsTabProps) {
+/**
+ * The left panel's Assets tab, the project's components and then its files,
+ * under the buttons opening Find and Generate.
+ */
+export function AssetsTab({
+  find,
+  generate,
+  loadComponents,
+  ...files
+}: AssetsTabProps) {
   const buttons = useRef<Partial<Record<SourcingView, HTMLElement | null>>>({})
   const button = (view: SourcingView, label: string) => (
     <Button
@@ -33,6 +45,9 @@ export function AssetsTab({ find, generate, ...files }: AssetsTabProps) {
       <div className="flex shrink-0 gap-1.5 px-2 pt-1 pb-1">
         {button('find', 'Find…')}
         {button('generate', 'Generate…')}
+      </div>
+      <div className="max-h-[45%] shrink-0 overflow-y-auto">
+        <ComponentsSection project={files.project} load={loadComponents} />
       </div>
       <div className="min-h-0 flex-1">
         <FilesView
