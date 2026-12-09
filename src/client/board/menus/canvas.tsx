@@ -266,9 +266,6 @@ export function ElementItems({ noteable }: { noteable: boolean }) {
         {several && wrap && isEnabled(wrap) ? (
           <MenuRow action={wrap}>Use auto layout</MenuRow>
         ) : null}
-        {!several && create && isEnabled(create) ? (
-          <MenuRow action={create}>Create component</MenuRow>
-        ) : null}
         {noteable ? (
           <MenuRow action={note} binding={noteTool?.keys?.[0]}>
             Add a note here
@@ -278,6 +275,9 @@ export function ElementItems({ noteable }: { noteable: boolean }) {
           {atTop ? 'Select frame' : 'Select parent'}
         </MenuRow>
         <MenuRow action={zoom}>Zoom to selection</MenuRow>
+        {!several && create && isEnabled(create) ? (
+          <MenuRow action={create}>Create component</MenuRow>
+        ) : null}
         <ContextMenuSeparator />
         <MenuRow action={toFront}>Bring to front</MenuRow>
         <MenuRow action={forward} binding={forwardKey?.keys?.[0]}>

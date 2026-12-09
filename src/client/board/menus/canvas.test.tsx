@@ -767,7 +767,13 @@ describe('the wrap row', () => {
     const row = within(menu).getByRole('menuitem', {
       name: /Create component/,
     })
+    const rows = within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent ?? '')
     expect(row).toHaveTextContent(/K$/)
+    expect(rows.findIndex((text) => text.startsWith('Create component'))).toBe(
+      rows.findIndex((text) => text.startsWith('Zoom to selection')) + 1,
+    )
     await userEvent.click(row)
     expect(runs.count).toBe(1)
   })
