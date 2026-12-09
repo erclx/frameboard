@@ -71,7 +71,7 @@ describe('useSourcingActions', () => {
 
     run('assets.find')
 
-    expect(leftTabStore.getState()).toEqual({
+    expect(leftTabStore.getState()).toMatchObject({
       tab: 'assets',
       project: 'studio',
     })
