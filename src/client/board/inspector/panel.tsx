@@ -303,11 +303,9 @@ const NOT_ON_SCREEN = (
 
 /** Properties for a selected component copy, leading its Design sections, and nothing for any other element. */
 function CopyProperties({ page, element }: ElementProps) {
-  const tree = useElementTree(element.frame)
-  const row =
-    tree?.status === 'ready'
-      ? tree.tree.elements.find((entry) => entry.index === element.index)
-      : undefined
+  // The last tree stays up through a write's reload, so Properties keeps its focus.
+  const { tree } = useShownTree(element.frame)
+  const row = tree?.elements.find((entry) => entry.index === element.index)
   if (!row || !isComponentName(row.tag)) return null
   return (
     <PropertiesSection
