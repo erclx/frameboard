@@ -22,11 +22,17 @@ describe('componentUsage', () => {
     })
 
     expect(await componentUsage(board.root, 'site')).toEqual([
-      { name: 'fb-button', frames: ['site/about/team'], components: [] },
+      {
+        name: 'fb-button',
+        frames: ['site/about/team'],
+        components: [],
+        orphaned: false,
+      },
       {
         name: 'fb-chip',
         frames: ['site/home/hero', 'site/home/list'],
         components: [],
+        orphaned: false,
       },
     ])
   })
@@ -39,8 +45,8 @@ describe('componentUsage', () => {
     })
 
     expect(await componentUsage(board.root, 'site')).toEqual([
-      { name: 'fb-card', frames: [], components: [] },
-      { name: 'fb-chip', frames: [], components: ['fb-card'] },
+      { name: 'fb-card', frames: [], components: [], orphaned: false },
+      { name: 'fb-chip', frames: [], components: ['fb-card'], orphaned: false },
     ])
   })
 
@@ -51,12 +57,27 @@ describe('componentUsage', () => {
     })
 
     expect(await componentUsage(board.root, 'site')).toEqual([
-      { name: 'fb-chip', frames: [], components: [] },
+      { name: 'fb-chip', frames: [], components: [], orphaned: false },
     ])
   })
 
-  it('lists none for a project with no main', async () => {
+  it('lists a tag copies hold with no main as orphaned, by the frames holding it', async () => {
     board = writeBoard({ 'site/home/hero.html': '<fb-chip></fb-chip>' })
+
+    expect(await componentUsage(board.root, 'site')).toEqual([
+      {
+        name: 'fb-chip',
+        frames: ['site/home/hero'],
+        components: [],
+        orphaned: true,
+      },
+    ])
+  })
+
+  it('lists no tag a custom element may not take, such as model-viewer', async () => {
+    board = writeBoard({
+      'site/home/hero.html': '<model-viewer></model-viewer><p>x</p>',
+    })
 
     expect(await componentUsage(board.root, 'site')).toEqual([])
   })

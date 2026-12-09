@@ -7,6 +7,8 @@ export interface ComponentEntry {
   frames: string[]
   /** The other mains whose file holds its tag, by tag. */
   components: string[]
+  /** True for a tag copies hold with no main at `path`, each copy drawing its text alone. */
+  orphaned: boolean
 }
 
 /** What `component list` answers. */

@@ -6,6 +6,7 @@ import {
   type FrameTarget,
   readFrame,
 } from '@/server/checks/frame-source'
+import { isComponentName } from '@/shared/components'
 
 import { listMains, readMain } from './mains'
 
@@ -16,9 +17,11 @@ export interface ComponentUsage {
   frames: string[]
   /** The other mains whose file holds its tag, by tag. */
   components: string[]
+  /** True for a tag copies hold with no main, as after a main is removed or renamed, each copy drawing its text alone. */
+  orphaned: boolean
 }
 
-/** Every component of a project with where its copies stand, sorted by tag. */
+/** Every component of a project, and every tag held with no main, with where its copies stand, sorted by tag. */
 export async function componentUsage(
   root: string,
   project: string,
@@ -26,16 +29,30 @@ export async function componentUsage(
   const projectDir = join(root, project)
   const names = await listMains(projectDir)
   const usage = new Map<string, ComponentUsage>(
-    names.map((name) => [name, { name, frames: [], components: [] }]),
+    names.map((name) => [
+      name,
+      { name, frames: [], components: [], orphaned: false },
+    ]),
   )
   const record = (
     source: FrameSource,
     holder: (entry: ComponentUsage) => string[],
     by: string,
   ): void => {
-    const held = new Set(source.elements.map((element) => element.name))
-    for (const [name, entry] of usage) {
-      if (name !== by && held.has(name)) holder(entry).push(by)
+    const held = new Set(
+      source.elements
+        .map((element) => element.name)
+        .filter((name) => name !== by && isComponentName(name)),
+    )
+    for (const name of held) {
+      const entry = usage.get(name) ?? {
+        name,
+        frames: [],
+        components: [],
+        orphaned: true,
+      }
+      usage.set(name, entry)
+      holder(entry).push(by)
     }
   }
   for (const target of await projectFrames(root, project)) {
@@ -47,6 +64,8 @@ export async function componentUsage(
     if (main !== null) record(main, (entry) => entry.components, name)
   }
   return [...usage.values()]
+    .map((entry) => ({ ...entry, components: entry.components.toSorted() }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 async function projectFrames(

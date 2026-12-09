@@ -46,18 +46,21 @@ describe('component', () => {
           path: 'assets/components/fb-card.html',
           frames: ['site/home/list'],
           components: [],
+          orphaned: false,
         },
         {
           name: 'fb-chip',
           path: 'assets/components/fb-chip.html',
           frames: ['site/home/hero'],
           components: ['fb-card'],
+          orphaned: false,
         },
         {
           name: 'fb-spare',
           path: 'assets/components/fb-spare.html',
           frames: [],
           components: [],
+          orphaned: false,
         },
       ],
     })
@@ -97,6 +100,32 @@ describe('component', () => {
       components: ['fb-card'],
     })
     expect(existsSync(main('fb-chip'))).toBe(false)
+  })
+
+  it('list names a tag left with no main after remove --force as orphaned', async () => {
+    await run('component', 'remove', 'fb-chip', '--force')
+
+    const result = await run('component', 'list')
+
+    expect(result.json().data).toMatchObject({
+      components: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'fb-chip',
+          frames: ['site/home/hero'],
+          components: ['fb-card'],
+          orphaned: true,
+        }),
+      ]),
+    })
+  })
+
+  it('remove refuses component-not-found for an orphaned tag, which has no main to delete', async () => {
+    await run('component', 'remove', 'fb-chip', '--force')
+
+    const result = await run('component', 'remove', 'fb-chip')
+
+    expect(result.exitCode).toBe(3)
+    expect(result.json().error?.code).toBe('component-not-found')
   })
 
   it('remove refuses component-not-found with exit 3 for a tag with no main', async () => {

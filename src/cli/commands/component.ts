@@ -111,7 +111,7 @@ export function registerComponent(
       const note =
         result.dropped.length === 0
           ? ''
-          : `\nDropped, since only an outside element reached them: ${result.dropped.join(', ')}`
+          : `\nDropped, since only an outside element reached or gated them: ${result.dropped.join(', ')}`
       return {
         data: result,
         human: `Wrote ${result.path} and swapped element ${result.index} of ${result.ref} for <${result.name}>, now at hash ${result.hash}${note}`,
@@ -159,7 +159,7 @@ export function registerComponent(
       const root = await boardOf(options, io)
       const project = await resolveProject(root, options.project)
       const usage = await componentUsage(root, project.name)
-      const entry = usage.find((each) => each.name === name)
+      const entry = usage.find((each) => each.name === name && !each.orphaned)
       if (entry === undefined) {
         throw new FrameboardError(
           'component-not-found',
@@ -210,9 +210,10 @@ function relativeMain(name: string): string {
 function describe(components: readonly ComponentEntry[]): string {
   if (components.length === 0) return 'No components'
   return components
-    .map(({ name, frames, components: within }) => {
+    .map(({ name, frames, components: within, orphaned }) => {
       const holders = [...frames, ...within]
-      return `${name}\t${holders.length === 0 ? 'no copies' : holders.join(', ')}`
+      const label = orphaned ? `${name} (no main)` : name
+      return `${label}\t${holders.length === 0 ? 'no copies' : holders.join(', ')}`
     })
     .join('\n')
 }
