@@ -1,0 +1,53 @@
+---
+title: Desktop app project
+description: The unsigned Electron app in desktop/, a second project that bundles the built CLI and serves boards with it
+---
+
+# Desktop app project
+
+## Overview
+
+Owns the `desktop/` folder, the app for people who never open a terminal, apart from the board's own tooling in `canon/context/development/local.md`. The app holds no copy of a board and reads only `recent.json` and each board's address file, through the server's own modules.
+
+## Layout
+
+### `desktop/`
+
+Owns the Electron app, a second project with its own `package.json`, `bun.lock`, and scripts, which leans on the root install for TypeScript, Vitest, rolldown, and the server's runtime packages.
+
+- Run `bun install` at the root and in `desktop/`, then `bun run --cwd desktop check` for typecheck, unit tests, and the bundles, which `check:changed` at the root does not run
+- `rolldown.config.ts` aliases `@` to the root `src/`, so a shape change to the recent record or the address file breaks the app's build rather than its users
+- `bun run --cwd desktop dist` packages through `electron-builder.yml` and needs the root `bun run build` first, since the root `dist/` ships as an extra resource
+- Root oxlint and oxfmt cover the folder, and the root `tsc` and Vitest projects leave it out
+- `desktop/package.json` versions with the package through `release-please-config.json`
+
+### How the app runs a board
+
+`src/index.ts` is the main process, and `src/main.ts` picks what the window shows, the newest recorded board whose folder exists or the start card. `src/servers.ts` starts `serve` through the server's `spawnBoard` and mints a write link with the board's bearer.
+
+- `serve` runs on the app's own binary under `ELECTRON_RUN_AS_NODE`, so no Node install is needed, and the flag reaches every board the home rail starts from that server
+- A board already served is reused and left running on quit, and one the app started is stopped through `POST /api/shutdown` with its bearer
+- A crash skips that stop, and the server runs on like any hand-run `serve`, listed by `frameboard servers` and the palette
+- A second launch focuses the first window through the single-instance lock
+
+### The start card
+
+`src/start/` is the one page the app draws and the one page given a preload bridge, since a board page is served on a loopback port any local process can reach.
+
+- The preload exposes the bridge only on a `file:` page, and every IPC handler refuses a sender that is not the start card's own URL
+- Open folder and New board share the board's Open folder rules through `openFolderTarget`, so a populated folder asks for a board folder name inside it
+- The first-launch hint and the Install capture browser line show once, keyed on a `launched` mark in the app's user data folder
+- The card's colors copy `src/client/styles.css` by hand, so a token change there needs the same change in `src/start/index.html`
+
+### Release
+
+`.github/workflows/desktop.yml` builds a dmg and zip for macOS arm64 and x64 and an AppImage and deb for Linux on a pull request touching `desktop/`, and attaches them to the release on a `v` tag.
+
+- Every build is ad-hoc signed with `mac.sign.identity: "-"`, so Gatekeeper blocks a downloaded copy until the user chooses Open Anyway
+- A hand-written entitlements file would drop the built-in `disable-library-validation`, which an ad-hoc build needs to launch
+- The app never updates itself, and `src/release-check.ts` links a newer GitHub release from the Help menu at most once a day
+
+## Gotchas
+
+- Launching the app from source needs the Electron binary, which `ELECTRON_SKIP_BINARY_DOWNLOAD=1` skips, so run `node desktop/node_modules/electron/install.js` before `bunx electron desktop`
+- A window the board opens in a new tab gets a window of its own with no preload, and an outside link opens in the system browser
