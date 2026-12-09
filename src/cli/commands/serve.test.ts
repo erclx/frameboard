@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WebSocket from 'ws'
 
 import { cli } from '../../../test/support/cli'
+import { resolveCliEntry } from './serve'
 
 const REDEEM_URL =
   /^http:\/\/127\.0\.0\.1:\d+\/api\/access\/redeem\?ticket=[0-9a-f]{32}$/
@@ -348,5 +349,21 @@ describe('serve', () => {
     await expect
       .poll(() => existsSync(join(cwd, '.frameboard/.run/address.json')))
       .toBe(false)
+  })
+})
+
+describe('resolveCliEntry', () => {
+  it('runs the bundle itself on a built run', () => {
+    expect(resolveCliEntry('file:///opt/frameboard/dist/cli.js')).toEqual([
+      process.execPath,
+      '/opt/frameboard/dist/cli.js',
+    ])
+  })
+
+  it("runs the CLI's source entry on a source run, whatever script started the process", () => {
+    expect(resolveCliEntry('file:///repo/src/cli/commands/serve.ts')).toEqual([
+      process.execPath,
+      '/repo/src/cli/index.ts',
+    ])
   })
 })
