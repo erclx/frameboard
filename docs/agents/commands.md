@@ -85,6 +85,15 @@ Generating makes an image nobody licensed, on the developer's own server or key.
 - `font list` answers each installed font with its license and the frames drawing text in it
 - `font remove <id>` deletes the folder and names the frames left falling back, which `capture` refuses as `font-missing`
 
+## Components
+
+A component is a main file at `assets/components/<name>.html`, and a copy is its tag alone in any frame of the project, such as `<fb-button>Save</fb-button>`. Every copy draws from the main in its own shadow root, so an edit to the main redraws them all, while each copy keeps its own attributes, text, and `::part()` styles.
+
+- `component add <frame-ref> --index <n> --hash <hex> --name <name>` lifts an element and the frame's own rules reaching it into a new main, then swaps the element for a copy
+- That record's `dropped` names each selector only an outside element reached, which no main can carry
+- `component list` answers each component with the frames and other components holding a copy
+- `component remove <name>` refuses `component-in-use` while any copy remains, unless `--force` leaves each copy drawing its text alone
+
 ## Design references
 
 `references sync <folder>` fills a folder of design references from the frames its `frames.json` maps, and `--check` exits 14 when the folder has drifted. It needs `oxfmt` installed in that project or beside Frameboard, an optional peer, and prints the install command without it. For images alone with no map, use `capture --all-pages`.
