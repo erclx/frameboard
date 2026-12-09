@@ -33,13 +33,19 @@ Owns how a claimed frame shows and how an edit waits on one, apart from `frame.t
 
 ### `src/client/board/changes/`
 
-Owns the change toast, the glow over changed elements, compare in `compare.ts` and `compare-view.tsx`, and how an agent's `show` lands through `show.ts`, `busy.ts`, and `show-toast.tsx`. `src/server/changes/` tells an agent's write from the board's own, keeping each replaced source as the change's `before`, which `persist.ts` saves.
+Owns the change toast, the glow over changed elements, compare in `compare.ts` and `compare-view.tsx`, and how an agent's `show` lands through `show.ts`, `busy.ts`, and `show-toast.tsx`.
 
 - The toast offers Show on `\`, Previous on `[`, Next on `]`, and Mark all seen on `⇧]`, rides the kit's one stack above the toolbar, and Enter on it runs Show
 - Mark all seen's Undo lasts 5 seconds and restores the `lastCleared` snapshot in `unseen.ts`, never joining `edit.undo`, since seen state touches no file
 - The hit layer covers the label, so a gesture clicks a `data-label-control` button on release, and a base the server no longer holds drops with a toast
 - An idle board jumps to a shown frame, another project's only while Follow is on, and mid-action a following tab waits, reading Follow again after, since a hand move stops it, and any other offers it
 - The busy read names popups by `data-slot`, leaving out the toast viewport, and counts a presentation, through which Follow holds still and after which it replays nothing
+
+### `src/server/changes/`
+
+Owns telling an agent's write from the board's own in `tracker.ts`, keeping each replaced source as the change's `before`, which `persist.ts` saves.
+
+- A frame the board creates is its own even when a batch read it unfinished, since the tracker withdraws a held change whose bytes begin the file the step left
 
 ### `src/client/live/`
 
