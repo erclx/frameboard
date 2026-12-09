@@ -723,6 +723,8 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
           elementInFrame('webapp/home/hero', '.kit-primary + .kit-button'),
           focusOnLoad(
             '[aria-labelledby="inspector-kit-modifiers"] button:not([disabled])',
+            undefined,
+            true,
           ),
           readyWhen(
             '[aria-labelledby="inspector-kit-modifiers"] [aria-pressed="false"]:focus-visible',
