@@ -431,6 +431,45 @@ export async function extractFrameFile(
   return stale(path)
 }
 
+export type FrameFileSwap =
+  | {
+      readonly ok: true
+      /** The file's hash after the swap, which the next write is made from. */
+      readonly hash: string
+      /** The element written in, at the index the one taken out held. */
+      readonly index: number
+      readonly remap: Remap
+    }
+  | EditRefused
+
+/**
+ * Takes one element out of a frame file and writes the element `markup`
+ * answers into its gap, refusing a hash the file no longer has as stale.
+ * `markup` must hold no element inside it, since the remap reads it as one.
+ */
+export function swapFrameFile(
+  path: string,
+  hash: string,
+  index: number,
+  markup: (taken: ExtractedElement) => string,
+): FrameFileSwap {
+  const read = readSource(path)
+  if (!read.ok) return read
+  if (read.hash !== hash) return stale(path)
+  const taken = extractElement(read.source, index)
+  if (!taken.ok) return taken
+  const placed = insertElement(
+    taken.html,
+    taken.span.placement,
+    markup(taken),
+    taken.span.lead,
+  )
+  if (!placed.ok) return placed
+  if (!replaceFile(path, hash, placed.html)) return stale(path)
+  const out = takenOut(index + 1, subtreeSize(read.source, index) - 1)
+  return { ok: true, hash: contentHash(placed.html), index, remap: out }
+}
+
 export type FrameFileRemoveAll =
   | {
       readonly ok: true
