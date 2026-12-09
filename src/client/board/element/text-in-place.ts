@@ -47,6 +47,11 @@ export interface TextEdit extends TextEditing {
   opened: Promise<boolean>
 }
 
+/** The text open for typing in its frame, which the overlay rings in place of its selection outline. */
+export const editingTextStore = createStore<{ key: ElementKey | null }>()(
+  () => ({ key: null }),
+)
+
 /** A frame's live iframe on the board, or null for a placeholder. */
 function shownFrame(
   container: ParentNode,
@@ -79,6 +84,10 @@ export function editTextInPlace(
   }
   const focused = document.activeElement
   let open = false
+  const unmark = () => {
+    if (editingTextStore.getState().key === key)
+      editingTextStore.setState({ key: null })
+  }
   // Focus goes back where it was, so the board's keys still reach the board.
   const giveBack = () => {
     if (document.activeElement !== iframe) return
@@ -100,6 +109,7 @@ export function editTextInPlace(
       if (!isTextEditEnd(end)) return
       open = false
       edit.close()
+      unmark()
       giveBack()
       if (end.kind === 'closed') {
         blank?.()
@@ -130,6 +140,7 @@ export function editTextInPlace(
   const opened = edit.opened.then((value) => {
     if (value === true) {
       open = true
+      editingTextStore.setState({ key })
       return true
     }
     giveBack()
@@ -140,6 +151,7 @@ export function editTextInPlace(
     cancel: () => {
       open = false
       edit.close()
+      unmark()
     },
     isOpen: () => open,
     caretAt: async (at) =>

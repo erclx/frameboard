@@ -4,6 +4,21 @@ import {
   type TextEditEnd,
 } from '@/shared/frame-bridge/messages'
 
+/**
+ * Hides the browser's focus ring on the edited element, since the board draws
+ * its own around it, answering what puts the element's own outline back.
+ */
+function hideRing(element: HTMLElement): () => void {
+  const value = element.style.getPropertyValue('outline')
+  const priority = element.style.getPropertyPriority('outline')
+  element.style.setProperty('outline', 'none', 'important')
+  return () => {
+    if (value === '') element.style.removeProperty('outline')
+    else element.style.setProperty('outline', value, priority)
+    if (element.getAttribute('style') === '') element.removeAttribute('style')
+  }
+}
+
 /** A line break in a platform's two-character or old Mac form. */
 const BREAKS = /\r\n|\r/g
 
@@ -65,6 +80,7 @@ export function openTextEdit(
   const close = () => {
     open = false
     if (blank) element.style.minHeight = minHeight
+    showRing()
     element.removeAttribute('contenteditable')
     element.removeAttribute(EDITING)
     element.removeEventListener('keydown', keydown)
@@ -162,6 +178,7 @@ export function openTextEdit(
     return true
   }
 
+  const showRing = hideRing(element)
   element.setAttribute('contenteditable', 'plaintext-only')
   element.setAttribute(EDITING, '')
   element.addEventListener('keydown', keydown)
@@ -254,6 +271,7 @@ function openRunEdit(
   const close = () => {
     open = false
     putBack()
+    showRing()
     element.removeAttribute('contenteditable')
     element.removeAttribute(EDITING)
     for (const { child, editable } of children) {
@@ -364,6 +382,7 @@ function openRunEdit(
 
   for (const { child } of children)
     child.setAttribute('contenteditable', 'false')
+  const showRing = hideRing(element)
   element.setAttribute('contenteditable', 'plaintext-only')
   element.setAttribute(EDITING, '')
   element.addEventListener('keydown', keydown)
