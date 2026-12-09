@@ -19,7 +19,7 @@ The rest of the app sits in its own entries:
 
 ### `src/client/board/`
 
-Owns the board screen and canvas, with `mode.ts` holding Edit, Play, the tool, and Hide UI, and `view.ts` the view controller. It covers the Frame tool, culling frames past one viewport, the loading shell in `loading.tsx`, and each frame's label with its theme chips, open-alone link, and its crowding and folding in `label-room.ts`.
+Owns the board screen and canvas, with `mode.ts` holding Edit, Play, the tool, Hide UI, and the main view, and `view.ts` the view controller. It covers the Frame tool, culling frames past one viewport, the loading shell in `loading.tsx`, and each frame's label with its theme chips, open-alone link, and its crowding and folding in `label-room.ts`.
 
 - The layer carries `data-staging` until its last kept frame is live, and a harness reads the layer whose `checkVisibility()` passes, since two `[data-layer]` stand until the drop
 - A page switch keeps the page left behind under a hidden React `Activity` until the new canvas calls `onLive`, so a quick return reveals its frames loaded
