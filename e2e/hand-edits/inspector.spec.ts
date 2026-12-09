@@ -150,6 +150,8 @@ test.describe('editing a selected element by hand', () => {
     page,
   }) => {
     const headline = original.split('\n').find((line) => line.includes('<h1'))
+    // A flat headline shows 3D collapsed, so the + opens its fields first.
+    await page.getByRole('button', { name: 'Add 3D' }).click()
     const rotateX = page.getByRole('textbox', { name: 'Rotate X' })
     await rotateX.fill('20')
     await rotateX.press('Enter')
