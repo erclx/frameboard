@@ -189,6 +189,29 @@ describe('opening the overview', () => {
     expect(drawn.top).toBeGreaterThanOrEqual(tile.top)
     expect(drawn.bottom).toBeLessThanOrEqual(tile.bottom)
   })
+
+  it('fills its tile edge to edge with a landscape slide', async () => {
+    present(slidesOf('one'))
+    act(() =>
+      liveStore.setState({
+        thumbnails: { light: { 'studio/home/one': 's1' }, dark: {} },
+      }),
+    )
+    await userEvent.keyboard('g')
+    const image = cell(1).querySelector('img') as HTMLImageElement
+    // The stored capture is half the frame's size, a 640 by 360 landscape.
+    image.src = `data:image/svg+xml,${encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"/>',
+    )}`
+    await image.decode()
+
+    const tile = (image.parentElement as HTMLElement).getBoundingClientRect()
+    const drawn = image.getBoundingClientRect()
+    // `contain` draws the picture over its whole box only where the two share a shape.
+    expect(drawn.width).toBeCloseTo(tile.width)
+    expect(drawn.height).toBeCloseTo(tile.height)
+    expect(drawn.width / drawn.height).toBeCloseTo(640 / 360, 1)
+  })
 })
 
 describe('moving and jumping', () => {

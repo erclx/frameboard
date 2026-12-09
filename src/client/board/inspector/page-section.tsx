@@ -165,7 +165,6 @@ export function PageSection({
         describedBy="inspector-page-tip"
         options={transitionTiles(names, page.project, direction, shownMs)}
         current={name}
-        columns={4}
         disabled={!canWrite}
         onPick={(value) => {
           const picked = names.find((candidate) => candidate === value)
@@ -311,7 +310,6 @@ export function SlideSection({
           ),
         ]}
         current={current}
-        columns={4}
         disabled={!canWrite}
         onPick={(value) => {
           const name = names.find((candidate) => candidate === value)

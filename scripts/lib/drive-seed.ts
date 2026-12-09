@@ -75,6 +75,7 @@ export async function layOne(
     showDevice?: boolean
     foldable?: boolean
     pose?: Pose
+    kit?: string
   } = FRAME_SIZES.desktop,
 ): Promise<'laid' | 'kept'> {
   const folder = join(root, project, page)

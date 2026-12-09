@@ -152,6 +152,7 @@ describe('saveAsKit', () => {
         description: '',
         source: 'shipped',
         preview: null,
+        modifiers: [],
       }))
 
   it('saves the project as a kit named after its folder', async () => {

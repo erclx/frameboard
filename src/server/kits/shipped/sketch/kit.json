@@ -2,5 +2,8 @@
   "version": 1,
   "title": "Sketch",
   "description": "Hand drawn, for brainstorms",
-  "preview": "sample"
+  "preview": "sample",
+  "modifiers": [
+    { "class": "kit-primary", "on": "kit-button", "label": "Primary" }
+  ]
 }

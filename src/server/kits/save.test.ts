@@ -65,7 +65,28 @@ describe('saveKit', () => {
       description: 'Saved from acme',
       source: 'board',
       preview: { frame: 'sample', width: 480, height: 300 },
+      modifiers: [],
     })
+  })
+
+  it("carries the installed kit's modifiers into the saved one", async () => {
+    const modifiers = [
+      { class: 'kit-primary', on: 'kit-button', label: 'Primary' },
+    ]
+    board = writeBoard({
+      ...TWO_PROJECTS,
+      ...PROJECT_WIDE_KIT,
+      'acme/assets/kit/kit.json': JSON.stringify({
+        version: 1,
+        title: 'Sketch',
+        description: 'Hand drawn',
+        modifiers,
+      }),
+    })
+
+    await saveKit(board.root, 'acme', 'brainstorm')
+
+    expect((await listKits(board.root)).at(-1)).toMatchObject({ modifiers })
   })
 
   it('saves a project with no kit page or kit files as its tokens and a stub note', async () => {

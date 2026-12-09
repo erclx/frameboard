@@ -56,9 +56,38 @@ describe('a project’s kits', () => {
     const { kits } = await scanProject(board.root, 'acme')
 
     expect(kits).toEqual([
-      { name: 'sketch', title: 'Sketch', frameCount: 2 },
-      { name: 'wireframe', title: 'Wireframe', frameCount: 0 },
+      { name: 'sketch', title: 'Sketch', frameCount: 2, modifiers: [] },
+      { name: 'wireframe', title: 'Wireframe', frameCount: 0, modifiers: [] },
     ])
+  })
+
+  it("carries the modifiers the project's own copy of a kit lists", async () => {
+    const modifiers = [
+      { class: 'kit-primary', on: 'kit-button', label: 'Primary' },
+    ]
+    board = writeBoard({
+      ...project(PLAIN),
+      'acme/assets/kits/sketch/kit.json': JSON.stringify({
+        title: 'Sketch',
+        modifiers,
+      }),
+    })
+
+    const { kits } = await scanProject(board.root, 'acme')
+
+    expect(kits).toMatchObject([{ title: 'Sketch', modifiers }])
+  })
+
+  it('carries no modifiers from a list that does not read, keeping the title', async () => {
+    board = writeBoard({
+      ...project(PLAIN),
+      'acme/assets/kits/sketch/kit.json':
+        '{ "title": "Sketch", "modifiers": [{ "class": "primary" }] }\n',
+    })
+
+    const { kits } = await scanProject(board.root, 'acme')
+
+    expect(kits).toMatchObject([{ title: 'Sketch', modifiers: [] }])
   })
 
   it('lists none for a project with no kits folder', async () => {
@@ -77,7 +106,9 @@ describe('a project’s kits', () => {
 
     const { kits } = await scanProject(board.root, 'acme')
 
-    expect(kits).toEqual([{ name: 'sketch', title: 'Sketch', frameCount: 0 }])
+    expect(kits).toEqual([
+      { name: 'sketch', title: 'Sketch', frameCount: 0, modifiers: [] },
+    ])
   })
 
   it.each([
@@ -101,7 +132,9 @@ describe('a project’s kits', () => {
 
       const { kits } = await scanProject(board.root, 'acme')
 
-      expect(kits).toEqual([{ name: 'brand', title: 'brand', frameCount: 0 }])
+      expect(kits).toEqual([
+        { name: 'brand', title: 'brand', frameCount: 0, modifiers: [] },
+      ])
     },
   )
 

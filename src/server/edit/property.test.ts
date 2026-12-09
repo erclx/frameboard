@@ -39,7 +39,7 @@ const SHORTHAND_LONGHANDS: Readonly<Record<string, readonly string[]>> = {
 }
 
 const digest = createHash('sha256')
-const made = { style: 0, attribute: 0, text: 0 }
+const made = { style: 0, attribute: 0, class: 0, text: 0 }
 
 afterAll(() => {
   const path = process.env.FRAMEBOARD_EDIT_DIGEST
@@ -76,6 +76,13 @@ function attributeIn(element: Element, name: string): Attribute | undefined {
 
 function attributeOf(element: Element, name: string): string | undefined {
   return attributeIn(element, name)?.value
+}
+
+/** The classes an element states, as the browser splits them. */
+function classesIn(element: Element): string[] {
+  return (attributeOf(element, 'class') ?? '')
+    .split(/[\t\n\f\r ]+/)
+    .filter((stated) => stated !== '')
 }
 
 /** Gives the expected element the attribute as the output parsed it, or removes it. */
@@ -207,7 +214,8 @@ function windowOf(
     if (!location.endTag) throw new Error(`<${element.tagName}> has no end tag`)
     return [location.startTag.endOffset, location.endTag.startOffset]
   }
-  const name = change.kind === 'style' ? 'style' : change.name.toLowerCase()
+  const name =
+    change.kind === 'attribute' ? change.name.toLowerCase() : change.kind
   const span = location.attrs?.[name]
   if (span) {
     // Widened over whitespace, since a byte diff cannot tell which side was removed.
@@ -306,6 +314,18 @@ function checkEdit(source: string, index: number, change: SingleChange): void {
       )
     }
     setAttributeOf(target, change.name, attributeIn(written, change.name))
+  } else if (change.kind === 'class') {
+    const others = (element: Element) =>
+      classesIn(element).filter((stated) => stated !== change.name)
+    holds(
+      classesIn(written).includes(change.name) === change.on,
+      'the class is not turned',
+    )
+    holds(
+      others(written).join(' ') === others(target).join(' '),
+      'another class changed',
+    )
+    setAttributeOf(target, 'class', attributeIn(written, 'class'))
   } else {
     const wanted = decodeStyle(attributeOf(target, 'style'))
     for (const longhand of SHORTHAND_LONGHANDS[change.property] ?? []) {
@@ -336,6 +356,8 @@ const FIXTURE_CHANGES: readonly SingleChange[] = [
   { kind: 'style', property: 'font-family', value: "'Geist', serif" },
   { kind: 'style', property: 'padding-top', value: '48px' },
   { kind: 'attribute', name: 'title', value: 'a "q" & b' },
+  { kind: 'class', name: 'kit-primary', on: true },
+  { kind: 'class', name: 'kit-primary', on: false },
   { kind: 'text', value: 'Ship <it> & go' },
 ]
 
@@ -375,6 +397,7 @@ describe('applyEdit', () => {
       // A writer refusing everything would pass the checks above vacuously.
       expect(made.style - before.style).toBeGreaterThan(RUNS / 10)
       expect(made.attribute - before.attribute).toBeGreaterThan(RUNS / 10)
+      expect(made.class - before.class).toBeGreaterThan(RUNS / 10)
       expect(made.text - before.text).toBeGreaterThan(RUNS / 40)
     },
     PROPERTY_TEST_TIMEOUT_MS,

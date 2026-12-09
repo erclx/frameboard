@@ -307,6 +307,14 @@ describe('docs', () => {
     expect(contentFormat.kits[1]).toMatch(/--replace .*keeps its kit/)
   })
 
+  it('names the modifiers a kit may list, by the keys kit.json takes', async () => {
+    const { contentFormat } = await docs()
+
+    expect(contentFormat.kits.join('\n')).toContain(
+      '{ "class": "kit-primary", "on": "kit-button", "label": "Primary" }',
+    )
+  })
+
   it('names the legacy folder as loading only where it holds kit.json', async () => {
     const { contentFormat } = await docs()
 

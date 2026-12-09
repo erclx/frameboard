@@ -2,5 +2,8 @@
   "version": 1,
   "title": "Wireframe",
   "description": "Greys, for layout",
-  "preview": "sample"
+  "preview": "sample",
+  "modifiers": [
+    { "class": "kit-primary", "on": "kit-button", "label": "Primary" }
+  ]
 }

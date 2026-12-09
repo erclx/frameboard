@@ -4,7 +4,12 @@ import { join } from 'node:path'
 import { matchName } from '@/server/board/refs'
 import { ASSETS_FOLDER } from '@/shared/board-files'
 import { FrameboardError } from '@/shared/errors'
-import { KIT_FILE, PROJECT_KITS } from '@/shared/kits'
+import {
+  KIT_FILE,
+  type KitModifier,
+  modifiersOf,
+  PROJECT_KITS,
+} from '@/shared/kits'
 import { isValidName } from '@/shared/names'
 import type { PageRecord, ProjectKitRecord } from '@/shared/records/list'
 
@@ -62,26 +67,27 @@ export async function projectKits(
   return Promise.all(
     names.map(async (name) => ({
       name,
-      title: await titleOf(projectKitDir(projectDir, name), name),
+      ...(await readKitNames(projectKitDir(projectDir, name), name)),
       frameCount: named.filter((kit) => kit === name).length,
     })),
   )
 }
 
-/** The title a kit's `kit.json` gives, or its folder name where the file gives none. */
-async function titleOf(kitDir: string, name: string): Promise<string> {
+/** The title and modifiers a kit's `kit.json` gives, or its folder name and none where the file gives neither. */
+async function readKitNames(
+  kitDir: string,
+  name: string,
+): Promise<{ title: string; modifiers: KitModifier[] }> {
+  let parsed: unknown
   try {
-    const parsed: unknown = JSON.parse(
-      await readFile(join(kitDir, KIT_FILE), 'utf8'),
-    )
-    const title =
-      typeof parsed === 'object' && parsed !== null && 'title' in parsed
-        ? parsed.title
-        : undefined
-    return typeof title === 'string' && title.trim() !== ''
-      ? title.trim()
-      : name
+    parsed = JSON.parse(await readFile(join(kitDir, KIT_FILE), 'utf8'))
   } catch {
-    return name
+    return { title: name, modifiers: [] }
+  }
+  const { title, modifiers } = Object(parsed) as Record<string, unknown>
+  return {
+    title:
+      typeof title === 'string' && title.trim() !== '' ? title.trim() : name,
+    modifiers: modifiersOf(modifiers),
   }
 }

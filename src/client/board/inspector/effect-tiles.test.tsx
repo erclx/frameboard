@@ -44,7 +44,6 @@ function Holding({
         labelledBy="tiles-label"
         options={OPTIONS}
         current={current}
-        columns={4}
         disabled={disabled}
         onPick={(value) => {
           picked.push(value)

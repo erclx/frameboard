@@ -12,6 +12,9 @@ const SAVED_KIT = {
   '.kits/mine/tokens.css': ':root { --accent: red }\n',
 }
 
+/** The modifier every shipped kit lists. */
+const PRIMARY = { class: 'kit-primary', on: 'kit-button', label: 'Primary' }
+
 describe('listKits', () => {
   let board: TempBoard
 
@@ -31,9 +34,18 @@ describe('listKits', () => {
         description: 'The starter look',
         source: 'shipped',
         preview: { frame: 'sample', width: 480, height: 300 },
+        modifiers: [PRIMARY],
       },
-      expect.objectContaining({ name: 'sketch', title: 'Sketch' }),
-      expect.objectContaining({ name: 'wireframe', title: 'Wireframe' }),
+      expect.objectContaining({
+        name: 'sketch',
+        title: 'Sketch',
+        modifiers: [PRIMARY],
+      }),
+      expect.objectContaining({
+        name: 'wireframe',
+        title: 'Wireframe',
+        modifiers: [PRIMARY],
+      }),
     ])
   })
 
@@ -48,6 +60,7 @@ describe('listKits', () => {
       description: 'Saved from acme',
       source: 'board',
       preview: null,
+      modifiers: [],
     })
   })
 
@@ -145,6 +158,59 @@ describe('readKit', () => {
       readKit({ name: 'kit', source: 'board', path: join(board.root, 'kit') }),
     ).rejects.toMatchObject({ code: 'kit-invalid' })
   })
+
+  it('reads the modifiers a kit lists', async () => {
+    const modifiers = [
+      PRIMARY,
+      { class: 'kit-quiet', on: 'kit-card', label: 'Quiet' },
+    ]
+    board = writeBoard({
+      'kit/kit.json': JSON.stringify({
+        version: 1,
+        title: 'Kit',
+        description: '',
+        modifiers,
+      }),
+      'kit/tokens.css': '',
+    })
+
+    const kit = await readKit({
+      name: 'kit',
+      source: 'board',
+      path: join(board.root, 'kit'),
+    })
+
+    expect(kit.modifiers).toEqual(modifiers)
+  })
+
+  it.each([
+    ['a class outside the kit', { ...PRIMARY, class: 'primary' }],
+    ['a base class outside the kit', { ...PRIMARY, on: 'button' }],
+    ['two classes in one', { ...PRIMARY, class: 'kit-primary kit-big' }],
+    ['a bare prefix', { ...PRIMARY, class: 'kit-' }],
+    ['no label', { ...PRIMARY, label: '' }],
+  ])(
+    'refuses kit-invalid for a modifier naming %s',
+    async (_case, modifier) => {
+      board = writeBoard({
+        'kit/kit.json': JSON.stringify({
+          version: 1,
+          title: 'Kit',
+          description: '',
+          modifiers: [modifier],
+        }),
+        'kit/tokens.css': '',
+      })
+
+      await expect(
+        readKit({
+          name: 'kit',
+          source: 'board',
+          path: join(board.root, 'kit'),
+        }),
+      ).rejects.toMatchObject({ code: 'kit-invalid' })
+    },
+  )
 
   it('refuses kit-invalid for a kit with no token sheet', async () => {
     board = writeBoard({

@@ -1,10 +1,17 @@
-import { act, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/client/components/ui/tooltip'
-import { createLiveStore, liveStore } from '@/client/live/store'
+import { createLiveStore, liveStore, receiveBoard } from '@/client/live/store'
+import type { ElementTree, TreeElement } from '@/shared/records/elements'
+import { boardOf, frameOf, pageOf } from '@/test/board'
+import { BRIDGE } from '@/test/frame-bridge'
 
+import { trees } from '../element/tree'
+import { clear, selectElements, selectionStore } from '../selection'
 import { InspectorPanel } from './panel'
+import { inspectorTabStore } from './tab-store'
 
 describe('the inspector of a view-only tab', () => {
   afterEach(() => act(() => liveStore.setState(createLiveStore().getState())))
@@ -29,5 +36,164 @@ describe('the inspector of a view-only tab', () => {
     expect(
       screen.getByRole('button', { name: 'Edit this board' }),
     ).toBeVisible()
+  })
+})
+
+describe('the inspector of an element', () => {
+  const HASH = 'c'.repeat(64)
+  const HERO = frameOf('hero', {
+    kit: 'sketch',
+    box: { x: 0, y: 0, width: 400, height: 300 },
+  })
+  let layer: HTMLElement | undefined
+  let sent: unknown[]
+
+  /** A row of the hero's tree, as the server lists it. */
+  function row(index: number, step?: number): TreeElement {
+    return {
+      index,
+      parent: null,
+      tag: 'a',
+      name: 'a',
+      textOnly: true,
+      layout: 'block',
+      round: false,
+      placed: false,
+      ...(step === undefined
+        ? {}
+        : {
+            step: {
+              number: step,
+              effect: 'fade',
+              start: 'click',
+              durationMs: 400,
+              delayMs: 0,
+              plays: false,
+            },
+          }),
+    }
+  }
+
+  /** Shows the hero holding `body` with its elements at `selected` selected, 3 the first past html, head, and body. */
+  async function mount(
+    body: string,
+    elements: TreeElement[],
+    selected: readonly number[] = [3],
+  ) {
+    const tree: ElementTree = { ref: HERO.ref, hash: HASH, body: 2, elements }
+    vi.stubGlobal(
+      'fetch',
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/api/frames/elements')) {
+          return Response.json({ ok: true, data: tree })
+        }
+        if (url.includes('/api/frames/edit')) {
+          sent.push(JSON.parse(String(init?.body)))
+          return Response.json({
+            ok: true,
+            data: { ref: HERO.ref, index: 3, hash: HASH, from: HASH },
+          })
+        }
+        return Response.json({ ok: false })
+      },
+    )
+    layer = document.createElement('div')
+    layer.dataset.frame = HERO.ref
+    const iframe = document.createElement('iframe')
+    const loaded = new Promise((resolve) =>
+      iframe.addEventListener('load', resolve, { once: true }),
+    )
+    iframe.srcdoc = `<!doctype html><html><head><style data-frameboard data-hash="${HASH}"></style>${BRIDGE}</head><body>${body}</body></html>`
+    layer.append(iframe)
+    document.body.append(layer)
+    await loaded
+    act(() =>
+      selectElements(
+        selectionStore,
+        'studio/home',
+        selected.map((index) => ({ frame: HERO.ref, index, hash: HASH })),
+      ),
+    )
+    render(
+      <TooltipProvider>
+        <InspectorPanel />
+      </TooltipProvider>,
+    )
+  }
+
+  beforeEach(() => {
+    sent = []
+    const board = boardOf(pageOf([HERO]))
+    receiveBoard(liveStore, {
+      ...board,
+      projects: board.projects.map((project) => ({
+        ...project,
+        kits: [
+          {
+            name: 'sketch',
+            title: 'Sketch',
+            frameCount: 1,
+            modifiers: [
+              { class: 'kit-primary', on: 'kit-button', label: 'Primary' },
+            ],
+          },
+        ],
+      })),
+    })
+    liveStore.setState({ canWrite: true })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    act(() => clear(selectionStore))
+    act(() => inspectorTabStore.setState({ tab: 'design', stepFocus: null }))
+    act(() => liveStore.setState(createLiveStore().getState()))
+    trees.store.setState({ byRef: {} })
+    layer?.remove()
+    layer = undefined
+  })
+
+  it('turns a modifier of the frame’s kit on for a selected button', async () => {
+    await mount('<a class="kit-button">Save</a>', [row(3)])
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Primary' }),
+    )
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({
+      index: 3,
+      change: { kind: 'class', name: 'kit-primary', on: true },
+    })
+  })
+
+  it('offers no modifier with several buttons selected', async () => {
+    await mount(
+      '<a class="kit-button">Save</a><a class="kit-button">Cancel</a>',
+      [row(3), row(4)],
+      [3, 4],
+    )
+
+    await screen.findByRole('region', { name: 'Position' })
+    expect(screen.queryByRole('button', { name: 'Primary' })).toBeNull()
+  })
+
+  it('settles a step typed past the slide’s last on the next free one', async () => {
+    act(() => inspectorTabStore.setState({ tab: 'slides' }))
+    await mount('<a>One</a><a data-step="2">Two</a>', [row(3), row(4, 2)])
+    const field = await screen.findByRole('textbox', {
+      name: 'Appears on step',
+    })
+    await waitFor(() =>
+      expect(trees.store.getState().byRef[HERO.ref]?.status).toBe('ready'),
+    )
+
+    await userEvent.type(field, '9{Enter}')
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({
+      change: { kind: 'attribute', name: 'data-step', value: '3' },
+    })
   })
 })

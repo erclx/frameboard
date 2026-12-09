@@ -20,7 +20,6 @@ interface EffectTilesProps {
   options: readonly TileOption[]
   /** The value held, or null where nothing is picked, such as several differing. */
   current: string | null
-  columns: 4 | 5
   disabled: boolean
   onPick: (value: string) => void
   /** Plays a tile's motion on the slide or the element, on hover or focus. */
@@ -45,7 +44,6 @@ export function EffectTiles({
   describedBy,
   options,
   current,
-  columns,
   disabled,
   onPick,
   onPreview,
@@ -109,11 +107,8 @@ export function EffectTiles({
           entered.current = current
         }
       }}
-      className={cn(
-        // Two rows of tiles and the gap between them, so a third row scrolls.
-        'grid max-h-[132px] overflow-y-auto p-0.5',
-        columns === 4 ? 'grid-cols-4 gap-1.5' : 'grid-cols-5 gap-1',
-      )}
+      // Two rows of tiles and the gap between them, so a third row scrolls.
+      className="grid max-h-[132px] grid-cols-4 gap-1.5 overflow-y-auto p-0.5"
     >
       {options.map((option, index) => {
         const checked = option.value === current

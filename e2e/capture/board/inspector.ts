@@ -40,6 +40,7 @@ import {
   SERVED_BOARD,
   STATE_ONLY,
   themedFor,
+  webappKits,
 } from './setup'
 
 /**
@@ -117,6 +118,24 @@ async function paddedHero(page: Page): Promise<void> {
     original.replace(
       '<h1 data-name="Headline">',
       '<h1 data-name="Headline" style="padding-left: 24px; padding-right: 24px">',
+    ),
+  )
+  page.once('close', () => writeFileSync(path, original))
+}
+
+/**
+ * Serves hero on Sketch with two of the kit's buttons under its headline, the
+ * first primary, and puts the file back once the page closes.
+ */
+async function buttonsOnHero(page: Page): Promise<void> {
+  const path = join(SERVED_BOARD, 'webapp/home/hero.html')
+  const original = readFileSync(path, 'utf8')
+  await webappKits(page)
+  writeFileSync(
+    path,
+    original.replace(
+      '<p data-name="Caption">',
+      '<button class="kit-button kit-primary">Save changes</button> <button class="kit-button">Cancel</button><p data-name="Caption">',
     ),
   )
   page.once('close', () => writeFileSync(path, original))
@@ -665,6 +684,53 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
       mask: [AVATAR],
       // Every element section for hero's headline, once its styles answer.
       setup: themed(both(asWriter, headlineOnHero, readyWhen(STYLES_READ))),
+    },
+    {
+      section: 'kit-modifiers',
+      writes: 'board',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      // The Sketch Save changes button selected, the Kit row over its sections with Primary on.
+      setup: themed(
+        both(
+          buttonsOnHero,
+          noAgentChanges,
+          asWriter,
+          elementInFrame('webapp/home/hero', '.kit-primary'),
+          readyWhen(
+            '[aria-labelledby="inspector-kit-modifiers"] [aria-pressed="true"]',
+          ),
+        ),
+      ),
+    },
+    {
+      section: 'kit-modifiers-focus',
+      writes: 'board',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      // The plain Cancel button selected, its Primary chip off and ringed by the keyboard.
+      setup: themed(
+        both(
+          buttonsOnHero,
+          noAgentChanges,
+          asWriter,
+          elementInFrame('webapp/home/hero', '.kit-primary + .kit-button'),
+          focusOnLoad(
+            '[aria-labelledby="inspector-kit-modifiers"] button:not([disabled])',
+            undefined,
+            true,
+          ),
+          readyWhen(
+            '[aria-labelledby="inspector-kit-modifiers"] [aria-pressed="false"]:focus-visible',
+          ),
+        ),
+      ),
     },
     {
       section: 'element-inspector-scrolled',

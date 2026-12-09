@@ -19,11 +19,13 @@ const SKETCH: ProjectKitRecord = {
   name: 'sketch',
   title: 'Sketch',
   frameCount: 3,
+  modifiers: [],
 }
 const WIREFRAME: ProjectKitRecord = {
   name: 'wireframe',
   title: 'Wireframe',
   frameCount: 0,
+  modifiers: [],
 }
 
 function kit(name: string, extra: Partial<KitRecord> = {}): KitRecord {
@@ -33,6 +35,7 @@ function kit(name: string, extra: Partial<KitRecord> = {}): KitRecord {
     description: '',
     source: 'shipped',
     preview: null,
+    modifiers: [],
     ...extra,
   }
 }

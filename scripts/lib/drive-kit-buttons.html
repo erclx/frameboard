@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>signup</title>
+    <style>
+      main {
+        display: grid;
+        place-items: center;
+        height: 340px;
+      }
+      .kit-card {
+        width: 340px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 34px;
+      }
+      p {
+        margin: 0;
+        font-size: 22px;
+      }
+      .actions {
+        display: flex;
+        gap: 14px;
+        margin-top: 24px;
+        font-size: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <article class="kit-card" data-name="Card">
+        <h1>Start a board</h1>
+        <p class="kit-muted">Name it now, or rename it later.</p>
+        <div class="actions" data-name="Actions">
+          <button class="kit-button kit-primary">Create</button>
+          <button class="kit-button">Not now</button>
+        </div>
+      </article>
+    </main>
+  </body>
+</html>

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { DEVICES, POSES } from '../frame-device'
+import { kitModifierSchema } from '../kits'
 import { DIRECTIONS } from '../present-transition'
 import { SECTION_TONES } from './board'
 
@@ -109,6 +110,8 @@ export const projectKitRecordSchema = z.object({
   title: z.string(),
   /** How many of the project's frames name the kit. */
   frameCount: z.number(),
+  /** The classes the project's copy of the kit offers on its elements, empty when it names none. */
+  modifiers: z.array(kitModifierSchema),
 })
 
 export type ProjectKitRecord = z.infer<typeof projectKitRecordSchema>
