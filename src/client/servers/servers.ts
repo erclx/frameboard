@@ -22,6 +22,37 @@ export interface RunningBoard {
   version: string
 }
 
+/** A board the home rail lists, as `POST /api/boards/list` answers it. */
+export interface RecentBoard {
+  root: string
+  name: string
+  folder: string
+  running: boolean
+  /** The board this tab shows. */
+  self: boolean
+}
+
+/** One folder Open folder lists. */
+export interface BrowsedFolder {
+  name: string
+  path: string
+  /** Opens as a board, holding `board.json` or a `.frameboard/` board. */
+  board: boolean
+}
+
+/** A folder as Open folder browses it, as `POST /api/boards/browse` answers it. */
+export interface BrowsedPath {
+  path: string
+  parent: string | null
+  home: string
+  /** The board the folder opens as, absent for a plain folder. */
+  board: string | null
+  /** Holds files that are not a board, so opening it asks a board folder name. */
+  populated: boolean
+  folders: BrowsedFolder[]
+  truncated: boolean
+}
+
 /** Where an opened board's link goes, this tab or a new one, which a test replaces. */
 export interface BoardNavigation {
   here: (url: string) => void
@@ -71,6 +102,75 @@ export function createServers(
         else go.here(url)
       } catch (error) {
         refused(`Couldn't open ${board.name}`, error)
+      }
+    },
+
+    /** The boards served on this machine, newest first, this one among them. */
+    async recent(): Promise<RecentBoard[]> {
+      const data = await writeBoard<{ boards: RecentBoard[] }>(
+        '/api/boards/list',
+        {},
+        'POST',
+        send,
+      )
+      return data.boards
+    },
+
+    /** Opens a recorded board through its own link, starting it if stopped, false on a refusal. */
+    async start(
+      board: Pick<RecentBoard, 'root' | 'name'>,
+      { newTab = false }: { newTab?: boolean } = {},
+    ): Promise<boolean> {
+      try {
+        const { url } = await writeBoard<{ url: string }>(
+          '/api/boards/start',
+          { root: board.root },
+          'POST',
+          send,
+        )
+        if (newTab) go.newTab(url)
+        else go.here(url)
+        return true
+      } catch (error) {
+        refused(`Couldn't open ${board.name}`, error)
+        return false
+      }
+    },
+
+    /** Lists a folder's folders, the home folder when none is named. */
+    browse(path?: string): Promise<BrowsedPath> {
+      return writeBoard<BrowsedPath>(
+        '/api/boards/browse',
+        path === undefined ? {} : { path },
+        'POST',
+        send,
+      )
+    },
+
+    /** Opens a picked folder, or the named board folder in it, here, throwing a refusal for the dialog. */
+    async openFolder(folder: string, name?: string): Promise<void> {
+      const { url } = await writeBoard<{ url: string }>(
+        '/api/boards/open',
+        name === undefined ? { folder } : { folder, name },
+        'POST',
+        send,
+      )
+      go.here(url)
+    },
+
+    /** Drops a board from the recent list, leaving its folder. */
+    async forget(board: Pick<RecentBoard, 'root' | 'name'>): Promise<boolean> {
+      try {
+        await writeBoard(
+          '/api/boards/forget',
+          { root: board.root },
+          'POST',
+          send,
+        )
+        return true
+      } catch (error) {
+        refused(`Couldn't remove ${board.name}`, error)
+        return false
       }
     },
 

@@ -110,6 +110,8 @@ export const EXIT_CODES = {
   'font-not-found': 3,
   // A publish into a folder already holding files, with no `--clean`, writing nothing.
   'out-not-empty': 4,
+  // A board root holding folders or files that are not a board, writing nothing.
+  'root-populated': 16,
 } as const
 
 export type ErrorCode = keyof typeof EXIT_CODES

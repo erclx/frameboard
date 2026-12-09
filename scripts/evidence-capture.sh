@@ -9,6 +9,9 @@ BOARD=test/fixtures/boards/basic
 COPY="$(mktemp -d)"
 trap 'rm -rf "$COPY"' EXIT
 
+# A state folder of its own, so the served copy never joins the developer's recent boards.
+export XDG_STATE_HOME="$COPY/state"
+export LOCALAPPDATA="$COPY/state"
 mkdir -p "$COPY/$(dirname "$BOARD")"
 cp -R "$BOARD" "$COPY/$BOARD"
 rm -rf "${COPY:?}/$BOARD/.run"

@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { type TempBoard, writeBoard } from '../../../test/support/temp-board'
@@ -174,7 +176,7 @@ describe('transitionFiles', () => {
 
     expect(files.map((file) => file.name)).toEqual(['Wipe Up', 'wipe'])
     expect(files[1]?.path).toBe(
-      `${board.root}/site/assets/transitions/wipe.css`,
+      join(board.root, 'site', 'assets', 'transitions', 'wipe.css'),
     )
   })
 

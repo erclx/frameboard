@@ -8,13 +8,14 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, sep } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 
 import { scanBoard } from '@/server/board/scan'
 import { withFrameHost } from '@/server/capture/host'
 import { captureFrameImages } from '@/server/capture/images'
 import { assetsDirOf, readFrame } from '@/server/checks/frame-source'
 import { FrameboardError } from '@/shared/errors'
+import { toPosix } from '@/shared/posix-path'
 import type { FrameRecord } from '@/shared/records/list'
 import type {
   ReferencesCheck,
@@ -116,7 +117,7 @@ async function buildOutput({
       output.set(html, await toReference(source, reference, folder))
       const assets: string[] = []
       for (const asset of frameAssets(source)) {
-        const path = join('assets', project, asset)
+        const path = toPosix(join('assets', project, asset))
         assets.push(path)
         output.set(path, await readFile(join(assetsDirOf(source), asset)))
       }
@@ -233,8 +234,10 @@ async function heldFiles(folder: string): Promise<string[]> {
   })
   return entries
     .filter((entry) => entry.isFile())
-    .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
-    .filter((path) => path.includes(sep))
+    .map((entry) =>
+      toPosix(relative(folder, join(entry.parentPath, entry.name))),
+    )
+    .filter((path) => path.includes('/'))
 }
 
 async function removeEmptyFolders(dir: string, folder: string): Promise<void> {

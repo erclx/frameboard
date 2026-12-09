@@ -5,7 +5,8 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -63,8 +64,11 @@ describe('shippedViewerPath', () => {
   })
 
   it('reads the viewer folder beside the bundle in a built run', () => {
-    expect(shippedViewerPath('file:///opt/frameboard/dist/cli.js')).toBe(
-      '/opt/frameboard/dist/viewer/model-viewer.min.js',
+    // Resolved, so the fixture carries a drive letter on Windows.
+    const dist = resolve('/opt/frameboard/dist')
+
+    expect(shippedViewerPath(pathToFileURL(join(dist, 'cli.js')).href)).toBe(
+      join(dist, 'viewer', 'model-viewer.min.js'),
     )
   })
 })

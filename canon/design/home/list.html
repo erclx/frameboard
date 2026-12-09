@@ -1379,9 +1379,184 @@
     </style>
   </head>
   <body>
-    <div class="home">
-      <header class="htop">
-        <span class="brand"
+    <style>
+      .shell {
+        display: flex;
+        height: 100%;
+      }
+      .shell > .home {
+        flex: 1;
+        min-width: 0;
+      }
+      .rail {
+        width: 260px;
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        background: var(--panel);
+        border-right: 1px solid var(--border);
+      }
+      .rhead {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 56px;
+        padding: 0 16px;
+        font-weight: 600;
+        font-size: 16px;
+      }
+      .rhead .mk {
+        position: relative;
+        top: -1.5px;
+      }
+      .rlabel {
+        padding: 4px 16px 6px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 500;
+      }
+      .rlist {
+        display: grid;
+        gap: 2px;
+        padding: 2px 8px;
+      }
+      .rrow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 10px;
+        border-radius: 6px;
+      }
+      .rrow.on {
+        background: var(--sel);
+      }
+      .rrow .rt {
+        flex: 1;
+        min-width: 0;
+      }
+      .rrow b {
+        display: block;
+        font-weight: 500;
+      }
+      .rrow span {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .rdot {
+        flex: none;
+        box-sizing: border-box;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        border: 1.5px solid var(--muted);
+        background: var(--panel);
+      }
+      .rdot.live {
+        background: var(--muted);
+      }
+      .rhint {
+        margin: 8px 18px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .rfoot {
+        margin-top: auto;
+        display: grid;
+        gap: 8px;
+        padding: 12px;
+        border-top: 1px solid var(--border);
+      }
+      .rbtn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 32px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .rbtn.outline {
+        background: var(--canvas);
+        box-shadow: inset 0 0 0 1px var(--border);
+      }
+      .rbtn.quiet {
+        color: var(--muted);
+      }
+      .strip {
+        width: 60px;
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 0;
+        background: var(--panel);
+        border-right: 1px solid var(--border);
+      }
+      .strip .mkw {
+        display: grid;
+        place-items: center;
+        height: 32px;
+        margin-bottom: 10px;
+      }
+      .strip .mk {
+        position: relative;
+        top: -1.5px;
+      }
+      .sinit {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        background: var(--raised);
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .sinit.on {
+        background: var(--sel);
+        color: var(--text);
+        box-shadow: inset 0 0 0 1.5px var(--accent);
+      }
+      .sinit .rdot {
+        position: absolute;
+        right: -2px;
+        bottom: -2px;
+      }
+      .sfoot {
+        margin-top: auto;
+        display: grid;
+        gap: 4px;
+      }
+      .sfoot .ib {
+        width: 28px;
+        height: 28px;
+      }
+      .htitle {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .htitle .ib {
+        width: 28px;
+        height: 28px;
+      }
+      .shell.wide .cards {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    </style>
+    <div class="shell">
+      <aside class="strip">
+        <span class="mkw"
           ><svg class="mk" viewBox="0 0 64 64" width="24" height="24">
             <rect
               x="4"
@@ -1401,14 +1576,17 @@
               stroke="var(--panel)"
               stroke-width="4"
             /></svg
-          >Frameboard</span
-        >
-        <div class="vt">
-          <button class="">
+        ></span>
+        <div class="sinit on">ST<i class="rdot live"></i></div>
+        <div class="sinit">CS<i class="rdot live"></i></div>
+        <div class="sinit">PO<i class="rdot"></i></div>
+        <div class="sinit">WD<i class="rdot"></i></div>
+        <div class="sfoot">
+          <button class="ib">
             <svg
               class="ic"
-              width="14"
-              height="14"
+              width="16"
+              height="16"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -1416,13 +1594,15 @@
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+              <path
+                d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"
+              />
             </svg></button
-          ><button class="on">
+          ><button class="ib">
             <svg
               class="ic"
-              width="14"
-              height="14"
+              width="16"
+              height="16"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -1430,16 +1610,97 @@
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />
+              <path d="M5 12h14M12 5v14" />
             </svg>
           </button>
         </div>
-        <span class="split"
-          ><button class="btn primary">
+      </aside>
+      <div class="home">
+        <header class="htop">
+          <span class="htitle"
+            ><button class="ib">
+              <svg
+                class="ic"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect width="18" height="18" x="3" y="3" rx="2" />
+                <path d="M9 3v18" />
+              </svg></button
+            >studio</span
+          >
+          <div class="vt">
+            <button class="">
+              <svg
+                class="ic"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+              </svg></button
+            ><button class="on">
+              <svg
+                class="ic"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />
+              </svg>
+            </button>
+          </div>
+          <span class="split"
+            ><button class="btn primary">
+              <svg
+                class="ic"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M12 5v14M5 12h14" /></svg
+              >New project</button
+            ><button class="btn primary chev" aria-label="More to add">
+              <svg
+                class="ic"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg></button></span
+          ><button class="ib">
             <svg
+              data-theme-only="dark"
               class="ic"
-              width="14"
-              height="14"
+              width="15"
+              height="15"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -1447,94 +1708,66 @@
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path d="M12 5v14M5 12h14" /></svg
-            >New project</button
-          ><button class="btn primary chev" aria-label="More to add">
-            <svg
+              <path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" /></svg
+            ><svg
+              data-theme-only="light"
               class="ic"
-              width="12"
-              height="12"
+              width="15"
+              height="15"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              stroke-width="2.25"
+              stroke-width="1.6"
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path d="m6 9 6 6 6-6" />
-            </svg></button></span
-        ><button class="ib">
-          <svg
-            data-theme-only="dark"
-            class="ic"
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" /></svg
-          ><svg
-            data-theme-only="light"
-            class="ic"
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="12" cy="12" r="4" />
-            <path
-              d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"
-            />
-          </svg>
-        </button>
-      </header>
-      <main class="hbody">
-        <h1>Projects</h1>
-        <div class="list">
-          <div class="lrow head">
-            <span></span><span>Name</span><span>Edited</span
-            ><span>Created</span>
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"
+              />
+            </svg>
+          </button>
+        </header>
+        <main class="hbody">
+          <h1>Projects</h1>
+          <div class="list">
+            <div class="lrow head">
+              <span></span><span>Name</span><span>Edited</span
+              ><span>Created</span>
+            </div>
+            <div class="lrow">
+              <div class="mini"><i></i><i></i></div>
+              <b style="font-weight: 500">Diligent kite</b
+              ><span>6 days ago</span><span>2026-09-02</span>
+            </div>
+            <div class="lrow hov">
+              <div class="mini"><i></i><i></i></div>
+              <b style="font-weight: 500">Onboarding flow</b
+              ><span>2 hours ago</span><span>2026-10-14</span>
+            </div>
+            <div class="lrow">
+              <div class="mini"><i></i><i></i></div>
+              <b style="font-weight: 500">Pricing page</b><span>yesterday</span
+              ><span>2026-09-20</span>
+            </div>
+            <div class="lrow">
+              <div class="mini"><i></i><i></i></div>
+              <b style="font-weight: 500">Settings</b><span>3 days ago</span
+              ><span>2026-08-30</span>
+            </div>
+            <div class="lrow">
+              <div class="mini"><i></i><i></i></div>
+              <b style="font-weight: 500">Email templates</b
+              ><span>last week</span><span>2026-07-11</span>
+            </div>
+            <div class="lrow">
+              <div class="mini"><i></i><i></i></div>
+              <b style="font-weight: 500">Landing v2</b><span>2 weeks ago</span
+              ><span>2026-06-03</span>
+            </div>
           </div>
-          <div class="lrow">
-            <div class="mini"><i></i><i></i></div>
-            <b style="font-weight: 500">Diligent kite</b><span>6 days ago</span
-            ><span>2026-09-02</span>
-          </div>
-          <div class="lrow hov">
-            <div class="mini"><i></i><i></i></div>
-            <b style="font-weight: 500">Onboarding flow</b
-            ><span>2 hours ago</span><span>2026-10-14</span>
-          </div>
-          <div class="lrow">
-            <div class="mini"><i></i><i></i></div>
-            <b style="font-weight: 500">Pricing page</b><span>yesterday</span
-            ><span>2026-09-20</span>
-          </div>
-          <div class="lrow">
-            <div class="mini"><i></i><i></i></div>
-            <b style="font-weight: 500">Settings</b><span>3 days ago</span
-            ><span>2026-08-30</span>
-          </div>
-          <div class="lrow">
-            <div class="mini"><i></i><i></i></div>
-            <b style="font-weight: 500">Email templates</b><span>last week</span
-            ><span>2026-07-11</span>
-          </div>
-          <div class="lrow">
-            <div class="mini"><i></i><i></i></div>
-            <b style="font-weight: 500">Landing v2</b><span>2 weeks ago</span
-            ><span>2026-06-03</span>
-          </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   </body>
 </html>

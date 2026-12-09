@@ -12,6 +12,7 @@ import {
   agentChange,
   asWriter,
   AVATAR,
+  boardsOnRail,
   both,
   browserSwept,
   chosenTheme,
@@ -19,6 +20,8 @@ import {
   hoverOnLoad,
   noAgentChanges,
   openOverlayOnLoad,
+  pressOnLoad,
+  RAIL_BOARDS,
   readyWhen,
   ROW_FRAMES,
   seededChanges,
@@ -593,6 +596,50 @@ export const HOME_BUNDLE_CASES: CaptureCase[] = (
 ])
 
 /** The home view and the loading shells, in both themes, then the home bundle. */
+/** The rail collapsed to its strip, the second `Boards` nav, which the full rail hides behind. */
+const STRIP = 'nav[aria-label="Boards"] ~ nav[aria-label="Boards"]'
+
+/** Opens home with the rail collapsed to its strip, as a viewer who collapsed it last visit would. */
+async function railCollapsed(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    localStorage.setItem('frameboard.home.rail', 'strip')
+  })
+}
+
+/**
+ * Answers Open folder's browse with a Documents folder holding other files,
+ * so the dialog asks a board folder name and shows no real machine's folders.
+ */
+async function documentsBrowsed(page: Page): Promise<void> {
+  const folder = (name: string, board = false) => ({
+    name,
+    path: `/home/ada/Documents/${name}`,
+    board,
+  })
+  await page.route('**/api/boards/browse', (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        data: {
+          path: '/home/ada/Documents',
+          parent: '/home/ada',
+          home: '/home/ada',
+          board: null,
+          populated: true,
+          folders: [
+            folder('Client work'),
+            folder('Invoices'),
+            folder('Moodboards', true),
+            folder('Photos'),
+            folder('Taxes 2025'),
+          ],
+          truncated: false,
+        },
+      },
+    }),
+  )
+}
+
 export function homeCases(): CaptureCase[] {
   return [
     ...(['light', 'dark'] as const).flatMap((theme): CaptureCase[] => [
@@ -605,6 +652,91 @@ export function homeCases(): CaptureCase[] {
         setup: both(
           chosenTheme(theme),
           readyWhen(CARD_CAPTURED, CARD_UNCAPTURED),
+        ),
+      },
+      {
+        section: 'home-rail',
+        theme,
+        route: '/',
+        evidence: true,
+        mask: ['[data-edited]'],
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          readyWhen(CARD_CAPTURED, CARD_UNCAPTURED),
+        ),
+      },
+      {
+        section: 'home-rail-strip',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        mask: ['[data-edited]'],
+        setup: both(
+          chosenTheme(theme),
+          railCollapsed,
+          asWriter,
+          readyWhen(CARD_CAPTURED, CARD_UNCAPTURED),
+        ),
+      },
+      {
+        section: 'home-rail-tooltip',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        mask: ['[data-edited]'],
+        setup: both(
+          chosenTheme(theme),
+          railCollapsed,
+          asWriter,
+          hoverOnLoad(`${STRIP} li:nth-child(3) button`),
+          readyWhen('[data-slot="tooltip-content"]'),
+        ),
+      },
+      {
+        section: 'home-rail-one',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        mask: ['[data-edited]'],
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          boardsOnRail(RAIL_BOARDS.slice(0, 1)),
+          readyWhen(CARD_CAPTURED, CARD_UNCAPTURED),
+        ),
+      },
+      {
+        section: 'home-rail-row-menu',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        mask: ['[data-edited]'],
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          pressOnLoad('More for Portfolio'),
+          readyWhen('[data-slot="dropdown-menu-content"]'),
+        ),
+      },
+      {
+        section: 'home-open-folder',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        // A mask paints above the dialog, so the cards behind it hide their times instead.
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          documentsBrowsed,
+          hiddenBehind('main [data-edited]'),
+          pressOnLoad('Open folder…'),
+          readyWhen('[role="dialog"] input'),
         ),
       },
       {

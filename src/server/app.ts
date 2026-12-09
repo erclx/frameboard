@@ -18,6 +18,7 @@ import type { PreviewSlot } from './preview/listener'
 import { accessRoutes } from './routes/access'
 import { apiRoutes, type BoardActions } from './routes/api'
 import { assetsRoutes } from './routes/assets'
+import { boardsRoutes } from './routes/boards'
 import { type BrowserChecks, checkRoutes } from './routes/checks'
 import { claimsRoutes } from './routes/claims'
 import { clipboardRoutes } from './routes/clipboard'
@@ -36,6 +37,7 @@ import { sourcingRoutes } from './routes/sourcing'
 import { structureRoutes } from './routes/structure'
 import { thumbnailRoutes } from './routes/thumbnails'
 import { tokenRoutes } from './routes/tokens'
+import type { CliEntry } from './servers/spawn'
 
 const LOOPBACK_NAMES = new Set(['127.0.0.1', 'localhost'])
 
@@ -117,6 +119,8 @@ export interface AppOptions {
   shutdown?: () => void
   /** The environment the machine-wide servers folder resolves from, `process.env` when absent. */
   env?: NodeJS.ProcessEnv
+  /** The running CLI, which a board the home rail starts runs `serve` as. Absent, nothing starts. */
+  cliEntry?: CliEntry
 }
 
 export function createApp({
@@ -146,6 +150,7 @@ export function createApp({
   preview,
   shutdown,
   env,
+  cliEntry,
 }: AppOptions): Hono {
   const app = new Hono()
   // The server knows its own sheet, so it never reads the address file for it.
@@ -205,6 +210,7 @@ export function createApp({
   if (thumbnails) app.route('/', thumbnailRoutes(root, thumbnails))
   if (preview) app.route('/', previewRoutes(root, actions.access, preview))
   app.route('/', serversRoutes(root, actions.access, { shutdown, env }))
+  app.route('/', boardsRoutes(root, actions.access, { env, cliEntry }))
   // A frame page here would write as the board, so frames redirect away.
   app.route('/', frames.lookRoutes)
   app.on(['GET', 'HEAD'], '/frames/*', (c) => {

@@ -123,3 +123,115 @@ describe('servers', () => {
     expect(went).toEqual([])
   })
 })
+
+describe('board rail calls', () => {
+  const CANON = { root: '/home/ada/repos/canon/.frameboard', name: 'canon' }
+
+  it('lists the recent boards', async () => {
+    const board = {
+      ...CANON,
+      folder: '~/repos/canon',
+      running: false,
+      self: false,
+    }
+    const { sent, send } = answering({ ok: true, data: { boards: [board] } })
+
+    expect(await createServers(send).recent()).toEqual([board])
+    expect(sent).toEqual([{ path: '/api/boards/list', body: {} }])
+  })
+
+  it('starts a recorded board and opens it in a new tab on request', async () => {
+    const { sent, send } = answering({
+      ok: true,
+      data: { root: CANON.root, url: LINK },
+    })
+    const { went, go } = navigation()
+
+    const started = await createServers(send, go).start(CANON, { newTab: true })
+
+    expect(started).toBe(true)
+    expect(sent).toEqual([
+      { path: '/api/boards/start', body: { root: CANON.root } },
+    ])
+    expect(went).toEqual([`new tab ${LINK}`])
+  })
+
+  it('raises a toast and opens nothing when a start is refused', async () => {
+    const { send } = answering(
+      {
+        ok: false,
+        error: { code: 'server-not-running', message: 'It did not start.' },
+      },
+      404,
+    )
+    const { went, go } = navigation()
+    let started: boolean | undefined
+
+    const titles = await toastsDuring(async () => {
+      started = await createServers(send, go).start(CANON)
+    })
+
+    expect(started).toBe(false)
+    expect(titles).toEqual(["Couldn't open canon"])
+    expect(went).toEqual([])
+  })
+
+  it('browses the home folder when no path is named', async () => {
+    const { sent, send } = answering({ ok: true, data: { path: '/home/ada' } })
+
+    await createServers(send).browse()
+    await createServers(send).browse('/home/ada/Documents')
+
+    expect(sent).toEqual([
+      { path: '/api/boards/browse', body: {} },
+      { path: '/api/boards/browse', body: { path: '/home/ada/Documents' } },
+    ])
+  })
+
+  it('opens a named board folder inside a picked folder, here', async () => {
+    const { sent, send } = answering({
+      ok: true,
+      data: { root: '/home/ada/Documents/Frameboard', url: LINK },
+    })
+    const { went, go } = navigation()
+
+    await createServers(send, go).openFolder(
+      '/home/ada/Documents',
+      'Frameboard',
+    )
+
+    expect(sent).toEqual([
+      {
+        path: '/api/boards/open',
+        body: { folder: '/home/ada/Documents', name: 'Frameboard' },
+      },
+    ])
+    expect(went).toEqual([`here ${LINK}`])
+  })
+
+  it('throws an open-folder refusal for the dialog to show', async () => {
+    const { send } = answering(
+      {
+        ok: false,
+        error: { code: 'root-populated', message: 'Name a board folder.' },
+      },
+      409,
+    )
+
+    await expect(
+      createServers(send).openFolder('/home/ada/Documents'),
+    ).rejects.toMatchObject({ code: 'root-populated' })
+  })
+
+  it('forgets a board', async () => {
+    const { sent, send } = answering({
+      ok: true,
+      data: { root: CANON.root, forgotten: true },
+    })
+
+    expect(await createServers(send).forget(CANON)).toBe(true)
+    expect(sent).toEqual([
+      { path: '/api/boards/forget', body: { root: CANON.root } },
+    ])
+  })
+})

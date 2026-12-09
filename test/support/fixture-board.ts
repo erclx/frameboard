@@ -22,7 +22,9 @@ const FIXTURES = fileURLToPath(new URL('../fixtures/boards/', import.meta.url))
 
 /** Copies one fixture board into a fresh temp folder, so a test can write to it. */
 export function copyFixtureBoard(name: FixtureBoardName): FixtureBoard {
-  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-board-')))
+  const parent = realpathSync.native(
+    mkdtempSync(join(tmpdir(), 'frameboard-board-')),
+  )
   const root = join(parent, name)
   // The e2e server and preview write .run/ into the basic board, so a copy leaves it behind.
   cpSync(join(FIXTURES, name), root, {

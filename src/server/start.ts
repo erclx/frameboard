@@ -87,6 +87,7 @@ import {
   queuedFor,
 } from './notes/store'
 import { createPreviewSlot } from './preview/listener'
+import type { CliEntry } from './servers/spawn'
 
 // Loopback only: the board serves the operator's own files, so it stays off the LAN.
 const HOSTNAME = '127.0.0.1'
@@ -132,6 +133,8 @@ export interface StartOptions {
   shutdown?: () => void
   /** The environment the machine-wide servers folder resolves from, `process.env` when absent. */
   env?: NodeJS.ProcessEnv
+  /** The running CLI, which a board the home rail starts runs `serve` as. Absent, nothing starts. */
+  cliEntry?: CliEntry
 }
 
 /**
@@ -221,6 +224,7 @@ async function listen({
   editButton,
   shutdown,
   env,
+  cliEntry,
 }: Omit<StartOptions, 'strictPort'>): Promise<RunningServer> {
   const tabs = new BoardTabs()
   const tickets = createTickets()
@@ -510,6 +514,7 @@ async function listen({
     editButton,
     shutdown,
     env,
+    cliEntry,
     delivery,
     dispatch: dispatcher,
     history,

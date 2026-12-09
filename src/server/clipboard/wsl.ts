@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import type { ClipboardFile, ClipboardFiles, RunCommand } from './files'
+import type {
+  ClipboardBackend,
+  ClipboardFile,
+  ClipboardFiles,
+  RunCommand,
+} from './files'
 
 /** The folder under Windows' temp folder each copy writes into. */
 const CLIP_FOLDER = 'frameboard-clip'
@@ -10,17 +15,46 @@ const CLIP_FOLDER = 'frameboard-clip'
 /** Characters a Windows file name cannot hold. */
 const WINDOWS_RESERVED = /[<>:"/\\|?*]/g
 
-/**
- * The Windows clipboard from WSL, images in Windows' temp folder, which each
- * copy clears, so copies run one at a time to keep a pending copy's files.
- */
+/** One copy's folder, as Windows names it and as this process writes it. */
+interface CopyFolder {
+  windowsDir: string
+  localDir: string
+}
+
+/** Names a fresh copy folder under Windows' temp folder. */
+type Locate = (run: RunCommand, temp: string) => Promise<CopyFolder>
+
+/** The Windows clipboard from WSL, which reaches Windows' temp folder through `wslpath`. */
 export function wslClipboard(run: RunCommand): ClipboardFiles {
+  return queuedClipboard(run, 'wsl', async (run, temp) => {
+    const windowsDir = `${temp.replace(/\\$/, '')}\\${CLIP_FOLDER}\\${randomUUID()}`
+    return { windowsDir, localDir: (await run('wslpath', [windowsDir])).trim() }
+  })
+}
+
+/** The Windows clipboard on Windows itself, where the temp folder needs no translation. */
+export function windowsClipboard(run: RunCommand): ClipboardFiles {
+  return queuedClipboard(run, 'windows', async (_run, temp) => {
+    const dir = join(temp, CLIP_FOLDER, randomUUID())
+    return { windowsDir: dir, localDir: dir }
+  })
+}
+
+/**
+ * Images in Windows' temp folder, which each copy clears, so copies run one at
+ * a time to keep a pending copy's files.
+ */
+function queuedClipboard(
+  run: RunCommand,
+  backend: ClipboardBackend,
+  locate: Locate,
+): ClipboardFiles {
   // Settles when the last copy does, either way, so it never rejects.
   let previous: Promise<void> = Promise.resolve()
   return {
-    backend: 'wsl',
+    backend,
     write: (files) => {
-      const copy = previous.then(() => writeCopy(run, files))
+      const copy = previous.then(() => writeCopy(run, locate, files))
       previous = copy.catch(() => undefined)
       return copy
     },
@@ -30,6 +64,7 @@ export function wslClipboard(run: RunCommand): ClipboardFiles {
 /** Writes one copy's images into a fresh folder and sets them on the clipboard. */
 async function writeCopy(
   run: RunCommand,
+  locate: Locate,
   files: ClipboardFile[],
 ): Promise<void> {
   const temp = (
@@ -39,15 +74,14 @@ async function writeCopy(
       '[IO.Path]::GetTempPath()',
     ])
   ).trim()
-  const windowsDir = `${temp.replace(/\\$/, '')}\\${CLIP_FOLDER}\\${randomUUID()}`
-  const linuxDir = (await run('wslpath', [windowsDir])).trim()
-  await rm(join(linuxDir, '..'), { recursive: true, force: true })
-  await mkdir(linuxDir, { recursive: true })
+  const { windowsDir, localDir } = await locate(run, temp)
+  await rm(join(localDir, '..'), { recursive: true, force: true })
+  await mkdir(localDir, { recursive: true })
 
   const names = fileNames(files)
   await Promise.all(
     files.map((file, index) =>
-      writeFile(join(linuxDir, names[index] ?? ''), file.bytes),
+      writeFile(join(localDir, names[index] ?? ''), file.bytes),
     ),
   )
   await run('powershell.exe', [
