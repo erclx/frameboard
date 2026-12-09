@@ -12,6 +12,7 @@ import {
 import { resolveBoard, startBoard } from '@/server/board/root'
 import { openBoard } from '@/server/live/open-board'
 import { DISPATCH_ENV } from '@/server/notes/dispatch'
+import { recordBoard } from '@/server/servers/recent'
 import { removeServerEntry, writeServerEntry } from '@/server/servers/registry'
 import { startServer } from '@/server/start'
 import { FrameboardError } from '@/shared/errors'
@@ -146,6 +147,7 @@ export function registerServe(
     })
     await writeAddress(root, address)
     await writeServerEntry(address, io.env)
+    await recordBoard(root, io.env)
     let stopping: Promise<void> | undefined
     stop = () => {
       stopping ??= Promise.all([

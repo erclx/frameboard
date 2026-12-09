@@ -60,6 +60,34 @@ describe('serve', () => {
     expect(existsSync(join(cwd, '.frameboard/.run/address.json'))).toBe(true)
   })
 
+  it('records its root in the recent boards, which outlive the stop', async () => {
+    const state = join(cwd, 'state')
+    const stop = new AbortController()
+    await cli(['serve', '--json', '--port', '0', '--no-open'], {
+      cwd,
+      signal: stop.signal,
+      env: { ...process.env, XDG_STATE_HOME: state },
+    })
+    stop.abort()
+
+    const recent = JSON.parse(
+      readFileSync(join(state, 'frameboard/recent.json'), 'utf8'),
+    )
+    expect(recent.boards).toEqual([
+      { root: join(cwd, '.frameboard'), openedAt: expect.any(String) },
+    ])
+  })
+
+  it('refuses a populated --root with root-populated, writing nothing', async () => {
+    mkdirSync(join(cwd, 'Documents', 'Photos'), { recursive: true })
+
+    const run = await serve('--no-open', '--root', 'Documents')
+
+    expect(run.exitCode).toBe(16)
+    expect(run.json().error?.code).toBe('root-populated')
+    expect(readdirSync(join(cwd, 'Documents'))).toEqual(['Photos'])
+  })
+
   it('records itself machine-wide with no token, and removes the entry on stop', async () => {
     const state = join(cwd, 'state')
     const stop = new AbortController()
