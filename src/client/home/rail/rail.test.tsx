@@ -1,0 +1,573 @@
+import '../../styles.css'
+
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { Router } from 'wouter'
+import { memoryLocation } from 'wouter/memory-location'
+
+import { TooltipProvider } from '@/client/components/ui/tooltip'
+import { liveStore } from '@/client/live/store'
+import { createStructure } from '@/client/live/structure'
+import {
+  type BrowsedPath,
+  createServers,
+  type RecentBoard,
+} from '@/client/servers/servers'
+import type { ProjectRecord } from '@/shared/records/list'
+import { contrastOnPage } from '@/test/contrast'
+
+import { Home } from '../home'
+import { RAIL_KEY, railStore } from './collapse'
+import { recentStore } from './recent'
+import { initialsOf } from './recent'
+
+const SELF: RecentBoard = {
+  root: '/home/ada/Documents/Frameboard',
+  name: 'Frameboard',
+  folder: '~/Documents/Frameboard',
+  running: true,
+  self: true,
+}
+const CLIENT: RecentBoard = {
+  root: '/home/ada/repos/client-site/.frameboard',
+  name: 'client-site',
+  folder: '~/repos/client-site',
+  running: true,
+  self: false,
+}
+const PORTFOLIO: RecentBoard = {
+  root: '/home/ada/Dropbox/Portfolio',
+  name: 'Portfolio',
+  folder: '~/Dropbox/Portfolio',
+  running: false,
+  self: false,
+}
+
+const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
+
+function project(name: string): ProjectRecord {
+  return {
+    name,
+    path: `/board/${name}`,
+    modifiedAt: '2026-10-15T09:00:00.000Z',
+    title: null,
+    createdAt: null,
+    group: null,
+    archived: false,
+    projectFileError: null,
+    transitions: [],
+    checksOff: [],
+    kits: [],
+    pages: [],
+  }
+}
+
+function browsed(overrides: Partial<BrowsedPath>): BrowsedPath {
+  return {
+    path: '/home/ada',
+    parent: '/home',
+    home: '/home/ada',
+    board: null,
+    populated: false,
+    folders: [],
+    truncated: false,
+    ...overrides,
+  }
+}
+
+/**
+ * A stand-in for the board routes: the recent list as given, a start or
+ * open answering a link, and a browse answering by path. Records each call.
+ */
+function boardServer({
+  boards,
+  folders = {},
+}: {
+  boards: RecentBoard[]
+  folders?: Record<string, BrowsedPath>
+}) {
+  const sent: { path: string; body: Record<string, unknown> }[] = []
+  const went: string[] = []
+  let listed = boards
+  const send: typeof fetch = async (path, init) => {
+    const body = JSON.parse(String(init?.body))
+    sent.push({ path: String(path), body })
+    switch (String(path)) {
+      case '/api/boards/list':
+        return Response.json({ ok: true, data: { boards: listed } })
+      case '/api/boards/browse': {
+        const shown = folders[body.path ?? '/home/ada']
+        return shown
+          ? Response.json({ ok: true, data: shown })
+          : Response.json(
+              {
+                ok: false,
+                error: { code: 'board-not-found', message: 'No folder' },
+              },
+              { status: 404 },
+            )
+      }
+      case '/api/boards/forget':
+        listed = listed.filter((board) => board.root !== body.root)
+        return Response.json({ ok: true, data: { forgotten: true } })
+      default:
+        return Response.json({ ok: true, data: { url: LINK } })
+    }
+  }
+  const calls = createServers(send, {
+    here: (url) => went.push(`here ${url}`),
+    newTab: (url) => went.push(`new tab ${url}`),
+  })
+  return { calls, sent, went }
+}
+
+function renderHome(
+  boards: RecentBoard[],
+  folders?: Record<string, BrowsedPath>,
+) {
+  const server = boardServer({ boards, folders })
+  const projects = [project('drawings')]
+  liveStore.setState({ canWrite: true, board: { root: SELF.root, projects } })
+  render(
+    <TooltipProvider>
+      <Router hook={memoryLocation({ path: '/' }).hook}>
+        <Home
+          projects={projects}
+          calls={createStructure(async () =>
+            Response.json({ ok: true, data: [] }),
+          )}
+          boards={server.calls}
+        />
+      </Router>
+    </TooltipProvider>,
+  )
+  return server
+}
+
+function rail() {
+  return screen
+    .getAllByRole('navigation', { name: 'Boards' })
+    .find((nav) => getComputedStyle(nav).display !== 'none') as HTMLElement
+}
+
+describe('board rail', () => {
+  beforeEach(() => {
+    localStorage.removeItem(RAIL_KEY)
+    railStore.setState({ collapsed: false })
+    recentStore.setState({ boards: null })
+  })
+
+  afterEach(() => {
+    cleanup()
+    act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  it('lists every recorded board with the open one marked', async () => {
+    renderHome([SELF, CLIENT, PORTFOLIO])
+
+    const open = await within(rail()).findByRole('button', {
+      name: 'Frameboard, ~/Documents/Frameboard, open here',
+    })
+
+    expect(open).toHaveAttribute('aria-current', 'true')
+    expect(
+      within(rail()).getByRole('button', {
+        name: 'client-site, ~/repos/client-site, running',
+      }),
+    ).not.toHaveAttribute('aria-current')
+    expect(
+      within(rail()).getByRole('button', {
+        name: 'Portfolio, ~/Dropbox/Portfolio, stopped',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('names the open board in the header once the list answers', async () => {
+    renderHome([SELF, CLIENT])
+
+    expect(
+      await within(screen.getByRole('banner')).findByText('Frameboard'),
+    ).toBeInTheDocument()
+  })
+
+  it('stays off a tab that may not write', () => {
+    renderHome([SELF])
+    act(() => liveStore.setState({ canWrite: false }))
+
+    expect(screen.queryByRole('navigation', { name: 'Boards' })).toBeNull()
+  })
+
+  it('says what fills the list while it holds the open board alone', async () => {
+    renderHome([SELF])
+
+    expect(
+      await within(rail()).findByText(/Boards you open show here/),
+    ).toBeInTheDocument()
+  })
+
+  it('drops the one-board line once a second board is listed', async () => {
+    renderHome([SELF, PORTFOLIO])
+
+    await within(rail()).findByRole('button', { name: /^Portfolio,/ })
+    expect(within(rail()).queryByText(/Boards you open show here/)).toBeNull()
+  })
+
+  it('starts a stopped board and opens it here', async () => {
+    const { sent, went } = renderHome([SELF, PORTFOLIO])
+
+    await userEvent.click(
+      await within(rail()).findByRole('button', { name: /^Portfolio,/ }),
+    )
+
+    await waitFor(() => expect(went).toEqual([`here ${LINK}`]))
+    expect(sent).toContainEqual({
+      path: '/api/boards/start',
+      body: { root: PORTFOLIO.root },
+    })
+  })
+
+  it('opens a board in a new tab on Ctrl and a press', async () => {
+    const { went } = renderHome([SELF, CLIENT])
+    const user = userEvent.setup()
+    const row = await within(rail()).findByRole('button', {
+      name: /^client-site,/,
+    })
+
+    await user.keyboard('{Control>}')
+    await user.click(row)
+    await user.keyboard('{/Control}')
+
+    await waitFor(() => expect(went).toEqual([`new tab ${LINK}`]))
+  })
+
+  it('opens a board from the keyboard on Enter', async () => {
+    const { went } = renderHome([SELF, CLIENT])
+    const row = await within(rail()).findByRole('button', {
+      name: /^client-site,/,
+    })
+
+    row.focus()
+    await userEvent.keyboard('{Enter}')
+
+    await waitFor(() => expect(went).toEqual([`here ${LINK}`]))
+  })
+
+  it('starts nothing on a press of the open board', async () => {
+    const { sent } = renderHome([SELF, CLIENT])
+
+    await userEvent.click(
+      await within(rail()).findByRole('button', { name: /open here/ }),
+    )
+
+    expect(sent.map((call) => call.path)).not.toContain('/api/boards/start')
+  })
+
+  it('removes a board from the list through its menu', async () => {
+    const { sent } = renderHome([SELF, PORTFOLIO])
+
+    await userEvent.click(
+      await within(rail()).findByRole('button', { name: 'More for Portfolio' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Remove from list' }),
+    )
+
+    await waitFor(() =>
+      expect(
+        within(rail()).queryByRole('button', { name: /^Portfolio,/ }),
+      ).toBeNull(),
+    )
+    expect(sent).toContainEqual({
+      path: '/api/boards/forget',
+      body: { root: PORTFOLIO.root },
+    })
+  })
+
+  it('offers no menu on the open board', async () => {
+    renderHome([SELF])
+
+    await within(rail()).findByRole('button', { name: /open here/ })
+    expect(
+      screen.queryByRole('button', { name: 'More for Frameboard' }),
+    ).toBeNull()
+  })
+})
+
+describe('collapsing the rail', () => {
+  beforeEach(() => {
+    localStorage.removeItem(RAIL_KEY)
+    railStore.setState({ collapsed: false })
+    recentStore.setState({ boards: null })
+  })
+
+  afterEach(() => {
+    cleanup()
+    act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  it('narrows to the strip of initials and remembers it', async () => {
+    renderHome([SELF, CLIENT, PORTFOLIO])
+    await within(rail()).findByRole('button', { name: /^Portfolio,/ })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Collapse boards' }),
+    )
+
+    expect(rail().getBoundingClientRect().width).toBe(60)
+    expect(
+      within(rail()).getByRole('button', { name: /^Portfolio,/ }),
+    ).toHaveTextContent('PO')
+    expect(localStorage.getItem(RAIL_KEY)).toBe('strip')
+    expect(
+      screen.getByRole('button', { name: 'Expand boards' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('widens back to the full rail', async () => {
+    railStore.setState({ collapsed: true })
+    renderHome([SELF, CLIENT])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Expand boards' }))
+
+    expect(rail().getBoundingClientRect().width).toBe(260)
+    expect(localStorage.getItem(RAIL_KEY)).toBe('rail')
+  })
+
+  it('keeps Open folder and New board in the strip', async () => {
+    railStore.setState({ collapsed: true })
+    renderHome([SELF])
+
+    expect(
+      within(rail()).getByRole('button', { name: 'Open folder…' }),
+    ).toBeInTheDocument()
+    expect(
+      within(rail()).getByRole('button', { name: 'New board…' }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('rail contrast', () => {
+  beforeEach(() => {
+    railStore.setState({ collapsed: false })
+    recentStore.setState({ boards: null })
+  })
+
+  afterEach(() => {
+    cleanup()
+    document.documentElement.classList.remove('dark')
+    act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  it.each(['light', 'dark'])(
+    "reads a row's folder line at 4.5:1 or better in %s",
+    async (theme) => {
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      renderHome([SELF, PORTFOLIO])
+
+      const folder = await within(rail()).findByText('~/Dropbox/Portfolio')
+
+      expect(contrastOnPage(folder)).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+
+  it.each(['light', 'dark'])(
+    'reads a strip initial at 4.5:1 or better in %s',
+    async (theme) => {
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      railStore.setState({ collapsed: true })
+      renderHome([SELF, PORTFOLIO])
+
+      const initial = await within(rail()).findByRole('button', {
+        name: /^Portfolio,/,
+      })
+
+      expect(contrastOnPage(initial)).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+})
+
+describe('initialsOf', () => {
+  it.each([
+    ['client-site', 'CS'],
+    ['Workshop deck', 'WD'],
+    ['Portfolio', 'PO'],
+    ['frameboard', 'FR'],
+    ['x', 'X'],
+  ])('reads %s as %s', (name, initials) => {
+    expect(initialsOf(name)).toBe(initials)
+  })
+})
+
+describe('Open folder dialog', () => {
+  const HOME = browsed({
+    folders: [
+      { name: 'Documents', path: '/home/ada/Documents', board: false },
+      { name: 'repos', path: '/home/ada/repos', board: false },
+    ],
+    populated: true,
+  })
+  const DOCUMENTS = browsed({
+    path: '/home/ada/Documents',
+    parent: '/home/ada',
+    populated: true,
+    folders: [
+      { name: 'Photos', path: '/home/ada/Documents/Photos', board: false },
+    ],
+  })
+  const EMPTY = browsed({ path: '/home/ada/Sketches', parent: '/home/ada' })
+  const REPO = browsed({
+    path: '/home/ada/repos/client-site',
+    parent: '/home/ada/repos',
+    board: '/home/ada/repos/client-site/.frameboard',
+  })
+  const FOLDERS = {
+    '/home/ada': HOME,
+    '/home/ada/Documents': DOCUMENTS,
+    '/home/ada/Sketches': EMPTY,
+    '/home/ada/repos/client-site': REPO,
+  }
+
+  beforeEach(() => {
+    railStore.setState({ collapsed: false })
+    recentStore.setState({ boards: null })
+  })
+
+  afterEach(() => {
+    cleanup()
+    act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  async function openDialog(button: 'Open folder…' | 'New board…') {
+    await userEvent.click(within(rail()).getByRole('button', { name: button }))
+    const dialog = await screen.findByRole('dialog')
+    await within(dialog).findByText('~')
+    return dialog
+  }
+
+  it('asks a board folder name for a folder holding other files', async () => {
+    const { sent, went } = renderHome([SELF], FOLDERS)
+    const dialog = await openDialog('Open folder…')
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Documents' }),
+    )
+    await within(dialog).findByText('~/Documents')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Open' }))
+
+    await waitFor(() => expect(went).toEqual([`here ${LINK}`]))
+    expect(within(dialog).getByLabelText('Board folder name')).toHaveValue(
+      'Frameboard',
+    )
+    expect(sent).toContainEqual({
+      path: '/api/boards/open',
+      body: { folder: '/home/ada/Documents', name: 'Frameboard' },
+    })
+  })
+
+  it('opens an empty folder as itself, asking no name', async () => {
+    const { sent } = renderHome([SELF], {
+      ...FOLDERS,
+      '/home/ada': browsed({
+        folders: [
+          { name: 'Sketches', path: '/home/ada/Sketches', board: false },
+        ],
+      }),
+    })
+    const dialog = await openDialog('Open folder…')
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Sketches' }),
+    )
+    await within(dialog).findByText('~/Sketches')
+
+    expect(within(dialog).queryByLabelText('Board folder name')).toBeNull()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Open' }))
+    await waitFor(() =>
+      expect(sent).toContainEqual({
+        path: '/api/boards/open',
+        body: { folder: '/home/ada/Sketches' },
+      }),
+    )
+  })
+
+  it('names the board a repository folder opens as, asking no name', async () => {
+    renderHome([SELF], {
+      ...FOLDERS,
+      '/home/ada': browsed({
+        folders: [
+          {
+            name: 'client-site',
+            path: '/home/ada/repos/client-site',
+            board: true,
+          },
+        ],
+      }),
+    })
+    const dialog = await openDialog('Open folder…')
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: /^client-site/ }),
+    )
+
+    expect(
+      await within(dialog).findByText(/keeps its board in \.frameboard/),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText('Board folder name')).toBeNull()
+  })
+
+  it('always asks a name for a new board', async () => {
+    renderHome([SELF], {
+      ...FOLDERS,
+      '/home/ada': browsed({}),
+    })
+    const dialog = await openDialog('New board…')
+
+    expect(
+      within(dialog).getByRole('heading', { name: 'New board' }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByLabelText('Board folder name'),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Create board' }),
+    ).toBeInTheDocument()
+  })
+
+  it('refuses an empty board folder name in place, sending nothing', async () => {
+    const { sent } = renderHome([SELF], FOLDERS)
+    const dialog = await openDialog('New board…')
+
+    await userEvent.clear(within(dialog).getByLabelText('Board folder name'))
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Create board' }),
+    )
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Name the board folder',
+    )
+    expect(sent.map((call) => call.path)).not.toContain('/api/boards/open')
+  })
+
+  it('goes up a folder', async () => {
+    renderHome([SELF], FOLDERS)
+    const dialog = await openDialog('Open folder…')
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Documents' }),
+    )
+    await within(dialog).findByText('~/Documents')
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Up one folder' }),
+    )
+
+    expect(await within(dialog).findByText('~')).toBeInTheDocument()
+  })
+})
