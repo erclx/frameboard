@@ -34,6 +34,8 @@ const MILLISECONDS: Intl.NumberFormatOptions = {
 const MS_STEP = 50
 
 interface StepSectionProps {
+  /** Which element the section edits, so a typed entry never carries to another holding the same step. */
+  element: string
   step: StepAttributes
   /**
    * The highest step another element of the slide holds, 0 for none, so a
@@ -63,6 +65,7 @@ function parseStep(value: string): number | null | undefined {
  * `data-step`, which takes the element out of the steps whatever else it holds.
  */
 export function StepSection({
+  element,
   step,
   lastStep,
   clip,
@@ -86,7 +89,7 @@ export function StepSection({
         Present
       </h2>
       <StepField
-        key={step.step ?? ''}
+        key={`${element}\n${step.step ?? ''}`}
         stored={step.step ?? ''}
         lastStep={lastStep}
         disabled={disabled}
@@ -290,6 +293,8 @@ function StepField({
   // Set by a commit alone, and cleared by the first change that fixes it.
   const [refused, setRefused] = useState(false)
   const commit = () => {
+    // An untouched field writes nothing, even a stored step the settle would move.
+    if (typed.trim() === stored.trim()) return
     const parsed = parseStep(typed)
     if (parsed === undefined) {
       setRefused(true)

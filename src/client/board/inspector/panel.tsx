@@ -309,6 +309,7 @@ function ElementSlides({ page, element }: ElementProps) {
       : undefined
   return (
     <StepSection
+      element={`${element.frame}\n${element.index}`}
       step={live.step}
       lastStep={tree ? lastStepBeside(tree.elements, element.index) : undefined}
       clip={clip}

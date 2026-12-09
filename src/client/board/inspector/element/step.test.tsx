@@ -21,6 +21,7 @@ function mount(
   const written: ElementChange[] = []
   render(
     <StepSection
+      element="hero\n1"
       step={step}
       lastStep={lastStep}
       clip={clip}
@@ -167,6 +168,39 @@ describe('the step field', () => {
     expect(field()).toHaveValue('1')
   })
 
+  it('writes nothing for a step past the slide left untouched', async () => {
+    const written = mount(
+      { step: '5', effect: null, start: null },
+      [],
+      undefined,
+      1,
+    )
+
+    await userEvent.click(field())
+    await userEvent.tab()
+
+    expect(written).toEqual([])
+    expect(field()).toHaveValue('5')
+  })
+
+  it('leaves a refused entry behind on another element of the same step', async () => {
+    const section = (element: string) => (
+      <StepSection
+        element={element}
+        step={NO_STEP}
+        disabled={false}
+        write={async () => true}
+      />
+    )
+    const { rerender } = render(section('hero\n1'))
+    await userEvent.type(field(), 'abc{Enter}')
+
+    rerender(section('hero\n2'))
+
+    expect(field()).toHaveValue('')
+    expect(screen.queryByText(REFUSAL)).toBeNull()
+  })
+
   it('lays Effect four to a row, as the transition tiles are', () => {
     mount({ step: '1', effect: null, start: null })
     const effects = screen.getByRole('radiogroup', { name: 'Effect' })
@@ -217,6 +251,7 @@ describe('the step field', () => {
     const lengths: number[] = []
     render(
       <StepSection
+        element="hero\n1"
         step={{ step: '1', effect: 'fade', start: null, duration: '900' }}
         disabled={false}
         write={async () => true}
