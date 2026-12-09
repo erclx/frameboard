@@ -15,7 +15,7 @@ Owns the `desktop/` folder, the app for people who never open a terminal, apart 
 
 Owns the Electron app, a second project with its own `package.json`, `bun.lock`, and scripts, which leans on the root install for TypeScript, Vitest, rolldown, and the server's runtime packages.
 
-- Run `bun install` at the root and in `desktop/`, then `bun run --cwd desktop check` for typecheck, unit tests, and the bundles, which `check:changed` at the root does not run
+- Run `bun install` at the root and in `desktop/`, then `bun run --cwd desktop check` for typecheck, unit tests, and the bundles. `check:changed` at the root runs the typecheck and tied tests alone
 - `rolldown.config.ts` aliases `@` to the root `src/`, so a shape change to the recent record or the address file breaks the app's build rather than its users
 - `bun run --cwd desktop dist` packages through `electron-builder.yml` and needs the root `bun run build` first, since the root `dist/` ships as an extra resource
 - Root oxlint and oxfmt cover the folder, and the root `tsc` and Vitest projects leave it out
