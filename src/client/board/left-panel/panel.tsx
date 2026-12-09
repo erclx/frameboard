@@ -26,7 +26,7 @@ import { FindPanel } from '../find/panel'
 import { LayersList } from './layers-list'
 import { PagesList } from './pages-list'
 import { ProjectHeader } from './project-header'
-import { leftTabStore } from './tab-store'
+import { holdSplit, leftTabStore } from './tab-store'
 
 interface LeftPanelProps {
   project: ProjectRecord
@@ -103,6 +103,8 @@ export function LeftPanel({
     onlySaveAfterUserInteractions: true,
     storage,
   })
+  // A tab switch remounts the split, which restores the layout it left rather than fitting afresh.
+  const held = useStore(leftTabStore, (state) => state.splits[id])
   const pagesPanel = usePanelRef()
   const layersPanel = usePanelRef()
   // Marked as the developer's, since the layout hook skips saving a non-drag resize.
@@ -191,8 +193,9 @@ export function LeftPanel({
               key={id}
               id={id}
               orientation="vertical"
-              defaultLayout={split.defaultLayout}
+              defaultLayout={held ?? split.defaultLayout}
               onLayoutChanged={(layout, meta) => {
+                holdSplit(id, layout)
                 split.onLayoutChanged(
                   layout,
                   resetting.current

@@ -37,7 +37,12 @@ afterEach(() => {
     closeFind()
     closeTheme()
     modeStore.setState({ hideUi: false })
-    leftTabStore.setState({ tab: 'design', project: null, open: {} })
+    leftTabStore.setState({
+      tab: 'design',
+      project: null,
+      open: {},
+      splits: {},
+    })
     liveStore.setState({ canWrite: false })
   })
 })

@@ -1,3 +1,4 @@
+import type { Layout } from 'react-resizable-panels'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
@@ -8,8 +9,9 @@ const NONE: ReadonlySet<string> = new Set()
 /**
  * The tab the left panel shows, held here so a palette action can open one,
  * and never saved, so a reload opens on Design. Another project opens on
- * Design too, which `project` tracks. The Layers rows each page has open live
- * here too, so a tab switch that remounts the list reads them back.
+ * Design too, which `project` tracks. The Layers rows each page has open and
+ * the pages and layers split live here too, so a tab switch that remounts the
+ * list reads them back.
  */
 export const leftTabStore = createStore<{
   tab: LeftTab
@@ -17,10 +19,13 @@ export const leftTabStore = createStore<{
   project: string | null
   /** By page ref, the frame refs and element row keys whose rows are open. */
   open: Readonly<Record<string, ReadonlySet<string>>>
+  /** By split id, the pages and layers layout as it last settled. */
+  splits: Readonly<Record<string, Layout>>
 }>()(() => ({
   tab: 'design',
   project: null,
   open: {},
+  splits: {},
 }))
 
 /** Follows a rename of the project the panel last showed, so it keeps its tab. */
@@ -58,4 +63,11 @@ export function openRows(page: string, keys: readonly string[]): void {
   changeOpenRows(page, (open) =>
     keys.every((key) => open.has(key)) ? open : new Set([...open, ...keys]),
   )
+}
+
+/** Holds the split's layout as it settled, which a remount restores. */
+export function holdSplit(id: string, layout: Layout): void {
+  leftTabStore.setState((state) => ({
+    splits: { ...state.splits, [id]: layout },
+  }))
 }
