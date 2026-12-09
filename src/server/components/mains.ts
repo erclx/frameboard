@@ -133,26 +133,30 @@ export function mainNamesIn(source: FrameSource): string[] {
   return [...names]
 }
 
-/**
- * A main read the way a frame is, its relative links resolving against
- * `assets/components/`, carrying the ref of the frame that reaches it, so a
- * finding in it names that frame and the main's own path.
- */
+/** A main reached from a frame, carrying that frame's ref, so a finding in it names the frame and the main's own path. */
 function mainSource(from: FrameSource, name: string): FrameSource | null {
+  const main = readMain(from.root, from.project, name)
+  return main === null ? null : { ...main, ref: from.ref }
+}
+
+/** A main read the way a frame is, its relative links resolving against `assets/components/`, or null where none reads. */
+export function readMain(
+  root: string,
+  project: string,
+  name: string,
+): FrameSource | null {
+  const projectDir = join(root, project)
   let html
   try {
-    html = readFileSync(mainPath(from.projectDir, name), 'utf8')
+    html = readFileSync(mainPath(projectDir, name), 'utf8')
   } catch {
     return null
   }
-  const main = frameFrom(
-    {
-      root: from.root,
-      project: from.project,
-      page: join(ASSETS_FOLDER, COMPONENTS_FOLDER),
-      name,
-    },
-    html,
-  )
-  return { ...main, ref: from.ref, projectDir: from.projectDir }
+  const target = {
+    root,
+    project,
+    page: join(ASSETS_FOLDER, COMPONENTS_FOLDER),
+    name,
+  }
+  return { ...frameFrom(target, html), projectDir }
 }
