@@ -7,6 +7,7 @@ import { listProjects, readPageOrder } from '@/server/board/scan'
 import { publishSite } from '@/server/publish/site'
 import { renderThumbnails } from '@/server/publish/thumbnails'
 import { FrameboardError } from '@/shared/errors'
+import { folderKey } from '@/shared/folders'
 import type { PublishResult } from '@/shared/records/publish'
 
 import {
@@ -76,9 +77,9 @@ export function registerPublish(
 }
 
 /**
- * Every unarchived project home files under each folder named, matched as
- * home keys a folder, trimmed and whatever the case. An archived project sits
- * apart from its folder on home, so it stays out here too.
+ * Every unarchived project home files under each folder named, matched through
+ * `folderKey` as home matches it. An archived project sits apart from its
+ * folder on home, so it stays out here too.
  */
 async function groupMembers(
   root: string,
@@ -113,10 +114,6 @@ async function groupMembers(
   return filed
     .filter((project) => wanted.has(folderKey(project.group)))
     .map(({ name }) => name)
-}
-
-function folderKey(group: string): string {
-  return group.trim().toLowerCase()
 }
 
 function describe({
