@@ -159,7 +159,8 @@ function Cell({
       className="group block w-full text-center outline-none"
     >
       {/* The ring means where the keys are alone, and the slide on the stage reads Now instead. */}
-      <span className="relative grid aspect-video place-items-center overflow-hidden rounded-[5px] bg-[#19191b] group-focus-visible:ring-3 group-focus-visible:ring-[#4e92f6] group-focus-visible:ring-offset-6 group-focus-visible:ring-offset-[#0c0c0d]">
+      {/* The row is the tile's own height, so a portrait capture's height cannot grow it past the clip. */}
+      <span className="relative grid aspect-video grid-rows-[100%] place-items-center overflow-hidden rounded-[5px] bg-[#19191b] group-focus-visible:ring-3 group-focus-visible:ring-[#4e92f6] group-focus-visible:ring-offset-6 group-focus-visible:ring-offset-[#0c0c0d]">
         {src ? (
           <img
             src={src}

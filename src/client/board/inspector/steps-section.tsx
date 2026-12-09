@@ -71,6 +71,11 @@ export function StepsSection({
   useReorderMonitor(list, move)
   const groups = groupSteps(tree ? stepsIn(tree.elements) : [])
   const firsts = groups.map((_group, at) => groups.slice(0, at).flat().length)
+  // One selected element alone has its Present field below to point at.
+  const lone =
+    selected.length === 1
+      ? tree?.elements.find((element) => element.index === selected[0])
+      : undefined
   return (
     <section
       aria-labelledby="inspector-steps"
@@ -87,7 +92,9 @@ export function StepsSection({
         <p className="text-muted-foreground">Reading steps</p>
       ) : groups.length === 0 ? (
         <p className="text-muted-foreground">
-          No steps yet. Select an element and set the step it appears on.
+          {lone
+            ? `No steps on this slide yet. Give ${lone.name} a step below to add the first.`
+            : 'No steps yet. Select an element and set the step it appears on.'}
         </p>
       ) : (
         // Capped so the selected element's own fields below stay in reach, its padding keeping a drop line whole.
