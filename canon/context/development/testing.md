@@ -51,6 +51,7 @@ Holds the one test that runs a frame in a process of its own, as a desktop brows
 Owns the fixture boards under `test/fixtures/boards/` and the helpers under `test/support/`, and holds no tests itself, so unit tests, specs, and later rows read one copy.
 
 - `.prettierignore` keeps oxfmt out of `test/fixtures/`, since a fixture's bytes are what its test asserts and the `broken` board holds JSON that does not parse
+- The board helpers resolve their folder with `realpathSync.native`, since plain `realpathSync` keeps a Windows short path like `RUNNER~1` that the server expands
 - The `capture` board names only generic families and a Geist face in its `assets/`, so it renders alike on Linux CI and macOS
 - `basic`'s `marketing/states` page holds what a drive needs, with an Absolute text, shape, image, and video in `free`, and the sizes a corner drag writes in `sized`
 - Its `colors` frame holds six tokens and one raw hex, whose `theme` finding is intended

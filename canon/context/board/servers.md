@@ -13,7 +13,7 @@ Owns what one board knows of the other boards running on the machine, and how a 
 
 ### `src/server/servers/`
 
-Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `~/.local/state/frameboard/servers/`, where `serve` writes one entry after its address file and removes it on stop.
+Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `~/.local/state/frameboard/servers/`, or `%LOCALAPPDATA%\frameboard\servers\` on Windows, where `serve` writes one entry after its address file and removes it on stop.
 
 - An entry holds url, root, pid, start time, and version, and never the token, which a server reads only from the target board's own address file
 - An entry is named `<pid>-<port>.json`, since several servers in one process, as the CLI tests run, share a pid
@@ -32,4 +32,4 @@ Holds the tab's calls to its own server, which lists the other boards, opens one
 
 - The tab's list is `POST /api/servers/list`, since a same-origin GET carries no `Origin` and the writer guard refuses it
 - The browser lists leave out the board's own server, while `frameboard servers` lists it marked `self`
-- The CLI's `io.env` picks the state folder, and `test/support/cli.ts` points it at a temp one, so an in-process `serve` never writes the developer's own
+- The CLI's `io.env` picks the state folder, and `test/support/cli.ts` points both `XDG_STATE_HOME` and `LOCALAPPDATA` at a temp one, so an in-process `serve` never writes the developer's own

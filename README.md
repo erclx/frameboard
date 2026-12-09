@@ -111,7 +111,7 @@ To keep it around, install it with `npm install -g frameboard` or `bun add -g fr
 
 ## Requirements
 
-Frameboard runs on macOS and Linux, with Node 22 or later or with Bun. Windows support is planned.
+Frameboard runs on macOS, Linux, and Windows, with Node 22 or later or with Bun. The Claude Code plugin's hooks run on Node, so keep `node` on PATH.
 
 `capture`, `frame fit`, `inspect`, and the home view's project thumbnails render in Playwright's headless shell. Without it, the commands print the command that installs it and download nothing, and each home card shows its frames as plain boxes.
 

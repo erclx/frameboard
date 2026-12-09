@@ -101,9 +101,9 @@ Owns claims, written into `.run/claims.json` under the record lock with no serve
 
 ### `plugins/frameboard/`
 
-Owns the `frameboard:draw` skill in `skills/draw/`, the check hook, the version hook, and the inbox monitor, with `lib/resolve.sh` the install lookup they share. The skill holds judgment and no verb table, routes each feature to a file under `references/`, and says a `style` attribute outranks every rule.
+Owns the `frameboard:draw` skill in `skills/draw/`, the check hook, the version hook, and the inbox monitor, each a Node script with `lib/resolve.mjs` the install lookup they share. The skill holds judgment and no verb table, routes each feature to a file under `references/`, and says a `style` attribute outranks every rule.
 
-- The lookup takes the project's `node_modules` install, then its own `dist/` when its `package.json` names `frameboard`, then PATH's, so the checkout checks itself
+- The lookup takes the project's `node_modules` install, then its own `dist/` when its `package.json` names `frameboard`, then PATH's, npm's Windows shim included
 - The version hook compares `plugin.json` with the installed `--version` at `SessionStart` and prints only on a mismatch, a note that never orders a halt
 - The skill follows the Agent Skills format and the hook is a thin call into a CLI entry, so another agent needs only its own manifest
 - The monitor runs `inbox --follow`, and Claude Code hands each line to the session as an event, so a sent note is acted on at once with no MCP server
@@ -113,6 +113,6 @@ Owns the `frameboard:draw` skill in `skills/draw/`, the check hook, the version 
 
 - The inbox monitor starts with `when: "always"`, because with `on-skill-invoke` it never started
 - Claude Code runs plugin monitors only in interactive sessions and not on Bedrock, Google Cloud, or Foundry, where a sent note waits as a pinned one
-- The hook runs the installed check directly, preferring Bun and never a package runner, which costs about ten times the check on every write
+- The hooks run in exec form as `node` plus the script, so Windows needs no Git Bash, and run the check on that Node, never a package runner, which costs ten times the check
 - `--no-open` opens nothing on either `serve` path, which is how tests, `preview`, and capture run, so a test never launches a browser
 - A `frames.json` key is `<group>/<name>` or `<group>/<section>/<name>`, a fourth segment refusing `frame-map-invalid`, and `toReference` climbs one `../` per folder
