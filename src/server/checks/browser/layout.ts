@@ -25,7 +25,7 @@ export const LAYOUT_RULES: RuleDoc[] = [
     tier: 'browser',
     severity: 'warning',
     description:
-      'Content sizes itself off the viewport height rather than holding a height of its own, a warning since a full-height screen does it on purpose',
+      'Content in a frame whose height hugs its content sizes itself off the viewport height rather than holding a height of its own, a warning since a full-height screen does it on purpose',
   },
 ]
 
@@ -94,7 +94,7 @@ export async function checkLayout(
     return [
       clipped(target, atBox),
       scrollbar(target, atBox),
-      target.scroll
+      target.scroll || !target.hugHeight
         ? null
         : viewport(target, content.height, tall.height, atBox, atTall),
     ].filter((found) => found !== null)
