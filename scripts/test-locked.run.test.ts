@@ -162,17 +162,21 @@ describe('the time limit', { timeout: 20_000 }, () => {
     expect(running(`sleep ${orphan}`)).toBe(false)
   })
 
-  it('should kill the command itself when ps cannot run', () => {
-    const stub = marker()
+  // Windows reads its table through PowerShell and has no /bin/sleep.
+  it.skipIf(WINDOWS)(
+    'should kill the command itself when ps cannot run',
+    () => {
+      const stub = marker()
 
-    const run = wrap({ FRAMEBOARD_TEST_LIMIT: '1', PATH: home }, [
-      '/bin/sleep',
-      stub,
-    ])
+      const run = wrap({ FRAMEBOARD_TEST_LIMIT: '1', PATH: home }, [
+        '/bin/sleep',
+        stub,
+      ])
 
-    expect(run.code).toBe(124)
-    expect(running(`sleep ${stub}`)).toBe(false)
-  })
+      expect(run.code).toBe(124)
+      expect(running(`sleep ${stub}`)).toBe(false)
+    },
+  )
 
   it("should exit with the command's own code when a limit of 0 turns it off", () => {
     const run = wrap({ FRAMEBOARD_TEST_LIMIT: '0' }, [

@@ -1,7 +1,7 @@
 // Usage: bun scripts/test-locked.ts <command> [args...], queued under a
 // machine-wide lock of FRAMEBOARD_TEST_SLOTS, killed past FRAMEBOARD_TEST_LIMIT
 // with exit 124, a limit off under CI, which carries its own timeout.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { constants, homedir } from 'node:os'
 
 import {
@@ -135,10 +135,15 @@ async function killRun(seen: Map<number, string>): Promise<void> {
     `killing '${me.command}' after the ${limitMs / 1000} s limit, with ${count} process${count === 1 ? '' : 'es'}. FRAMEBOARD_TEST_LIMIT sets it`,
   )
   signalAll([...tree, ...command], 'SIGTERM')
-  const left = () => [
-    ...tree.filter((pid) => stillRuns(pid, seen)),
-    ...command.filter(() => childRuns()),
-  ]
+  if (process.platform === 'win32') killTree(child.pid)
+  // One table a pass, since a Windows read starts PowerShell and takes a second.
+  const left = () => {
+    const now = processTable(process.platform)
+    return [
+      ...tree.filter((pid) => now.get(pid)?.started === seen.get(pid)),
+      ...command.filter(() => childRuns()),
+    ]
+  }
   const deadline = Date.now() + GRACE_MS
   while (Date.now() < deadline && left().length > 0) {
     await new Promise((resolve) => setTimeout(resolve, 100))
@@ -176,8 +181,10 @@ function descendants(
   return found
 }
 
-function stillRuns(pid: number, seen: Map<number, string>): boolean {
-  return processTable(process.platform).get(pid)?.started === seen.get(pid)
+/** Ends the command's whole tree on Windows, which a Git Bash child hides from the table. */
+function killTree(pid: number | undefined): void {
+  if (pid === undefined) return
+  spawnSync('taskkill', ['/T', '/F', '/PID', String(pid)], { stdio: 'ignore' })
 }
 
 function signalAll(pids: number[], signal: NodeJS.Signals): void {
