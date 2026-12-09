@@ -23,7 +23,7 @@ Owns where the tests and their fixtures live and how a heavy run shares the mach
 The limit bounds a run that hangs, so a stuck run no longer holds a slot for good.
 
 - At the limit the wrapper prints `killing '<command>' after the <n> s limit`, sends TERM to the command and every process it started, KILL to any left after 3 seconds, and exits 124
-- The kill remembers each descendant it saw once a second by its start, read from `/proc` on Linux since a clock step moves `ps` lstart
+- The kill remembers each descendant it saw once a second by its start, read from `/proc` on Linux since a clock step moves `ps` lstart, and from `Win32_Process` on Windows
 
 `scripts/lib/tester-frame.ts` gives the browser project's provider a `frame()` that finds the running file's frame by its iframe id, since the provider's own can return the file before under load. `vitest.config.ts` wraps the provider in it until a Vitest upgrade fixes `frame()`.
 
