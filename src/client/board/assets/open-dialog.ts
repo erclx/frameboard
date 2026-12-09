@@ -6,7 +6,7 @@ import { registerActions } from '@/client/actions/registry'
 
 import { closeFind } from '../find/actions'
 import { leftTabStore } from '../left-panel/tab-store'
-import { modeStore } from '../mode'
+import { showPanel } from '../mode'
 
 /** What the dialog shows, a search for free media or a generated image. */
 export type SourcingView = 'find' | 'generate'
@@ -65,7 +65,7 @@ export function useSourcingActions(project: string): void {
   useEffect(() => {
     const show = (view: SourcingView) => {
       // The dialog hangs off the Assets tab, so whatever hides that tab goes first.
-      modeStore.setState({ hideUi: false })
+      showPanel('left')
       closeFind()
       // With the project, or a panel mounting into another one resets its tab.
       leftTabStore.setState({ tab: 'assets', project })

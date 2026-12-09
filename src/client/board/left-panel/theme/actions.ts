@@ -5,7 +5,7 @@ import { refreshActions, registerActions } from '@/client/actions/registry'
 import { liveStore } from '@/client/live/store'
 
 import { closeFind } from '../../find/actions'
-import { modeStore } from '../../mode'
+import { showPanel } from '../../mode'
 import { leftTabStore } from '../tab-store'
 import { closeTheme, openTheme, themeDialogStore } from './dialog-store'
 
@@ -18,7 +18,7 @@ export function useThemeActions(project: string): void {
   useEffect(() => {
     const show = () => {
       // The dialog hangs off the Theme tab, so whatever hides that tab goes first.
-      modeStore.setState({ hideUi: false })
+      showPanel('left')
       closeFind()
       // With the project, or a panel mounting into another one resets its tab.
       leftTabStore.setState({ tab: 'theme', project })

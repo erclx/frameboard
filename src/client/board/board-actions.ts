@@ -46,7 +46,7 @@ import {
 } from './inspector/export-store'
 import { boxesSizedTo, FRAME_TOOL_GROUPS } from './inspector/presets'
 import { reportRefusal } from './left-panel/page-actions'
-import { type ModeState, modeStore } from './mode'
+import { type ModeState, modeStore, panelShown, togglePanels } from './mode'
 import { notesUi } from './notes/tool'
 import { enteredStore, leaveFrame } from './play/entered'
 import {
@@ -368,8 +368,8 @@ function boardActions(): Action[] {
       group: 'view',
       command: { label: 'Hide UI', icon: PanelLeft },
       keys: ['$mod+Backslash'],
-      run: () => set({ hideUi: !read().hideUi }),
-      checked: () => read().hideUi,
+      run: () => togglePanels(),
+      checked: () => !panelShown(read(), read().sheet ?? 'left'),
     },
     zoom({
       id: 'view.zoomIn',
