@@ -130,7 +130,7 @@ export const sectionEntrySchema = z.looseObject({
   width: z.int().min(1),
   height: z.int().min(1),
   order: z.int().min(0),
-  // The ribbon the board draws across the section's top, absent for none. A
+  // The ribbon the board draws above the section's top edge, absent for none. A
   // value no reader knows parses as written and reads as none.
   tone: z.unknown().optional(),
 })
