@@ -7,13 +7,13 @@ description: GitHub Actions workflow triggers and checks
 
 ## Overview
 
-Owns the GitHub Actions workflows that gate a merge. A pull request must pass the checks the ruleset requires, a push to `main` runs the release workflow, Verify, and every check in `frameboard-checks.yml`, and `workflow_dispatch` runs any workflow. The checks call package scripts, covered in `canon/context/development/local.md`.
+Owns the GitHub Actions workflows that gate a merge. A pull request must pass the checks the ruleset requires, a push to `main` runs the release workflow and every check, and `workflow_dispatch` runs any workflow. The checks call package scripts, covered in `canon/context/development/local.md`.
 
 ## Layout
 
 ### `.github/workflows/`
 
-Owns the merge checks, the release, and the landing page deploy. `verify.yml` holds the golden jobs a sync writes and runs on pushes to `main` for the README's Verify badge, and `frameboard-checks.yml` holds the project's own jobs, which a sync leaves alone.
+Owns the merge checks, the release, and the landing page deploy. `verify.yml` holds the golden jobs a sync writes and runs on pushes to `main` for the README's Verify badge, `frameboard-checks.yml` holds the project's own Linux jobs, and `platforms.yml` holds the macOS and Windows jobs, both left alone by a sync.
 
 | Check                       | Workflow                | Command                                                                     | What it asserts                                                                                                      |
 | --------------------------- | ----------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -24,7 +24,8 @@ Owns the merge checks, the release, and the landing page deploy. `verify.yml` ho
 | Browser Component Tests     | `frameboard-checks.yml` | `bunx vitest run --project browser`                                         | the Vitest `browser` project passes in headless Chromium                                                             |
 | CLI on Node and Bun         | `frameboard-checks.yml` | `node` and `bun` on `dist/cli.js --version`                                 | the bundle runs on both runtimes from outside the checkout                                                           |
 | Edit Writer on Node and Bun | `frameboard-checks.yml` | `property.test.ts` under `bunx vitest` and `bun --bun vitest`, then `cmp`   | the edit property run passes and writes the same output digest on both runtimes                                      |
-| macOS Unit and CLI Smoke    | `frameboard-checks.yml` | `bunx vitest run --project node`, then `bash scripts/smoke-cli.sh dist`     | the `node` project passes on Apple Silicon, and `serve`, the structure verbs, and `check` run from an outside bundle |
+| macOS Unit and CLI Smoke    | `platforms.yml`, main   | `bunx vitest run --project node`, then `bash scripts/smoke-cli.sh dist`     | the `node` project passes on Apple Silicon, and `serve`, the structure verbs, and `check` run from an outside bundle |
+| Windows Unit and CLI Smoke  | `platforms.yml`         | `bunx vitest run --project node`, then `bash scripts/smoke-cli.sh dist`     | the same on Windows, with LF line endings kept and the smoke run through Git Bash                                    |
 | Landing Page Gate           | `frameboard-checks.yml` | `bun run check` in `web/`                                                   | the landing page typechecks, lints, formats, passes its unit tests, builds to valid HTML, and embeds no long code    |
 
 The workflows the table leaves out own releases, labels, the landing page, and the performance comparison.
@@ -33,7 +34,15 @@ The workflows the table leaves out own releases, labels, the landing page, and t
 - `deploy.yml` publishes `web/dist` to the `frameboard` Pages project under the branch's name, skips with a notice until the Cloudflare secrets exist, and deletes a closed pull request's previews
 - `phase-label-gate.yml` fails a pull request carrying a phase label, board reference, or session link, and `pr-local-preview.yml` owns the evidence preview
 - `canon/config/config.json` records `verify.yml` and `deploy.yml` as customized, so a sync keeps the trigger and the `web/` build, and a push or dispatch run keys its group on `github.run_id`
-- `frameboard-checks.yml` also runs on a push to `main`. Its macOS job runs there and on dispatch only, with no browser or E2E layer, so a macOS-only break shows after the merge
+
+### `.github/workflows/platforms.yml`
+
+Runs the macOS and Windows jobs as informational checks the ruleset does not require. They carry no browser or E2E layer.
+
+- Windows runs on every pull request, a push to `main`, and dispatch, since the breaks that put it on pull requests were Windows ones that showed only on `main`
+- macOS runs on a push to `main` and dispatch, and skips on a pull request, since its runner queued 6 to 14 minutes and held every check that workers and reviewers wait on
+- Its `changes` job runs `scripts/platform-changes.sh`, and both jobs skip when every changed path ends in `.md`
+- The skip sits on each job, since a workflow `paths:` filter leaves a check pending where a skipped job passes
 
 ### `.github/workflows/verify.yml`
 
@@ -42,7 +51,7 @@ CI alone runs the full suites, since a push runs only the tests beside its chang
 - The ruleset requires `🎭 E2E Tests` by name and GitHub passes a required job that was skipped, so that job runs on `always()` and fails unless `e2e-shards` reads `success`
 - The shards need `build-verify` alone, so a red unit test never holds them back
 - Each shard lists the specs first and fails on an empty list, since a sharded run over no specs can exit 0. Raise `shardIndex` and `shardTotal` together, or specs past the last index go unrun
-- The ruleset requires neither macOS nor `🌐 Landing Page Gate`, and a push no longer builds `web/`, so a red landing page can merge
+- The ruleset requires neither platform job nor `🌐 Landing Page Gate`, and a push no longer builds `web/`, so a red landing page can merge
 
 ### `.github/workflows/perf-compare.yml`
 

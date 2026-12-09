@@ -48,7 +48,7 @@ export function registerServe(
   const command = addVerb(
     program,
     'serve',
-    `Serve the board in a local browser. A note sent to a new session runs the shell command in ${DISPATCH_ENV}, read once at start, with the note in FRAMEBOARD_NOTE, FRAMEBOARD_NOTE_ID, FRAMEBOARD_SESSION, and FRAMEBOARD_ROOT`,
+    `Serve the board in a local browser. A note sent to a new session runs the shell command in ${DISPATCH_ENV}, read once at start, with the note in FRAMEBOARD_NOTE, FRAMEBOARD_NOTE_ID, FRAMEBOARD_SESSION, and FRAMEBOARD_ROOT. On Windows the command runs in cmd.exe, which expands %FRAMEBOARD_NOTE% before parsing, so a program there reads the note from its environment`,
   )
     .option(
       '-p, --port <port>',
