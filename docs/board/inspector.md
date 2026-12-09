@@ -13,6 +13,7 @@ The right panel's Design tab edits what is selected, and each edit writes ordina
 - Its Layout section sets a container's flow, gap, alignment, and padding, and a child's size as Fixed, Hug, or Fill, on that element alone even where a shared rule sets the flow
 - Use auto layout in several elements' Layout header, Shift+A, or a right-click wraps elements sharing a parent in one flow container named Container, a row or a column by how they sit
 - Position's Absolute takes an element out of the flow where it rendered, its X and Y or a drag move it inside its parent, and its right-click menu brings it to the front or back
+- In a frame drawing with a kit, a Kit row shows a chip for each of the kit's modifiers the element can take, such as Primary on a button, and a chip adds or drops that one class
 - An element's Present row names its step and opens the Slides tab where steps are set, and with no step it shows a header and a plus, as an unset 3D tilt or shadow does
 
 Every inspector number steps on arrows and scrubs from its label.

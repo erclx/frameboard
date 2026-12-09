@@ -50,5 +50,6 @@ A kit gives chosen frames a whole look at once, being its tokens, a stylesheet o
   - `--replace` on that command puts a newer copy in place of a kit the project holds. Every frame keeps its kit, and an edit made inside the old copy is lost.
 - `frameboard frame kit <frame-ref> <kit>` sets the kit one frame draws with, and `none` in place of the kit takes it off. A frame naming no kit keeps the project's own look.
 - The server adds a kit's tokens and stylesheet after the token sheets, to the frames naming that kit alone
+- A kit's `kit.json` may list modifiers, each a class the inspector turns on and off. A copy added before its kit listed any takes them with `--replace`.
 - `frameboard kit remove <project> <kit>` deletes the kit's folder and takes it off every frame naming it
 - Save as kit on a project's menu, or `frameboard kit save`, keeps its look in the board's `.kits/` folder for the other projects
