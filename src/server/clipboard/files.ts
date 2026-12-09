@@ -6,10 +6,10 @@ import { promisify } from 'node:util'
 
 import { FrameboardError } from '@/shared/errors'
 
-import { wslClipboard } from './wsl'
+import { windowsClipboard, wslClipboard } from './wsl'
 
 /** The OS clipboard backends the server can put files on. */
-export type ClipboardBackend = 'wsl'
+export type ClipboardBackend = 'wsl' | 'windows'
 
 /** One rendered image, named as it lands on the clipboard. */
 export interface ClipboardFile {
@@ -38,14 +38,15 @@ export interface ClipboardHost {
 
 /**
  * The backend this machine has, or null where none applies, so a caller
- * reports it before any copy is asked for. WSL needs `powershell.exe` on its
- * `PATH`, since interop can be turned off.
+ * reports it before any copy is asked for. Both need `powershell.exe` on the
+ * `PATH`, since WSL interop can be turned off.
  */
 export function clipboardFiles(
   host: ClipboardHost = processHost(),
 ): ClipboardFiles | null {
-  if (isWsl(host) && host.onPath('powershell.exe'))
-    return wslClipboard(host.run)
+  if (!host.onPath('powershell.exe')) return null
+  if (host.platform === 'win32') return windowsClipboard(host.run)
+  if (isWsl(host)) return wslClipboard(host.run)
   return null
 }
 
@@ -53,7 +54,7 @@ export function clipboardFiles(
 export function clipboardUnsupported(): FrameboardError {
   return new FrameboardError(
     'clipboard-unsupported',
-    'This system has no clipboard backend for a file list. Only Windows under WSL has one.',
+    'This system has no clipboard backend for a file list. Only Windows, natively or under WSL, has one.',
   )
 }
 

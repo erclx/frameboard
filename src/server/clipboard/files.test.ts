@@ -46,11 +46,55 @@ describe('clipboardFiles', () => {
     expect(clipboard).toBeNull()
   })
 
+  it('picks the native backend on Windows', () => {
+    const clipboard = clipboardFiles(
+      host({ platform: 'win32', release: '10.0.26100' }),
+    )
+
+    expect(clipboard?.backend).toBe('windows')
+  })
+
+  it('has no backend on Windows without powershell.exe on the PATH', () => {
+    const clipboard = clipboardFiles(
+      host({ platform: 'win32', release: '10.0.26100', onPath: () => false }),
+    )
+
+    expect(clipboard).toBeNull()
+  })
+
   it.each([
     ['plain Linux', host()],
     ['macOS', host({ platform: 'darwin', release: '24.0.0' })],
   ])('has no backend on %s', (_name, given) => {
     expect(clipboardFiles(given)).toBeNull()
+  })
+})
+
+describe('the native Windows backend', () => {
+  let temp: string
+
+  afterEach(() => {
+    rmSync(temp, { recursive: true, force: true })
+  })
+
+  it('writes the images under the temp folder and sets them with no path translation', async () => {
+    temp = mkdtempSync(join(tmpdir(), 'frameboard-windows-'))
+    const commands: string[] = []
+    const run = async (command: string, args: string[]) => {
+      const last = args.at(-1) ?? ''
+      commands.push(command)
+      return last === '[IO.Path]::GetTempPath()' ? `${temp}\r\n` : ''
+    }
+    const clipboard = clipboardFiles(
+      host({ platform: 'win32', release: '10.0.26100', run }),
+    )
+
+    await clipboard?.write([{ name: 'hero', bytes: Buffer.from('one') }])
+
+    const [copy] = readdirSync(join(temp, 'frameboard-clip'))
+    const file = join(temp, 'frameboard-clip', copy ?? '', 'hero.png')
+    expect(readFileSync(file, 'utf8')).toBe('one')
+    expect(commands).toEqual(['powershell.exe', 'powershell.exe'])
   })
 })
 
