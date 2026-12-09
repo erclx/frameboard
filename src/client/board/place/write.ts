@@ -28,6 +28,7 @@ import type { Box } from '../geometry/box'
 import { freeSpot } from '../inspector/element/styles'
 import { inFrameTurn, type Landed, sentence } from '../inspector/element/write'
 import { reportRefusal } from '../left-panel/page-actions'
+import { elementRowKey, openRows } from '../left-panel/tab-store'
 import { type ModeStore, modeStore } from '../mode'
 import type { BoardPoint } from '../notes/pick'
 import {
@@ -1260,6 +1261,8 @@ export async function wrapSelection(
           index: answer.index,
           hash: answer.hash,
         })
+        // Opens the container's row, so Layers shows what it now holds.
+        openRows(page, [elementRowKey(ref, answer.index)])
       }
       done()
       // The turn holds until Layers reads the shifted tree, or a failed read leaves it.
