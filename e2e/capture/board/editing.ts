@@ -54,6 +54,39 @@ function freeBoxOnHero(left: number): (page: Page) => Promise<void> {
  * `elementInFrame` does, then Shift-clicks each of the rest once the one before
  * draws its outline, and marks the page once all of them draw.
  */
+
+/**
+ * Double-clicks the selected element's drawn outline once it draws, so a
+ * text the setup selected opens for typing.
+ */
+async function editSelected(page: Page): Promise<void> {
+  await page.addInitScript((frames) => {
+    if (window !== window.top) return
+    let left = frames
+    const edit = () => {
+      const outline = document.querySelector('[data-element-selection]')
+      const hit = document.querySelector('[data-hit-layer]')
+      if (!outline || !hit) {
+        if (--left > 0) requestAnimationFrame(edit)
+        else console.error('No selected element to edit')
+        return
+      }
+      const box = outline.getBoundingClientRect()
+      const at = {
+        bubbles: true,
+        cancelable: true,
+        view: window,
+        clientX: box.left + box.width / 2,
+        clientY: box.top + box.height / 2,
+      }
+      hit.dispatchEvent(new MouseEvent('mousedown', at))
+      window.dispatchEvent(new MouseEvent('mouseup', at))
+      hit.dispatchEvent(new MouseEvent('dblclick', at))
+    }
+    document.addEventListener('DOMContentLoaded', edit)
+  }, ROW_FRAMES)
+}
+
 export function elementsInFrame(
   ref: string,
   selectors: readonly string[],
@@ -1213,6 +1246,23 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
       excludeViewports: STATE_ONLY,
       mask: [AVATAR],
       setup: themed(headlineOnHero),
+    },
+    {
+      // The headline open for typing, ringed off its glyphs with no marks or chip.
+      section: 'element-text-edit',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          asWriter,
+          headlineOnHero,
+          editSelected,
+          readyWhen('[data-element-editing]'),
+        ),
+      ),
     },
     {
       // An arrow key moved the Decoration row's focus ring off its lit button.
