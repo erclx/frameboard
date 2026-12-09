@@ -187,8 +187,7 @@ describe('notesRoutes', () => {
   })
 
   describe('dispatch: true', () => {
-    // Writes the session and the note line it was handed, then exits 0, in
-    // the shell dispatch runs, being cmd.exe on Windows.
+    // Writes the session and the note line it was handed, then exits 0, in cmd.exe on Windows.
     const STUB =
       process.platform === 'win32'
         ? `"${process.execPath}" -e "const e = process.env; require('fs').writeFileSync(e.FRAMEBOARD_ROOT + '/.run/started.txt', e.FRAMEBOARD_SESSION + '\\n' + e.FRAMEBOARD_NOTE)"`
