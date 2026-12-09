@@ -1008,6 +1008,45 @@ describe('editRoutes', () => {
       )
     })
 
+    describe('a component copy', () => {
+      const component = (name: string) => ({
+        ...rectangle(),
+        element: { kind: 'component', name },
+      })
+
+      it("writes an empty copy of the project's main and one undo step", async () => {
+        mkdirSync(join(board.root, 'webapp/assets/components'), {
+          recursive: true,
+        })
+        writeFileSync(
+          join(board.root, 'webapp/assets/components/fb-button.html'),
+          '<button><slot>Go</slot></button>',
+        )
+        const original = read()
+
+        const response = await insert(component('fb-button'))
+
+        expect(response.status).toBe(200)
+        expect(read()).toBe(
+          original.replace(
+            '<p data-name="Caption">',
+            '<fb-button></fb-button><p data-name="Caption">',
+          ),
+        )
+        expect(history.counts().undo).toBe(1)
+      })
+
+      it('refuses a name the project holds no main for, writing nothing', async () => {
+        const original = read()
+
+        const response = await insert(component('fb-button'))
+
+        expect(response.status).toBe(404)
+        expect((await response.json()).error.code).toBe('component-not-found')
+        expect(read()).toBe(original)
+      })
+    })
+
     describe('an asset', () => {
       const assets = () => join(board.root, 'webapp', 'assets')
 

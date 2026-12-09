@@ -7,6 +7,7 @@ import {
 } from 'parse5'
 
 import type { PlaceableKind } from '@/shared/asset-kinds'
+import { isComponentName } from '@/shared/components'
 import { VIEWER_FILE, VIEWER_TAG } from '@/shared/model-viewer'
 import type { TokenRow } from '@/shared/records/tokens'
 import type { ShapePaint } from '@/shared/shape-paint'
@@ -26,6 +27,8 @@ export type InsertKind =
   /** `vertical` draws the line down the left, as a divider in a row does. */
   | { readonly kind: 'divider'; readonly vertical: boolean }
   | ({ readonly kind: 'asset' } & PlacedAsset)
+  /** A copy of the project's main of `name`, empty so it draws its slots' own text. */
+  | { readonly kind: 'component'; readonly name: string }
 
 /**
  * A file under the project's `assets/`, shown under the tag its kind takes,
@@ -188,6 +191,11 @@ export function elementMarkup(
         ? `<video data-name="${name}" src="${src}" controls autoplay muted loop playsinline style="${style}"></video>`
         : `<img data-name="${name}" src="${src}" alt="" style="${style}">`
     }
+    case 'component':
+      if (!isComponentName(element.name)) {
+        throw new Error(`Unexpected component name ${element.name}`)
+      }
+      return `<${element.name}></${element.name}>`
   }
 }
 
