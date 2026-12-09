@@ -13,8 +13,8 @@ import { frameOf } from '@/test/board'
 import { KitRow } from './kit-row'
 
 const KITS: ProjectKitRecord[] = [
-  { name: 'sketch', title: 'Sketch', frameCount: 1 },
-  { name: 'wireframe', title: 'Wireframe', frameCount: 0 },
+  { name: 'sketch', title: 'Sketch', frameCount: 1, modifiers: [] },
+  { name: 'wireframe', title: 'Wireframe', frameCount: 0, modifiers: [] },
 ]
 
 /** A structure whose kit write answers `answer`, recording each body sent. */

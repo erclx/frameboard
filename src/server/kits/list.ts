@@ -12,6 +12,7 @@ import { FrameboardError } from '@/shared/errors'
 import {
   KIT_FILE,
   KIT_PAGE,
+  kitModifierSchema,
   type KitRecord,
   KITS_FOLDER,
   type KitSource,
@@ -25,6 +26,8 @@ export const kitFileSchema = z.looseObject({
   description: z.string().max(TITLE_MAX_LENGTH),
   /** The frame in the kit's page a preview card renders. */
   preview: z.string().regex(NAME_PATTERN).optional(),
+  /** The classes an element carrying another of the kit's classes may take. */
+  modifiers: z.array(kitModifierSchema).optional(),
 })
 
 export type KitFile = z.infer<typeof kitFileSchema>
@@ -131,6 +134,7 @@ export async function readKit(kit: FoundKit): Promise<KitRecord> {
     description: file.description,
     source: kit.source,
     preview: await previewOf(kit.path, file.preview),
+    modifiers: file.modifiers ?? [],
   }
 }
 

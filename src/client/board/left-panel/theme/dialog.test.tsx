@@ -79,6 +79,7 @@ const SKETCH: ProjectKitRecord = {
   name: 'sketch',
   title: 'Sketch',
   frameCount: 3,
+  modifiers: [],
 }
 
 const CLEAN: KitRecord = {
@@ -87,6 +88,7 @@ const CLEAN: KitRecord = {
   description: '',
   source: 'shipped',
   preview: null,
+  modifiers: [],
 }
 
 const fontList: FontList = { version: 1, project: 'studio', fonts: [LORA] }

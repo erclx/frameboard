@@ -2,5 +2,8 @@
   "version": 1,
   "title": "Clean",
   "description": "The starter look",
-  "preview": "sample"
+  "preview": "sample",
+  "modifiers": [
+    { "class": "kit-primary", "on": "kit-button", "label": "Primary" }
+  ]
 }

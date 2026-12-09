@@ -106,7 +106,9 @@ afterEach(() => {
 describe('ThemeTab', () => {
   describe('the cards', () => {
     it('sum up what each part holds', async () => {
-      liveBoard([{ name: 'sketch', title: 'Sketch', frameCount: 1 }])
+      liveBoard([
+        { name: 'sketch', title: 'Sketch', frameCount: 1, modifiers: [] },
+      ])
       renderTab({ fonts: [installed('Lora')] })
 
       expect(await card('Kits · 1')).toHaveTextContent('Sketch')
@@ -187,8 +189,18 @@ describe('ThemeTab', () => {
 
     it('fit a 220px panel, a long kit name and thirty fonts cut to one line', async () => {
       liveBoard([
-        { name: 'long', title: 'A kit with a name of length', frameCount: 0 },
-        { name: 'two', title: 'Another kit with a long name', frameCount: 0 },
+        {
+          name: 'long',
+          title: 'A kit with a name of length',
+          frameCount: 0,
+          modifiers: [],
+        },
+        {
+          name: 'two',
+          title: 'Another kit with a long name',
+          frameCount: 0,
+          modifiers: [],
+        },
       ])
       const fonts = Array.from({ length: 25 }, (_, at) =>
         installed(`Family ${at}`),

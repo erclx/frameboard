@@ -1,4 +1,6 @@
-import { isValidName } from './names'
+import { z } from 'zod'
+
+import { isValidName, TITLE_MAX_LENGTH } from './names'
 
 /**
  * The names a design kit's folder of plain files is laid out by, installed so
@@ -36,6 +38,28 @@ export function kitOf(value: unknown): string | null {
   return typeof value === 'string' && isValidName(value) ? value : null
 }
 
+/** A class a kit's sheet styles, under the prefix every one of them takes. */
+const KIT_CLASS = /^kit-[A-Za-z0-9_-]+$/
+
+/** A class a kit's `kit.json` offers on the elements carrying another of its classes. */
+export const kitModifierSchema = z.object({
+  /** The class turned on and off. */
+  class: z.string().regex(KIT_CLASS),
+  /** The class an element carries to take it. */
+  on: z.string().regex(KIT_CLASS),
+  /** The name a person reads. */
+  label: z.string().min(1).max(TITLE_MAX_LENGTH),
+})
+
+export type KitModifier = z.infer<typeof kitModifierSchema>
+
+const kitModifiersSchema = z.array(kitModifierSchema)
+
+/** The modifiers a `kit.json` read unvalidated lists, none for a list that does not read. */
+export function modifiersOf(value: unknown): KitModifier[] {
+  return kitModifiersSchema.safeParse(value).data ?? []
+}
+
 /** Where a listed kit comes from: the tool's own, or one saved into this board's kits folder. */
 export type KitSource = 'shipped' | 'board'
 
@@ -48,6 +72,8 @@ export interface KitRecord {
   source: KitSource
   /** The sample frame a preview card renders, at the size its page lays it out, or null for a kit with none. */
   preview: { frame: string; width: number; height: number } | null
+  /** The classes the kit offers on its elements, empty for a kit naming none. */
+  modifiers: KitModifier[]
 }
 
 /** What installing a kit answers, on the route and the verb alike. */

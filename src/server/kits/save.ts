@@ -23,7 +23,9 @@ import {
   KIT_FILE,
   KIT_NOTE,
   KIT_PAGE,
+  type KitModifier,
   type KitSaveRecord,
+  modifiersOf,
   SHIPPED_KITS,
 } from '@/shared/kits'
 
@@ -86,8 +88,9 @@ export async function saveKit(
         filter: (from) => isCopied(basename(from)),
       })
     }
-    const named = await installedPreview(join(staging, KIT_FILE))
-    const preview = frames.find((frame) => frame === named) ?? frames[0]
+    const installed = await installedKit(join(staging, KIT_FILE))
+    const preview =
+      frames.find((frame) => frame === installed.preview) ?? frames[0]
     await writeFile(
       join(staging, KIT_FILE),
       `${JSON.stringify(
@@ -96,6 +99,9 @@ export async function saveKit(
           title: name,
           description: `Saved from ${project.name}`,
           ...(preview ? { preview } : {}),
+          ...(installed.modifiers.length > 0
+            ? { modifiers: installed.modifiers }
+            : {}),
         },
         null,
         2,
@@ -120,17 +126,20 @@ Saved from the ${project} project. Describe what an agent drawing in this look r
 `
 }
 
-/** The preview the `kit.json` an install left under `assets/kit/` names, if any. */
-async function installedPreview(path: string): Promise<string | undefined> {
+/** The preview and modifiers the `kit.json` an install left under `assets/kit/` names, if any. */
+async function installedKit(
+  path: string,
+): Promise<{ preview?: string; modifiers: KitModifier[] }> {
+  let parsed: unknown
   try {
-    const parsed: unknown = JSON.parse(await readFile(path, 'utf8'))
-    const preview =
-      typeof parsed === 'object' && parsed !== null && 'preview' in parsed
-        ? parsed.preview
-        : undefined
-    return typeof preview === 'string' ? preview : undefined
+    parsed = JSON.parse(await readFile(path, 'utf8'))
   } catch {
-    return undefined
+    return { modifiers: [] }
+  }
+  const { preview, modifiers } = Object(parsed) as Record<string, unknown>
+  return {
+    ...(typeof preview === 'string' ? { preview } : {}),
+    modifiers: modifiersOf(modifiers),
   }
 }
 
