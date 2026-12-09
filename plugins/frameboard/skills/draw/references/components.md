@@ -36,7 +36,7 @@ Keep behavior out of a main, since a copy draws its markup and the frame's own s
 - Read the element's index and the frame's hash from `frameboard inspect <page>/<frame> --json`
 - Run `frameboard component add <page>/<frame> --index <n> --hash <hex> --name <name> --json`
 - A text-only element's text moves into the copy and fills the main's slot
-- Read `dropped` in the record, which names each selector that reached the element only from an outside element. Fix the main for each by hand.
+- Read `dropped` in the record, which names each selector an outside element reached or an outside theme or hover gated. Fix the main for each by hand.
 - Capture the frame in both themes and look at each image, since a dropped rule changes the copy's look
 
 ## Remove a component only when asked

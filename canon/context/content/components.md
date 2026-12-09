@@ -19,10 +19,11 @@ Owns reading a project's mains, building its script, listing where copies stand,
 - `frameLoads` counts a copy's main and each load the main makes, nested mains included, so the link check, `board-route`, references sync, publish, and asset usage all read it
 - A tag load carries no location, so renaming a main rewrites no frame, and a custom tag with no main, such as `<model-viewer>`, counts as no load
 - `component add` writes the main, then swaps the element for a copy, taking the main back when the swap is refused, and starts the capture browser only once the name and hash pass
-- The lift keeps each of the frame's own rules that still matches inside the element alone, rewrites an outside ancestor to `:host`, and answers the rest as `dropped`
+- The lift reads both themes, links the kit sheets reaching the element, rewrites an ungated outside ancestor to `:host`, and answers the rest as `dropped`
 
 ## Gotchas
 
 - An edit to a main reloads every frame of its project, copy or not, since a main is a non-media file under `assets/`
 - A frame opened outside Frameboard draws each copy's text alone, as it already draws without its tokens
-- `component remove --force` leaves every remaining copy drawing its text alone, so `component list` still names it
+- `component remove --force` leaves every remaining copy drawing its text alone, and `component list` marks that tag `orphaned`
+- A renamed asset's link is rewritten in each main holding it as in each frame, while a renamed main keeps every copy's old tag

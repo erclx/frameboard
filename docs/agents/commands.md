@@ -90,8 +90,8 @@ Generating makes an image nobody licensed, on the developer's own server or key.
 A component is a main file at `assets/components/<name>.html`, and a copy is its tag alone in any frame of the project, such as `<fb-button>Save</fb-button>`. Every copy draws from the main in its own shadow root, so an edit to the main redraws them all, while each copy keeps its own attributes, text, and `::part()` styles.
 
 - `component add <frame-ref> --index <n> --hash <hex> --name <name>` lifts an element and the frame's own rules reaching it into a new main, then swaps the element for a copy
-- That record's `dropped` names each selector only an outside element reached, which no main can carry
-- `component list` answers each component with the frames and other components holding a copy
+- That record's `dropped` names each selector only an outside element reached or an outside theme or state gated, and the main links any kit sheet the element drew with
+- `component list` answers each component with the frames and other components holding a copy, and marks a tag left with no main as `orphaned`
 - `component remove <name>` refuses `component-in-use` while any copy remains, unless `--force` leaves each copy drawing its text alone
 
 ## Design references
