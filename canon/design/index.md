@@ -11,7 +11,7 @@ Each group holds accepted frames a build matches, light and dark. Each line link
 - [Agents](agents.md): An agent's claim on a frame, its unseen changes, compare, and the offer to jump to a shown frame
 - [Canvas](canvas.md): Frames on the canvas, their labels, and selection
 - [Foundations](foundations.md): Chrome tokens and parts, the colors, the logo
-- [Home](home.md): The project list a board opens on
+- [Home](home.md): The project list a board opens on, beside the rail of boards
 - [Inspector](inspector.md): The right panel for a frame or an element
 - [Landing](landing.md): The landing page in `web/`, a separate project from the board, from the hero through the walkthrough to the install
 - [Layers](layers.md): The left panel's pages, layers, and find

@@ -1,6 +1,6 @@
 # Requirements
 
-Developers working with coding agents need a local board where agents draw screens as plain HTML files they review and edit by hand.
+Developers working with coding agents, and designers working by hand, need a local board where agents draw screens as plain HTML files people review and edit.
 
 This record holds at most 700 words.
 
@@ -11,13 +11,14 @@ This record holds at most 700 words.
 - An agent draws by writing an HTML file and running commands with machine-readable output and no prompts
 - The files are the design, with no private copy
 - Frames render as real web pages, so animation, video, and interaction work
-- A board folder lives anywhere, with or without git, and starts with one command
+- A board folder lives anywhere, with or without git, and starts with one command or from a desktop app
 - A new board's first page asks for a name and first screen size
 
 ### Projects and navigation
 
 - A board folder holds several projects of pages of frames, not repositories
 - A home view lists projects as cards or rows in folders, adds one, and leads between them
+- A home rail lists boards opened before and opens or starts one
 - A command palette jumps to any project, page, frame, or running board and runs board actions
 
 ### Hand edits

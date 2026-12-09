@@ -1,4 +1,7 @@
 import { execFileSync } from 'node:child_process'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { defineConfig, devices } from '@playwright/test'
 
@@ -10,6 +13,7 @@ const offset =
     encoding: 'utf8',
   }).trim()
 const port = 4173 + Number(offset)
+const E2E_STATE = mkdtempSync(join(tmpdir(), 'frameboard-e2e-state-'))
 const serve = `node dist/cli.js serve --root test/fixtures/boards/basic --no-open --port ${port}`
 
 export default defineConfig({
@@ -32,6 +36,12 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
+    // A state folder of its own, so the served fixture never joins the developer's recent boards.
+    env: {
+      ...process.env,
+      XDG_STATE_HOME: E2E_STATE,
+      LOCALAPPDATA: E2E_STATE,
+    } as Record<string, string>,
     // CI downloads dist/ from the build job and sets DIST_PREBUILT, so the
     // server starts on that output rather than rebuilding it.
     command: process.env.DIST_PREBUILT ? serve : `bun run build && ${serve}`,

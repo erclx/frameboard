@@ -1,4 +1,12 @@
-import { ChevronDown, LayoutGrid, List, Moon, Plus, Sun } from 'lucide-react'
+import {
+  ChevronDown,
+  LayoutGrid,
+  List,
+  Moon,
+  PanelLeft,
+  Plus,
+  Sun,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { type Action, isEnabled, useActions } from '@/client/actions/registry'
@@ -8,6 +16,10 @@ import {
   DropdownMenuTrigger,
 } from '@/client/components/ui/dropdown-menu'
 import { cn } from '@/client/lib/cn'
+
+import { Mark } from './mark'
+import { toggleRail, useRailCollapsed } from './rail/collapse'
+import { useOpenBoardName } from './rail/recent'
 
 const IDS = [
   'home.layoutGrid',
@@ -20,6 +32,8 @@ const IDS = [
 interface HomeHeaderProps {
   /** False on an empty board, which keeps the bar to the mark and the theme. */
   hasProjects: boolean
+  /** True beside the board rail, which then holds the mark while the bar names the board. */
+  rail?: boolean
 }
 
 /**
@@ -27,14 +41,18 @@ interface HomeHeaderProps {
  * grid and list switch, New project, and the theme toggle. New project and
  * the theme wait on the rows that register `project.new` and `theme.toggle`.
  */
-export function HomeHeader({ hasProjects }: HomeHeaderProps) {
+export function HomeHeader({ hasProjects, rail = false }: HomeHeaderProps) {
   const [grid, list, newProject, theme, newFolder] = useActions(IDS)
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 sm:px-6">
-      <span className="flex flex-1 cursor-default items-center gap-2 text-base font-semibold select-none">
-        <Mark />
-        Frameboard
-      </span>
+      {rail ? (
+        <RailTitle />
+      ) : (
+        <span className="flex flex-1 cursor-default items-center gap-2 text-base font-semibold select-none">
+          <Mark />
+          Frameboard
+        </span>
+      )}
       {hasProjects ? (
         <>
           <div
@@ -70,6 +88,34 @@ export function HomeHeader({ hasProjects }: HomeHeaderProps) {
         <Moon aria-hidden className="hidden size-[15px] dark:block" />
       </button>
     </header>
+  )
+}
+
+/**
+ * The rail's toggle beside the open board's name, per
+ * `canon/design/home/`. Below `md` the rail is always the strip, so the
+ * toggle steps aside there.
+ */
+function RailTitle() {
+  const collapsed = useRailCollapsed()
+  const name = useOpenBoardName()
+  const label = collapsed ? 'Expand boards' : 'Collapse boards'
+  return (
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        aria-expanded={!collapsed}
+        onClick={toggleRail}
+        className="hidden size-7 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:grid"
+      >
+        <PanelLeft aria-hidden className="size-4" />
+      </button>
+      <span className="min-w-0 cursor-default truncate text-panel font-semibold select-none">
+        {name ?? ''}
+      </span>
+    </span>
   )
 }
 
@@ -166,37 +212,4 @@ function pressable(action: Action | undefined) {
       if (action && enabled) action.run()
     },
   }
-}
-
-/**
- * Mark 5c, as `src/client/public/icon.svg` draws it, in the chrome's own
- * colors. Its body sits 1.5px below the box's center at 24px, so it rises by
- * that much to center the wordmark on the body rather than on the box.
- */
-function Mark() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 64 64"
-      className="size-6 -translate-y-[1.5px]"
-    >
-      <rect
-        x="4"
-        y="12"
-        width="48"
-        height="48"
-        rx="12"
-        className="fill-primary"
-      />
-      <rect
-        x="34"
-        y="4"
-        width="26"
-        height="26"
-        rx="7"
-        strokeWidth="4"
-        className="fill-foreground stroke-card"
-      />
-    </svg>
-  )
 }

@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WebSocket from 'ws'
 
 import { cli } from '../../../test/support/cli'
+import { resolveCliEntry } from './serve'
 
 const REDEEM_URL =
   /^http:\/\/127\.0\.0\.1:\d+\/api\/access\/redeem\?ticket=[0-9a-f]{32}$/
@@ -58,6 +59,34 @@ describe('serve', () => {
     })
     expect(readdirSync(join(cwd, '.frameboard/untitled/page-1'))).toEqual([])
     expect(existsSync(join(cwd, '.frameboard/.run/address.json'))).toBe(true)
+  })
+
+  it('records its root in the recent boards, which outlive the stop', async () => {
+    const state = join(cwd, 'state')
+    const stop = new AbortController()
+    await cli(['serve', '--json', '--port', '0', '--no-open'], {
+      cwd,
+      signal: stop.signal,
+      env: { ...process.env, XDG_STATE_HOME: state, LOCALAPPDATA: state },
+    })
+    stop.abort()
+
+    const recent = JSON.parse(
+      readFileSync(join(state, 'frameboard', 'recent.json'), 'utf8'),
+    )
+    expect(recent.boards).toEqual([
+      { root: join(cwd, '.frameboard'), openedAt: expect.any(String) },
+    ])
+  })
+
+  it('refuses a populated --root with root-populated, writing nothing', async () => {
+    mkdirSync(join(cwd, 'Documents', 'Photos'), { recursive: true })
+
+    const run = await serve('--no-open', '--root', 'Documents')
+
+    expect(run.exitCode).toBe(16)
+    expect(run.json().error?.code).toBe('root-populated')
+    expect(readdirSync(join(cwd, 'Documents'))).toEqual(['Photos'])
   })
 
   it('records itself machine-wide with no token, and removes the entry on stop', async () => {
@@ -320,5 +349,21 @@ describe('serve', () => {
     await expect
       .poll(() => existsSync(join(cwd, '.frameboard/.run/address.json')))
       .toBe(false)
+  })
+})
+
+describe('resolveCliEntry', () => {
+  it('runs the bundle itself on a built run', () => {
+    expect(resolveCliEntry('file:///opt/frameboard/dist/cli.js')).toEqual([
+      process.execPath,
+      '/opt/frameboard/dist/cli.js',
+    ])
+  })
+
+  it("runs the CLI's source entry on a source run, whatever script started the process", () => {
+    expect(resolveCliEntry('file:///repo/src/cli/commands/serve.ts')).toEqual([
+      process.execPath,
+      '/repo/src/cli/index.ts',
+    ])
   })
 })

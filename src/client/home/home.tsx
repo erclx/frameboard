@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useStore } from 'zustand'
 
 import { registerActions } from '@/client/actions/registry'
 import { useGuideLanding } from '@/client/board/guide/state'
+import { liveStore } from '@/client/live/store'
 import type { Structure } from '@/client/live/structure'
 import {
   focusedProject,
@@ -9,6 +11,7 @@ import {
   useNewProjectAction,
   useProjectActions,
 } from '@/client/projects/actions'
+import type { Servers } from '@/client/servers/servers'
 import type { ProjectRecord } from '@/shared/records/list'
 
 import { EmptyHome } from './empty'
@@ -18,6 +21,7 @@ import { HomeHeader } from './header'
 import { useHomeLayout } from './layout'
 import { usePins } from './pins'
 import { Projects } from './projects'
+import { BoardRail } from './rail/rail'
 import { orderProjects, splitArchived, useHomeSort } from './sort'
 import { useThumbnails } from './thumbnails'
 
@@ -25,6 +29,8 @@ interface HomeProps {
   projects: readonly ProjectRecord[]
   /** Stands in for the server's structure routes, as a test's server does. */
   calls?: Structure
+  /** Stands in for the server's board routes the rail reads, as a test's server does. */
+  boards?: Servers
 }
 
 /**
@@ -32,7 +38,7 @@ interface HomeProps {
  * opened. The projects are ordered once here, so the cards, the arrow keys,
  * and the tab stop all follow the order shown.
  */
-export function Home({ projects, calls }: HomeProps) {
+export function Home({ projects, calls, boards }: HomeProps) {
   const [now] = useState(Date.now)
   const holding = useGuideLanding()
   const layout = useHomeLayout()
@@ -45,23 +51,28 @@ export function Home({ projects, calls }: HomeProps) {
   useFolderActions(calls)
   useCardKeys()
   useThumbnails()
+  // The rail lists folders on disk and starts servers, so a reading tab goes without.
+  const canWrite = useStore(liveStore, (state) => state.canWrite)
   if (holding) return null
   return (
-    <div className="flex min-h-full flex-col text-body">
-      <HomeHeader hasProjects={projects.length > 0} />
-      {projects.length === 0 ? (
-        <EmptyHome />
-      ) : (
-        <Projects
-          {...splitShown(
-            orderProjects(projects, sort.by, pins, sort.direction),
-          )}
-          layout={layout}
-          now={now}
-          calls={calls}
-          filter={filter}
-        />
-      )}
+    <div className="flex min-h-full text-body">
+      {canWrite ? <BoardRail calls={boards} /> : null}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <HomeHeader hasProjects={projects.length > 0} rail={canWrite} />
+        {projects.length === 0 ? (
+          <EmptyHome />
+        ) : (
+          <Projects
+            {...splitShown(
+              orderProjects(projects, sort.by, pins, sort.direction),
+            )}
+            layout={layout}
+            now={now}
+            calls={calls}
+            filter={filter}
+          />
+        )}
+      </div>
       <NewFolderDialog projects={projects} calls={calls} />
     </div>
   )

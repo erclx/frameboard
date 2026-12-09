@@ -1,13 +1,17 @@
 import { existsSync } from 'node:fs'
-import { mkdir, realpath, stat } from 'node:fs/promises'
+import { mkdir, readdir, realpath, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
 import {
   DEFAULT_BOARD_FOLDER,
+  FRAME_EXTENSION,
+  LAYOUT_FILE,
   START_PAGE,
   START_PROJECT,
+  TOKEN_FILE,
 } from '@/shared/board-files'
 import { FrameboardError } from '@/shared/errors'
+import { isValidName } from '@/shared/names'
 
 import { isCode, writeRecord } from './json-record'
 import { BOARD_FILE, listProjects, PROJECT_FILE } from './scan'
@@ -74,6 +78,8 @@ export async function startBoard(
       ? (findBoard(cwd) ?? join(cwd, DEFAULT_BOARD_FOLDER))
       : resolve(cwd, root)
 
+  // The walk lands only on a marker or a new folder, so a typed root alone can be a stray one.
+  if (root !== undefined) await refusePopulated(target)
   await mkdir(target, { recursive: true })
   if (!existsSync(join(target, BOARD_FILE))) {
     await writeRecord(join(target, BOARD_FILE), { version: 1 })
@@ -91,6 +97,131 @@ export async function startBoard(
     created = true
   }
   return { root: await realpath(target), created }
+}
+
+export interface OpenFolder {
+  /** The folder picked, absolute. */
+  folder: string
+  /** A board folder to make inside it, which a populated folder needs. */
+  name?: string
+}
+
+/**
+ * The board Open folder serves for a picked folder: the named board folder
+ * inside it when a name is given, never made here, else the folder itself
+ * when it holds `board.json` or nothing stray, or its `.frameboard/` board.
+ */
+export async function openFolderTarget({
+  folder,
+  name,
+}: OpenFolder): Promise<string> {
+  if (!(await isDirectory(folder))) {
+    throw new FrameboardError('board-not-found', `No folder at ${folder}.`, {
+      root: folder,
+    })
+  }
+  const picked = await realpath(folder)
+  const isBoard = existsSync(join(picked, BOARD_FILE))
+  if (name === undefined) {
+    if (isBoard) return picked
+    const hidden = join(picked, DEFAULT_BOARD_FOLDER)
+    if (existsSync(join(hidden, BOARD_FILE))) return hidden
+    await refusePopulated(picked)
+    return picked
+  }
+  // A folder inside a board reads as one of its projects, so a board never nests in another.
+  if (isBoard) {
+    throw new FrameboardError(
+      'usage',
+      `${picked} is a board already, so a new board cannot go inside it. Open it, or pick another folder.`,
+      { root: picked },
+    )
+  }
+  if (!isValidName(name)) {
+    throw new FrameboardError(
+      'invalid-name',
+      `${JSON.stringify(name)} is not a folder name. Use letters, digits, dots, dashes, and underscores, starting with a letter or digit.`,
+      { name },
+    )
+  }
+  const target = join(picked, name)
+  await refusePopulated(target)
+  return target
+}
+
+/**
+ * The entries that keep a folder from reading as a board, by name, being
+ * every non-dot entry other than the token sheet and project-shaped folders.
+ * A folder holding `board.json`, and one that does not exist, has none.
+ */
+export async function strayEntries(dir: string): Promise<string[]> {
+  if (existsSync(join(dir, BOARD_FILE))) return []
+  let entries
+  try {
+    entries = await readdir(dir, { withFileTypes: true })
+  } catch (error) {
+    if (isCode(error, 'ENOENT') || isCode(error, 'ENOTDIR')) return []
+    throw error
+  }
+  const stray: string[] = []
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue
+    if (entry.isFile() && entry.name === TOKEN_FILE) continue
+    if (entry.isDirectory() && (await isProjectShaped(join(dir, entry.name)))) {
+      continue
+    }
+    stray.push(entry.name)
+  }
+  return stray.sort(byName)
+}
+
+/** A folder holding `project.json`, or a page folder holding a frame or `layout.json`. */
+async function isProjectShaped(dir: string): Promise<boolean> {
+  if (existsSync(join(dir, PROJECT_FILE))) return true
+  let entries
+  try {
+    entries = await readdir(dir, { withFileTypes: true })
+  } catch {
+    return false
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+    const page = join(dir, entry.name)
+    let files: string[]
+    try {
+      files = await readdir(page)
+    } catch {
+      continue
+    }
+    if (
+      files.some(
+        (file) => file === LAYOUT_FILE || file.endsWith(FRAME_EXTENSION),
+      )
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Refuses a root holding anything but a board, naming what it holds and any `.frameboard/` board inside. */
+async function refusePopulated(root: string): Promise<void> {
+  const entries = await strayEntries(root)
+  if (entries.length === 0) return
+  const hidden = join(root, DEFAULT_BOARD_FOLDER)
+  const board = existsSync(join(hidden, BOARD_FILE)) ? hidden : undefined
+  const shown = entries.slice(0, 3).join(', ')
+  throw new FrameboardError(
+    'root-populated',
+    board
+      ? `${root} holds files that are not a board, such as ${shown}. Its board is ${board}, so pass that as --root.`
+      : `${root} holds files that are not a board, such as ${shown}. Pass an empty folder, one holding board.json, or a new folder inside it.`,
+    board ? { root, entries, board } : { root, entries },
+  )
+}
+
+function byName(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
 }
 
 async function isDirectory(path: string): Promise<boolean> {
