@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'"
+    />
+    <title>Frameboard</title>
+    <style>
+      /* Values from src/client/styles.css, light then dark. */
+      :root {
+        color-scheme: light dark;
+        --background: #ececec;
+        --foreground: #1a1a1a;
+        --card: #ffffff;
+        --border: #e4e4e4;
+        --input: #f2f2f2;
+        --accent: #e8e8e8;
+        --muted-foreground: #6e6e6e;
+        --faint: #a5a5a5;
+        --primary-fill: #1f6fe5;
+        --primary-fill-hover: #1a62d1;
+        --primary-foreground: #ffffff;
+        --ring: #2f7bf0;
+        --destructive: #d92d2d;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --background: #1f1f1f;
+          --foreground: #e6e6e6;
+          --card: #2a2a2a;
+          --border: #353535;
+          --input: #363636;
+          --accent: #3d3d3d;
+          --muted-foreground: #a0a0a0;
+          --faint: #6b6b6b;
+          --primary-fill: #2068dc;
+          --primary-fill-hover: #1a62d1;
+          --ring: #4e92f6;
+          --destructive: #ff6b6b;
+        }
+      }
+      @font-face {
+        font-family: Geist;
+        font-weight: 100 900;
+        src: url('geist.woff2') format('woff2');
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        background: var(--background);
+        color: var(--foreground);
+        font:
+          13px/1.5 Geist,
+          system-ui,
+          sans-serif;
+      }
+      main {
+        min-height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 32px 16px;
+        box-sizing: border-box;
+      }
+      .card {
+        width: min(460px, 100%);
+        box-sizing: border-box;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 24px;
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 16px;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0;
+      }
+      .lead {
+        margin: -10px 0 20px;
+        color: var(--muted-foreground);
+      }
+      h2 {
+        margin: 0;
+        padding: 0 10px 4px;
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--muted-foreground);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 320px;
+        overflow-y: auto;
+      }
+      li {
+        padding: 2px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        padding: 7px 10px;
+        border: 0;
+        border-radius: var(--radius-md);
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: default;
+      }
+      .row:hover {
+        background: var(--accent);
+      }
+      .row .text {
+        flex: 1;
+        min-width: 0;
+      }
+      .row b {
+        display: block;
+        font-weight: 500;
+      }
+      .row .path {
+        display: block;
+        overflow: hidden;
+        font-size: 11.5px;
+        color: var(--muted-foreground);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .dot {
+        flex: none;
+        width: 7px;
+        height: 7px;
+        box-sizing: border-box;
+        border: 1.5px solid var(--faint);
+        border-radius: 50%;
+      }
+      .dot.live {
+        border-color: var(--muted-foreground);
+        background: var(--muted-foreground);
+      }
+      .sep {
+        height: 1px;
+        margin: 12px 0;
+        background: var(--border);
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+      }
+      .actions button {
+        flex: 1;
+      }
+      button.action {
+        height: 30px;
+        padding: 0 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        background: var(--card);
+        color: var(--foreground);
+        font: inherit;
+        font-weight: 500;
+      }
+      button.action:hover {
+        background: var(--accent);
+      }
+      button.action.primary {
+        border-color: transparent;
+        background: var(--primary-fill);
+        color: var(--primary-foreground);
+      }
+      button.action.primary:hover {
+        background: var(--primary-fill-hover);
+      }
+      button.link {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--foreground);
+        font: inherit;
+        font-weight: 500;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+      ul :focus-visible {
+        outline-offset: -2px;
+      }
+      form {
+        margin-bottom: 16px;
+      }
+      label {
+        display: block;
+        margin: 12px 0 6px;
+        font-weight: 500;
+      }
+      input {
+        width: 100%;
+        height: 30px;
+        box-sizing: border-box;
+        padding: 0 10px;
+        border: 1px solid transparent;
+        border-radius: var(--radius-md);
+        background: var(--input);
+        color: var(--foreground);
+        font: inherit;
+      }
+      input[aria-invalid='true'] {
+        border-color: var(--destructive);
+      }
+      .folder {
+        overflow-wrap: anywhere;
+      }
+      .error {
+        margin-top: 6px;
+        color: var(--destructive);
+      }
+      .actions.form {
+        margin-top: 12px;
+      }
+      .status {
+        margin-top: 12px;
+        color: var(--muted-foreground);
+      }
+      .status:empty {
+        display: none;
+      }
+      .status.failed {
+        color: var(--destructive);
+      }
+      .hint {
+        margin-top: 16px;
+        font-size: 12px;
+        color: var(--muted-foreground);
+      }
+      .hint + .hint {
+        margin-top: 6px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="card" aria-labelledby="title">
+        <h1 id="title">
+          <img src="icon.svg" alt="" width="20" height="20" />Frameboard
+        </h1>
+        <p class="lead" id="lead" hidden>
+          Make a board in a folder you choose, or open one you already have.
+        </p>
+        <div id="recent" hidden>
+          <h2 id="recent-label">Recent boards</h2>
+          <ul id="recent-list" aria-labelledby="recent-label"></ul>
+          <div class="sep"></div>
+        </div>
+        <form id="name-form" hidden novalidate>
+          <p>
+            <span class="folder" id="name-folder"></span> holds files that are
+            not a board, so the board goes in a new folder inside it.
+          </p>
+          <label for="board-name">Board folder name</label>
+          <input
+            id="board-name"
+            name="name"
+            value="Frameboard"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="name-error"
+          />
+          <p class="error" id="name-error" hidden></p>
+          <div class="actions form">
+            <button class="action primary" type="submit">Create board</button>
+            <button class="action" type="button" id="name-cancel">
+              Cancel
+            </button>
+          </div>
+        </form>
+        <div class="actions" id="actions">
+          <button class="action primary" type="button" id="new-board">
+            New board…
+          </button>
+          <button class="action" type="button" id="open-folder">
+            Open folder…
+          </button>
+        </div>
+        <p class="status" id="status" role="status"></p>
+        <div id="first-launch" hidden>
+          <p class="hint">
+            Open Claude Code in a board's folder and it draws frames here.
+          </p>
+          <p class="hint">
+            Home shows frames as plain boxes until the capture browser is
+            installed, about 100 MB.
+            <button class="link" type="button" id="install-browser">
+              Install capture browser
+            </button>
+          </p>
+        </div>
+      </section>
+    </main>
+    <script src="start.js"></script>
+  </body>
+</html>

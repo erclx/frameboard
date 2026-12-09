@@ -1,0 +1,287 @@
+import { existsSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  type IpcMainInvokeEvent,
+  shell,
+} from 'electron'
+
+import { openFolderTarget } from '@/server/board/root'
+import { FrameboardError } from '@/shared/errors'
+
+import { installCaptureBrowser } from './capture-browser'
+import { launch, startBoards } from './main'
+import { setAppMenu } from './menu'
+import { checkRelease, type NewRelease } from './release-check'
+import { appSpawn, createServers } from './servers'
+import type { OpenResult } from './start/preload'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
+
+const here = dirname(fileURLToPath(import.meta.url))
+const startPage = join(here, 'start', 'index.html')
+const startUrl = pathToFileURL(startPage).href
+// Packaged, the CLI ships as extra resources. From source, it is the repository's own build.
+const resources = app.isPackaged
+  ? process.resourcesPath
+  : join(here, '..', '..')
+const cli = join(resources, 'dist', 'cli.js')
+const playwrightCli = join(
+  resources,
+  'node_modules',
+  'playwright-core',
+  'cli.js',
+)
+
+const servers = createServers({ spawn: appSpawn({ cli, env: process.env }) })
+let window: BrowserWindow | null = null
+let firstLaunch = false
+let release: NewRelease | null = null
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!window) return
+    if (window.isMinimized()) window.restore()
+    window.focus()
+  })
+  void app.whenReady().then(ready)
+}
+
+async function ready(): Promise<void> {
+  firstLaunch = await markLaunched()
+  handleStartCard()
+  menu()
+  window = createWindow()
+  await launch({
+    openBoard: (root) => servers.open(root),
+    showBoard: (url) => show(url),
+    showStart: () => showStart(),
+  })
+  void checkReleases()
+}
+
+function createWindow(): BrowserWindow {
+  const created = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 480,
+    minHeight: 400,
+    title: 'Frameboard',
+    show: false,
+    webPreferences: {
+      // Exposes nothing outside the start card's own `file:` page.
+      preload: join(here, 'start', 'preload.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  })
+  created.once('ready-to-show', () => created.show())
+  created.on('closed', () => {
+    window = null
+  })
+  created.webContents.on('will-navigate', (event, url) => {
+    if (isStartPage(url) || isLoopback(url)) return
+    event.preventDefault()
+    openOutside(url)
+  })
+  created.webContents.setWindowOpenHandler(({ url }) => {
+    if (isLoopback(url)) openBoardWindow(url)
+    else openOutside(url)
+    return { action: 'deny' }
+  })
+  return created
+}
+
+/** A frame or board a page opens in a new tab, in a window of its own with no preload. */
+function openBoardWindow(url: string): void {
+  const opened = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    webPreferences: { sandbox: true, contextIsolation: true },
+  })
+  opened.webContents.setWindowOpenHandler(({ url: next }) => {
+    openOutside(next)
+    return { action: 'deny' }
+  })
+  void opened.loadURL(url)
+}
+
+async function show(url: string): Promise<void> {
+  await window?.loadURL(url)
+}
+
+async function showStart(populated?: string): Promise<void> {
+  if (!window) window = createWindow()
+  await window.loadFile(startPage, populated ? { query: { populated } } : {})
+}
+
+/** The start card's calls, each answered only for the start card's own page. */
+function handleStartCard(): void {
+  const handle = (
+    channel: string,
+    answer: (...args: unknown[]) => Promise<unknown> | unknown,
+  ) =>
+    ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
+      if (!isStartPage(event.senderFrame?.url ?? '')) {
+        throw new Error('Only the start card may call the app.')
+      }
+      return answer(...args)
+    })
+  handle('start:recent', () => startBoards())
+  handle('start:first-launch', () => firstLaunch)
+  handle('start:open-recent', (root) => openRoot(String(root)))
+  handle('start:open-folder', () => chooseAndOpen('open'))
+  handle('start:new-board', () => chooseAndOpen('new'))
+  handle('start:open-named', (folder, name) =>
+    openPicked(String(folder), String(name)),
+  )
+  handle('start:install-capture-browser', () =>
+    installCaptureBrowser(playwrightCli),
+  )
+}
+
+async function chooseAndOpen(kind: 'open' | 'new'): Promise<OpenResult> {
+  const options: Electron.OpenDialogOptions = {
+    title:
+      kind === 'new'
+        ? 'Choose or create a folder for the new board'
+        : 'Open a folder as a board',
+    buttonLabel: kind === 'new' ? 'Create board' : 'Open',
+    properties: ['openDirectory', 'createDirectory'],
+  }
+  const picked = window
+    ? await dialog.showOpenDialog(window, options)
+    : await dialog.showOpenDialog(options)
+  const folder = picked.filePaths[0]
+  if (picked.canceled || folder === undefined) {
+    return { ok: false, reason: 'cancelled' }
+  }
+  return openPicked(folder)
+}
+
+/** Opens a picked folder as Open folder does on the board, asking a name for a populated one. */
+async function openPicked(folder: string, name?: string): Promise<OpenResult> {
+  let target: string
+  try {
+    target = await openFolderTarget(
+      name === undefined ? { folder } : { folder, name },
+    )
+  } catch (error) {
+    if (error instanceof FrameboardError) {
+      if (error.code === 'root-populated' && name === undefined) {
+        return { ok: false, reason: 'populated', folder }
+      }
+      return { ok: false, reason: 'failed', message: error.message }
+    }
+    throw error
+  }
+  return openRoot(target)
+}
+
+async function openRoot(root: string): Promise<OpenResult> {
+  const url = await servers.open(root)
+  if (url === null) {
+    return {
+      ok: false,
+      reason: 'failed',
+      message: `Frameboard could not start the board in ${root}. Try again, or open another folder.`,
+    }
+  }
+  if (!window) window = createWindow()
+  await window.loadURL(url)
+  return { ok: true }
+}
+
+/** The menu's opens, which have no card to report to, so a refusal shows in a dialog. */
+async function openFromMenu(kind: 'open' | 'new'): Promise<void> {
+  const result = await chooseAndOpen(kind)
+  if (result.ok || result.reason === 'cancelled') return
+  if (result.reason === 'populated') return showStart(result.folder)
+  void dialog.showMessageBox({ type: 'error', message: result.message })
+}
+
+async function installFromMenu(): Promise<void> {
+  const result = await installCaptureBrowser(playwrightCli)
+  void dialog.showMessageBox(
+    result.ok
+      ? {
+          type: 'info',
+          message: 'Capture browser installed, so home shows each frame',
+        }
+      : { type: 'error', message: result.message },
+  )
+}
+
+function menu(): void {
+  setAppMenu(
+    {
+      newBoard: () => void openFromMenu('new'),
+      openFolder: () => void openFromMenu('open'),
+      showStart: () => void showStart(),
+      installCaptureBrowser: () => void installFromMenu(),
+    },
+    release,
+  )
+}
+
+async function checkReleases(): Promise<void> {
+  const check = async () => {
+    release = await checkRelease({
+      version: app.getVersion(),
+      statePath: join(app.getPath('userData'), 'release-check.json'),
+    })
+    menu()
+  }
+  await check()
+  setInterval(() => void check(), DAY_MS).unref()
+}
+
+/** True on the very first launch, leaving a mark so the hint shows once. */
+async function markLaunched(): Promise<boolean> {
+  const mark = join(app.getPath('userData'), 'launched')
+  if (existsSync(mark)) return false
+  try {
+    await mkdir(dirname(mark), { recursive: true })
+    await writeFile(mark, `${new Date().toISOString()}\n`)
+  } catch {
+    // An unwritable profile shows the hint again, which costs nothing.
+  }
+  return true
+}
+
+function isStartPage(url: string): boolean {
+  return url.split(/[?#]/)[0] === startUrl
+}
+
+function isLoopback(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
+function openOutside(url: string): void {
+  if (/^https?:\/\//.test(url)) void shell.openExternal(url)
+}
+
+let stopping = false
+app.on('before-quit', (event) => {
+  if (stopping) return
+  stopping = true
+  event.preventDefault()
+  void servers.stopStarted().finally(() => app.quit())
+})
+
+app.on('window-all-closed', () => app.quit())
