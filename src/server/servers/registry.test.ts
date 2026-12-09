@@ -30,7 +30,8 @@ describe('server registry', () => {
     state = realpathSync.native(
       mkdtempSync(join(tmpdir(), 'frameboard-servers-')),
     )
-    env = { XDG_STATE_HOME: state }
+    // Each platform reads its own variable, so the fixture sets both.
+    env = { XDG_STATE_HOME: state, LOCALAPPDATA: state }
   })
 
   afterEach(() => {
@@ -59,12 +60,33 @@ describe('server registry', () => {
 
   describe('serversDir', () => {
     it('falls back to ~/.local/state when XDG_STATE_HOME is unset or relative', () => {
-      expect(serversDir({ HOME: '/home/ada' })).toBe(
+      expect(serversDir({ HOME: '/home/ada' }, 'linux')).toBe(
         '/home/ada/.local/state/frameboard/servers',
       )
       expect(
-        serversDir({ HOME: '/home/ada', XDG_STATE_HOME: 'relative' }),
+        serversDir({ HOME: '/home/ada', XDG_STATE_HOME: 'relative' }, 'linux'),
       ).toBe('/home/ada/.local/state/frameboard/servers')
+    })
+
+    it('reads LOCALAPPDATA on Windows', () => {
+      const env = {
+        LOCALAPPDATA: 'C:\\Users\\ada\\AppData\\Local',
+        XDG_STATE_HOME: '/state',
+      }
+
+      expect(serversDir(env, 'win32')).toBe(
+        'C:\\Users\\ada\\AppData\\Local\\frameboard\\servers',
+      )
+    })
+
+    it('falls back to the profile on Windows when LOCALAPPDATA is unset or relative', () => {
+      const profile = 'C:\\Users\\ada'
+      const expected = 'C:\\Users\\ada\\AppData\\Local\\frameboard\\servers'
+
+      expect(serversDir({ USERPROFILE: profile }, 'win32')).toBe(expected)
+      expect(
+        serversDir({ USERPROFILE: profile, LOCALAPPDATA: 'relative' }, 'win32'),
+      ).toBe(expected)
     })
   })
 
