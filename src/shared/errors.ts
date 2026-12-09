@@ -112,6 +112,14 @@ export const EXIT_CODES = {
   'out-not-empty': 4,
   // A board root holding folders or files that are not a board, writing nothing.
   'root-populated': 16,
+  // A component name no custom element may take, writing nothing.
+  'invalid-component-name': 2,
+  // A component named that the project has no main for.
+  'component-not-found': 3,
+  // A main the project already holds under that name, writing nothing.
+  'component-exists': 4,
+  // A main some frame or other main still holds a copy of, named in the details, writing nothing.
+  'component-in-use': 4,
 } as const
 
 export type ErrorCode = keyof typeof EXIT_CODES
