@@ -165,10 +165,8 @@
       .xfile {
         margin-top: 6px;
         color: var(--muted);
-        font:
-          10px/1.5 'Geist Mono',
-          'DejaVu Sans Mono',
-          monospace;
+        font-size: 10px;
+        line-height: 1.5;
       }
     </style>
     <meta charset="utf-8" />
@@ -1341,7 +1339,7 @@
         color: var(--good);
       }
       .pill {
-        left: calc(240px + (100% - 480px)/2);
+        left: calc(240px + (100% - 480px) / 2);
       }
       .fb-pill {
         display: inline-flex;
@@ -1498,12 +1496,13 @@
       .phbtn {
         display: flex;
         align-items: center;
+        justify-content: center;
         gap: 8px;
         width: 100%;
-        height: 26px;
+        height: 28px;
         margin-top: 0;
         padding: 0 8px;
-        background: var(--raised);
+        background: transparent;
         border-radius: 6px;
         color: var(--text);
         box-shadow: 0 0 0 1px var(--border);

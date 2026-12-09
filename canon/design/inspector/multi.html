@@ -700,6 +700,10 @@
         color: var(--text);
         font-variant-numeric: tabular-nums;
       }
+      .fld .v.mixed {
+        color: var(--muted);
+        font-style: italic;
+      }
       .txtarea {
         min-height: 44px;
         padding: 6px 8px;
@@ -1343,7 +1347,7 @@
         color: var(--good);
       }
       .pill {
-        left: calc(240px + (100% - 480px)/2);
+        left: calc(240px + (100% - 480px) / 2);
       }
       .atag {
         display: inline-flex;
@@ -1718,11 +1722,11 @@
             <label class="fld"
               ><span class="k">X</span><span class="v">460</span></label
             ><label class="fld"
-              ><span class="k">Y</span><span class="v">Mixed</span></label
+              ><span class="k">Y</span><span class="v mixed">Mixed</span></label
             ><label class="fld"
               ><span class="k">W</span><span class="v">640</span></label
             ><label class="fld"
-              ><span class="k">H</span><span class="v">Mixed</span></label
+              ><span class="k">H</span><span class="v mixed">Mixed</span></label
             >
           </div>
         </div>
@@ -1816,37 +1820,6 @@
                   stroke-linejoin="round"
                 >
                   <path d="M4 19h16M8 5v10M16 9v6" />
-                </svg>
-              </button>
-            </div>
-            <div class="align">
-              <button>
-                <svg
-                  class="ic"
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M4 4v16M20 4v16M10 8v8M14 8v8" />
-                </svg></button
-              ><button>
-                <svg
-                  class="ic"
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M4 4h16M4 20h16M8 10h8M8 14h8" />
                 </svg>
               </button>
             </div>

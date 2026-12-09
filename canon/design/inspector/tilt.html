@@ -753,7 +753,6 @@
         grid-template-columns: repeat(3, 1fr);
         gap: 2px;
         padding: 2px;
-        background: var(--raised);
         border-radius: 6px;
       }
       .turns button {
@@ -1350,7 +1349,7 @@
         color: var(--good);
       }
       .pill {
-        left: calc(240px + (100% - 480px)/2);
+        left: calc(240px + (100% - 480px) / 2);
       }
       .atag {
         display: inline-flex;
@@ -1790,8 +1789,7 @@
           <div class="ihead"><span>Appearance</span></div>
           <div class="grid2">
             <div>
-              <span class="cap hot">Opacity</span
-              ><label class="fld z"
+              <label class="fld z"
                 ><span class="k hot"
                   ><svg
                     class="ic"
@@ -1813,8 +1811,7 @@
               >
             </div>
             <div>
-              <span class="cap">Corner radius</span
-              ><label class="fld z"
+              <label class="fld z"
                 ><span class="k"
                   ><svg
                     class="ic"
@@ -1832,7 +1829,7 @@
               >
             </div>
           </div>
-          <span class="cap next">Rotation</span>
+          <div style="height: 6px"></div>
           <div class="grid2" style="opacity: 0.5">
             <label class="fld z"
               ><span class="k"
@@ -1914,31 +1911,24 @@
         <div class="isec">
           <div class="ihead"><span>3D</span></div>
           <div class="grid2">
-            <div>
-              <span class="cap">Rotate X</span
-              ><label class="fld"><span class="v">20°</span></label>
-            </div>
-            <div>
-              <span class="cap">Rotate Y</span
-              ><label class="fld"><span class="v">-30°</span></label>
-            </div>
+            <label class="fld z"
+              ><span class="k">X</span><span class="v g4">20°</span></label
+            ><label class="fld z"
+              ><span class="k">Y</span><span class="v g4">-30°</span></label
+            >
           </div>
-          <div class="grid2">
-            <div>
-              <span class="cap next">Rotate Z</span
-              ><label class="fld"><span class="v">0°</span></label>
-            </div>
+          <div class="grid2" style="margin-top: 6px">
+            <label class="fld z"
+              ><span class="k">Z</span><span class="v g4">0°</span></label
+            >
             <div></div>
           </div>
-          <div class="grid2">
-            <div>
-              <span class="cap next">Depth</span
-              ><label class="fld"><span class="v">0</span></label>
-            </div>
-            <div>
-              <span class="cap next">Perspective</span
-              ><label class="fld"><span class="v">800</span></label>
-            </div>
+          <div class="grid2" style="margin-top: 6px">
+            <label class="fld z"
+              ><span class="k">D</span><span class="v g4">0</span></label
+            ><label class="fld z"
+              ><span class="k">P</span><span class="v g4">800</span></label
+            >
           </div>
         </div>
         <div class="isec">
@@ -2099,6 +2089,24 @@
               >
                 <path d="M6 9l6 6 6-6" /></svg
             ></span>
+          </div>
+        </div>
+        <div class="isec">
+          <div class="ihead" style="margin-bottom: 0">
+            <span>Present</span
+            ><svg
+              class="ic"
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
           </div>
         </div>
         <div class="isec">
