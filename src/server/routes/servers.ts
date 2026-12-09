@@ -175,10 +175,9 @@ function otherBoard(entry: ServerEntry, home: string): OtherBoard {
 }
 
 /**
- * The folder a board belongs to: the one above a dot-named folder ending the
- * root or holding its last folder, so `compass/.frameboard` and
- * `frameboard/.canon/board` read as their repositories, and the root itself
- * otherwise, whatever dot-named folder sits further up.
+ * The folder above a dot-named folder ending the root or holding its last
+ * folder, so `compass/.frameboard` and `frameboard/.canon/board` read as their
+ * repositories, else the root itself, whatever dot-named folder sits higher.
  */
 export function boardFolder(root: string): string {
   const parts = root.split(sep)

@@ -116,10 +116,7 @@ export function createServers(
       return data.boards
     },
 
-    /**
-     * Opens a recorded board, starting its server when none runs, through
-     * its own single-use link. Resolves false when it refused, with a toast.
-     */
+    /** Opens a recorded board through its own link, starting it if stopped, false on a refusal. */
     async start(
       board: Pick<RecentBoard, 'root' | 'name'>,
       { newTab = false }: { newTab?: boolean } = {},
@@ -150,10 +147,7 @@ export function createServers(
       )
     },
 
-    /**
-     * Opens a picked folder as a board, or the named board folder inside it,
-     * in this tab. Throws the refusal, which the dialog shows in place.
-     */
+    /** Opens a picked folder, or the named board folder in it, here, throwing a refusal for the dialog. */
     async openFolder(folder: string, name?: string): Promise<void> {
       const { url } = await writeBoard<{ url: string }>(
         '/api/boards/open',
