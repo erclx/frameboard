@@ -1,0 +1,251 @@
+import { type Dirent, existsSync } from 'node:fs'
+import { readdir, realpath, stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { dirname, isAbsolute, join } from 'node:path'
+
+import { type Context, Hono } from 'hono'
+import { z } from 'zod'
+
+import { BOARD_FILE, DEFAULT_BOARD_FOLDER } from '@/shared/board-files'
+import { FrameboardError } from '@/shared/errors'
+import type { AddressFile } from '@/shared/records/address'
+
+import { type Access, requireWriter } from '../access/guard'
+import { findLiveServer } from '../address'
+import { isCode } from '../board/json-record'
+import { openFolderTarget, strayEntries } from '../board/root'
+import { forgetBoard, readRecentBoards } from '../servers/recent'
+import { type FindLive, listServers } from '../servers/registry'
+import { type CliEntry, type SpawnBoard, spawnBoard } from '../servers/spawn'
+import { answerRefusal, parseBody } from './envelope'
+import { boardFolder, boardLabel, postTarget } from './servers'
+
+/** The most folders one browse lists, so a huge folder answers in bounded time. */
+export const BROWSE_LIMIT = 500
+
+/** A board the home rail lists, recorded or running. */
+export interface BoardRow {
+  root: string
+  /** The folder the board belongs to, the one above any dot-named folder holding it. */
+  name: string
+  /** Where that folder sits, with the home folder as `~`. */
+  folder: string
+  running: boolean
+  /** The board this server shows. */
+  self: boolean
+}
+
+/** One folder a browse lists. */
+export interface BrowsedFolder {
+  name: string
+  path: string
+  /** Holds `board.json` or a `.frameboard/` board, so Open folder opens it as one. */
+  board: boolean
+}
+
+export interface BrowseResult {
+  path: string
+  parent: string | null
+  home: string
+  /** The board the folder opens as, itself or its `.frameboard/`, absent for a plain folder. */
+  board: string | null
+  /** Holds files that are not a board, so Open folder needs a board folder name inside it. */
+  populated: boolean
+  folders: BrowsedFolder[]
+  truncated: boolean
+}
+
+export interface BoardsRouteOptions {
+  env?: NodeJS.ProcessEnv
+  find?: FindLive
+  /** The running CLI, which a started board's `serve` runs as. Absent, nothing starts. */
+  cliEntry?: CliEntry
+  /** Starts a board's server, which a test replaces. */
+  spawn?: SpawnBoard
+}
+
+const RootBody = z.object({ root: z.string().min(1) })
+const BrowseBody = z.object({ path: z.string().min(1).optional() })
+const OpenBody = z.object({
+  folder: z.string().min(1),
+  name: z.string().min(1).optional(),
+})
+
+/**
+ * Lists the boards served on this machine, browses folders, and opens or
+ * starts a board. Each route lists folders on disk or starts a process, so
+ * every one mounts the writer guard, and start serves only a recorded root.
+ */
+export function boardsRoutes(
+  root: string,
+  access: Access,
+  {
+    env = process.env,
+    find = findLiveServer,
+    cliEntry,
+    spawn = cliEntry
+      ? (target) =>
+          spawnBoard(target, {
+            entry: cliEntry,
+            env,
+            cwd: boardFolder(target),
+            find,
+          })
+      : undefined,
+  }: BoardsRouteOptions = {},
+): Hono {
+  const app = new Hono()
+  app.onError(answerRefusal)
+  app.use('/api/boards/*', requireWriter(access))
+
+  const home = env.HOME || homedir()
+  /** Starts in flight by root, so two picks of one board spawn one server. */
+  const starting = new Map<string, Promise<AddressFile | null>>()
+
+  // POSTs throughout, since a same-origin GET carries no Origin and the guard needs one.
+  app.post('/api/boards/list', async (c) => {
+    const [recent, running] = await Promise.all([
+      readRecentBoards(env),
+      listServers({ env, find }),
+    ])
+    const live = new Set([root, ...running.map((entry) => entry.root)])
+    const roots = [
+      ...new Set([
+        ...recent.map((entry) => entry.root),
+        ...running.map((entry) => entry.root),
+      ]),
+    ]
+    if (!roots.includes(root)) roots.unshift(root)
+    const boards: BoardRow[] = roots.map((each) => ({
+      root: each,
+      ...boardLabel(each, home),
+      running: live.has(each),
+      self: each === root,
+    }))
+    return c.json({ ok: true, data: { boards } })
+  })
+
+  app.post('/api/boards/browse', async (c) => {
+    const { path = home } = await parseBody(c.req.raw, BrowseBody)
+    return c.json({ ok: true, data: await browse(path, home) })
+  })
+
+  app.post('/api/boards/open', async (c) => {
+    const body = await parseBody(c.req.raw, OpenBody)
+    if (!isAbsolute(body.folder)) {
+      throw new FrameboardError('usage', 'The folder must be an absolute path.')
+    }
+    const target = await openFolderTarget(body)
+    return opened(c, target, await launch(target))
+  })
+
+  app.post('/api/boards/start', async (c) => {
+    const { root: wanted } = await parseBody(c.req.raw, RootBody)
+    const recorded = (await readRecentBoards(env)).some(
+      (entry) => entry.root === wanted,
+    )
+    if (!recorded && wanted !== root) {
+      throw new FrameboardError(
+        'board-not-found',
+        `${wanted} is not on the recent boards, so it cannot be started from here.`,
+        { root: wanted },
+      )
+    }
+    return opened(c, wanted, await launch(wanted))
+  })
+
+  app.post('/api/boards/forget', async (c) => {
+    const { root: wanted } = await parseBody(c.req.raw, RootBody)
+    const forgotten = await forgetBoard(wanted, env)
+    return c.json({ ok: true, data: { root: wanted, forgotten } })
+  })
+
+  /** The board's live server, started when none answers, or null when it never did. */
+  async function launch(target: string): Promise<AddressFile | null> {
+    const live = await find(target)
+    if (live) return live
+    if (!spawn) {
+      throw new FrameboardError(
+        'server-not-running',
+        `No Frameboard server is running for ${target}, and this server cannot start one.`,
+        { root: target },
+      )
+    }
+    let pending = starting.get(target)
+    if (!pending) {
+      pending = spawn(target).finally(() => starting.delete(target))
+      starting.set(target, pending)
+    }
+    return pending
+  }
+
+  return app
+}
+
+/** Answers a started board's single-use link, minted with its own bearer. */
+async function opened(
+  c: Context,
+  target: string,
+  live: AddressFile | null,
+): Promise<Response> {
+  const minted = live && (await postTarget(live, '/api/access/ticket'))
+  const url = (minted as { data?: { url?: unknown } } | null)?.data?.url
+  if (typeof url !== 'string') {
+    throw new FrameboardError(
+      'server-not-running',
+      `The Frameboard server for ${target} did not start.`,
+      { root: target },
+    )
+  }
+  return c.json({ ok: true, data: { root: target, url } })
+}
+
+async function browse(path: string, home: string): Promise<BrowseResult> {
+  if (!isAbsolute(path)) {
+    throw new FrameboardError('usage', 'The path must be an absolute path.')
+  }
+  let real: string
+  try {
+    real = await realpath(path)
+    if (!(await stat(real)).isDirectory()) throw new Error('not a folder')
+  } catch {
+    throw new FrameboardError('board-not-found', `No folder at ${path}.`, {
+      root: path,
+    })
+  }
+
+  let entries: Dirent[]
+  try {
+    entries = await readdir(real, { withFileTypes: true })
+  } catch (error) {
+    if (isCode(error, 'EACCES') || isCode(error, 'EPERM')) entries = []
+    else throw error
+  }
+  const names = entries
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+    .map((entry) => entry.name)
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+  const folders = names.slice(0, BROWSE_LIMIT).map((name) => {
+    const child = join(real, name)
+    return { name, path: child, board: boardOf(child) !== null }
+  })
+
+  const board = boardOf(real)
+  const parent = dirname(real)
+  return {
+    path: real,
+    parent: parent === real ? null : parent,
+    home,
+    board,
+    populated: board === null && (await strayEntries(real)).length > 0,
+    folders,
+    truncated: names.length > BROWSE_LIMIT,
+  }
+}
+
+/** The board a folder opens as, itself or its `.frameboard/`, else null. */
+function boardOf(folder: string): string | null {
+  if (existsSync(join(folder, BOARD_FILE))) return folder
+  const hidden = join(folder, DEFAULT_BOARD_FOLDER)
+  return existsSync(join(hidden, BOARD_FILE)) ? hidden : null
+}

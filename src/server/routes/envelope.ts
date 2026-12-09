@@ -34,6 +34,9 @@ const STATUS: Partial<Record<ErrorCode, ContentfulStatusCode>> = {
   'claims-invalid': 422,
   'lock-timeout': 503,
   'browser-not-found': 503,
+  'board-not-found': 404,
+  'server-not-running': 404,
+  'root-populated': 409,
 }
 
 /**

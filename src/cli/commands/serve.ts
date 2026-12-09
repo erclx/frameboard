@@ -14,6 +14,7 @@ import { openBoard } from '@/server/live/open-board'
 import { DISPATCH_ENV } from '@/server/notes/dispatch'
 import { recordBoard } from '@/server/servers/recent'
 import { removeServerEntry, writeServerEntry } from '@/server/servers/registry'
+import type { CliEntry } from '@/server/servers/spawn'
 import { startServer } from '@/server/start'
 import { FrameboardError } from '@/shared/errors'
 
@@ -138,6 +139,7 @@ export function registerServe(
       editButton: options.editButton,
       shutdown: () => stop(),
       env: io.env,
+      cliEntry: cliEntry(),
     })
     const address = newAddress({
       root,
@@ -193,6 +195,15 @@ function dispatchCommand(
 ): { command: string; cwd: string; env: NodeJS.ProcessEnv } | undefined {
   const command = process.env[DISPATCH_ENV]?.trim()
   return command ? { command, cwd, env: process.env } : undefined
+}
+
+/**
+ * The command this process runs as, the runtime and its script, which a
+ * board the home rail starts runs `serve` through. Absent with no script.
+ */
+function cliEntry(): CliEntry | undefined {
+  const script = process.argv[1]
+  return script ? [process.execPath, script] : undefined
 }
 
 /** True for a file, and false for a folder or a path that does not exist. */
