@@ -202,7 +202,7 @@ function PageRow({ page, pages, context, needle, canWrite }: PageRowProps) {
     <li ref={row} className="relative">
       <DropLine edge={edge} />
       {renaming ? (
-        <div className={cn(ROW, page.name === current && 'bg-accent')}>
+        <div className={cn(ROW, page.name === current && 'font-semibold')}>
           <RenameField
             hug
             name={page.name}
@@ -241,7 +241,7 @@ function PageRow({ page, pages, context, needle, canWrite }: PageRowProps) {
               }}
               className={cn(
                 ROW,
-                'outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=page]:bg-accent',
+                'outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=page]:font-semibold',
               )}
             >
               <span className="min-w-0 flex-1 truncate" title={page.name}>
@@ -265,7 +265,7 @@ function PageRow({ page, pages, context, needle, canWrite }: PageRowProps) {
   )
 }
 
-/** The name with the first match of the search marked, as `layers/search` draws it. */
+/** The name with the first match of the search bold and underlined, as `layers/search` draws it. */
 export function Highlighted({
   name,
   needle,
@@ -278,7 +278,7 @@ export function Highlighted({
   return (
     <>
       {name.slice(0, at)}
-      <mark className="rounded-[2px] bg-primary/30 text-inherit">
+      <mark className="bg-transparent font-semibold text-inherit underline underline-offset-2">
         {name.slice(at, at + needle.length)}
       </mark>
       {name.slice(at + needle.length)}
