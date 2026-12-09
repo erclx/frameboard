@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
+import { registerActions } from '@/client/actions/registry'
 import { Toaster } from '@/client/components/ui/toast'
 import { createStructure } from '@/client/live/structure'
 import type { FrameRecord, ProjectKitRecord } from '@/shared/records/list'
@@ -117,12 +118,46 @@ describe('KitRow', () => {
     expect(sent).toEqual([{ refs: ['studio/home/hero'], kit: null }])
   })
 
-  it('points at the Theme tab while the project holds no kit', () => {
+  it.each([
+    ['one frame', [frameOf('hero')]],
+    ['several frames', [frameOf('hero'), frameOf('sunset')]],
+  ])(
+    'shows %s as one line pointing to Theme while the project holds no kit',
+    (_name, frames) => {
+      renderRow(frames, { kits: [] })
+
+      expect(screen.queryByRole('button', { name: /^Kit/ })).toBeNull()
+      expect(
+        screen.getByText(/^Kit: none in this project\./),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it('runs Add kit from the line’s link', async () => {
+    const runs: number[] = []
+    const unregister = registerActions([
+      {
+        id: 'theme.addKit',
+        label: 'Add kit',
+        group: 'look',
+        palette: false,
+        run: () => runs.push(1),
+      },
+    ])
     renderRow([frameOf('hero')], { kits: [] })
 
-    expect(
-      screen.getByText('Add a kit in the Theme tab to set one here.'),
-    ).toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add one in Theme' }),
+    )
+
+    expect(runs).toEqual([1])
+    unregister()
+  })
+
+  it('keeps the picker for a kit the project no longer holds', () => {
+    renderRow([frameOf('hero', { kit: 'brand' })], { kits: [] })
+
+    expect(trigger()).toHaveAccessibleName('Kit brand (missing)')
   })
 
   it('disables the picker on a tab that may not write', () => {
