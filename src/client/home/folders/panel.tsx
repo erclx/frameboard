@@ -52,9 +52,7 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
     ? focused
     : members[0]?.name
   return (
-    // As wide as its cards need in one row, 200 px each with 20 px gaps,
-    // 48 px of padding, and 16 px for the scrollbar gutter, held at 560 px for
-    // the header's room and capped at 1180 px or 48 px in from the window.
+    // One row of 220 px cards, from 560 px up to 1180 px or 48 px in a side.
     <DialogContent
       showCloseButton={false}
       style={{ '--members': members.length } as React.CSSProperties}

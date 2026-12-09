@@ -291,10 +291,8 @@ export function fileFrameBox(natural: AssetSize | null, at: BoardPoint): Box {
 }
 
 /**
- * The box slid right, each time past every page frame's drawn extent it
- * overlaps, until it overlaps none, the way an agent's `frame add` lands past
- * a frame on the server. Each slide moves it past a frame's right edge, so it
- * settles past the last frame at the furthest.
+ * The box slid right past each page frame's drawn extent it overlaps until it
+ * overlaps none, as `frame add` lands past a frame on the server.
  */
 export function clearOf(box: Box, frames: readonly FrameRecord[]): Box {
   const extents = frames.map((frame) =>
