@@ -13,13 +13,14 @@ import {
 } from 'electron'
 
 import { openFolderTarget } from '@/server/board/root'
+import { listServers } from '@/server/servers/registry'
 import { FrameboardError } from '@/shared/errors'
 
 import { installCaptureBrowser } from './capture-browser'
 import { launch, startBoards } from './main'
 import { setAppMenu } from './menu'
 import { checkRelease, type NewRelease } from './release-check'
-import { appSpawn, createServers } from './servers'
+import { appSpawn, createServers, runsOn } from './servers'
 import type { OpenResult } from './start/preload'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -40,7 +41,11 @@ const playwrightCli = join(
   'cli.js',
 )
 
-const servers = createServers({ spawn: appSpawn({ cli, env: process.env }) })
+const servers = createServers({
+  spawn: appSpawn({ cli, env: process.env }),
+  list: () => listServers(),
+  ownedPid: (pid) => runsOn(pid, process.execPath),
+})
 let window: BrowserWindow | null = null
 let firstLaunch = false
 let release: NewRelease | null = null

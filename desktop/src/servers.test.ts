@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -7,9 +8,15 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AddressFile } from '@/shared/records/address'
 
-import { appSpawn, createServers } from './servers'
+import { appSpawn, createServers, runsOn } from './servers'
 
 const running: Server[] = []
+
+/** No other server on the machine, so a quit stops only what the case started. */
+const nothingElseRunning = {
+  list: async () => [],
+  ownedPid: async () => false,
+}
 
 afterEach(async () => {
   await Promise.all(
@@ -54,6 +61,7 @@ describe('createServers', () => {
     const board = await fakeBoard('/boards/terminal')
     const spawned: string[] = []
     const servers = createServers({
+      ...nothingElseRunning,
       find: async () => board.address,
       spawn: async (root) => {
         spawned.push(root)
@@ -73,6 +81,7 @@ describe('createServers', () => {
     const terminal = await fakeBoard('/boards/terminal')
     const fresh = await fakeBoard('/boards/fresh')
     const servers = createServers({
+      ...nothingElseRunning,
       find: async (root) =>
         root === '/boards/terminal' ? terminal.address : null,
       spawn: async () => fresh.address,
@@ -86,13 +95,63 @@ describe('createServers', () => {
     expect(fresh.posted).toEqual(['/api/access/ticket', '/api/shutdown'])
   })
 
+  it('stops on quit a server the rail started on the app binary, leaving a terminal one', async () => {
+    const launched = await fakeBoard('/boards/launched')
+    const rail = await fakeBoard('/boards/rail')
+    const terminal = await fakeBoard('/boards/terminal')
+    rail.address.pid = 4242
+    terminal.address.pid = 5151
+    const byRoot = new Map(
+      [launched, rail, terminal].map((board) => [
+        board.address.root,
+        board.address,
+      ]),
+    )
+    const servers = createServers({
+      ...nothingElseRunning,
+      find: async (root) =>
+        root === '/boards/launched' ? null : (byRoot.get(root) ?? null),
+      spawn: async () => launched.address,
+      list: async () => [rail.address, terminal.address],
+      ownedPid: async (pid) => pid === 4242,
+    })
+
+    await servers.open('/boards/launched')
+    await servers.stopStarted()
+
+    expect(launched.posted).toEqual(['/api/access/ticket', '/api/shutdown'])
+    expect(rail.posted).toEqual(['/api/shutdown'])
+    expect(terminal.posted).toEqual([])
+  })
+
   it('opens nothing when the started server never answers', async () => {
     const servers = createServers({
+      ...nothingElseRunning,
       find: async () => null,
       spawn: async () => null,
     })
 
     expect(await servers.open('/boards/silent')).toBeNull()
+  })
+})
+
+describe('runsOn', () => {
+  it('reads a process as running on the binary that started it', async () => {
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'])
+    await new Promise((done) => child.once('spawn', done))
+
+    try {
+      expect(await runsOn(child.pid ?? 0, process.execPath)).toBe(true)
+      expect(await runsOn(child.pid ?? 0, '/Applications/Other.app')).toBe(
+        false,
+      )
+    } finally {
+      child.kill()
+    }
+  })
+
+  it('reads a process that is gone as running on nothing', async () => {
+    expect(await runsOn(2 ** 22 + 7, process.execPath)).toBe(false)
   })
 })
 
