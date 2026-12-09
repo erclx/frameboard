@@ -123,7 +123,6 @@ export function StepSection({
               picture: { kind: 'step', effect: value },
             }))}
             current={effect}
-            columns={4}
             disabled={disabled}
             onPick={(value) =>
               void write({
