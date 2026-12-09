@@ -7,11 +7,8 @@ export type LeftTab = 'design' | 'theme' | 'assets'
 const NONE: ReadonlySet<string> = new Set()
 
 /**
- * The tab the left panel shows, held here so a palette action can open one,
- * and never saved, so a reload opens on Design. Another project opens on
- * Design too, which `project` tracks. The Layers rows each page has open and
- * the pages and layers split live here too, so a tab switch that remounts the
- * list reads them back.
+ * The left panel's tab, open rows, and split, never saved, so a reload opens
+ * on Design. A palette action opens a tab, and a tab switch reads rows back.
  */
 export const leftTabStore = createStore<{
   tab: LeftTab
