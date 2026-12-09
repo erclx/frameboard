@@ -193,6 +193,30 @@ describe('the steps list', () => {
     ).toBeVisible()
   })
 
+  it('names the selected element as the one to give the first step', () => {
+    holdTree([PLAIN])
+
+    mount([PLAIN.index])
+
+    expect(
+      screen.getByText(
+        'No steps on this slide yet. Give Plain a step below to add the first.',
+      ),
+    ).toBeVisible()
+  })
+
+  it('asks for one element while several are selected', () => {
+    holdTree([PLAIN, { ...PLAIN, index: 4, name: 'Other' }])
+
+    mount([PLAIN.index, 4])
+
+    expect(
+      screen.getByText(
+        'No steps yet. Select an element and set the step it appears on.',
+      ),
+    ).toBeVisible()
+  })
+
   it('says why the server refused to address the slide', () => {
     trees.store.setState({
       byRef: {

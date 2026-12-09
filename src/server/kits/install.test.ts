@@ -25,7 +25,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     rename: async (...args: Parameters<typeof fs.rename>) => {
       if (
         broken.renamesOntoPlain > 0 &&
-        String(args[1]).endsWith('assets/kits/plain')
+        String(args[1]).endsWith(join('assets', 'kits', 'plain'))
       ) {
         broken.renamesOntoPlain -= 1
         throw new Error('no rename')
@@ -411,7 +411,7 @@ describe('installKit', () => {
       const kits = readdirSync(join(board.root, 'acme/assets/kits'), {
         recursive: true,
       })
-      expect(kits).toContainEqual(expect.stringMatching(/\/gone\.css$/))
+      expect(kits).toContainEqual(expect.stringMatching(/[\\/]gone\.css$/))
     })
 
     it.each([

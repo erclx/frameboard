@@ -195,10 +195,10 @@ function allowed(source: FrameSource, target: string): boolean {
     return false
   }
   if (!existsSync(target)) return true
-  const real = realpathSync(target)
-  const projectDir = realpathSync(source.projectDir)
+  const real = realpathSync.native(target)
+  const projectDir = realpathSync.native(source.projectDir)
   return (
-    isInside(realpathSync(source.pageDir), real) ||
+    isInside(realpathSync.native(source.pageDir), real) ||
     isInside(join(projectDir, 'assets'), real)
   )
 }

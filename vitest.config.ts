@@ -27,6 +27,7 @@ export default mergeConfig(
             include: [
               'src/{cli,server,shared}/**/*.test.ts',
               'scripts/**/*.test.ts',
+              'plugins/**/*.test.ts',
             ],
             // Read off a live document, so they run in the browser below.
             exclude: ['src/shared/frame-bridge/elements.test.ts'],

@@ -25,7 +25,9 @@ describe('project folders', () => {
   let root: string
 
   beforeEach(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-folders-')))
+    root = realpathSync.native(
+      mkdtempSync(join(tmpdir(), 'frameboard-folders-')),
+    )
   })
 
   afterEach(() => {

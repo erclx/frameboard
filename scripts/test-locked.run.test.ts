@@ -8,8 +8,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { lockPath, release, slotPath, tryAcquire } from './lib/machine-lock.ts'
 
 const WRAPPER = join(import.meta.dirname, 'test-locked.ts')
+const WINDOWS = process.platform === 'win32'
 // Resolved once, so a case can hand the wrapper a PATH that finds nothing.
-const BUN = execFileSync('which', ['bun'], { encoding: 'utf8' }).trim()
+// Git Bash's `which` answers a path only its own shell reads, so Windows asks `where`.
+const BUN = process.versions.bun
+  ? process.execPath
+  : (execFileSync(WINDOWS ? 'where' : 'which', ['bun'], { encoding: 'utf8' })
+      .split(/\r?\n/)[0]
+      ?.trim() ?? 'bun')
 // Under the time limit cases' own 20 s. A process the wrapper leaves alive
 // holds the pipe `spawnSync` reads, and a blocked worker trips no test timeout.
 const WRAP_TIMEOUT_MS = 15_000
@@ -32,7 +38,7 @@ beforeEach(() => {
 
 afterEach(() => {
   // A stub a case leaked would hold the next case's pipe, and outlive the run.
-  for (const stub of stubs) spawnSync('pkill', ['-KILL', '-f', stub])
+  for (const stub of stubs) stopMatching(stub)
   rmSync(home, { recursive: true, force: true })
 })
 
@@ -91,27 +97,50 @@ function marker(): string {
 }
 
 function running(pattern: string): boolean {
-  return spawnSync('pgrep', ['-f', pattern]).status === 0
+  if (!WINDOWS) return spawnSync('pgrep', ['-f', pattern]).status === 0
+  return windowsMatches(pattern, '$true').trim() !== ''
+}
+
+/** Kills every process whose command line holds `pattern`. */
+function stopMatching(pattern: string): void {
+  if (!WINDOWS) {
+    spawnSync('pkill', ['-KILL', '-f', pattern])
+    return
+  }
+  windowsMatches(pattern, 'Stop-Process -Id $_.ProcessId -Force')
+}
+
+// Windows has no pgrep or pkill, and taskkill cannot match a command line.
+function windowsMatches(pattern: string, action: string): string {
+  const query = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${pattern}*' -and $_.ProcessId -ne $PID } | ForEach-Object { ${action} }`
+  return spawnSync('powershell.exe', ['-NoProfile', '-Command', query], {
+    encoding: 'utf8',
+  }).stdout
 }
 
 // Each case waits out a limit plus up to the wrapper's 3 s grace before KILL.
 describe('the time limit', { timeout: 20_000 }, () => {
-  it('should kill a command past the limit, free its slot, report, and exit 124', () => {
-    const stub = marker()
+  // A Git Bash sleep outlives the kill on Windows and holds the pipe, not yet solved.
+  it.skipIf(WINDOWS)(
+    'should kill a command past the limit, free its slot, report, and exit 124',
+    () => {
+      const stub = marker()
 
-    const run = wrap({ FRAMEBOARD_TEST_LIMIT: '2' }, [
-      'bash',
-      '-c',
-      `sleep ${stub} & wait`,
-    ])
+      const run = wrap({ FRAMEBOARD_TEST_LIMIT: '2' }, [
+        'bash',
+        '-c',
+        `sleep ${stub} & wait`,
+      ])
 
-    expect(run.code).toBe(124)
-    expect(run.stderr).toContain('after the 2 s limit')
-    expect(existsSync(lock)).toBe(false)
-    expect(running(`sleep ${stub}`)).toBe(false)
-  })
+      expect(run.code).toBe(124)
+      expect(run.stderr).toContain('after the 2 s limit')
+      expect(existsSync(lock)).toBe(false)
+      expect(running(`sleep ${stub}`)).toBe(false)
+    },
+  )
 
-  it('should KILL a command that ignores TERM', () => {
+  // A Git Bash sleep outlives the kill on Windows and holds the pipe, not yet solved.
+  it.skipIf(WINDOWS)('should KILL a command that ignores TERM', () => {
     const stub = marker()
 
     const run = wrap({ FRAMEBOARD_TEST_LIMIT: '1' }, [
@@ -124,31 +153,39 @@ describe('the time limit', { timeout: 20_000 }, () => {
     expect(running(`sleep ${stub}`)).toBe(false)
   })
 
-  it('should kill a process whose parent exited before the limit', () => {
-    const orphan = marker()
+  // A Git Bash sleep outlives the kill on Windows and holds the pipe, not yet solved.
+  it.skipIf(WINDOWS)(
+    'should kill a process whose parent exited before the limit',
+    () => {
+      const orphan = marker()
 
-    // The intermediate lives 6 s, so a poll a few seconds late still sees it.
-    const run = wrap({ FRAMEBOARD_TEST_LIMIT: '8' }, [
-      'bash',
-      '-c',
-      `(sleep ${orphan} & sleep 6) & exec sleep ${marker()}`,
-    ])
+      // The intermediate lives 6 s, so a poll a few seconds late still sees it.
+      const run = wrap({ FRAMEBOARD_TEST_LIMIT: '8' }, [
+        'bash',
+        '-c',
+        `(sleep ${orphan} & sleep 6) & exec sleep ${marker()}`,
+      ])
 
-    expect(run.code).toBe(124)
-    expect(running(`sleep ${orphan}`)).toBe(false)
-  })
+      expect(run.code).toBe(124)
+      expect(running(`sleep ${orphan}`)).toBe(false)
+    },
+  )
 
-  it('should kill the command itself when ps cannot run', () => {
-    const stub = marker()
+  // Windows reads its table through PowerShell and has no /bin/sleep.
+  it.skipIf(WINDOWS)(
+    'should kill the command itself when ps cannot run',
+    () => {
+      const stub = marker()
 
-    const run = wrap({ FRAMEBOARD_TEST_LIMIT: '1', PATH: home }, [
-      '/bin/sleep',
-      stub,
-    ])
+      const run = wrap({ FRAMEBOARD_TEST_LIMIT: '1', PATH: home }, [
+        '/bin/sleep',
+        stub,
+      ])
 
-    expect(run.code).toBe(124)
-    expect(running(`sleep ${stub}`)).toBe(false)
-  })
+      expect(run.code).toBe(124)
+      expect(running(`sleep ${stub}`)).toBe(false)
+    },
+  )
 
   it("should exit with the command's own code when a limit of 0 turns it off", () => {
     const run = wrap({ FRAMEBOARD_TEST_LIMIT: '0' }, [

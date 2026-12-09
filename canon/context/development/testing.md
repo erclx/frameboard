@@ -23,7 +23,7 @@ Owns where the tests and their fixtures live and how a heavy run shares the mach
 The limit bounds a run that hangs, so a stuck run no longer holds a slot for good.
 
 - At the limit the wrapper prints `killing '<command>' after the <n> s limit`, sends TERM to the command and every process it started, KILL to any left after 3 seconds, and exits 124
-- The kill remembers each descendant it saw once a second by its start, read from `/proc` on Linux since a clock step moves `ps` lstart
+- The kill remembers each descendant it saw once a second by its start, read from `/proc` on Linux since a clock step moves `ps` lstart, and from `Win32_Process` on Windows
 
 `scripts/lib/tester-frame.ts` gives the browser project's provider a `frame()` that finds the running file's frame by its iframe id, since the provider's own can return the file before under load. `vitest.config.ts` wraps the provider in it until a Vitest upgrade fixes `frame()`.
 
@@ -51,6 +51,7 @@ Holds the one test that runs a frame in a process of its own, as a desktop brows
 Owns the fixture boards under `test/fixtures/boards/` and the helpers under `test/support/`, and holds no tests itself, so unit tests, specs, and later rows read one copy.
 
 - `.prettierignore` keeps oxfmt out of `test/fixtures/`, since a fixture's bytes are what its test asserts and the `broken` board holds JSON that does not parse
+- The board helpers resolve their folder with `realpathSync.native`, since plain `realpathSync` keeps a Windows short path like `RUNNER~1` that the server expands
 - The `capture` board names only generic families and a Geist face in its `assets/`, so it renders alike on Linux CI and macOS
 - `basic`'s `marketing/states` page holds what a drive needs, with an Absolute text, shape, image, and video in `free`, and the sizes a corner drag writes in `sized`
 - Its `colors` frame holds six tokens and one raw hex, whose `theme` finding is intended

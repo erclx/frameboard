@@ -95,8 +95,12 @@ function placeKeepingComplete(staging: string, outDir: string): void {
   )
 }
 
-/** Whether a rename failed because its target is a folder with files in it. */
+/**
+ * Whether a rename failed because its target is a folder with files in it,
+ * which Windows reports as EPERM where POSIX reports ENOTEMPTY.
+ */
 function isOccupied(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException).code
+  if (code === 'EPERM') return process.platform === 'win32'
   return code === 'ENOTEMPTY' || code === 'EEXIST'
 }

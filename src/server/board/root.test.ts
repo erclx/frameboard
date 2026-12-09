@@ -19,7 +19,7 @@ describe('root', () => {
   let dir: string
 
   beforeEach(() => {
-    dir = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-root-')))
+    dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'frameboard-root-')))
   })
 
   afterEach(() => {
