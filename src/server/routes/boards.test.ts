@@ -194,6 +194,29 @@ describe('boards routes', () => {
       ])
     })
 
+    it('names a board by its own folder under a dot-named folder further up', async () => {
+      const deep = folder('home', '.local', 'boards', 'Portfolio')
+      const repo = folder('home', '.local', 'repos', 'site', '.frameboard')
+      await recordBoard(deep, env)
+      await recordBoard(repo, env)
+
+      const response = await post('/api/boards/list')
+
+      const { data } = await response.json()
+      expect(
+        data.boards.map(
+          ({ name, folder }: { name: string; folder: string }) => [
+            name,
+            folder,
+          ],
+        ),
+      ).toEqual([
+        ['frameboard', '~/repos/frameboard'],
+        ['site', '~/.local/repos/site'],
+        ['Portfolio', '~/.local/boards/Portfolio'],
+      ])
+    })
+
     it('refuses a reading tab', async () => {
       const response = await post('/api/boards/list', {}, { headers: READER })
 

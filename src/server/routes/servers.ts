@@ -174,11 +174,19 @@ function otherBoard(entry: ServerEntry, home: string): OtherBoard {
   }
 }
 
-/** The folder above the first dot-named one in the root, so `compass/.frameboard` reads as `compass`. */
+/**
+ * The folder a board belongs to: the one above a dot-named folder ending the
+ * root or holding its last folder, so `compass/.frameboard` and
+ * `frameboard/.canon/board` read as their repositories, and the root itself
+ * otherwise, whatever dot-named folder sits further up.
+ */
 export function boardFolder(root: string): string {
   const parts = root.split(sep)
-  const dotted = parts.findIndex((part) => part.startsWith('.'))
-  return dotted > 1 ? parts.slice(0, dotted).join(sep) : root
+  const last = parts.length - 1
+  const dotted = [last, last - 1].find(
+    (index) => index > 1 && parts[index]?.startsWith('.'),
+  )
+  return dotted === undefined ? root : parts.slice(0, dotted).join(sep)
 }
 
 function tilde(path: string, home: string): string {
