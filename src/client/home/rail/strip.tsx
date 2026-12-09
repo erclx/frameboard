@@ -10,7 +10,13 @@ import { cn } from '@/client/lib/cn'
 import type { RecentBoard } from '@/client/servers/servers'
 
 import { Mark } from '../mark'
-import { type BoardPicks, initialsOf, opensNewTab, statusOf } from './recent'
+import {
+  type BoardPicks,
+  initialsOf,
+  opensNewTab,
+  pickOnNewTabKey,
+  statusOf,
+} from './recent'
 
 interface BoardStripProps {
   boards: readonly RecentBoard[]
@@ -74,6 +80,9 @@ function Initial({ board, picks }: { board: RecentBoard; picks: BoardPicks }) {
             aria-busy={starting || undefined}
             aria-label={`${board.name}, ${board.folder}, ${statusOf(board, starting)}`}
             onClick={(event) => picks.pick(board, opensNewTab(event))}
+            onKeyDown={(event) =>
+              pickOnNewTabKey(event, () => picks.pick(board, true))
+            }
             onAuxClick={(event) => {
               if (event.button === 1) picks.pick(board, true)
             }}

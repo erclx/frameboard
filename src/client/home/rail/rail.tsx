@@ -23,6 +23,7 @@ import {
   type BoardPicks,
   loadRecent,
   opensNewTab,
+  pickOnNewTabKey,
   recentStore,
   statusOf,
 } from './recent'
@@ -157,6 +158,9 @@ function BoardRow({ board, picks, onForget }: BoardRowProps) {
         aria-busy={starting || undefined}
         aria-label={`${board.name}, ${board.folder}, ${statusOf(board, starting)}`}
         onClick={(event) => picks.pick(board, opensNewTab(event))}
+        onKeyDown={(event) =>
+          pickOnNewTabKey(event, () => picks.pick(board, true))
+        }
         onAuxClick={(event) => {
           if (event.button === 1) picks.pick(board, true)
         }}
@@ -168,7 +172,13 @@ function BoardRow({ board, picks, onForget }: BoardRowProps) {
         <RunningDot running={board.running} starting={starting} />
         <span className="grid min-w-0 flex-1">
           <span className="truncate font-medium">{board.name}</span>
-          <span className="truncate text-label font-normal text-muted-foreground">
+          {/* The muted ink falls under 4.5:1 on the selected fill, so a marked or hovered row deepens it. */}
+          <span
+            className={cn(
+              'truncate text-label font-normal text-muted-foreground group-hover/row:text-foreground/70 group-has-[button:focus-visible]/row:text-foreground/70',
+              board.self && 'text-foreground/70',
+            )}
+          >
             {starting ? 'Starting…' : board.folder}
           </span>
         </span>

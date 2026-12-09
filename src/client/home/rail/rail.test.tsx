@@ -3,6 +3,7 @@ import '../../styles.css'
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -260,6 +261,35 @@ describe('board rail', () => {
     await waitFor(() => expect(went).toEqual([`here ${LINK}`]))
   })
 
+  it.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Cmd', { metaKey: true }],
+  ])(
+    'opens a board in a new tab on %s+Enter, which fires no click',
+    async (_key, modifier) => {
+      const { went } = renderHome([SELF, CLIENT])
+      const row = await within(rail()).findByRole('button', {
+        name: /^client-site,/,
+      })
+
+      fireEvent.keyDown(row, { key: 'Enter', ...modifier })
+
+      await waitFor(() => expect(went).toEqual([`new tab ${LINK}`]))
+    },
+  )
+
+  it('opens a board in a new tab on Ctrl+Enter from the strip', async () => {
+    railStore.setState({ collapsed: true })
+    const { went } = renderHome([SELF, CLIENT])
+    const initial = await within(rail()).findByRole('button', {
+      name: /^client-site,/,
+    })
+
+    fireEvent.keyDown(initial, { key: 'Enter', ctrlKey: true })
+
+    await waitFor(() => expect(went).toEqual([`new tab ${LINK}`]))
+  })
+
   it('starts nothing on a press of the open board', async () => {
     const { sent } = renderHome([SELF, CLIENT])
 
@@ -373,6 +403,18 @@ describe('rail contrast', () => {
       renderHome([SELF, PORTFOLIO])
 
       const folder = await within(rail()).findByText('~/Dropbox/Portfolio')
+
+      expect(contrastOnPage(folder)).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+
+  it.each(['light', 'dark'])(
+    "reads the open board's folder line at 4.5:1 or better on its marked fill in %s",
+    async (theme) => {
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      renderHome([SELF, PORTFOLIO])
+
+      const folder = await within(rail()).findByText('~/Documents/Frameboard')
 
       expect(contrastOnPage(folder)).toBeGreaterThanOrEqual(4.5)
     },

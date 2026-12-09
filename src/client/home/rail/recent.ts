@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import type { KeyboardEvent, MouseEvent } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
@@ -40,6 +40,16 @@ export interface BoardPicks {
 /** How a pick reads the press, so Cmd or Ctrl opens the board in a new tab as the palette's lists do. */
 export function opensNewTab(event: MouseEvent): boolean {
   return event.metaKey || event.ctrlKey || event.button === 1
+}
+
+/**
+ * Opens a board in a new tab on Cmd or Ctrl with Enter, which a browser
+ * fires no click for, holding back the press the key would otherwise make.
+ */
+export function pickOnNewTabKey(event: KeyboardEvent, pick: () => void): void {
+  if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return
+  event.preventDefault()
+  pick()
 }
 
 /** What a board's state reads as to assistive tech, beside the dot that draws it. */
