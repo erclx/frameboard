@@ -375,7 +375,7 @@ function ElementExport({
 }
 
 /**
- * The element's Design sections in `inspector/text` order, drawing nothing
+ * The element's Design sections in their inspector order, drawing nothing
  * until the live page shows the element, which a placeholder never does.
  */
 function ElementDesign({ page, element }: ElementProps) {

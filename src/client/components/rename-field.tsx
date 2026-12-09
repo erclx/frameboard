@@ -20,7 +20,7 @@ interface RenameFieldProps {
 }
 
 /**
- * The inline rename box per `canon/design/layers/edit`, sized by a hidden copy,
+ * The inline rename box of a row, sized by a hidden copy,
  * since `field-sizing: content` is missing in Firefox.
  */
 export function RenameField({

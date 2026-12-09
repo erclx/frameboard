@@ -38,7 +38,7 @@ const DIRECTIONS = {
 const ITEM = 'h-7 px-2 py-0 text-xs'
 
 /**
- * Home's sort button per `canon/design/menus/home-sort`, choosing through the
+ * Home's sort button, choosing through the
  * `home.sort*` actions so the palette picks the same order.
  */
 export function SortMenu() {

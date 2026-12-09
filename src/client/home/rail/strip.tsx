@@ -27,7 +27,7 @@ interface BoardStripProps {
 }
 
 /**
- * The collapsed rail, per `canon/design/home/`: a 60px strip of board
+ * The collapsed rail: a 60px strip of board
  * initials, each with its running mark, and a hover naming the board and
  * its folder, so switching stays one click while collapsed.
  */

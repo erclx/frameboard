@@ -45,7 +45,7 @@ const PERCENT: Intl.NumberFormatOptions = {
 /** A computed size can carry a fraction, as `styles.ts` reads it to two places. */
 const SIZE: Intl.NumberFormatOptions = { maximumFractionDigits: 2 }
 
-/** `Mixed` reads quieter than a value, as `inspector/multi-elements` draws it. */
+/** `Mixed` reads quieter than a value, so a shared value stands out across a multi-selection. */
 const MIXED_FIELD = 'placeholder:text-muted-foreground placeholder:italic'
 
 const SECTION = 'border-b border-sidebar-border px-3 pt-2.5 pb-3'

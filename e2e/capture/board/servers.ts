@@ -14,7 +14,7 @@ import {
   themedFor,
 } from './setup'
 
-/** The two stand-in boards `canon/design/palette/`'s running boards arm draws. */
+/** The two stand-in boards the palette's running boards arm lists beside this one. */
 const OTHER_BOARDS = [
   {
     url: 'http://127.0.0.1:4174',

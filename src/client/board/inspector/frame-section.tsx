@@ -455,7 +455,7 @@ function widthDeviceName(frame: FrameRecord): string {
 /**
  * Whether the board draws each frame inside its device, and which: the one
  * its width picks or the foldable it names, whose pose is set on the canvas
- * as `canon/design/inspector/device-foldable` draws. `Mixed` turns it on for all.
+ * by the buttons under the frame. `Mixed` turns it on for all.
  */
 function DeviceRow({ frames, disabled, calls }: HeightRowProps) {
   const id = 'inspector-device'
