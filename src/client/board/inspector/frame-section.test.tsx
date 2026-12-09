@@ -8,7 +8,7 @@ import { TooltipProvider } from '@/client/components/ui/tooltip'
 import { liveStore } from '@/client/live/store'
 import { createStructure } from '@/client/live/structure'
 import { frameOf } from '@/test/board'
-import { contrastOnPage } from '@/test/contrast'
+import { contrastOnPage, fillContrastOnPage } from '@/test/contrast'
 
 import type { Box } from '../geometry/box'
 import { endPreview, previewOf, setPreview } from '../preview/store'
@@ -887,6 +887,21 @@ describe('FrameSection', () => {
 
       expect(toggle()).not.toBeChecked()
     })
+
+    it.each(['light', 'dark'])(
+      'draws the off switch’s track at 3:1 or better on the %s panel',
+      (theme) => {
+        if (theme === 'dark') document.documentElement.classList.add('dark')
+        render(
+          <div className="bg-sidebar">
+            <FrameSection page={PAGE} frames={[OPEN]} />
+          </div>,
+        )
+
+        expect(fillContrastOnPage(toggle())).toBeGreaterThanOrEqual(3)
+        document.documentElement.classList.remove('dark')
+      },
+    )
 
     it('shows every frame past its edge in one write', async () => {
       const { sent, calls } = flagCalls(ok)

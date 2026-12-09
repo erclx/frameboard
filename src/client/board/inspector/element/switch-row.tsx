@@ -31,7 +31,7 @@ export function SwitchRow({
         onClick={onTurn}
         className={cn(
           'relative h-3.5 w-[26px] shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
-          on ? 'bg-primary' : 'bg-input',
+          on ? 'bg-primary' : 'bg-muted-foreground/75',
         )}
       >
         <span
