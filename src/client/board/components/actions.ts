@@ -143,6 +143,32 @@ export function leaveMain({
   select(selection, page, [main.frame])
 }
 
+/**
+ * Closes the main view once the board shows another page than the frame it
+ * was opened from, so it never covers a canvas it was not opened over.
+ */
+export function closeMainOff(
+  page: string | undefined,
+  mode: ModeStore = modeStore,
+): void {
+  const { main } = mode.getState()
+  if (!main) return
+  if (main.frame.split('/').slice(0, 2).join('/') !== page) {
+    mode.setState({ main: null })
+  }
+}
+
+/** Closes the main view whenever the shown page moves off its frame's page, `page` being `<project>/<page>`. */
+export function useMainOnPage(
+  page: string | undefined,
+  mode: ModeStore = modeStore,
+): void {
+  useEffect(() => {
+    closeMainOff(page, mode)
+    return mode.subscribe(() => closeMainOff(page, mode))
+  }, [page, mode])
+}
+
 /** Registers the component actions while a canvas shows a page, rereading them as the selection, mode, or trees change. */
 export function useComponentActions(): void {
   useEffect(() => {

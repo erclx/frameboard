@@ -1,3 +1,4 @@
+import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Action } from '@/client/actions/registry'
@@ -17,6 +18,7 @@ import {
   EDIT_MAIN_ACTION,
   enterMain,
   leaveMain,
+  useMainOnPage,
 } from './actions'
 
 const PAGE = 'site/home'
@@ -148,6 +150,38 @@ describe('component.edit-main', () => {
     selectElement(selection, PAGE, { frame: SETTINGS, index: 4, hash: HASH })
 
     expect(action(EDIT_MAIN_ACTION).enabled?.()).toBe(false)
+  })
+})
+
+describe('useMainOnPage', () => {
+  it('closes the main view once the board shows another page', () => {
+    const mode = createModeStore(1280)
+    enterMain('site', 'fb-button', SETTINGS, {
+      mode,
+      selection: createSelectionStore(),
+    })
+    const { rerender } = renderHook(({ page }) => useMainOnPage(page, mode), {
+      initialProps: { page: PAGE },
+    })
+    expect(mode.getState().main).not.toBeNull()
+
+    rerender({ page: 'site/pricing' })
+
+    expect(mode.getState().main).toBeNull()
+  })
+
+  it('closes a main view opened from a frame of another page', () => {
+    const mode = createModeStore(1280)
+    renderHook(() => useMainOnPage('other/home', mode))
+
+    act(() =>
+      enterMain('site', 'fb-button', SETTINGS, {
+        mode,
+        selection: createSelectionStore(),
+      }),
+    )
+
+    expect(mode.getState().main).toBeNull()
   })
 })
 

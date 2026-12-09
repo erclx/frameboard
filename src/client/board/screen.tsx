@@ -41,6 +41,7 @@ import { ChangesToast } from './changes/toast'
 import { HiddenPills } from './chrome/hidden-pills'
 import { PlayBanner } from './chrome/play-banner'
 import { Toolbar } from './chrome/toolbar'
+import { useMainOnPage } from './components/actions'
 import { MainView } from './components/main-view'
 import { useFindActions } from './find/actions'
 import { InspectorPanel } from './inspector/panel'
@@ -162,6 +163,7 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
   useFollowActions()
   useFindActions()
   usePreviewActions()
+  useMainOnPage(current?.ref)
 
   if (!record) {
     return <Missing message={`No project ${project} on this board.`} />
