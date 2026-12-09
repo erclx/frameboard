@@ -205,11 +205,9 @@ function Ribbon({
 }
 
 /**
- * A frame's label folded into the ribbon: its name, quieter than the
- * section's and truncating first, then its theme and open controls, shown
- * while the frame or this part is hovered, as the label's are. The gestures
- * press the controls through `data-label-control`, and the canvas hovers the
- * frame through `data-ribbon-fold`.
+ * A frame's label folded into the ribbon, its name truncating first, then its
+ * theme and open controls on hover. The gestures press them through
+ * `data-label-control`, and the canvas hovers through `data-ribbon-fold`.
  */
 function FoldedLabel({ frame }: { frame: Folded }) {
   const theme = useFrameTheme(frame.ref)

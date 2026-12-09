@@ -73,10 +73,9 @@ export function foldRooms(
 }
 
 /**
- * Marks each label that would cross its section's edge with
- * `data-label-folded`, `alone` when it is its ribbon's only one and `shared`
- * beside others, and returns the frames each section's ribbon carries. It
- * writes attributes alone, so the zoom handler calls it every gesture frame.
+ * Marks each label that would cross its section's edge `data-label-folded`,
+ * `alone` or `shared` with others, returning each ribbon's frames. It writes
+ * attributes alone, so the zoom handler calls it every gesture frame.
  */
 export function markFolded(
   layer: ParentNode,
