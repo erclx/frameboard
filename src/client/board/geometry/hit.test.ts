@@ -8,6 +8,8 @@ import {
   frameAt,
   framesIn,
   ghostAt,
+  handleAt,
+  handleCursor,
   onOutline,
   selectedElementBox,
   selectedElementBoxes,
@@ -96,6 +98,48 @@ describe('cornerAt', () => {
 
   it('keeps the reach its screen size when zoomed out', () => {
     expect(cornerAt(BOUNDS, { x: 120, y: 80 }, 0.25)).toBe('nw')
+  })
+})
+
+describe('handleAt', () => {
+  const BOUNDS = { x: 100, y: 100, width: 200, height: 100 }
+
+  it.each([
+    [{ x: 200, y: 103 }, 'n'],
+    [{ x: 200, y: 197 }, 's'],
+    [{ x: 97, y: 150 }, 'w'],
+    [{ x: 303, y: 150 }, 'e'],
+    [{ x: 104, y: 97 }, 'nw'],
+    [{ x: 302, y: 199 }, 'se'],
+  ] as const)('takes the handle in reach of %o', (point, handle) => {
+    expect(handleAt(BOUNDS, point, 1)).toBe(handle)
+  })
+
+  it('answers nothing past the 8 px zone across an edge', () => {
+    expect(handleAt(BOUNDS, { x: 200, y: 106 }, 1)).toBeNull()
+    expect(handleAt(BOUNDS, { x: 200, y: 150 }, 1)).toBeNull()
+  })
+
+  it('keeps the edges and corners of a 10 px tall element apart', () => {
+    const thin = { x: 100, y: 100, width: 200, height: 10 }
+
+    expect(handleAt(thin, { x: 300, y: 105 }, 1)).toBe('e')
+    expect(handleAt(thin, { x: 300, y: 100 }, 1)).toBe('ne')
+    expect(handleAt(thin, { x: 200, y: 101 }, 1)).toBe('n')
+    expect(handleAt(thin, { x: 200, y: 109 }, 1)).toBe('s')
+  })
+})
+
+describe('handleCursor', () => {
+  it.each([
+    ['n', 'ns-resize'],
+    ['s', 'ns-resize'],
+    ['e', 'ew-resize'],
+    ['w', 'ew-resize'],
+    ['nw', 'nwse-resize'],
+    ['ne', 'nesw-resize'],
+  ] as const)('points the %s handle along its axis', (handle, cursor) => {
+    expect(handleCursor(handle)).toBe(cursor)
   })
 })
 

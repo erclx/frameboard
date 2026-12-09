@@ -35,6 +35,7 @@ import {
   type PlacedMove,
   type PlacedOffsets,
   placedOffsets,
+  resizedOffsets,
   shownGroup,
   shownResize,
   startElementResize,
@@ -76,17 +77,19 @@ import {
 import {
   badgeAt,
   cornerAt,
-  cornerCursor,
   drawnAt,
   frameAt,
   framesIn,
   ghostAt,
+  handleAt,
+  type HandleCursor,
+  handleCursor,
   onOutline,
   selectedElementBox,
   selectedElementBoxes,
   selectedGroupBox,
 } from './hit'
-import { type Corner, resizeBox, scaleBoxes } from './resize'
+import { type Corner, type Handle, resizeBox, scaleBoxes } from './resize'
 import { SNAP_DISTANCE, snapMove, snapResize } from './snap'
 import { withDrawn, withPending, writeBoxes } from './write'
 
@@ -277,22 +280,26 @@ type Gesture =
       edits: readonly MemberEdit[]
       moved: boolean
     }
-  /** A press on a corner of an element that takes a resize, which a drag turns into one. */
+  /** A press on a corner or an edge of an element that takes a resize, which a drag turns into one. */
   | {
       kind: 'corner'
       key: ElementKey
-      corner: Corner
+      corner: Handle
       box: Box
       read: ResizeRead
+      /** The offsets a placed element holds, which a drag pinning another side moves too. */
+      placed: PlacedOffsets | null
     }
-  /** A corner drag of the selected element, written as its size on release. */
+  /** A corner or edge drag of the selected element, written as its size on release. */
   | {
       kind: 'element-resize'
-      corner: Corner
+      corner: Handle
       box: Box
       read: ResizeRead
+      placed: PlacedOffsets | null
       resize: ElementResize
       size: ElementSize | null
+      offsets: PlacedOffsets | null
     }
   /** A press on a section's name, which selects it and a drag turns into a move of it. */
   | { kind: 'section'; section: SectionRecord }
@@ -317,7 +324,7 @@ type Mark =
   | {
       kind: 'element'
       key: ElementKey
-      corner: Corner
+      corner: Handle
       box: Box
       read: ResizeRead
     }
@@ -336,7 +343,7 @@ export function attachGestures(
   stores: GestureStores = STORES,
 ): {
   detach: () => void
-  cursorAt: (event: MouseEvent) => ReturnType<typeof cornerCursor> | null
+  cursorAt: (event: MouseEvent) => HandleCursor | null
 } {
   const { selection, mode } = stores
   let gesture: Gesture = { kind: 'none' }
@@ -490,10 +497,19 @@ export function attachGestures(
         ? selectedElementBox(target.layer)
         : null
     if (element && outline) {
-      const corner = cornerAt(outline, point, zoom())
-      const read = corner ? stores.resizeOf(target.layer, element) : null
-      if (corner && read) {
-        return { kind: 'element', key: element, corner, box: outline, read }
+      const handle = handleAt(outline, point, zoom())
+      const read = handle ? stores.resizeOf(target.layer, element) : null
+      // Text takes the horizontal drag alone, so its top and bottom edges move it instead.
+      const takes =
+        read && !(read.kind === 'text' && (handle === 'n' || handle === 's'))
+      if (handle && read && takes) {
+        return {
+          kind: 'element',
+          key: element,
+          corner: handle,
+          box: outline,
+          read,
+        }
       }
       if (onOutline(outline, point, zoom()) || inBox(outline, point)) {
         return null
@@ -528,7 +544,7 @@ export function attachGestures(
   const cursorAt = (event: MouseEvent) => {
     // A drag outruns the marks' reach, so it holds the corner it took.
     if (last && moved) {
-      return 'corner' in gesture ? cornerCursor(gesture.corner) : null
+      return 'corner' in gesture ? handleCursor(gesture.corner) : null
     }
     if (!moveToolOn() || !stores.canWrite()) return null
     // A card over the mark takes the press, so its move bubbles with nothing to resize.
@@ -542,7 +558,7 @@ export function attachGestures(
     ) {
       return null
     }
-    return chromeAt(event) ? null : cornerCursor(mark.corner)
+    return chromeAt(event) ? null : handleCursor(mark.corner)
   }
 
   const start = (event: MouseEvent) => {
@@ -567,7 +583,11 @@ export function attachGestures(
     }
     const mark = markAt(event, point, drawn)
     if (mark?.kind === 'element') {
-      gesture = { ...mark, kind: 'corner' }
+      gesture = {
+        ...mark,
+        kind: 'corner',
+        placed: stores.placedOffsets(target.layer, mark.key),
+      }
       return
     }
     if (mark?.kind === 'group') {
@@ -716,7 +736,13 @@ export function attachGestures(
         ? stores.resizeElement(target.page, gesture.key, gesture.read)
         : null
       gesture = resize
-        ? { ...gesture, kind: 'element-resize', resize, size: null }
+        ? {
+            ...gesture,
+            kind: 'element-resize',
+            resize,
+            size: null,
+            offsets: null,
+          }
         : { kind: 'none' }
       return
     }
@@ -1005,8 +1031,18 @@ export function attachGestures(
           dx,
           dy,
           event.shiftKey,
+          event.altKey,
         )
-        gesture.resize.preview(gesture.size)
+        gesture.offsets = gesture.placed
+          ? resizedOffsets(
+              gesture.placed,
+              gesture.box,
+              gesture.corner,
+              gesture.size,
+              event.altKey,
+            )
+          : null
+        gesture.resize.preview(gesture.size, gesture.offsets)
         return
       }
       case 'inner-marquee': {
@@ -1175,14 +1211,14 @@ export function attachGestures(
       ).map((frame) => frame.ref)
       select(selection, target.page, [...gesture.base, ...touched])
     } else if (gesture.kind === 'element-resize') {
-      const { box, corner, resize, size } = gesture
+      const { box, corner, resize, size, offsets } = gesture
       // The size a drag of nothing draws, which rounds a fractional box as the drag does.
       const start = cornerSize(box, corner, 0, 0, false)
       if (
         size &&
-        (size.width !== start.width || size.height !== start.height)
+        (size.width !== start.width || size.height !== start.height || offsets)
       ) {
-        void resize.commit(size)
+        void resize.commit(size, offsets)
       } else {
         resize.cancel()
       }
