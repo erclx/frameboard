@@ -77,7 +77,7 @@ export const sectionRecordSchema = z.object({
     height: z.number(),
   }),
   order: z.number(),
-  /** The ribbon the board draws across the section's top, null for none. */
+  /** The ribbon the board draws above the section's top edge, null for none. */
   tone: z.enum(SECTION_TONES).nullable(),
   /** The frames whose center the section holds, bottom of the stack first. */
   frames: z.array(z.string()),

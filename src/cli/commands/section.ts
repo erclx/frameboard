@@ -28,7 +28,7 @@ const PAGE_REF = 'a page ref, <page> or <project>/<page>'
 const SECTION = 'the section name'
 const ANY_INTEGER = parseInteger(Number.MIN_SAFE_INTEGER)
 const TONE_HELP =
-  'the ribbon it draws across its top: picked for a round’s pick, current for the one under work, muted for one set aside, which also dims its frames'
+  'the ribbon it draws above its top edge: picked for a round’s pick, current for the one under work, muted for one set aside, which also dims its frames'
 
 type AddOptions = CommonOptions &
   Partial<Box> & { name?: string; around?: string[]; tone?: SectionTone }
@@ -104,7 +104,7 @@ export function registerSection(
   act<CommonOptions>(
     verb(
       'tone',
-      'Set the ribbon a section draws across its top, or clear it with none, writing only layout.json',
+      'Set the ribbon a section draws above its top edge, or clear it with none, writing only layout.json',
     )
       .argument('<section>', SECTION)
       .addArgument(

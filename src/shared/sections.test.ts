@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { bezelBox } from './frame-device'
 import { membersOf, wrapBox } from './sections'
 
 const box = (x: number, y: number, width: number, height: number) => ({
@@ -82,6 +83,30 @@ describe('wrapBox', () => {
     expect(wrapBox([{ box: box(0.4, 0.6, 100.2, 99.7) }])).toEqual(
       box(-40, -199, 180, 340),
     )
+  })
+
+  it("reaches past a laptop frame's base on both sides", () => {
+    const own = box(0, 0, 1280, 800)
+    const body = bezelBox(own, 'laptop', 'upright')
+    const wrap = wrapBox([
+      { box: own, widths: [], showDevice: true, device: 'laptop' },
+    ])
+
+    expect(body.x).toBeLessThan(0)
+    expect(wrap).toEqual(
+      box(body.x - 40, body.y - 200, body.width + 80, body.height + 240),
+    )
+  })
+
+  it('reaches past each extra width the frame draws', () => {
+    const wrap = wrapBox([
+      { box: box(0, 0, 400, 300), widths: [{ width: 200, height: 500 }] },
+    ])
+
+    expect(wrap?.x).toBe(-40)
+    expect(wrap?.y).toBe(-200)
+    expect((wrap?.width ?? 0) - 80).toBeGreaterThan(600)
+    expect((wrap?.height ?? 0) - 240).toBe(500)
   })
 
   it('wraps nothing for no frames', () => {

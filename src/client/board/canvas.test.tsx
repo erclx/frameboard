@@ -1400,6 +1400,34 @@ describe('Canvas', () => {
       },
     )
 
+    it('folds a frame label into the picked ribbon once it would cross the edge', async () => {
+      const { container } = renderCanvas(
+        page(
+          'studio/fold',
+          [frame('hero', { x: 0, y: 0, width: 200, height: 200 })],
+          {
+            sections: [
+              {
+                ...onboarding,
+                tone: 'picked',
+                box: { x: -40, y: -200, width: 280, height: 440 },
+              },
+            ],
+          },
+        ),
+      )
+      const layer = layerOf(container)
+      const folded = () => [
+        layer.querySelector<HTMLElement>('[data-frame]')?.dataset.labelFolded,
+        layer.querySelector('[data-ribbon-fold]')?.textContent,
+      ]
+
+      canvasView.zoomTo(0.05)
+      await expect.poll(folded).toEqual(['alone', 'hero'])
+      canvasView.zoomTo(1)
+      await expect.poll(folded).toEqual([undefined, undefined])
+    })
+
     it('dims the frames a muted section holds, keeping their labels', () => {
       const { container } = renderCanvas(
         page(
