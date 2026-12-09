@@ -914,6 +914,45 @@ describe('moveElementTo', () => {
     expect(selection.getState().element).toEqual(moved)
   })
 
+  it('nests the element last inside the element a drop names', async () => {
+    const { sent, send } = answers({ ref: HERO.ref, index: 7, hash: ANSWERED })
+
+    await moveElementTo('studio/home', FIRST_DIV, (place) => place, {
+      selection: createSelectionStore(),
+      live: createLiveStore(),
+      send,
+      tree,
+      into: 7,
+    })
+
+    expect(sent).toEqual([
+      { ref: HERO.ref, hash: HASH, index: 4, parent: 7, before: null },
+    ])
+  })
+
+  it('sends nothing for a nest into the element itself or what holds it already last', async () => {
+    const { sent, send } = answers()
+    const deps = {
+      selection: createSelectionStore(),
+      live: createLiveStore(),
+      send,
+      tree,
+    }
+
+    await moveElementTo('studio/home', FIRST_DIV, (place) => place, {
+      ...deps,
+      into: 4,
+    })
+    await moveElementTo(
+      'studio/home',
+      { ...FIRST_DIV, index: 7 },
+      (place) => place,
+      { ...deps, into: 3 },
+    )
+
+    expect(sent).toEqual([])
+  })
+
   it('sends nothing and tells nothing for the first child moved up', async () => {
     const { sent, send } = answers()
     const told: string[] = []

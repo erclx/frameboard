@@ -543,9 +543,12 @@ export async function moveElementTo(
     send = fetch,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
     tree = treeAtHash,
+    into,
   }: Omit<PlaceDeps, 'mode' | 'size'> & {
     /** The frame's tree at a hash, null when it no longer holds those bytes. */
     tree?: (ref: string, hash: string) => Promise<ElementTree | null>
+    /** The element, by its index at the key's bytes, that it moves inside as the last child, in place of a sibling place. */
+    into?: number
   } = {},
 ): Promise<ElementKey | null> {
   const ref = key.frame
@@ -580,7 +583,25 @@ export async function moveElementTo(
       })
       return null
     }
-    const gap = siblingGap(held.elements, index, to, held.body)
+    const parent =
+      into === undefined
+        ? undefined
+        : rebased
+          ? (before.moves?.get(slot(key.hash, into)) ??
+            (before.shifted ? undefined : (before.at.get(into) ?? into)))
+          : into
+    if (into !== undefined && parent === undefined) {
+      notify({
+        title: 'Nothing moved',
+        description:
+          'The frame changed since it was read, so nothing was written.',
+      })
+      return null
+    }
+    const gap =
+      parent === undefined
+        ? siblingGap(held.elements, index, to, held.body)
+        : nestGap(held.elements, index, parent)
     // Nothing written keeps every index, so a write behind goes as it would have.
     if (!gap) {
       return before ?? { from: [from], to: from, at: new Map(), shifted: false }
@@ -853,6 +874,23 @@ const sizesWritten = new Map<string, Partial<InlineSize>>()
 
 function sizeSlot({ frame, index }: Pick<ElementKey, 'frame' | 'index'>) {
   return `${frame}\n${index}`
+}
+
+/**
+ * The gap that puts the element at `index` last inside `parent`, null where it
+ * already sits there or `parent` is itself or inside it.
+ */
+function nestGap(
+  elements: ElementTree['elements'],
+  index: number,
+  parent: number,
+): { parent: number; before: null } | null {
+  for (let at: number | null = parent; at !== null;) {
+    if (at === index) return null
+    at = elements.find((element) => element.index === at)?.parent ?? null
+  }
+  const siblings = elements.filter((element) => element.parent === parent)
+  return siblings.at(-1)?.index === index ? null : { parent, before: null }
 }
 
 /**

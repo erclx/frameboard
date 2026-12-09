@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
-import { type MouseEvent, useCallback, useRef, useState } from 'react'
+import { type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
 
 import { RenameField } from '@/client/components/rename-field'
 import { cn } from '@/client/lib/cn'
@@ -36,6 +36,25 @@ function siblingList(frame: string, parent: number | null): string {
   return `elements\n${frame}\n${parent ?? ''}`
 }
 
+/** The block containers a row drop nests another element inside, never a leaf, text, or phrasing element. */
+const NESTS_IN = new Set([
+  'div',
+  'section',
+  'main',
+  'article',
+  'aside',
+  'header',
+  'footer',
+  'nav',
+  'figure',
+  'form',
+  'li',
+])
+
+function holdsDrop(element: TreeElement): boolean {
+  return !element.textOnly && NESTS_IN.has(element.tag)
+}
+
 interface ElementRowsProps {
   frame: FrameRecord
   /** The page the frame sits on, which a row click selects on. */
@@ -51,8 +70,8 @@ interface ElementRowsProps {
 
 /**
  * A frame's element rows, read from the server's tree so a culled frame lists
- * them too. A row drags among its siblings alone, since moving into another
- * parent stays a canvas drag.
+ * them too. A row drags among its siblings, or onto the middle of a
+ * container's row, which nests it there as the last child.
  */
 export function ElementRows({
   frame,
@@ -81,7 +100,19 @@ export function ElementRows({
     },
     [tree, frame.ref, page],
   )
-  useReorderMonitor(watches, move)
+  const nest = useCallback(
+    (from: number, list: string, target: Record<string | symbol, unknown>) => {
+      const element = tree?.elements.filter(
+        (candidate) => siblingList(frame.ref, candidate.parent) === list,
+      )[from]
+      const into = target.nestIndex
+      if (!tree || !element || typeof into !== 'number') return
+      const key = { frame: frame.ref, index: element.index, hash: tree.hash }
+      void moveElementTo(page, key, (place) => place, { into })
+    },
+    [tree, frame.ref, page],
+  )
+  useReorderMonitor(watches, move, nest)
   if (refused !== null) {
     return (
       <Notice depth={1} title={refused}>
@@ -132,6 +163,8 @@ export function ElementRows({
           list={siblingList(frame.ref, element.parent)}
           open={isOpen(element.index)}
           holds={parents.has(element.index)}
+          nests={holdsDrop(element)}
+          frameLists={prefix}
           unseen={unseen.has(element.index)}
           toggle={() => toggle(element.index)}
           tint={
@@ -165,6 +198,10 @@ interface ElementRowProps {
   open: boolean
   /** True when it holds elements, which gives it a chevron. */
   holds: boolean
+  /** True when a row dropped on its middle nests inside it. */
+  nests: boolean
+  /** What every sibling list of this frame starts with, which a nesting drop must come from. */
+  frameLists: string
   /** True when it or an element holding it is hidden, which dims the row. */
   unseen: boolean
   toggle: () => void
@@ -187,6 +224,8 @@ function ElementRow({
   list,
   open,
   holds,
+  nests,
+  frameLists,
   unseen,
   toggle,
   tint,
@@ -197,10 +236,27 @@ function ElementRow({
   needle,
 }: ElementRowProps) {
   const row = useRef<HTMLLIElement>(null)
+  const [nestOver, setNestOver] = useState(false)
+  const nestIndex = key.index
+  const nest = useMemo(
+    () =>
+      nests
+        ? {
+            accepts: (source: Record<string | symbol, unknown>) =>
+              typeof source.list === 'string' &&
+              source.list.startsWith(frameLists) &&
+              !(source.list === list && source.index === place),
+            onOver: setNestOver,
+            data: { nestIndex },
+          }
+        : undefined,
+    [nests, frameLists, list, place, nestIndex],
+  )
   const edge = useReorderRow(row, {
     list,
     index: place,
     enabled: canWrite && !renaming && !needle,
+    nest,
   })
   const icon = (
     <RowGlyph
@@ -221,6 +277,7 @@ function ElementRow({
             'group relative flex h-[26px] items-center gap-1.5 pr-1 text-foreground',
             unseen && HIDDEN_TEXT,
             tint,
+            nestOver && 'ring-1 ring-primary ring-inset',
           )}
           style={{ paddingLeft: FRAME_INSET + depth * INDENT }}
         >
