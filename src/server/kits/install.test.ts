@@ -411,7 +411,7 @@ describe('installKit', () => {
       const kits = readdirSync(join(board.root, 'acme/assets/kits'), {
         recursive: true,
       })
-      expect(kits).toContainEqual(expect.stringMatching(/\/gone\.css$/))
+      expect(kits).toContainEqual(expect.stringMatching(/[\\/]gone\.css$/))
     })
 
     it.each([
