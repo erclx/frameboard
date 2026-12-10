@@ -25,7 +25,13 @@ import { connectTheme, themeStore, windowThemeHost } from './theme/store'
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
 
-armGuideLanding(window.location.pathname)
+armGuideLanding(window.location.pathname, window.location.search)
+// The switch's flag has done its work once read, so a reload lands as any tab does.
+const landed = new URL(window.location.href)
+if (landed.searchParams.has('landing')) {
+  landed.searchParams.delete('landing')
+  history.replaceState(history.state, '', landed)
+}
 startBusyWatch()
 // A frame on its own port hides its window, so its bridge pushes its keys.
 markPointerFocus(window, (iframe, onKey) => {

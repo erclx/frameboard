@@ -129,6 +129,25 @@ describe('useGuideLanding', () => {
     expect(view.result.current).toBe(false)
   })
 
+  it('leaves home for a tab a switch from another board landed', () => {
+    liveStore.setState({ canWrite: true, accessKnown: true })
+    armGuideLanding('/', '?landing=home')
+
+    const { memory, view } = renderLanding()
+
+    expect(memory.history).toEqual(['/'])
+    expect(view.result.current).toBe(false)
+  })
+
+  it('still sends a tab on whose address carries other queries', () => {
+    liveStore.setState({ canWrite: true, accessKnown: true })
+    armGuideLanding('/', '?link=expired')
+
+    const { memory } = renderLanding()
+
+    expect(memory.history).toEqual(['/p/untitled/page-1'])
+  })
+
   it('leaves home for a tab that first opened on a page', () => {
     liveStore.setState({ canWrite: true, accessKnown: true })
     armGuideLanding('/p/untitled/page-1')
