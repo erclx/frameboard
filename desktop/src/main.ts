@@ -98,6 +98,19 @@ export function desktopPick(url: string): DesktopPickKind | null {
   )
 }
 
+/**
+ * True when a page sits on a running board's own origin, so a frame's page on
+ * the frame origin, loaded into the window by a link, never reaches the picker.
+ */
+export function isBoardPage(
+  url: string,
+  boards: readonly { url: string }[],
+): boolean {
+  const page = loopbackUrl(url)
+  if (!page) return false
+  return boards.some((board) => loopbackUrl(board.url)?.origin === page.origin)
+}
+
 function loopbackUrl(url: string): URL | null {
   try {
     const parsed = new URL(url)

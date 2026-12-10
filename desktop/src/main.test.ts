@@ -8,7 +8,7 @@ import { recordBoard } from '@/server/servers/recent'
 import { writeServerEntry } from '@/server/servers/registry'
 import type { AddressFile } from '@/shared/records/address'
 
-import { desktopPick, launch, startBoards } from './main'
+import { desktopPick, isBoardPage, launch, startBoards } from './main'
 
 let home: string
 let env: NodeJS.ProcessEnv
@@ -188,5 +188,36 @@ describe('desktopPick', () => {
       desktopPick('http://127.0.0.1:4321/_desktop/pick/open?x=1'),
     ).toBeNull()
     expect(desktopPick('http://127.0.0.1:4321/_desktop/pick/new#a')).toBeNull()
+  })
+})
+
+describe('isBoardPage', () => {
+  const boards = [
+    { url: 'http://127.0.0.1:4173' },
+    { url: 'http://127.0.0.1:4180' },
+  ]
+
+  it("holds for a page on a running board's own origin", () => {
+    expect(
+      isBoardPage('http://127.0.0.1:4180/_desktop/pick/open', boards),
+    ).toBe(true)
+  })
+
+  it("refuses a page on another port, such as a board's frame origin", () => {
+    expect(
+      isBoardPage('http://127.0.0.1:4174/_desktop/pick/open', boards),
+    ).toBe(false)
+  })
+
+  it('refuses a loopback name the running board does not answer on', () => {
+    expect(
+      isBoardPage('http://localhost:4173/_desktop/pick/open', boards),
+    ).toBe(false)
+  })
+
+  it('refuses every page while no board runs', () => {
+    expect(isBoardPage('http://127.0.0.1:4173/_desktop/pick/open', [])).toBe(
+      false,
+    )
   })
 })
