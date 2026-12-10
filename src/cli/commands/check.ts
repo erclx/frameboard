@@ -184,10 +184,8 @@ async function projectRefs(root: string, project: string): Promise<string[]> {
 
 /**
  * The browser findings a running server holds for `refs`, and whether its
- * rules ran. With no server, or one that does not answer, they did not, and
- * the static result stands alone. A server whose pid lives but that timed out
- * reads as not answering, so the agent checks again rather than serving a
- * second one beside it.
+ * rules ran. A live pid that timed out reads as not answering, so the agent
+ * checks again rather than serving a second server beside it.
  */
 async function browserFindings(
   root: string,
