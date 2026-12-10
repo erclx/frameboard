@@ -43,7 +43,7 @@ The start card is the one page the app draws and the one page given a preload br
 
 `.github/workflows/desktop.yml` builds an AppImage and deb for Linux on a pull request touching `desktop/` or the root modules it builds from. A `v` tag or a dispatch also builds a dmg and zip for macOS arm64 and x64, and the tag attaches all of them to the release.
 
-- Every build is ad-hoc signed with `mac.sign.identity: "-"`, so Gatekeeper blocks a downloaded copy until the user chooses Open Anyway
+- Every build is ad-hoc signed with `mac.identity: "-"`, so Gatekeeper blocks a downloaded copy until the user chooses Open Anyway
 - A hand-written entitlements file would drop the built-in `disable-library-validation`, which an ad-hoc build needs to launch
 - `desktop/package.json` versions with the package through `release-please-config.json`
 - The app never updates itself, and `desktop/src/release-check.ts` links a newer GitHub release from the Help menu at most once a day
@@ -52,3 +52,4 @@ The start card is the one page the app draws and the one page given a preload br
 
 - Launching the app from source needs the Electron binary, which `ELECTRON_SKIP_BINARY_DOWNLOAD=1` skips, so run `node desktop/node_modules/electron/install.js` before `bunx electron desktop`
 - A window the board opens in a new tab gets a window of its own with no preload, and an outside link opens in the system browser
+- electron-builder 26 reads `mac.sign` as a custom sign function, so an object there skips signing without an error and ships Electron's broken seal
