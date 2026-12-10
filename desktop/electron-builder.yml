@@ -24,11 +24,10 @@ mac:
       arch: [arm64, x64]
     - target: zip
       arch: [arm64, x64]
-  # Ad-hoc, so Apple silicon runs it after one Open Anyway. The built-in
-  # ad-hoc entitlements carry disable-library-validation, which a
-  # hand-written entitlements file would drop.
-  sign:
-    identity: '-'
+  # Ad-hoc, so Apple silicon runs it after one Open Anyway. 26.18.0 reads the
+  # identity here, and any mac.sign value is a custom sign function that skips
+  # signing. The built-in entitlements carry disable-library-validation.
+  identity: '-'
 linux:
   category: Development
   target:
