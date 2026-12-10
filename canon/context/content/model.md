@@ -78,9 +78,8 @@ Holds what a running board writes about itself, and ignores itself through its o
 
 ## Gotchas
 
-- Every writer of `layout.json` takes a lock file beside it, merges, and replaces atomically, since two writers replacing the whole file each lose the other's edit
+- Every writer of `layout.json` locks, merges, and replaces atomically, since two whole-file writers lose each other's edit, and `renameOver` retries a rename Windows refuses for about a second
 - A layout that does not parse is a defect to report, never an empty file to overwrite, since overwriting erases every box it held
 - A frame that states a `head` must state a `body`, and every table its `tbody`, because the browser builds a missing one and shifts every address after it
 - A stylesheet several pages use goes in `assets/`, never in one page folder, since that folder is renamed, moved, and deleted with its page
 - The edit writer swaps a leading BOM for a space and refuses bytes that fail a UTF-8 round trip, since either would shift the parse or rewrite bytes far from the target
-- A replace on Windows retries a target another process holds for about a second, since antivirus often holds a file just written, and a frame or token sheet replace re-reads its hash before each retry so the wait never lands over newer bytes
