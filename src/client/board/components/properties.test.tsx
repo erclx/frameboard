@@ -128,7 +128,8 @@ describe('PropertiesSection', () => {
     // The read lands in a promise, and the segment already shows ghost before it does.
     await act(async () => {})
 
-    rerender(section('primary', HASH))
+    // A third hash, so only the copy's value can drop the pick here.
+    rerender(section('primary', 'e'.repeat(64)))
 
     await waitFor(() =>
       expect(screen.getByRole('radio', { name: 'primary' })).toHaveAttribute(
