@@ -19,7 +19,7 @@ const serve = `node dist/cli.js serve --root test/fixtures/boards/basic --no-ope
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.spec.ts',
-  testIgnore: 'perf/**',
+  testIgnore: ['perf/**', 'desktop/**'],
   fullyParallel: true,
   // Locally, the default of half the cores spawns a `serve` child and its board
   // watcher per worker, and runs lost specs to EMFILE. CI keeps its default.

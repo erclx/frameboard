@@ -139,9 +139,14 @@ export function elementsInFrame(
               clientX: frame.left + (inner.left + inner.width / 2) * k,
               clientY: frame.top + (inner.top + inner.height / 2) * k,
             }
-            hit.dispatchEvent(new MouseEvent('mousedown', at))
-            window.dispatchEvent(new MouseEvent('mouseup', at))
-            if (picked === 0) hit.dispatchEvent(new MouseEvent('dblclick', at))
+            if (picked === 0) {
+              hit.dispatchEvent(
+                new MouseEvent('click', { ...at, metaKey: true }),
+              )
+            } else {
+              hit.dispatchEvent(new MouseEvent('mousedown', at))
+              window.dispatchEvent(new MouseEvent('mouseup', at))
+            }
             picked += 1
           }
           if (--left > 0) requestAnimationFrame(pick)
@@ -537,6 +542,7 @@ function textCaretHeld(ref: string): (page: Page) => Promise<void> {
           send('dblclick', 2)
         }
         let asked = 0
+        let pressed = 0
         let typed = false
         const run = () => {
           const frame = iframe()
@@ -553,8 +559,16 @@ function textCaretHeld(ref: string): (page: Page) => Promise<void> {
               heading.top + heading.height / 2,
               report.width,
             )
-            if (heading.editing && !typed && at) {
-              // The caret request and the paste reach the frame in the order sent.
+            if (heading.editing && heading.caretAtStart && !typed) {
+              frameAct(frame, { type: 'h1', text: 'Big ', atCaret: true })
+              typed = true
+            } else if (
+              heading.editing &&
+              !typed &&
+              at &&
+              // Pressed until it lands, since a paste over the words the double-click selected replaces them.
+              pressed++ % 30 === 0
+            ) {
               hit()?.dispatchEvent(
                 new PointerEvent('pointerdown', {
                   bubbles: true,
@@ -564,8 +578,6 @@ function textCaretHeld(ref: string): (page: Page) => Promise<void> {
                   ...at,
                 }),
               )
-              frameAct(frame, { type: 'h1', text: 'Big ', atCaret: true })
-              typed = true
             } else if (!heading.editing && asked++ % 60 === 0) {
               doubleClick(heading, report.width)
             }
