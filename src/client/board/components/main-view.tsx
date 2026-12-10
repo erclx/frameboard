@@ -1,10 +1,9 @@
 import { ChevronRight, Component } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
 import { Button } from '@/client/components/ui/button'
-import { Input } from '@/client/components/ui/input'
 import {
   Popover,
   PopoverContent,
@@ -34,19 +33,11 @@ import {
   mainSurfaceUrl,
 } from './calls'
 import { usedIn } from './describe'
+import { Field } from './field'
+import { STYLE_FIELDS } from './style-fields'
 
 /** The writes the main view has landed, which reload its surface and reread the main. */
 const written = createStore<{ count: number }>()(() => ({ count: 0 }))
-
-/** The main's inline declarations the inspector edits, each by its label. */
-const STYLE_FIELDS = [
-  { property: 'background-color', label: 'Fill' },
-  { property: 'color', label: 'Text color' },
-  { property: 'font-size', label: 'Size' },
-  { property: 'font-weight', label: 'Weight' },
-  { property: 'padding', label: 'Padding' },
-  { property: 'border-radius', label: 'Radius' },
-] as const
 
 export interface MainViewProps {
   main: MainViewState
@@ -351,56 +342,6 @@ function ElementFields({ element, disabled, write }: ElementFieldsProps) {
         />
       ))}
     </>
-  )
-}
-
-interface FieldProps {
-  label: string
-  value: string
-  placeholder?: string
-  disabled: boolean
-  onCommit: (value: string) => void
-}
-
-/** A labeled field writing its value on Enter or on leaving it, and Esc putting it back. */
-function Field({ label, value, placeholder, disabled, onCommit }: FieldProps) {
-  const id = useId()
-  const [draft, setDraft] = useState<string | null>(null)
-  const commit = () => {
-    if (draft === null) return
-    setDraft(null)
-    if (draft.trim() !== value) onCommit(draft.trim())
-  }
-  return (
-    <div className="mt-2.5">
-      <label
-        htmlFor={id}
-        className="mb-1.5 block text-caption text-muted-foreground"
-      >
-        {label}
-      </label>
-      <Input
-        id={id}
-        value={draft ?? value}
-        placeholder={placeholder}
-        disabled={disabled}
-        spellCheck={false}
-        onChange={(event) => setDraft(event.currentTarget.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            commit()
-          }
-          if (event.key === 'Escape' && draft !== null) {
-            event.preventDefault()
-            event.stopPropagation()
-            setDraft(null)
-          }
-        }}
-        className="h-[26px] rounded-md border-0 bg-input px-2 text-xs md:text-xs dark:bg-input"
-      />
-    </div>
   )
 }
 
