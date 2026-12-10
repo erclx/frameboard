@@ -442,6 +442,47 @@ describe('boards routes', () => {
       expect(data.truncated).toBe(true)
     })
 
+    it('answers another request while a child folder read stalls', async () => {
+      const documents = folder('home', 'Documents')
+      let reached = () => {}
+      const reading = new Promise<void>((resolve) => {
+        reached = resolve
+      })
+      let release = () => {}
+      const stalled = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      // A macOS privacy prompt holds a read of a protected folder until it is answered.
+      const app = routes({
+        exists: async (path) => {
+          if (path.startsWith(documents)) {
+            reached()
+            await stalled
+          }
+          return false
+        },
+      })
+      const request = async (path: string) =>
+        app.request(path, { method: 'POST', headers: TAB, body: '{}' })
+      let listed = false
+      const browsing = request('/api/boards/browse').then((response) => {
+        listed = true
+        return response
+      })
+      await reading
+
+      const other = await request('/api/boards/list')
+
+      expect(other.status).toBe(200)
+      expect(listed).toBe(false)
+      release()
+      const { data } = await (await browsing).json()
+      expect(data.folders.map((each: { name: string }) => each.name)).toEqual([
+        'Documents',
+        'repos',
+      ])
+    })
+
     it('refuses a folder that does not exist', async () => {
       const response = await post('/api/boards/browse', {
         path: join(dir, 'missing'),

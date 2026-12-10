@@ -14,17 +14,17 @@ import {
 
 import { openFolderTarget } from '@/server/board/root'
 import { listServers } from '@/server/servers/registry'
+import { DESKTOP_AGENT_TOKEN } from '@/shared/desktop-pick'
 import { FrameboardError } from '@/shared/errors'
 
 import { installCaptureBrowser } from './capture-browser'
-import { launch, startBoards } from './main'
+import { boardPick, desktopPick, isLoopback, launch, startBoards } from './main'
 import { setAppMenu } from './menu'
 import { checkRelease, type NewRelease } from './release-check'
 import { appSpawn, createServers, runsOn } from './servers'
 import type { OpenResult } from './start/preload'
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
 const here = dirname(fileURLToPath(import.meta.url))
 const startPage = join(here, 'start', 'index.html')
@@ -66,6 +66,8 @@ if (!app.requestSingleInstanceLock()) {
 
 async function ready(): Promise<void> {
   firstLaunch = await markLaunched()
+  // Lets a board page tell it runs inside the app, which routes the rail's opens here.
+  app.userAgentFallback = `${app.userAgentFallback} ${DESKTOP_AGENT_TOKEN}${app.getVersion()}`
   handleStartCard()
   menu()
   window = createWindow()
@@ -99,6 +101,16 @@ function createWindow(): BrowserWindow {
     window = null
   })
   created.webContents.on('will-navigate', (event, url) => {
+    const pick = desktopPick(url)
+    if (pick) {
+      event.preventDefault()
+      // Only a board's own page opens it, never a frame's direct link or its page loaded into the window.
+      const main = created.webContents.mainFrame
+      if (event.initiator?.frameTreeNodeId === main.frameTreeNodeId) {
+        void pickFromBoard(url, main.url)
+      }
+      return
+    }
     if (isStartPage(url) || isLoopback(url)) return
     event.preventDefault()
     openOutside(url)
@@ -218,6 +230,12 @@ async function openRoot(root: string): Promise<OpenResult> {
   return { ok: true }
 }
 
+/** Opens the system picker when the page that asked is a running board's own. */
+async function pickFromBoard(target: string, from: string): Promise<void> {
+  const kind = boardPick(target, from, await listServers())
+  if (kind) await openFromMenu(kind)
+}
+
 /** The menu's opens, which have no card to report to, so a refusal shows in a dialog. */
 async function openFromMenu(kind: 'open' | 'new'): Promise<void> {
   const result = await chooseAndOpen(kind)
@@ -277,15 +295,6 @@ async function markLaunched(): Promise<boolean> {
 
 function isStartPage(url: string): boolean {
   return url.split(/[?#]/)[0] === startUrl
-}
-
-function isLoopback(url: string): boolean {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname)
-  } catch {
-    return false
-  }
 }
 
 function openOutside(url: string): void {

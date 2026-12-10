@@ -73,9 +73,13 @@ export function useShowsGuide(page: PageRecord): boolean {
   return phase === 'idle' && isUntouched(board, canWrite)
 }
 
-/** Arms the landing for a tab that opened on `path`, once at boot. */
-export function armGuideLanding(path: string): void {
-  guideStore.setState({ landing: path === '/' })
+/**
+ * Arms the landing for a tab that opened on `path`, once at boot, leaving it
+ * off when `search` carries a switch from another board, which lands on home.
+ */
+export function armGuideLanding(path: string, search = ''): void {
+  const switched = new URLSearchParams(search).get('landing') === 'home'
+  guideStore.setState({ landing: path === '/' && !switched })
 }
 
 /**

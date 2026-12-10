@@ -38,6 +38,7 @@ Owns the board rail beside home in a writing tab, listing every board the machin
 - The rail draws as the strip below `md` whatever was picked, and `collapse.ts` remembers the pick per viewer in storage
 - A reading tab draws no rail, since its routes list folders and start servers, so its header keeps the wordmark a writing tab's swaps for the board's name
 - Open folder asks a board folder name only for a folder holding other files, and New board always asks one
+- Inside the desktop app, whose user agent carries `FrameboardDesktop/`, Open folder and New board navigate to `/_desktop/pick/<kind>` for the app's own picker
 - The list reads again when the tab regains focus, so a board started or stopped from another tab shows its new mark
 
 ### `src/client/projects/`
