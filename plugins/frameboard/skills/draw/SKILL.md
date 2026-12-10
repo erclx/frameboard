@@ -62,6 +62,7 @@ Run these on each frame once it is placed.
    - A frame runs on its own port, apart from the board, so a call to the board's `/api/` fails and `board-route` reports a script naming one. Mock an app's calls with data kept in the script.
 3. Run that check with `frameboard serve` up before handing back, since the hook reports static findings alone.
    - Only a running server adds clipping, scrollbars, viewport sizing, and minimum font size, and the result's `browser.ran` says whether those rules ran
+   - On `browser.reason` `server-not-answering`, the server is up but busy, so check again shortly and never run `serve` beside it
 4. Capture the frame in both themes with `frameboard capture <page>/<frame> --json` and look at each image before handing back, since a theme you never saw is a theme nobody checked.
    - Capture any motion you wrote at a few moments with `--at` or `--filmstrip`, since a plain capture shows only where it comes to rest
    - Judge a whole page at once with `capture --page --composite`, and run `capture --all-pages` only when the developer asks for a project's images
