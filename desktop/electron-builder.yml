@@ -1,6 +1,8 @@
 appId: dev.frameboard.desktop
 productName: Frameboard
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+# build/ holds build resources, which never ship. Its icon.png draws the
+# Windows ico and the Linux icon set, and macOS takes its own tile below.
 directories:
   output: dist
 files:
@@ -19,6 +21,8 @@ extraResources:
 publish: null
 mac:
   category: public.app-category.developer-tools
+  # macOS 26 sets an icon not drawn as a full tile inside a gray one.
+  icon: build/icon-mac.png
   target:
     - target: dmg
       arch: [arm64, x64]
