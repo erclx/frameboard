@@ -142,6 +142,37 @@ describe('PropertiesSection', () => {
     )
   })
 
+  it('drops a pick undone before the copy was ever read with it', async () => {
+    const user = userEvent.setup()
+    const read = async () => facts()
+    const unanswered = () => new Promise<CopyFacts>(() => {})
+    const section = (hash: string, load: () => Promise<CopyFacts>) => (
+      <PropertiesSection
+        page="site/home"
+        element={{ ...SAVE, hash }}
+        load={load}
+        write={async () => true}
+        editMain={() => {}}
+      />
+    )
+    const { rerender } = render(section(HASH, read))
+    await user.click(await screen.findByRole('radio', { name: 'ghost' }))
+    rerender(section('d'.repeat(64), unanswered))
+
+    rerender(section(HASH, read))
+
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'primary' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      ),
+    )
+    expect(screen.getByRole('radio', { name: 'ghost' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+  })
+
   it('steps the segments with the arrow keys', async () => {
     const user = userEvent.setup()
     const { write } = renderSection()

@@ -99,6 +99,7 @@ export function PropertiesSection({
           key={property.name}
           property={property}
           value={facts.values[property.name] ?? null}
+          hash={element.hash}
           disabled={disabled}
           onPick={(value) =>
             write(key, {
@@ -136,22 +137,42 @@ export function PropertiesSection({
 interface VariantRowProps {
   property: VariantProperty
   value: string | null
+  /** The hash of the frame's bytes the selection names. */
+  hash: string
   disabled: boolean
   /** Writes the pick, answering whether it was written. */
   onPick: (value: string) => Promise<boolean>
 }
 
+interface HeldPick {
+  over: string | null
+  to: string
+  /** The frame's hash when the pick was made. */
+  at: string
+}
+
 /** One variant property, its label above a segmented control or, past three values, a menu. */
-function VariantRow({ property, value, disabled, onPick }: VariantRowProps) {
+function VariantRow({
+  property,
+  value,
+  hash,
+  disabled,
+  onPick,
+}: VariantRowProps) {
   const id = useId()
   // A pick shows at once, the copy's next read settles it, and a refused write puts the copy's own value back.
-  const [picked, setPicked] = useState<{ over: string | null; to: string }>()
-  // Dropped once the copy reads another value, so an undo back to the old one cannot revive the pick.
-  if (picked && picked.over !== value) setPicked(undefined)
-  const shown = picked?.over === value ? picked.to : value
+  const [picked, setPicked] = useState<HeldPick>()
+  // The held pick whose frame has since changed, so a return to its hash reads as an undo.
+  const [moved, setMoved] = useState<HeldPick>()
+  if (picked && moved !== picked && picked.at !== hash) setMoved(picked)
+  const undone = picked !== undefined && moved === picked && picked.at === hash
+  // Dropped for good, so an undo back to the old value cannot revive the pick.
+  const stale = picked !== undefined && (picked.over !== value || undone)
+  if (stale) setPicked(undefined)
+  const shown = picked && !stale ? picked.to : value
   const pick = (next: string) => {
     if (next === shown) return
-    const held = { over: value, to: next }
+    const held = { over: value, to: next, at: hash }
     setPicked(held)
     void onPick(next).then((written) => {
       if (!written)
