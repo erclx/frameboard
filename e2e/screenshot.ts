@@ -644,7 +644,11 @@ const reflowFailures: string[] = []
 const failedCases: FailedCase[] = []
 let ranCases = 0
 
-for (const { captureCase, kind, viewport, label } of RUNS) {
+for (const { captureCase, kind, viewport, label } of Array.from(
+  { length: 5 },
+  () => RUNS,
+).flat()) {
+  const began = Date.now()
   if (captureCase.evidence && requireBaseUrl) continue
 
   ranCases++
@@ -657,6 +661,18 @@ for (const { captureCase, kind, viewport, label } of RUNS) {
   })
   const page = await context.newPage()
 
+  const note = (text: string) =>
+    console.error(`PROOF ${label} ${Date.now() - began}ms ${text}`)
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') note(`console: ${msg.text().slice(0, 300)}`)
+  })
+  page.on('pageerror', (error) => note(`pageerror: ${error.message}`))
+  page.on('framenavigated', (frame) => note(`nav ${frame.url()}`))
+  page.on('response', (response) => {
+    if (/hero|spin|viewer|elements/.test(response.url())) {
+      note(`${response.status()} ${response.url()}`)
+    }
+  })
   if (checkConsoleClean) {
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
@@ -691,6 +707,7 @@ for (const { captureCase, kind, viewport, label } of RUNS) {
 
     await shoot(page, sweepDir, file, mask)
     if (writesEvidence) await shoot(page, evidenceDir, file, mask)
+    note('done')
 
     if (sections.length > 0) await markFloatingChrome(page)
 
@@ -704,6 +721,33 @@ for (const { captureCase, kind, viewport, label } of RUNS) {
     const message = error instanceof Error ? error.message : String(error)
     failedCases.push({ label, message })
     console.error(`failed ${label}: ${message}`)
+    for (const frame of page.frames()) {
+      const inside = await Promise.race([
+        frame.evaluate(() => {
+          const of = (selector: string) => document.querySelector(selector)
+          return JSON.stringify({
+            url: location.href,
+            viewers: [...document.querySelectorAll('model-viewer')].map(
+              (viewer) => ({
+                loaded: (viewer as unknown as { loaded?: boolean }).loaded,
+                defined: customElements.get('model-viewer') !== undefined,
+              }),
+            ),
+            selected: of('[data-element-selection]') !== null,
+            handles: of('[data-model-handles]')?.outerHTML.slice(0, 120),
+            inspector: of('[data-inspector]')?.textContent?.slice(0, 700),
+            clip: of('button[aria-label="Clip"]')?.outerHTML.slice(0, 150),
+            staging: of('[data-staging]') !== null,
+            hero: of('[data-frame="webapp/home/hero"] iframe')?.outerHTML.slice(
+              0,
+              400,
+            ),
+          })
+        }),
+        new Promise((resolve) => setTimeout(() => resolve('no answer'), 3000)),
+      ]).catch(String)
+      note(`frame ${String(inside)}`)
+    }
   } finally {
     await context.close()
   }
