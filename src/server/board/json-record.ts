@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { renameSync } from 'node:fs'
 import {
   link,
   open,
@@ -72,10 +73,102 @@ export async function writeRecord(
   const temp = `${path}.${process.pid}.${randomBytes(4).toString('hex')}${TEMP_SUFFIX}`
   try {
     await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { mode })
-    await rename(temp, path)
+    await renameOver(temp, path)
   } catch (error) {
     await rm(temp, { force: true })
     throw error
+  }
+}
+
+export interface RenameOverOptions<Rename> {
+  /** The platform whose refusals are retried, `process.platform` by default. */
+  platform?: NodeJS.Platform
+  rename?: Rename
+  /**
+   * Run before each retry. Answering false stops the replace without a
+   * rename, so a caller can step aside once the target's bytes moved.
+   */
+  beforeRetry?: () => boolean
+}
+
+// Windows refuses a rename over a file another process briefly holds, most
+// often antivirus scanning a file just written. POSIX never does.
+const HELD_CODES = new Set(['EPERM', 'EACCES', 'EBUSY'])
+const RETRY_BUDGET_MS = 1000
+const RETRY_STEP_MS = 10
+const RETRY_MAX_DELAY_MS = 100
+
+/**
+ * The wait before the next attempt, or null once the refusal is final:
+ * a code other than a held target's, a platform other than Windows, or a
+ * budget the wait would overrun.
+ */
+function nextDelay(
+  error: unknown,
+  platform: NodeJS.Platform,
+  started: number,
+  attempt: number,
+): number | null {
+  if (platform !== 'win32') return null
+  const code = (error as NodeJS.ErrnoException | null)?.code
+  if (code === undefined || !HELD_CODES.has(code)) return null
+  const delay = Math.min(RETRY_STEP_MS * attempt, RETRY_MAX_DELAY_MS)
+  return Date.now() - started + delay > RETRY_BUDGET_MS ? null : delay
+}
+
+/**
+ * Renames `temp` over `path`, retrying for about a second on Windows while
+ * the target is held. Throws the last refusal once it is final, and answers
+ * false when `beforeRetry` stopped it. The caller removes `temp` either way.
+ */
+export async function renameOver(
+  temp: string,
+  path: string,
+  {
+    platform = process.platform,
+    rename: move = rename,
+    beforeRetry,
+  }: RenameOverOptions<(from: string, to: string) => Promise<void>> = {},
+): Promise<boolean> {
+  const started = Date.now()
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await move(temp, path)
+      return true
+    } catch (error) {
+      const delay = nextDelay(error, platform, started, attempt)
+      if (delay === null) throw error
+      await sleep(delay)
+      if (beforeRetry && !beforeRetry()) return false
+    }
+  }
+}
+
+/**
+ * The sync twin of `renameOver`, for a replace called from sync code. It
+ * sleeps the thread between attempts rather than spinning, since a busy loop
+ * on Windows starves the process holding the file.
+ */
+export function renameOverSync(
+  temp: string,
+  path: string,
+  {
+    platform = process.platform,
+    rename: move = renameSync,
+    beforeRetry,
+  }: RenameOverOptions<(from: string, to: string) => void> = {},
+): boolean {
+  const started = Date.now()
+  for (let attempt = 1; ; attempt++) {
+    try {
+      move(temp, path)
+      return true
+    } catch (error) {
+      const delay = nextDelay(error, platform, started, attempt)
+      if (delay === null) throw error
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay)
+      if (beforeRetry && !beforeRetry()) return false
+    }
   }
 }
 

@@ -1,8 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { contentHash } from '@/server/edit/address'
 import { FrameboardError } from '@/shared/errors'
@@ -13,6 +19,23 @@ import {
   tokenSides,
   writeTokenSheet,
 } from './token-edit'
+
+// Lets a test refuse the sheet's rename the way Windows refuses one over a
+// held file, and write the sheet in the gap.
+const race = vi.hoisted(() => ({
+  onRename: undefined as (() => void) | undefined,
+}))
+
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...fs,
+    renameSync: (...args: Parameters<typeof fs.renameSync>) => {
+      race.onRename?.()
+      fs.renameSync(...args)
+    },
+  }
+})
 
 const SPLIT_BOARD = { base: '#4f46e5', dark: '#818cf8' }
 
@@ -326,6 +349,7 @@ describe('writeTokenSheet', () => {
   })
 
   afterEach(() => {
+    race.onRename = undefined
     rmSync(dir, { recursive: true, force: true })
   })
 
@@ -365,5 +389,58 @@ describe('writeTokenSheet', () => {
 
     expect(writeTokenSheet(path, null, ':root { --a: 2px }')).toBe('stale')
     expect(readFileSync(path, 'utf8')).toBe(':root { --a: 3px }')
+  })
+
+  describe('on win32 while the sheet is held', () => {
+    const platform = process.platform
+
+    beforeEach(() => {
+      Object.defineProperty(process, 'platform', { value: 'win32' })
+    })
+
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', { value: platform })
+    })
+
+    function held(): NodeJS.ErrnoException {
+      return Object.assign(new Error('EPERM: rename'), { code: 'EPERM' })
+    }
+
+    it('writes the sheet once the hold clears', () => {
+      writeFileSync(path, ':root { --a: 1px }')
+      let refusals = 2
+      race.onRename = () => {
+        if (refusals-- > 0) throw held()
+      }
+
+      const result = writeTokenSheet(
+        path,
+        contentHash(':root { --a: 1px }'),
+        ':root { --a: 2px }',
+      )
+
+      expect(result).toBe('written')
+      expect(readFileSync(path, 'utf8')).toBe(':root { --a: 2px }')
+      expect(readdirSync(dir)).toEqual(['tokens.css'])
+    })
+
+    it('answers stale and keeps the agent sheet written during the retry', () => {
+      writeFileSync(path, ':root { --a: 1px }')
+      race.onRename = () => {
+        race.onRename = undefined
+        writeFileSync(path, ':root { --a: 3px }')
+        throw held()
+      }
+
+      const result = writeTokenSheet(
+        path,
+        contentHash(':root { --a: 1px }'),
+        ':root { --a: 2px }',
+      )
+
+      expect(result).toBe('stale')
+      expect(readFileSync(path, 'utf8')).toBe(':root { --a: 3px }')
+      expect(readdirSync(dir)).toEqual(['tokens.css'])
+    })
   })
 })

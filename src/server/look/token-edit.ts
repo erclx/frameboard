@@ -1,4 +1,4 @@
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
@@ -10,7 +10,7 @@ import postcss, {
   type Rule,
 } from 'postcss'
 
-import { isCode } from '@/server/board/json-record'
+import { isCode, renameOverSync } from '@/server/board/json-record'
 import { contentHash } from '@/server/edit/address'
 import { FrameboardError } from '@/shared/errors'
 
@@ -126,12 +126,18 @@ export function writeTokenSheet(
   // A leading dot keeps the watcher from reading the temp file as the sheet.
   const temp = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`)
   writeFileSync(temp, css)
-  if (hashOrNull(path) !== hash) {
+  // Re-read before each retry, so a wait never lands over an agent's sheet.
+  const unmoved = () => hashOrNull(path) === hash
+  try {
+    if (unmoved() && renameOverSync(temp, path, { beforeRetry: unmoved })) {
+      return 'written'
+    }
+  } catch (error) {
     rmSync(temp, { force: true })
-    return 'stale'
+    throw error
   }
-  renameSync(temp, path)
-  return 'written'
+  rmSync(temp, { force: true })
+  return 'stale'
 }
 
 /** A sheet's content hash, or null when it does not exist. */

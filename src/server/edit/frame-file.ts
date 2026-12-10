@@ -1,5 +1,7 @@
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+
+import { renameOverSync } from '@/server/board/json-record'
 
 import { contentHash, type Element, hasTag, parseFrame } from './address'
 import {
@@ -832,17 +834,22 @@ function readSource(
 
 /**
  * Replaces the file with `html` while it still holds the bytes `hash` names,
- * read again just before the rename. Answers false, leaving the newer bytes,
- * when a write landed meanwhile.
+ * read again before the rename and each retry. Answers false, leaving the
+ * newer bytes, when a write landed meanwhile.
  */
 function replaceFile(path: string, hash: string, html: string): boolean {
   // A leading dot keeps the temporary file from reading as a frame.
   const temp = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`)
   writeFileSync(temp, html)
-  if (contentHash(readFileSync(path)) !== hash) {
+  const unmoved = () => contentHash(readFileSync(path)) === hash
+  try {
+    if (unmoved() && renameOverSync(temp, path, { beforeRetry: unmoved })) {
+      return true
+    }
+  } catch (error) {
     rmSync(temp, { force: true })
-    return false
+    throw error
   }
-  renameSync(temp, path)
-  return true
+  rmSync(temp, { force: true })
+  return false
 }

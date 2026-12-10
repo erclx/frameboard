@@ -27,6 +27,7 @@ import { removeInserted } from './insert'
 // file, which is the window the reread before the rename guards.
 const race = vi.hoisted(() => ({
   onWrite: undefined as ((path: string) => void) | undefined,
+  onRename: undefined as ((from: string) => void) | undefined,
 }))
 
 vi.mock('node:fs', async (importOriginal) => {
@@ -36,6 +37,10 @@ vi.mock('node:fs', async (importOriginal) => {
     writeFileSync: (...args: Parameters<typeof fs.writeFileSync>) => {
       fs.writeFileSync(...args)
       if (typeof args[0] === 'string') race.onWrite?.(args[0])
+    },
+    renameSync: (...args: Parameters<typeof fs.renameSync>) => {
+      race.onRename?.(String(args[0]))
+      fs.renameSync(...args)
     },
   }
 })
@@ -50,6 +55,7 @@ beforeEach(() => {
 
 afterEach(() => {
   race.onWrite = undefined
+  race.onRename = undefined
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -94,6 +100,59 @@ describe('editFrameFile', () => {
 
     expect(result).toMatchObject({ ok: false, reason: 'stale-address' })
     expect(readFileSync(frame, 'utf8')).toBe('<h1>Old</h1>')
+  })
+
+  describe('on win32 while the frame is held', () => {
+    const platform = process.platform
+
+    beforeEach(() => {
+      Object.defineProperty(process, 'platform', { value: 'win32' })
+    })
+
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', { value: platform })
+    })
+
+    function held(): NodeJS.ErrnoException {
+      return Object.assign(new Error('EPERM: rename'), { code: 'EPERM' })
+    }
+
+    it('should write the edit once the hold clears', () => {
+      writeFileSync(frame, '<h1>Old</h1>')
+      let refusals = 2
+      race.onRename = () => {
+        if (refusals-- > 0) throw held()
+      }
+
+      const result = editFrameFile(
+        frame,
+        { index: 3, hash: contentHash('<h1>Old</h1>') },
+        { kind: 'text', value: 'New' },
+      )
+
+      expect(result).toMatchObject({ ok: true })
+      expect(readFileSync(frame, 'utf8')).toBe('<h1>New</h1>')
+      expect(readdirSync(dir)).toEqual(['hero.html'])
+    })
+
+    it('should refuse as stale and keep the newer bytes when an agent writes during the retry', () => {
+      writeFileSync(frame, '<h1>Old</h1>')
+      race.onRename = () => {
+        race.onRename = undefined
+        writeFileSync(frame, '<h1>Agent</h1>')
+        throw held()
+      }
+
+      const result = editFrameFile(
+        frame,
+        { index: 3, hash: contentHash('<h1>Old</h1>') },
+        { kind: 'text', value: 'New' },
+      )
+
+      expect(result).toMatchObject({ ok: false, reason: 'stale-address' })
+      expect(readFileSync(frame, 'utf8')).toBe('<h1>Agent</h1>')
+      expect(readdirSync(dir)).toEqual(['hero.html'])
+    })
   })
 
   describe('an edit made from a source the file has since left', () => {
