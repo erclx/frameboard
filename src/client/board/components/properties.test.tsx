@@ -110,6 +110,37 @@ describe('PropertiesSection', () => {
     )
   })
 
+  it('checks the old value again when an undo follows a settled pick', async () => {
+    const user = userEvent.setup()
+    const section = (value: string, hash: string) => (
+      <PropertiesSection
+        page="site/home"
+        element={{ ...SAVE, hash }}
+        load={async () => facts({ hash, values: { variant: value } })}
+        write={async () => true}
+        editMain={() => {}}
+      />
+    )
+    const { rerender } = render(section('primary', HASH))
+    await user.click(await screen.findByRole('radio', { name: 'ghost' }))
+    rerender(section('ghost', 'd'.repeat(64)))
+    // The read lands in a promise, and the segment already shows ghost before it does.
+    await act(async () => {})
+
+    rerender(section('primary', HASH))
+
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'primary' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      ),
+    )
+    expect(screen.getByRole('radio', { name: 'ghost' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+  })
+
   it('steps the segments with the arrow keys', async () => {
     const user = userEvent.setup()
     const { write } = renderSection()

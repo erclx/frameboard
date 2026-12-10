@@ -131,6 +131,8 @@ function VariantRow({ property, value, disabled, onPick }: VariantRowProps) {
   const id = useId()
   // A pick shows at once, the copy's next read settles it, and a refused write puts the copy's own value back.
   const [picked, setPicked] = useState<{ over: string | null; to: string }>()
+  // Dropped once the copy reads another value, so an undo back to the old one cannot revive the pick.
+  if (picked && picked.over !== value) setPicked(undefined)
   const shown = picked?.over === value ? picked.to : value
   const pick = (next: string) => {
     if (next === shown) return
