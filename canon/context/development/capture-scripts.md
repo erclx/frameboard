@@ -41,6 +41,7 @@ A case that throws is reported rather than ending a capture.
 
 - `screenshot` keeps going past it, lists each under `Failed capture cases:` at the end, and exits 1
 - `screenshot:drift` reads that list back, sorts what a failed case left unwritten as failed, and still exits 0
+- A capture exiting nonzero with no list ended before its loop, such as on a filter matching no case, so `screenshot:drift` exits 1
 
 `design:sync` carries more conditions than the other capture scripts.
 

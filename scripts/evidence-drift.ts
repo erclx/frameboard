@@ -1,6 +1,6 @@
 // Captures twice on one head and sorts each evidence image into noise, stale,
-// equal, or failed, leaving both runs under `screenshots/drift/`. Reports and
-// never gates, so it exits 0 even when a case failed to capture.
+// equal, or failed, leaving both runs under `screenshots/drift/`. Exits 0 on
+// drift or a reported failed case, and 1 when a capture ends with no report.
 import { spawn } from 'node:child_process'
 import { appendFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -40,6 +40,13 @@ async function capture(root: string): Promise<Capture> {
     run.on('close', resolve)
   })
   const failures = readFailedCases(stderr)
+  if (status !== 0 && failures.length === 0) {
+    // Nothing reported means the harness died before its loop, so its images measure nothing.
+    console.error(
+      `The capture into ${root} exited ${status ?? 'on a signal'} with no failed case reported, so it did not finish`,
+    )
+    process.exit(1)
+  }
   if (status !== 0) {
     console.error(
       `The capture into ${root} exited ${status}, with ${failures.length} failed cases reported`,
