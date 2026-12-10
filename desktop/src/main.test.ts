@@ -15,7 +15,11 @@ let env: NodeJS.ProcessEnv
 
 beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), 'frameboard-desktop-'))
-  env = { HOME: home, XDG_STATE_HOME: join(home, 'state') }
+  env = {
+    HOME: home,
+    XDG_STATE_HOME: join(home, 'state'),
+    LOCALAPPDATA: join(home, 'state'),
+  }
 })
 
 afterEach(async () => {
