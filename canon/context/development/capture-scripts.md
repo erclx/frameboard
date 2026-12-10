@@ -43,6 +43,7 @@ Committed baselines come from a run's images through `evidence:pull`, never from
 
 - It downloads the artifact into `screenshots/drift-ci/<id>/`, copies each stale image from `run-1/`, and leaves noise and failed images as committed
 - An unfiltered pull deletes a committed image neither run wrote, since its case is gone
+- A filtered run reads the home bundle's `/` cases stale against a full run's images, since a case ahead of them in the full run moves the board's file times and so each card's edited line and order
 
 A case that throws is reported rather than ending a capture.
 
