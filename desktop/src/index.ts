@@ -150,9 +150,6 @@ function handleStartCard(): void {
   handle('start:open-named', (folder, name) =>
     openPicked(String(folder), String(name)),
   )
-  handle('start:install-capture-browser', () =>
-    installCaptureBrowser(playwrightCli),
-  )
 }
 
 async function chooseAndOpen(kind: 'open' | 'new'): Promise<OpenResult> {
