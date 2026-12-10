@@ -14,17 +14,17 @@ import {
 
 import { openFolderTarget } from '@/server/board/root'
 import { listServers } from '@/server/servers/registry'
+import { DESKTOP_AGENT_TOKEN } from '@/shared/desktop-pick'
 import { FrameboardError } from '@/shared/errors'
 
 import { installCaptureBrowser } from './capture-browser'
-import { launch, startBoards } from './main'
+import { desktopPick, isLoopback, launch, startBoards } from './main'
 import { setAppMenu } from './menu'
 import { checkRelease, type NewRelease } from './release-check'
 import { appSpawn, createServers, runsOn } from './servers'
 import type { OpenResult } from './start/preload'
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
 const here = dirname(fileURLToPath(import.meta.url))
 const startPage = join(here, 'start', 'index.html')
@@ -63,6 +63,8 @@ if (!app.requestSingleInstanceLock()) {
 
 async function ready(): Promise<void> {
   firstLaunch = await markLaunched()
+  // Lets a board page tell it runs inside the app, which routes the rail's opens here.
+  app.userAgentFallback = `${app.userAgentFallback} ${DESKTOP_AGENT_TOKEN}${app.getVersion()}`
   handleStartCard()
   menu()
   window = createWindow()
@@ -95,6 +97,16 @@ function createWindow(): BrowserWindow {
     window = null
   })
   created.webContents.on('will-navigate', (event, url) => {
+    const pick = desktopPick(url)
+    if (pick) {
+      event.preventDefault()
+      // A frame navigating the top window to the path opens nothing, only the board page itself.
+      const main = created.webContents.mainFrame
+      if (event.initiator?.frameTreeNodeId === main.frameTreeNodeId) {
+        void openFromMenu(pick)
+      }
+      return
+    }
     if (isStartPage(url) || isLoopback(url)) return
     event.preventDefault()
     openOutside(url)
@@ -275,15 +287,6 @@ async function markLaunched(): Promise<boolean> {
 
 function isStartPage(url: string): boolean {
   return url.split(/[?#]/)[0] === startUrl
-}
-
-function isLoopback(url: string): boolean {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname)
-  } catch {
-    return false
-  }
 }
 
 function openOutside(url: string): void {
