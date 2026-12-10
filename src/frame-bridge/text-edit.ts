@@ -20,12 +20,8 @@ function hideRing(element: HTMLElement): () => void {
 }
 
 /**
- * Holds a component copy's shadow tree at the white space it drew with, answering
- * what lets it go. A plain-text edit turns the host's collapsing white space into
- * `pre-wrap`, which the tree inherits, so the main's indentation would draw as
- * lines and spaces. Its top-level elements take the old value in a layer the
- * main's own rules outrank, and its top-level runs of bare white space, which
- * inherit from the host alone, step out until the edit ends.
+ * Holds a copy's shadow tree at its drawn white space, answering what lets it go, since a plain-text edit turns the host `pre-wrap`.
+ * Top-level elements take the old value in a layer the main's rules outrank, and top-level bare white space steps out.
  */
 function holdShadowSpace(element: HTMLElement): () => void {
   const root = element.shadowRoot
