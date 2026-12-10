@@ -1,6 +1,7 @@
 import { utilityProcess } from 'electron'
 
-import type { InstallResult } from './start/preload'
+/** How an install of the capture browser ended, which the Help menu reports in a dialog. */
+export type InstallResult = { ok: true } | { ok: false; message: string }
 
 let installing: Promise<InstallResult> | undefined
 
