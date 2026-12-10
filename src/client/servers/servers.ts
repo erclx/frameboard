@@ -99,8 +99,8 @@ export function createServers(
           'POST',
           send,
         )
-        if (newTab) go.newTab(url)
-        else go.here(url)
+        if (newTab) go.newTab(switchLink(url))
+        else go.here(switchLink(url))
       } catch (error) {
         refused(`Couldn't open ${board.name}`, error)
       }
@@ -129,8 +129,8 @@ export function createServers(
           'POST',
           send,
         )
-        if (newTab) go.newTab(url)
-        else go.here(url)
+        if (newTab) go.newTab(switchLink(url))
+        else go.here(switchLink(url))
         return true
       } catch (error) {
         refused(`Couldn't open ${board.name}`, error)
@@ -207,6 +207,16 @@ export function createServers(
 export type Servers = ReturnType<typeof createServers>
 
 export const servers = createServers()
+
+/**
+ * A board's write link as a switch follows it, flagged so the board lands on
+ * its home rather than its setup guide. A folder just opened sends no flag.
+ */
+function switchLink(url: string): string {
+  const link = new URL(url)
+  link.searchParams.set('landing', 'home')
+  return link.toString()
+}
 
 function refused(title: string, error: unknown): void {
   toast.add({

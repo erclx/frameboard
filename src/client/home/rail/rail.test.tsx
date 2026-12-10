@@ -53,6 +53,7 @@ const PORTFOLIO: RecentBoard = {
 }
 
 const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
+const SWITCH = `${LINK}&landing=home`
 
 function project(name: string): ProjectRecord {
   return {
@@ -233,7 +234,7 @@ describe('board rail', () => {
       await within(rail()).findByRole('button', { name: /^Portfolio,/ }),
     )
 
-    await waitFor(() => expect(went).toEqual([`here ${LINK}`]))
+    await waitFor(() => expect(went).toEqual([`here ${SWITCH}`]))
     expect(sent).toContainEqual({
       path: '/api/boards/start',
       body: { root: PORTFOLIO.root },
@@ -251,7 +252,7 @@ describe('board rail', () => {
     await user.click(row)
     await user.keyboard('{/Control}')
 
-    await waitFor(() => expect(went).toEqual([`new tab ${LINK}`]))
+    await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
   })
 
   it('opens a board from the keyboard on Enter', async () => {
@@ -263,7 +264,7 @@ describe('board rail', () => {
     row.focus()
     await userEvent.keyboard('{Enter}')
 
-    await waitFor(() => expect(went).toEqual([`here ${LINK}`]))
+    await waitFor(() => expect(went).toEqual([`here ${SWITCH}`]))
   })
 
   it.each([
@@ -279,7 +280,7 @@ describe('board rail', () => {
 
       fireEvent.keyDown(row, { key: 'Enter', ...modifier })
 
-      await waitFor(() => expect(went).toEqual([`new tab ${LINK}`]))
+      await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
     },
   )
 
@@ -292,7 +293,7 @@ describe('board rail', () => {
 
     fireEvent.keyDown(initial, { key: 'Enter', ctrlKey: true })
 
-    await waitFor(() => expect(went).toEqual([`new tab ${LINK}`]))
+    await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
   })
 
   it('starts nothing on a press of the open board', async () => {
