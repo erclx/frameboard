@@ -11,6 +11,7 @@ on:
     # change to either breaks it as surely as one under desktop/.
     paths:
       - 'desktop/**'
+      - 'e2e/desktop/**'
       - '.github/workflows/desktop.yml'
       - 'src/server/**'
       - 'src/shared/**'
@@ -138,6 +139,28 @@ jobs:
         env:
           ELECTRON_RUN_AS_NODE: '1'
         run: desktop/dist/mac-arm64/Frameboard.app/Contents/MacOS/Frameboard -e "process.exit(0)"
+
+      # Ubuntu 24.04 blocks the unprivileged user namespaces the Chromium
+      # sandbox starts in, and the spec keeps the sandbox on as a user's copy runs.
+      - name: Allow the Sandbox
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # Opens, reopens, switches through the rail, and quits the packaged app,
+      # Linux under a virtual display. The macOS runner is Apple silicon, so it
+      # drives the arm64 build.
+      - name: Drive the App
+        env:
+          FRAMEBOARD_APP: ${{ github.workspace }}/desktop/dist/${{ matrix.name == 'Linux' && 'linux-unpacked/frameboard-desktop' || matrix.name == 'Windows' && 'win-unpacked/Frameboard.exe' || 'mac-arm64/Frameboard.app/Contents/MacOS/Frameboard' }}
+        run: ${{ matrix.name == 'Linux' && 'xvfb-run -a ' || '' }}bun run test:desktop
+
+      - name: Upload the Drive Report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-drive-report-${{ matrix.name }}
+          retention-days: 7
+          path: playwright-report/
 
       # Kept on success too, since the artifacts are what a reviewer downloads to try the app.
       - name: Upload Artifacts
