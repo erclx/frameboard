@@ -10,8 +10,6 @@ export type OpenResult =
   | { ok: false; reason: 'populated'; folder: string }
   | { ok: false; reason: 'failed'; message: string }
 
-export type InstallResult = { ok: true } | { ok: false; message: string }
-
 const bridge = {
   recentBoards: (): Promise<StartBoard[]> => ipcRenderer.invoke('start:recent'),
   firstLaunch: (): Promise<boolean> => ipcRenderer.invoke('start:first-launch'),
@@ -22,8 +20,6 @@ const bridge = {
   newBoard: (): Promise<OpenResult> => ipcRenderer.invoke('start:new-board'),
   openNamed: (folder: string, name: string): Promise<OpenResult> =>
     ipcRenderer.invoke('start:open-named', folder, name),
-  installCaptureBrowser: (): Promise<InstallResult> =>
-    ipcRenderer.invoke('start:install-capture-browser'),
 }
 
 export type StartBridge = typeof bridge

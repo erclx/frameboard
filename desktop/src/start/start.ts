@@ -25,11 +25,55 @@ const nameForm = element<HTMLFormElement>('name-form')
 const nameFolder = element('name-folder')
 const nameInput = element<HTMLInputElement>('board-name')
 const nameError = element('name-error')
-const installButton = element<HTMLButtonElement>('install-browser')
+const nameSubmit = element<HTMLButtonElement>('name-submit')
+const newBoard = element<HTMLButtonElement>('new-board')
+const openFolder = element<HTMLButtonElement>('open-folder')
 
 /** True while a board opens, so a second click starts no second server. */
 let busy = false
 
+/** Marks the pressed control as waiting, returning what puts it back. */
+type Mark = () => () => void
+
+/** A button waits with a spinner and a short label in place of its own. */
+function waitIn(button: HTMLButtonElement, label: string): Mark {
+  return () => {
+    const own = [...button.childNodes]
+    const spinner = document.createElement('span')
+    spinner.className = 'spinner'
+    spinner.setAttribute('aria-hidden', 'true')
+    button.replaceChildren(spinner, label)
+    button.classList.add('busy')
+    return () => {
+      button.replaceChildren(...own)
+      button.classList.remove('busy')
+    }
+  }
+}
+
+/** A recent row waits with its path giving way to Opening, so the row keeps its size. */
+function waitInRow(path: HTMLElement): Mark {
+  return () => {
+    const folder = path.textContent
+    path.textContent = 'Opening…'
+    return () => {
+      path.textContent = folder
+    }
+  }
+}
+
+/** Disables every button on the card while an open waits, returning what enables them again. */
+function disableAll(): () => void {
+  const enabled = [
+    ...document.querySelectorAll<HTMLButtonElement>('.card button'),
+  ].filter((button) => !button.disabled)
+  for (const button of enabled) button.disabled = true
+  return () => {
+    for (const button of enabled) button.disabled = false
+  }
+}
+
+/** Writes the live region, which shows on the card only for a failure the user must read. */
 function say(message: string, failed = false): void {
   status.textContent = message
   status.classList.toggle('failed', failed)
@@ -57,26 +101,39 @@ function row(board: StartBoard): HTMLLIElement {
   )
   button.append(dot, text)
   button.addEventListener('click', () =>
-    run(`Opening ${board.name}`, () => bridge.openRecent(board.root)),
+    run(`Opening ${board.name}`, waitInRow(path), button, () =>
+      bridge.openRecent(board.root),
+    ),
   )
   item.append(button)
   return item
 }
 
-/** Runs one open, saying what it waits on, and leaves the card as it was when nothing opened. */
+/**
+ * Runs one open, marking the pressed control as waiting and telling a screen
+ * reader what it waits on, and leaves the card as it was when nothing opened.
+ */
 async function run(
   waiting: string,
+  mark: Mark,
+  pressed: HTMLButtonElement,
   open: () => Promise<OpenResult>,
 ): Promise<void> {
   if (busy) return
   busy = true
   document.body.setAttribute('aria-busy', 'true')
   say(waiting)
+  const unmark = mark()
+  const enable = disableAll()
   try {
     show(await open())
   } finally {
+    unmark()
+    enable()
     busy = false
     document.body.removeAttribute('aria-busy')
+    // Disabling the pressed control dropped its focus, so it takes it back.
+    if (document.activeElement === document.body) pressed.focus()
   }
 }
 
@@ -101,7 +158,7 @@ function askName(folder: string): void {
 function closeName(): void {
   nameForm.hidden = true
   actions.hidden = false
-  element('new-board').focus()
+  newBoard.focus()
 }
 
 function clearNameError(): void {
@@ -121,7 +178,12 @@ nameForm.addEventListener('submit', (event) => {
     return
   }
   const folder = nameForm.dataset.folder ?? ''
-  void run(`Creating ${name}`, () => bridge.openNamed(folder, name))
+  void run(
+    `Creating ${name}`,
+    waitIn(nameSubmit, 'Creating…'),
+    nameSubmit,
+    () => bridge.openNamed(folder, name),
+  )
 })
 
 nameInput.addEventListener('input', () => {
@@ -134,26 +196,20 @@ nameForm.addEventListener('keydown', (event) => {
 
 element('name-cancel').addEventListener('click', closeName)
 
-element('new-board').addEventListener('click', () =>
-  run('Choosing a folder for the new board', () => bridge.newBoard()),
+newBoard.addEventListener('click', () =>
+  run(
+    'Choosing a folder for the new board',
+    waitIn(newBoard, 'Choosing…'),
+    newBoard,
+    () => bridge.newBoard(),
+  ),
 )
 
-element('open-folder').addEventListener('click', () =>
-  run('Choosing a folder', () => bridge.openFolder()),
+openFolder.addEventListener('click', () =>
+  run('Choosing a folder', waitIn(openFolder, 'Choosing…'), openFolder, () =>
+    bridge.openFolder(),
+  ),
 )
-
-installButton.addEventListener('click', async () => {
-  installButton.disabled = true
-  say('Installing the capture browser')
-  const result = await bridge.installCaptureBrowser()
-  if (result.ok) {
-    say('Capture browser installed, so home shows each frame')
-    installButton.hidden = true
-  } else {
-    say(result.message, true)
-    installButton.disabled = false
-  }
-})
 
 async function render(): Promise<void> {
   const [boards, first] = await Promise.all([

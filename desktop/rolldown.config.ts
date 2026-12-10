@@ -10,8 +10,9 @@ const resolve = {
 
 const external = ['electron']
 
-/** The start card's page, mark, and face, each shipped beside its script. */
+/** The start card's page, mark, and face, each shipped beside its script, and the window's Linux icon beside `main.js`. */
 const START_ASSETS = {
+  'icon.png': './build/icon.png',
   'start/index.html': './src/start/index.html',
   'start/icon.svg': '../src/client/public/icon.svg',
   'start/geist.woff2':

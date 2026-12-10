@@ -29,6 +29,9 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const here = dirname(fileURLToPath(import.meta.url))
 const startPage = join(here, 'start', 'index.html')
 const startUrl = pathToFileURL(startPage).href
+// Windows and macOS draw a window with the executable's own icon, which Linux leaves out.
+const windowIcon =
+  process.platform === 'linux' ? { icon: join(here, 'icon.png') } : {}
 // Packaged, the CLI ships as extra resources. From source, it is the repository's own build.
 const resources = app.isPackaged
   ? process.resourcesPath
@@ -84,6 +87,7 @@ function createWindow(): BrowserWindow {
     minHeight: 400,
     title: 'Frameboard',
     show: false,
+    ...windowIcon,
     webPreferences: {
       // Exposes nothing outside the start card's own `file:` page.
       preload: join(here, 'start', 'preload.cjs'),
@@ -124,6 +128,7 @@ function openBoardWindow(url: string): void {
   const opened = new BrowserWindow({
     width: 1280,
     height: 800,
+    ...windowIcon,
     webPreferences: { sandbox: true, contextIsolation: true },
   })
   opened.webContents.setWindowOpenHandler(({ url: next }) => {
@@ -161,9 +166,6 @@ function handleStartCard(): void {
   handle('start:new-board', () => chooseAndOpen('new'))
   handle('start:open-named', (folder, name) =>
     openPicked(String(folder), String(name)),
-  )
-  handle('start:install-capture-browser', () =>
-    installCaptureBrowser(playwrightCli),
   )
 }
 
