@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.64.0](https://github.com/erclx/frameboard/compare/v0.63.0...v0.64.0) (2026-12-10)
+
+
+### Features
+
+* **board:** rest centered dialogs at the optical center ([#565](https://github.com/erclx/frameboard/issues/565)) ([bcc818e](https://github.com/erclx/frameboard/commit/bcc818e795d2c76c153fa9233d021b1a7f49218d))
+* **cli:** report a running but slow server as not answering in check ([#563](https://github.com/erclx/frameboard/issues/563)) ([b290fc5](https://github.com/erclx/frameboard/commit/b290fc5356f9e15ecbe83d0c5a2841ab82aa7a00))
+* **components:** restyle one copy's parts by hand in Properties ([#556](https://github.com/erclx/frameboard/issues/556)) ([34cd151](https://github.com/erclx/frameboard/commit/34cd151f62e9c6a534e1aba5d78358a28adcb9d5))
+
+
+### Bug Fixes
+
+* **board:** follow an undo in a copy's variant control ([#562](https://github.com/erclx/frameboard/issues/562)) ([8a84ae3](https://github.com/erclx/frameboard/commit/8a84ae3618589bb8be9655296146cd98512ecf4d))
+* **canvas:** fit live reservations when a page opens ([#560](https://github.com/erclx/frameboard/issues/560)) ([d1cf964](https://github.com/erclx/frameboard/commit/d1cf964ea3c543998bf427ab16ab58a944d6c84d))
+* **inspector:** add a grey fill in a project with no color tokens ([#561](https://github.com/erclx/frameboard/issues/561)) ([7f48824](https://github.com/erclx/frameboard/commit/7f4882470c32e791aeeffa8fa8b79363f80d09a4))
+
 ## [0.63.0](https://github.com/erclx/frameboard/compare/v0.62.0...v0.63.0) (2026-12-10)
 
 
