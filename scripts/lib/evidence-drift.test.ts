@@ -11,6 +11,8 @@ import {
   listImages,
   type MatchFiles,
   matchImages,
+  parseDriftReport,
+  pullFromDrift,
   RASTER_TOLERANCE,
   readFailedCases,
   sortDrift,
@@ -256,5 +258,111 @@ describe('listImages', () => {
   it('reads a root that does not exist as empty', () => {
     root = mkdtempSync(join(tmpdir(), 'evidence-drift-'))
     expect(listImages(join(root, 'absent')).size).toBe(0)
+  })
+})
+
+describe('pullFromDrift', () => {
+  it('copies an image both runs agree on that the committed set holds differently', () => {
+    const first = files({ 'a.png': 'new' })
+    const drift = sortDrift(
+      files({ 'a.png': 'old' }),
+      first,
+      files({ 'a.png': 'new' }),
+      byName,
+    )
+
+    expect(pullFromDrift(drift, first)).toEqual({
+      copy: ['a.png'],
+      remove: [],
+    })
+  })
+
+  it('leaves noise, failed, and equal images as committed', () => {
+    const first = files({
+      'noise.png': '1',
+      'failed.png': '1',
+      'equal.png': '1',
+    })
+    const drift = sortDrift(
+      files({ 'noise.png': '0', 'failed.png': '0', 'equal.png': '1' }),
+      first,
+      files({ 'noise.png': '2', 'equal.png': '1' }),
+      byName,
+    )
+
+    expect(pullFromDrift(drift, first)).toEqual({ copy: [], remove: [] })
+  })
+
+  it('leaves a committed image a failed case left unwritten', () => {
+    const first = files({ 'use-token/1280--dark.png': '1' })
+    const drift = sortDrift(
+      files({
+        'use-token/1280--light.png': '1',
+        'use-token/1280--dark.png': '1',
+      }),
+      first,
+      files({ 'use-token/1280--dark.png': '1' }),
+      byName,
+      { failedCases: ['use-token/1280--light'] },
+    )
+
+    expect(pullFromDrift(drift, first)).toEqual({ copy: [], remove: [] })
+  })
+
+  it('removes a committed image neither run wrote on an unfiltered run', () => {
+    const first = files({ 'kept.png': '1' })
+    const drift = sortDrift(
+      files({ 'kept.png': '1', 'gone/1280--light.png': '1' }),
+      first,
+      files({ 'kept.png': '1' }),
+      byName,
+    )
+
+    expect(pullFromDrift(drift, first)).toEqual({
+      copy: [],
+      remove: ['gone/1280--light.png'],
+    })
+  })
+
+  it('removes nothing neither run wrote on a filtered run', () => {
+    const first = files({ 'kept.png': '1' })
+    const drift = sortDrift(
+      files({ 'kept.png': '1', 'other/1280--light.png': '1' }),
+      first,
+      files({ 'kept.png': '1' }),
+      byName,
+      { filtered: true },
+    )
+
+    expect(pullFromDrift(drift, first, { filtered: true })).toEqual({
+      copy: [],
+      remove: [],
+    })
+  })
+
+  it('removes nothing when a filtered run is handed a drift sorted unfiltered', () => {
+    const first = files({ 'kept.png': '1' })
+    const drift = sortDrift(
+      files({ 'kept.png': '1', 'other/1280--light.png': '1' }),
+      first,
+      files({ 'kept.png': '1' }),
+      byName,
+    )
+
+    expect(pullFromDrift(drift, first, { filtered: true }).remove).toEqual([])
+  })
+})
+
+describe('parseDriftReport', () => {
+  it('reads the filter and failed cases a run wrote', () => {
+    expect(
+      parseDriftReport(
+        '{"filter":"home","failedCases":["use-token/1280--light"]}',
+      ),
+    ).toEqual({ filter: 'home', failedCases: ['use-token/1280--light'] })
+  })
+
+  it('refuses a report with no failed case list, since a pull would read every unwritten image as gone', () => {
+    expect(() => parseDriftReport('{"filter":""}')).toThrow(/failedCases/)
   })
 })
