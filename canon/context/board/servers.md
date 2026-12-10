@@ -19,13 +19,14 @@ Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `
 - An entry is named `<pid>-<port>.json`, since several servers in one process, as the CLI tests run, share a pid
 - A list drops every entry whose board does not answer its health check with the same pid and url, so a killed server or a reused pid never lists
 - `routes/servers.ts` mounts the browser routes behind `requireWriter`, and `POST /api/shutdown` for the bearer alone, which runs the same stop as `serve`'s abort
-- `routes/boards.ts` lists, browses, opens, starts, and forgets boards behind `requireWriter`, and starts only a recorded root, through a detached `serve` that outlives this server
+- `routes/boards.ts` serves the rail's routes behind `requireWriter`, starts only a recorded root, and checks board files through `fs/promises`, so a macOS privacy prompt never holds the server
 
 ### `src/client/servers/`
 
 Holds the tab's calls to its own server, which lists the other boards, opens or starts one through that board's own single-use ticket, and stops one. The palette, the project menu's Running boards submenu, and the home rail read it.
 
 - Enter opens a board in this tab, and Cmd or Ctrl with Enter or a click opens a new one, so the tab that lands can edit
+- An open or a start adds `landing=home` to the link, which the redeem route carries on so the board lands on home rather than its setup guide, and a folder Open folder opens sends none
 - The palette's two nested lists are a store here, so the project menu's Stop a board opens the palette on the Stop list
 - A stop or an open that the target refuses, such as one stopped since the list was read, raises a toast and opens no tab
 

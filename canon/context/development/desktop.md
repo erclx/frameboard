@@ -27,8 +27,8 @@ Owns the Electron app, a second project with its own `package.json`, `bun.lock`,
 
 - `serve` runs on the app's own binary under `ELECTRON_RUN_AS_NODE`, so no Node install is needed, and the flag reaches every board the home rail starts from that server
 - A board a terminal serves is reused and left running on quit, and every server on the app's own binary stops through `POST /api/shutdown`, so a board the rail started inside the app stops too
-- `runsOn` reads that binary off `ps` on macOS and Linux, and off the `tasklist` image name on Windows, which a terminal `serve` on `node.exe` never matches
 - A crash skips that stop, and the server runs on like any hand-run `serve`, listed by `frameboard servers` and the palette
+- `runsOn` reads that binary off `ps` on macOS and Linux, and off the `tasklist` image name on Windows, which a terminal `serve` on `node.exe` never matches
 - A second launch focuses the first window through the single-instance lock
 
 ### `desktop/src/start/`
@@ -55,3 +55,5 @@ The start card is the one page the app draws and the one page given a preload br
 - Launching the app from source needs the Electron binary, which `ELECTRON_SKIP_BINARY_DOWNLOAD=1` skips, so run `node desktop/node_modules/electron/install.js` before `bunx electron desktop`
 - A window the board opens in a new tab gets a window of its own with no preload, and an outside link opens in the system browser
 - electron-builder 26 reads `mac.sign` as a custom sign function, so an object there skips signing without an error and ships Electron's broken seal
+- A board page asks the app for its picker by navigating the main window to `/_desktop/pick/<kind>`, which `will-navigate` cancels, since a board page gets no preload
+- The `FrameboardDesktop/` token the app adds to `app.userAgentFallback` only routes the rail, since any browser can send it

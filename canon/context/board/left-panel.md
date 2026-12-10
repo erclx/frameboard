@@ -74,6 +74,7 @@ Owns the first-run guide, the card a new board's empty page shows, asking for a 
 - `untouched.ts` holds while the board is the start project alone with its one empty start page and the tab writes, so nothing on disk records the guide
 - `state.ts` keeps the step in the tab, so it outlives the canvas a rename remounts, and Skip or Finish ends it until reload
 - A tab `main.tsx` booted on `/` lands on the start page once per tab while the board is untouched, and home renders nothing until access is known
+- A switch from another board boots on `/?landing=home`, which skips that landing, and `main.tsx` drops the flag from the address
 - Each answer goes through a write the board already makes, so Undo takes each back, and Finish writes the frame and fits the view to it
 
 ## Gotchas
