@@ -462,16 +462,27 @@ export function Canvas({
       }
     }
 
-    // A page drawn on since it was left empty opens fitted.
+    // Read by both fits, and none in Play, which draws no box.
+    const reservedBoxes = () =>
+      modeStore.getState().mode === 'play'
+        ? []
+        : reservedOn(
+            liveStore.getState().claims,
+            pageFramesRef.current,
+            pageRefRef.current,
+          ).map(({ claim }) => ({ box: claim.box }))
+
+    // A page drawn on or reserved since it was left empty opens fitted.
     const stored = pageViews.get(identity)
     const untouched = !stored || untouchedEmpty.has(identity)
-    const empty = framesRef.current.length === 0
+    const opening = [...framesRef.current, ...reservedBoxes()]
+    const empty = opening.length === 0
     if (empty && untouched) untouchedEmpty.add(identity)
     else untouchedEmpty.delete(identity)
     const start =
       stored && (empty || !untouched)
         ? stored
-        : fitView(framesRef.current, sizeOf(viewport))
+        : fitView(opening, sizeOf(viewport))
     apply(start)
     clearTimeout(timer)
     settle(start)
@@ -566,13 +577,8 @@ export function Canvas({
       // The toolbar's fit counts as the developer's move.
       fit: () => {
         reportHandMove()
-        const reserved = reservedOn(
-          liveStore.getState().claims,
-          pageFramesRef.current,
-          pageRefRef.current,
-        ).map(({ claim }) => ({ box: claim.box }))
         moveToRef.current?.(
-          fitView([...framesRef.current, ...reserved], sizeOf(viewport)),
+          fitView([...framesRef.current, ...reservedBoxes()], sizeOf(viewport)),
         )
       },
       fitTo: (boxes) => {

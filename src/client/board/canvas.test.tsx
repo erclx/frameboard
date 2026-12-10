@@ -83,7 +83,10 @@ function page(
 }
 
 /** An agent's live reservation of `ref`, boxed where its frame will land. */
-function reservation(ref: string): Claim {
+function reservation(
+  ref: string,
+  box: Claim['box'] = { x: 0, y: 0, width: 390, height: 844 },
+): Claim {
   return {
     frame: ref,
     session: 's-1',
@@ -91,7 +94,7 @@ function reservation(ref: string): Claim {
     tag: 'claude · s-1',
     claimedAt: '2026-10-19T10:00:00.000Z',
     expiresAt: '2999-01-01T00:00:00.000Z',
-    box: { x: 0, y: 0, width: 390, height: 844 },
+    box,
   }
 }
 
@@ -464,6 +467,67 @@ describe('Canvas', () => {
       .poll(() => layerOf(container).style.transform)
       .toBe('translate(64px, 200px) scale(0.5)')
     act(() => receiveClaims(liveStore, []))
+  })
+
+  describe('opening beside an agent reservation', () => {
+    // 800 wide less 64 of padding each side, over 1344, is a scale of 0.5.
+    const box = { x: 2000, y: 0, width: 1344, height: 400 }
+    const fitted = 'translate(-936px, 200px) scale(0.5)'
+    const reserve = (ref: string) =>
+      act(() => receiveClaims(liveStore, [reservation(ref, box)]))
+
+    afterEach(() => {
+      act(() => receiveClaims(liveStore, []))
+    })
+
+    it('fits the reserved box on a page whose only frame is hidden', () => {
+      reserve('studio/open-hidden/next')
+
+      const { container } = renderCanvas(
+        page('studio/open-hidden', [
+          frame(
+            'profile',
+            { x: 0, y: 0, width: 390, height: 844 },
+            { hidden: true },
+          ),
+        ]),
+      )
+
+      expect(layerOf(container).style.transform).toBe(fitted)
+    })
+
+    it('fits a box reserved on an empty page since the last visit', () => {
+      renderCanvas(page('studio/open-return', [])).unmount()
+      reserve('studio/open-return/next')
+
+      const { container } = renderCanvas(page('studio/open-return', []))
+
+      expect(layerOf(container).style.transform).toBe(fitted)
+    })
+
+    it('keeps the view of a page panned before the reservation', () => {
+      const first = renderCanvas(page('studio/open-panned', []))
+      wheel(first.container, { deltaX: 30, deltaY: 40 })
+      first.unmount()
+      reserve('studio/open-panned/next')
+
+      const { container } = renderCanvas(page('studio/open-panned', []))
+
+      expect(layerOf(container).style.transform).toBe(
+        'translate(34px, 24px) scale(1)',
+      )
+    })
+
+    it('counts no reserved box in Play, which draws none', () => {
+      modeStore.setState({ mode: 'play' })
+      reserve('studio/open-play/next')
+
+      const { container } = renderCanvas(page('studio/open-play', []))
+
+      expect(layerOf(container).style.transform).toBe(
+        'translate(64px, 64px) scale(1)',
+      )
+    })
   })
 
   it('reports its zoom to the controller', () => {
