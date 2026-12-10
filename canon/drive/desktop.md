@@ -1,0 +1,56 @@
+---
+title: Desktop drive
+description: The packaged desktop app's scenarios a drive runs the same way each time, matching the desktop spec, with the OS prompt and icon checks a person makes
+---
+
+# Desktop drive
+
+Every desktop drive runs these scenarios on the unpacked binary the target's `launch` leaves in `desktop/dist/`, with its own `HOME`, state, config, and user data folders. The first six match `e2e/desktop/app.spec.ts`, so an agent drives them through Playwright's Electron launch with `chromiumSandbox: true`, and `canon/context/development/desktop.md` names the route on each platform.
+
+## 1. Launch
+
+1. Launch the app with an empty state folder.
+
+Check: the start card shows with New board and Open folder.
+
+## 2. Open a folder
+
+1. Replace `dialog.showOpenDialog` from the main process to answer an empty folder named `alpha`.
+2. Click Open folder.
+
+Check: the window lands on a `127.0.0.1` board, and the registry lists one server.
+
+## 3. Reopen
+
+1. Quit the app and wait for its server to stop.
+2. Launch it again with the same folders.
+
+Check: the window lands back on the `alpha` board, not the start card.
+
+## 4. Second launch
+
+1. Launch the binary a second time with the same user data folder.
+
+Check: the second process exits at once, and the first app keeps one window.
+
+## 5. Rail
+
+1. Go to home, click New board in the rail, and create `beta`.
+2. Go to home again and click `alpha` in the rail.
+
+Check: `beta` opened on a port of its own, and the switch returned to `alpha`'s port.
+
+## 6. Quit stop
+
+1. Quit the app with both boards running.
+
+Check: neither server's process is alive afterward.
+
+## 7. OS prompts and icons
+
+A person makes this check, since no runner sees an OS prompt or the shell's icons.
+
+1. Download the installer from the pull request's artifacts and install it.
+2. Pass SmartScreen on Windows or Open Anyway on macOS, then open the app from the launcher.
+
+Check: the prompt names Frameboard, and the dock, taskbar, or launcher shows Frameboard's icon rather than Electron's.
