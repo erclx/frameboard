@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/client/components/ui/tooltip'
 import { createLiveStore, liveStore, receiveBoard } from '@/client/live/store'
+import type { CopyFacts } from '@/shared/records/components'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
 import { boardOf, frameOf, pageOf } from '@/test/board'
 import { BRIDGE } from '@/test/frame-bridge'
@@ -47,6 +48,8 @@ describe('the inspector of an element', () => {
   })
   let layer: HTMLElement | undefined
   let sent: unknown[]
+  /** What the server answers for any copy, none by default. */
+  let copies: CopyFacts[]
 
   /** A row of the hero's tree, as the server lists it. */
   function row(index: number, step?: number): TreeElement {
@@ -95,6 +98,10 @@ describe('the inspector of an element', () => {
             data: { ref: HERO.ref, index: 3, hash: HASH, from: HASH },
           })
         }
+        const [facts] = copies
+        if (url.includes('/api/components/copy') && facts) {
+          return Response.json({ ok: true, data: facts })
+        }
         return Response.json({ ok: false })
       },
     )
@@ -124,6 +131,7 @@ describe('the inspector of an element', () => {
 
   beforeEach(() => {
     sent = []
+    copies = []
     const board = boardOf(pageOf([HERO]))
     receiveBoard(liveStore, {
       ...board,
@@ -177,6 +185,80 @@ describe('the inspector of an element', () => {
 
     await screen.findByRole('region', { name: 'Position' })
     expect(screen.queryByRole('button', { name: 'Primary' })).toBeNull()
+  })
+
+  describe('with a component copy selected', () => {
+    const MOVED = 'd'.repeat(64)
+    const FACTS: CopyFacts = {
+      ref: HERO.ref,
+      hash: HASH,
+      index: 3,
+      name: 'fb-button',
+      main: true,
+      variants: [],
+      values: {},
+      slots: [],
+      parts: [{ name: 'label', style: { color: 'red' } }],
+    }
+    const copy = (index: number) => ({ ...row(index), tag: 'fb-button' })
+    const selectAt = (index: number, hash: string) =>
+      act(() =>
+        selectElements(selectionStore, 'studio/home', [
+          { frame: HERO.ref, index, hash },
+        ]),
+      )
+    const treeAt = (hash: string, elements: TreeElement[]) =>
+      act(() =>
+        trees.store.setState({
+          byRef: {
+            [HERO.ref]: {
+              status: 'ready',
+              tree: { ref: HERO.ref, hash, body: 2, elements },
+              version: 0,
+            },
+          },
+        }),
+      )
+
+    beforeEach(() => {
+      copies.push(FACTS)
+    })
+
+    it('keeps the field in focus as a new sheet ahead of the copy moves it one on', async () => {
+      await mount('<fb-button>Save</fb-button><fb-button>Back</fb-button>', [
+        copy(3),
+        copy(4),
+      ])
+      const field = await screen.findByLabelText('Radius')
+      await userEvent.click(field)
+
+      selectAt(4, MOVED)
+      treeAt(MOVED, [row(3), copy(4), copy(5)])
+
+      expect(screen.getByLabelText('Radius')).toBe(field)
+      expect(field).toHaveFocus()
+    })
+
+    it('starts over on another copy of the frame', async () => {
+      await mount('<fb-button>Save</fb-button><fb-button>Back</fb-button>', [
+        copy(3),
+        copy(4),
+      ])
+      const field = await screen.findByLabelText('Radius')
+
+      selectAt(4, HASH)
+
+      expect(await screen.findByLabelText('Radius')).not.toBe(field)
+    })
+
+    it('drops its properties for an element that is no copy', async () => {
+      await mount('<fb-button>Save</fb-button><a>Back</a>', [copy(3), row(4)])
+      await screen.findByLabelText('Radius')
+
+      selectAt(4, HASH)
+
+      expect(screen.queryByLabelText('Radius')).toBeNull()
+    })
   })
 
   it('settles a step typed past the slide’s last on the next free one', async () => {
