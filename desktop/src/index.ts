@@ -18,13 +18,7 @@ import { DESKTOP_AGENT_TOKEN } from '@/shared/desktop-pick'
 import { FrameboardError } from '@/shared/errors'
 
 import { installCaptureBrowser } from './capture-browser'
-import {
-  desktopPick,
-  isBoardPage,
-  isLoopback,
-  launch,
-  startBoards,
-} from './main'
+import { boardPick, desktopPick, isLoopback, launch, startBoards } from './main'
 import { setAppMenu } from './menu'
 import { checkRelease, type NewRelease } from './release-check'
 import { appSpawn, createServers, runsOn } from './servers'
@@ -113,7 +107,7 @@ function createWindow(): BrowserWindow {
       // Only a board's own page opens it, never a frame's direct link or its page loaded into the window.
       const main = created.webContents.mainFrame
       if (event.initiator?.frameTreeNodeId === main.frameTreeNodeId) {
-        void pickFromBoard(url, pick)
+        void pickFromBoard(url, main.url)
       }
       return
     }
@@ -236,10 +230,10 @@ async function openRoot(root: string): Promise<OpenResult> {
   return { ok: true }
 }
 
-/** Opens the system picker for a board page, refusing a page no running board serves. */
-async function pickFromBoard(url: string, kind: 'open' | 'new'): Promise<void> {
-  if (!isBoardPage(url, await listServers())) return
-  await openFromMenu(kind)
+/** Opens the system picker when the page that asked is a running board's own. */
+async function pickFromBoard(target: string, from: string): Promise<void> {
+  const kind = boardPick(target, from, await listServers())
+  if (kind) await openFromMenu(kind)
 }
 
 /** The menu's opens, which have no card to report to, so a refusal shows in a dialog. */

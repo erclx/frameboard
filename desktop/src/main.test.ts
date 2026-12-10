@@ -8,7 +8,13 @@ import { recordBoard } from '@/server/servers/recent'
 import { writeServerEntry } from '@/server/servers/registry'
 import type { AddressFile } from '@/shared/records/address'
 
-import { desktopPick, isBoardPage, launch, startBoards } from './main'
+import {
+  boardPick,
+  desktopPick,
+  isBoardPage,
+  launch,
+  startBoards,
+} from './main'
 
 let home: string
 let env: NodeJS.ProcessEnv
@@ -219,5 +225,30 @@ describe('isBoardPage', () => {
     expect(isBoardPage('http://127.0.0.1:4173/_desktop/pick/open', [])).toBe(
       false,
     )
+  })
+})
+
+describe('boardPick', () => {
+  const boards = [{ url: 'http://127.0.0.1:4173' }]
+  const pick = 'http://127.0.0.1:4173/_desktop/pick/new'
+
+  it("answers a pick a running board's own page starts", () => {
+    expect(boardPick(pick, 'http://127.0.0.1:4173/', boards)).toBe('new')
+  })
+
+  it("refuses a frame's page in the window aiming at the board's own pick address", () => {
+    expect(
+      boardPick(pick, 'http://127.0.0.1:4174/frames/web/home/a.html', boards),
+    ).toBeNull()
+  })
+
+  it('refuses a board page navigating anywhere but the reserved path', () => {
+    expect(
+      boardPick(
+        'http://127.0.0.1:4173/p/web/home',
+        'http://127.0.0.1:4173/',
+        boards,
+      ),
+    ).toBeNull()
   })
 })

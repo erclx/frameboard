@@ -111,6 +111,20 @@ export function isBoardPage(
   return boards.some((board) => loopbackUrl(board.url)?.origin === page.origin)
 }
 
+/**
+ * Which picker a navigation to `target` asks for, answered only when `from`,
+ * the page that started it, is a running board's own, so a frame's page in the
+ * window aiming at the board's address opens nothing.
+ */
+export function boardPick(
+  target: string,
+  from: string,
+  boards: readonly { url: string }[],
+): DesktopPickKind | null {
+  const kind = desktopPick(target)
+  return kind && isBoardPage(from, boards) ? kind : null
+}
+
 function loopbackUrl(url: string): URL | null {
   try {
     const parsed = new URL(url)
