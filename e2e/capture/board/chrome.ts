@@ -29,6 +29,7 @@ import {
   TAB_FRAMES,
   themedFor,
   webappKits,
+  WRITES_GRANTED,
 } from './setup'
 
 /** The window a published copy opens in on a phone. */
@@ -46,6 +47,49 @@ async function noAuthor(page: Page): Promise<void> {
           json: { ok: true, data: { name: null, source: null } },
         })
       : route.abort(),
+  )
+}
+
+/** Answers the author read with one git name, since a machine such as a CI runner may have none. */
+async function gitAuthor(page: Page): Promise<void> {
+  await page.route('**/api/author', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          json: { ok: true, data: { name: 'Ada Lovelace', source: 'git' } },
+        })
+      : route.abort(),
+  )
+}
+
+/**
+ * Opens the avatar menu once the tab may write and the author read has landed,
+ * since a menu opened sooner draws no name row and focuses the row under it.
+ */
+async function accountOnLoad(page: Page): Promise<void> {
+  await page.addInitScript(
+    ({ frames, writes }) => {
+      if (window !== window.top) return
+      let left = frames
+      const open = () => {
+        const trigger = document.querySelector<HTMLElement>(
+          'button[aria-label="Account"]',
+        )
+        const read = performance
+          .getEntriesByType('resource')
+          .some(({ name }) => name.endsWith('/api/author'))
+        if (!trigger || !read || !document.querySelector(writes)) {
+          if (--left > 0) requestAnimationFrame(open)
+          else console.error('No account menu to open')
+          return
+        }
+        // The read's answer draws a frame after its response ends.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => trigger.click()),
+        )
+      }
+      document.addEventListener('DOMContentLoaded', open)
+    },
+    { frames: PRESS_FRAMES, writes: WRITES_GRANTED },
   )
 }
 
@@ -1461,7 +1505,15 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
       evidence: true,
       excludeViewports: STATE_ONLY,
       mask: [AVATAR],
-      setup: themed(both(asWriter, pressOnLoad('^Shapes$'))),
+      setup: themed(
+        both(
+          asWriter,
+          pressOnLoad('^Shapes$'),
+          // The menu moves focus to its first row a beat after it opens.
+          focusOnLoad('[role="menuitemradio"]'),
+          readyWhen('[role="menuitemradio"]:focus'),
+        ),
+      ),
     },
     {
       section: 'pointer-caret',
@@ -1470,7 +1522,15 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
       evidence: true,
       excludeViewports: STATE_ONLY,
       mask: [AVATAR],
-      setup: themed(both(asWriter, pressOnLoad('^Pointer tools$'))),
+      setup: themed(
+        both(
+          asWriter,
+          pressOnLoad('^Pointer tools$'),
+          // The menu moves focus to its first row a beat after it opens.
+          focusOnLoad('[role="menuitemradio"]'),
+          readyWhen('[role="menuitemradio"]:focus'),
+        ),
+      ),
     },
     {
       section: 'rectangle-drawn-free',
@@ -1564,6 +1624,7 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
       setup: themed(
         both(
           tunerHero,
+          noAgentChanges,
           pressOnLoad('^Select hero$'),
           readyWhen('[data-binding-link]'),
         ),
@@ -1628,6 +1689,7 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
       setup: themed(
         both(
           asWriter,
+          gitAuthor,
           nameEditOnLoad,
           readyWhen('input[aria-label="Your name"]'),
         ),
@@ -1643,8 +1705,8 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
         both(
           asWriter,
           noAuthor,
-          pressOnLoad('^Account$'),
-          readyWhen('[role="menuitem"][aria-label="Set your name"]'),
+          accountOnLoad,
+          readyWhen('[role="menuitem"][aria-label="Set your name"]:focus'),
         ),
       ),
     },

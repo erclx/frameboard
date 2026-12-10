@@ -35,9 +35,16 @@ Owns the Playwright specs by role in `cli/`, `agent-work/`, `hand-edits/`, and `
 
 - A spec that writes board files serves its own copy of a fixture through `e2e/support/board-server.ts`, since writing into the committed fixture would leak between specs
 - `playwright-core`, the one runtime dependency, is pinned to the version `@playwright/test` resolves, so bump both together
-- A capture case picks its theme by saving `frameboard.theme` from an init script, since the board reads the choice before its first paint and a class added by hand is overwritten
-- A capture case writing the served board carries `writes: 'board'` and runs after every pristine case, since a later case paints its change as unseen, or `'assets'` to run last
 - `e2e/support/history.ts` presses undo once the board counts the step, and `e2e/support/canvas.ts` reads the live canvas beside the hidden one a page switch keeps
+
+### `e2e/capture/`
+
+Holds the screenshot cases, whose setups run before the page loads and wait on a settled state.
+
+- A case picks its theme by saving `frameboard.theme` from an init script, since the board reads the choice before its first paint and a class added by hand is overwritten
+- A case writing the served board carries `writes: 'board'` and runs after every pristine case, since a later case paints its change as unseen, or `'assets'` to run last
+- A case selects an element with a Cmd-click, since a double-click opens its text for typing
+- A pick waits until its frame's model has loaded, since the board drops a pick a busy frame leaves unanswered for five seconds
 
 ### `e2e/agent-work/frame-isolation.spec.ts`
 
