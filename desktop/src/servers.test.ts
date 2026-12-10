@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AddressFile } from '@/shared/records/address'
 
-import { appSpawn, createServers, runsOn } from './servers'
+import { appSpawn, createServers, imageIs, runsOn } from './servers'
 
 const running: Server[] = []
 
@@ -152,6 +152,27 @@ describe('runsOn', () => {
 
   it('reads a process that is gone as running on nothing', async () => {
     expect(await runsOn(2 ** 22 + 7, process.execPath)).toBe(false)
+  })
+})
+
+describe('imageIs', () => {
+  const row = '"Frameboard.exe","4242","Console","1","98,304 K"\r\n'
+
+  it('matches the image name of the binary path, without case', () => {
+    expect(
+      imageIs(row, 'C:\\Users\\ada\\AppData\\Local\\Programs\\frameboard.exe'),
+    ).toBe(true)
+  })
+
+  it('reads a process on another image as not the binary', () => {
+    expect(imageIs(row, 'C:\\Program Files\\nodejs\\node.exe')).toBe(false)
+  })
+
+  it('reads the line tasklist prints for a gone process as no match', () => {
+    const gone =
+      'INFO: No tasks are running which match the specified criteria.\r\n'
+
+    expect(imageIs(gone, 'C:\\Frameboard.exe')).toBe(false)
   })
 })
 
