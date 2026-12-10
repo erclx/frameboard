@@ -436,7 +436,10 @@ function textLinesHeld(ref: string): (page: Page) => Promise<void> {
 /** A placed Text while it is open for typing, never one an earlier case left in the copy. */
 const OPEN_TEXT = '[data-name="Text"][data-frameboard-editing]'
 
-/** How many frames pass between two Text tool clicks, about a second, past the time a placed one takes to open. */
+/**
+ * Frames between two Text clicks, past the time a placed one takes to open. A
+ * click before the frame's bridge says what it shows writes nothing, so it repeats.
+ */
 const CLICK_GAP = 60
 
 /**
@@ -467,9 +470,6 @@ function newTextOpen(ref: string): (page: Page) => Promise<void> {
             return
           }
           if (iframe?.dataset.renderedAt && hit && armed) first ??= iframe.src
-          // The board refuses a click before the frame's bridge has said what it
-          // shows, which can land after its load, so a click that wrote nothing
-          // leaves the frame on its first bytes and repeats slowly.
           if (iframe?.src === first && hit && armed && sinceClick++ >= gap) {
             const box = iframe.getBoundingClientRect()
             hit.dispatchEvent(
