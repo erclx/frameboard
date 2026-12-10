@@ -159,11 +159,7 @@ export function createServers(
       go.here(url)
     },
 
-    /**
-     * Asks the desktop app for its own folder picker through the reserved
-     * path, which the app catches and the page never loads, so a picked path
-     * never reaches the page.
-     */
+    /** Asks the desktop app for its picker through a path it catches, so no picked path reaches the page. */
     systemPicker(kind: DesktopPickKind): void {
       go.here(desktopPickPath(kind))
     },
