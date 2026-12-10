@@ -46,7 +46,8 @@ export function SourcingDialog({
       open={open}
       onClose={closeSourcing}
       anchor="top"
-      className="h-[620px] max-w-[min(920px,calc(100%-2rem))] sm:max-w-[min(920px,calc(100%-2rem))]"
+      // The bottom stays 72px up, clear of the floating toolbar.
+      className="h-[min(620px,calc(100dvh-clamp(48px,15vh,160px)-72px))] max-w-[min(920px,calc(100%-2rem))] sm:max-w-[min(920px,calc(100%-2rem))]"
       focusFirst={(popup) =>
         popup.querySelector<HTMLElement>('input, textarea')
       }
