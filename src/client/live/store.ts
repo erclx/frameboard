@@ -57,6 +57,8 @@ export interface LiveState {
   history: { undo: number; redo: number }
   /** The live claims by frame ref, absent meaning nobody holds the frame. */
   claims: Readonly<Record<string, Claim>>
+  /** Whether this connection has sent its claims, so an empty record means none. */
+  claimsRead: boolean
   /** Thumbnail stamps by theme then frame ref, absent meaning none rendered yet. */
   thumbnails: Readonly<Record<Theme, Readonly<Record<string, string>>>>
   /**
@@ -86,6 +88,7 @@ export function createLiveStore(): LiveStore {
     listeners: [],
     history: { undo: 0, redo: 0 },
     claims: {},
+    claimsRead: false,
     thumbnails: { light: {}, dark: {} },
     aliases: {},
   }))
@@ -341,6 +344,7 @@ export function receiveClaims(
 ): void {
   store.setState({
     claims: Object.fromEntries(claims.map((claim) => [claim.frame, claim])),
+    claimsRead: true,
   })
 }
 
@@ -374,6 +378,7 @@ export function receiveDisconnect(store: LiveStore): void {
     listeners: [],
     history: { undo: 0, redo: 0 },
     claims: {},
+    claimsRead: false,
     thumbnails: { light: {}, dark: {} },
   })
 }
