@@ -3,6 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <title>checkout</title>
+    <style>
+      #pay::part(label) {
+        font-size: 18px;
+      }
+    </style>
   </head>
   <body
     style="
@@ -16,7 +21,7 @@
     <h1 style="margin: 0 0 8px; font-size: 28px">Checkout</h1>
     <p style="margin: 0 0 24px; color: var(--muted)">Two items, 48 dollars.</p>
     <div data-name="Actions" style="display: flex; gap: 12px">
-      <fb-button variant="primary">Pay now</fb-button>
+      <fb-button id="pay" variant="primary">Pay now</fb-button>
       <fb-button>Back</fb-button>
     </div>
   </body>
