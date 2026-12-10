@@ -38,7 +38,9 @@ export type Finding = z.infer<typeof findingSchema>
  */
 export const browserRunSchema = z.object({
   ran: z.boolean(),
-  reason: z.optional(z.enum(['server-not-running', 'browser-not-found'])),
+  reason: z.optional(
+    z.enum(['server-not-running', 'server-not-answering', 'browser-not-found']),
+  ),
 })
 
 export type BrowserRun = z.infer<typeof browserRunSchema>

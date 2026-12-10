@@ -94,6 +94,43 @@ export async function removeAddress(
 }
 
 /**
+ * Why a board has or lacks a live server. `unanswered` is a server whose pid
+ * lives but whose health check timed out, such as one busy in its start
+ * sweep. A refused connection, a dead pid, or another root reads as `none`.
+ */
+export type ServerProbe =
+  | { state: 'live'; address: AddressFile }
+  | { state: 'unanswered'; address: AddressFile }
+  | { state: 'none' }
+
+/** Reads the address file and asks its server for its health, saying why none answered. */
+export async function probeServer(
+  root: string,
+  { timeoutMs = HEALTH_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<ServerProbe> {
+  const address = await readAddress(root)
+  if (!address || !isAlive(address.pid)) return { state: 'none' }
+  try {
+    const response = await fetch(`${address.url}/api/health`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    const health = (await response.json()) as { root?: unknown }
+    return response.ok && health.root === root
+      ? { state: 'live', address }
+      : { state: 'none' }
+  } catch (error) {
+    return isTimeout(error)
+      ? { state: 'unanswered', address }
+      : { state: 'none' }
+  }
+}
+
+/** Whether `error` is the abort `AbortSignal.timeout` raises, as opposed to a refused or reset connection. */
+export function isTimeout(error: unknown): boolean {
+  return error instanceof Error && error.name === 'TimeoutError'
+}
+
+/**
  * The server recorded for this board when it is live: its pid answers and its
  * health check answers within 5000 ms with the same root. Anything else is
  * stale, and a new `serve` replaces it.
@@ -101,15 +138,6 @@ export async function removeAddress(
 export async function findLiveServer(
   root: string,
 ): Promise<AddressFile | null> {
-  const address = await readAddress(root)
-  if (!address || !isAlive(address.pid)) return null
-  try {
-    const response = await fetch(`${address.url}/api/health`, {
-      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
-    })
-    const health = (await response.json()) as { root?: unknown }
-    return response.ok && health.root === root ? address : null
-  } catch {
-    return null
-  }
+  const probe = await probeServer(root)
+  return probe.state === 'live' ? probe.address : null
 }

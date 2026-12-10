@@ -49,7 +49,7 @@ Owns `POST /api/checks`, behind the write token, which `check` calls with the re
 
 - It answers the held change findings, then the held browser findings, and `browser: { ran: true }`
 - A browser that does not launch answers `browser: { ran: false, reason: 'browser-not-found' }` with the change findings alone
-- `check` with no live server, or one silent for 120 seconds, sets `browser.reason` to `server-not-running` and says so on its last line
+- `check` with no live server sets `browser.reason` to `server-not-running`, and a live pid whose health probe or 120-second post timed out sets `server-not-answering`, each with its own last line
 
 ### Other folders
 

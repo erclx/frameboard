@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 import { serve, type ServerType } from '@hono/node-server'
 import { Hono } from 'hono'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { newAddress, writeAddress } from '@/server/address'
 import { checkResultSchema, type Finding } from '@/shared/records/check'
@@ -190,9 +190,20 @@ describe('check with a board server running', () => {
   let asked: unknown[]
 
   afterEach(async () => {
+    vi.restoreAllMocks()
     await new Promise((resolve) => server.close(resolve))
     board.cleanup()
   })
+
+  /** Makes every request to `path` time out the way `AbortSignal.timeout` does, passing the rest through. */
+  function timeOut(path: string) {
+    const real = globalThis.fetch
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+      String(input).endsWith(path)
+        ? Promise.reject(new DOMException('timed out', 'TimeoutError'))
+        : real(input, init),
+    )
+  }
 
   /** A server for the board answering `/api/checks` with `answer`. */
   async function serveStub(answer: {
@@ -276,5 +287,31 @@ describe('check with a board server running', () => {
     expect(run.stdout).toContain(
       "could not launch Playwright's headless shell. Install it with npx playwright-core@",
     )
+  })
+
+  it('reads a live server whose health check times out as not answering', async () => {
+    await serveStub({ findings: [], browser: { ran: true } })
+    timeOut('/api/health')
+
+    const run = await check(['home/hero'], board.root)
+
+    expect(run.exitCode).toBe(0)
+    expect(run.json().data).toMatchObject({
+      browser: { ran: false, reason: 'server-not-answering' },
+    })
+    expect(asked).toEqual([])
+  })
+
+  it('reads a checks post that times out after the probe passed as not answering, naming no serve', async () => {
+    await serveStub({ findings: [], browser: { ran: true } })
+    timeOut('/api/checks')
+
+    const run = await cli(['check', 'home/hero'], { cwd: board.root })
+
+    expect(run.exitCode).toBe(0)
+    expect(run.stdout).toContain(
+      'Browser rules did not run, since the board server is running but did not answer in time. Check again in a moment.',
+    )
+    expect(run.stdout).not.toContain('frameboard serve')
   })
 })
