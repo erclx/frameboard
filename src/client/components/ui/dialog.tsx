@@ -50,12 +50,19 @@ const ANCHOR: Record<DialogAnchor, string> = {
   top: 'top-[clamp(48px,15vh,160px)] max-h-[calc(100dvh-clamp(48px,15vh,160px)-1rem)] translate-y-0',
 }
 
+/**
+ * The share of the free space above a centered dialog. Under half, since a box
+ * at the exact center reads low, which makes this its optical center.
+ */
+const FREE_SPACE_ABOVE = 0.45
+
 /** Pins a centered dialog's top where it opened, and again on a window resize. */
 function pinCenter(node: HTMLElement): () => void {
   const place = () => {
     node.style.removeProperty('--dialog-top')
     node.style.removeProperty('--dialog-shift')
-    const top = Math.max(16, (window.innerHeight - node.offsetHeight) / 2)
+    const free = window.innerHeight - node.offsetHeight
+    const top = Math.max(16, free * FREE_SPACE_ABOVE)
     node.style.setProperty('--dialog-top', `${top}px`)
     node.style.setProperty('--dialog-shift', '0px')
   }
