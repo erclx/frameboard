@@ -45,6 +45,7 @@ Holds the screenshot cases, whose setups run before the page loads and wait on a
 - A case writing the served board carries `writes: 'board'` and runs after every pristine case, since a later case paints its change as unseen, or `'assets'` to run last
 - A case selects an element with a Cmd-click, since a double-click opens its text for typing
 - A pick waits until its frame's model has loaded, since the board drops a pick a busy frame leaves unanswered for five seconds
+- A placing tool click repeats until its write lands, since the board refuses one made before the frame's bridge says what it shows, which can come after its load
 
 ### `e2e/agent-work/frame-isolation.spec.ts`
 
