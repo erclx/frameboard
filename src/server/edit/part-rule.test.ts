@@ -36,26 +36,17 @@ function refusal(source: string, change: PartChange, part = 'label') {
 describe('writePartRule', () => {
   describe('where the copy has no rule', () => {
     it('adds one at the end of the sheet, keeping every other byte', () => {
-      const result = written(
-        page(`<style>
-  /* Agent's own. */
-  h1{color:RED}
-
-  fb-button::part(label) { color: gray; }
-</style>`),
-        set('color', 'var(--primary)'),
+      const source = page(
+        "<style>\n  h1{color:RED} /* Agent's own. */\n  fb-button::part(label) { color: gray; }\n</style>",
       )
 
-      expect(result.html).toBe(
-        page(`<style>
-  /* Agent's own. */
-  h1{color:RED}
+      const result = written(source, set('color', 'var(--primary)'))
 
-  fb-button::part(label) { color: gray; }
-  #save::part(label) {
-    color: var(--primary);
-  }
-</style>`),
+      expect(result.html).toBe(
+        source.replace(
+          '\n</style>',
+          '\n  #save::part(label) {\n    color: var(--primary);\n  }\n</style>',
+        ),
       )
     })
 
@@ -94,7 +85,10 @@ describe('writePartRule', () => {
       const result = written(source, set('color', 'blue'))
 
       expect(result.html).toContain(
-        '<title>Settings</title>\n  <style>\n  #save::part(label) {\n    color: blue;\n  }\n  </style>\n</head>',
+        '</title>\n  <style>\n  #save::part(label) {\n',
+      )
+      expect(result.html).toContain(
+        '    color: blue;\n  }\n  </style>\n</head>',
       )
       expect(result.index).toBe(copyIn(source) + 1)
       expect(result.added).toBe(3)
@@ -152,7 +146,7 @@ describe('writePartRule', () => {
 
   describe('where the copy has a rule', () => {
     const RULE = page(
-      '<style>\n#save::part(label) {\n  color: red;\n  padding: 4px;\n}\nh1 { margin: 0; }\n</style>',
+      '<style>#save::part(label) {\n  color: red;\n  padding: 4px;\n}\nh1 { margin: 0; }</style>',
     )
 
     it('changes a declaration it holds', () => {

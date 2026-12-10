@@ -46,7 +46,7 @@ function partsOnHero(page: Page): Promise<void> {
   return serveCopies(
     page,
     PARTS,
-    '<style>\n#save::part(label) {\n  color: var(--accent);\n  font-size: 18px;\n}\n</style>',
+    '<style>#save::part(label) { color: var(--accent); font-size: 18px; }</style>',
   )
 }
 

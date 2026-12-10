@@ -97,10 +97,9 @@ export interface ComponentRoutesOptions {
 }
 
 /**
- * The board's hand side of components: listing a project's mains with their
- * variants, reading one copy or one main, making a main from an element, and
- * writing one element of a main or one part of a copy. Reads are open, and
- * writes need the key.
+ * The board's hand side of components: listing mains, reading one copy or one
+ * main, making a main from an element, and writing one element of a main or
+ * one part of a copy. Reads are open, and writes need the key.
  */
 export function componentRoutes(
   root: string,
