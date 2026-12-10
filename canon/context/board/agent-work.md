@@ -29,7 +29,7 @@ Owns how a claimed frame shows and how an edit waits on one, apart from `frame.t
 - Its label turns `--claim` with the agent's initial, its tag, and `Editing <elapsed>`, before any findings count, and its layers row carries a ringed dot
 - The inspector header shows one initial per listening session, solid while it holds a claim, pale while it only listens, and none for a holder not listening
 - `reserved.tsx` draws a reservation whose frame is not listed yet as a hatched box, the member with the latest `drawingAt` reading drawing and the rest queued
-- Zoom to fit takes the reserved boxes in, and a right-click on one offers Release reservation
+- Zoom to fit and a page's opening fit take the reserved boxes in outside Play, and a right-click on one offers Release reservation
 
 ### `src/client/board/changes/`
 
