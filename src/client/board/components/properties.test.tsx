@@ -111,6 +111,69 @@ describe('PropertiesSection', () => {
     )
   })
 
+  it('checks the old value again when an undo follows a settled pick', async () => {
+    const user = userEvent.setup()
+    const section = (value: string, hash: string) => (
+      <PropertiesSection
+        page="site/home"
+        element={{ ...SAVE, hash }}
+        load={async () => facts({ hash, values: { variant: value } })}
+        write={async () => true}
+        editMain={() => {}}
+      />
+    )
+    const { rerender } = render(section('primary', HASH))
+    await user.click(await screen.findByRole('radio', { name: 'ghost' }))
+    rerender(section('ghost', 'd'.repeat(64)))
+    // The read lands in a promise, and the segment already shows ghost before it does.
+    await act(async () => {})
+
+    // A third hash, so only the copy's value can drop the pick here.
+    rerender(section('primary', 'e'.repeat(64)))
+
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'primary' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      ),
+    )
+    expect(screen.getByRole('radio', { name: 'ghost' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+  })
+
+  it('drops a pick undone before the copy was ever read with it', async () => {
+    const user = userEvent.setup()
+    const read = async () => facts()
+    const unanswered = () => new Promise<CopyFacts>(() => {})
+    const section = (hash: string, load: () => Promise<CopyFacts>) => (
+      <PropertiesSection
+        page="site/home"
+        element={{ ...SAVE, hash }}
+        load={load}
+        write={async () => true}
+        editMain={() => {}}
+      />
+    )
+    const { rerender } = render(section(HASH, read))
+    await user.click(await screen.findByRole('radio', { name: 'ghost' }))
+    rerender(section('d'.repeat(64), unanswered))
+
+    rerender(section(HASH, read))
+
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'primary' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      ),
+    )
+    expect(screen.getByRole('radio', { name: 'ghost' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+  })
+
   it('steps the segments with the arrow keys', async () => {
     const user = userEvent.setup()
     const { write } = renderSection()
