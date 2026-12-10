@@ -994,6 +994,26 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
       ),
     },
     {
+      section: 'fill-no-tokens',
+      writes: 'board',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      // The caption states no fill, so Add fill draws enabled, as holding focus proves.
+      setup: themed(
+        both(
+          noAgentChanges,
+          noColorTokens,
+          asWriter,
+          elementOnHero('[data-name="Caption"]'),
+          focusHeld('button[aria-label="Add fill"]'),
+          readyWhen(FOCUS_HELD),
+        ),
+      ),
+    },
+    {
       section: 'select-color',
       writes: 'board',
       theme,

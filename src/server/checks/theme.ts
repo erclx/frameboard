@@ -1,6 +1,7 @@
 import postcss, { type AtRule, type Node, type Rule } from 'postcss'
 
 import type { Finding, FindingLocation } from '@/shared/records/check'
+import { TOKENLESS_COLOR } from '@/shared/theme'
 
 import {
   attributeLocation,
@@ -16,7 +17,7 @@ export const THEME_RULES: RuleDoc[] = [
     tier: 'selector',
     severity: 'error',
     description:
-      'A frame setting literal colors defines the other theme too, through a [data-theme] selector, a .dark or .light class selector, a prefers-color-scheme query, or light-dark()',
+      'A frame setting literal colors defines the other theme too, through a [data-theme] selector, a .dark or .light class selector, a prefers-color-scheme query, or light-dark(). The grey #808080 reads on either theme and needs no second one',
   },
 ]
 
@@ -116,16 +117,17 @@ function definesTheme(node: Node): boolean {
 }
 
 /**
- * Whether a declaration sets a color the frame chose itself. A color taken
- * from a token through `var()` passes, so a fallback inside one does not
- * count, and neither does a `url()` whose file name reads as a color.
+ * Whether a declaration sets a color the frame chose itself. A `var()` with
+ * its fallback and a `url()` file name do not count, and neither does the
+ * tokenless grey at any alpha, which reads on either theme.
  */
 export function setsLiteralColor(property: string, value: string): boolean {
   if (!COLOR_PROPERTIES.test(property)) return false
   if (SHADOW_PROPERTIES.test(property) && isFaintShadow(value)) return false
-  return isLiteralColor(value)
+  return isLiteralColor(value.replace(TOKENLESS_HEX, ' '))
 }
 
+const TOKENLESS_HEX = new RegExp(`${TOKENLESS_COLOR}([0-9a-f]{2})?\\b`, 'gi')
 const SHADOW_PROPERTIES = /^(box|text)-shadow$/i
 const FAINT_ALPHA = 0.2
 const RGB_COLOR = /\brgba?\(([^)]*)\)/gi

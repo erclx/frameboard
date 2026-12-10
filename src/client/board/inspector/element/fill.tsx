@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 import type { StyleValue } from '@/shared/records/elements'
 import type { TokenRow } from '@/shared/records/tokens'
-import type { Theme } from '@/shared/theme'
+import { type Theme, TOKENLESS_COLOR } from '@/shared/theme'
 
 import { ColorRow } from './color-row'
 import type { PreviewStyle, WriteElement } from './write'
@@ -115,9 +115,9 @@ export function FillSection({
       title="Fill"
       add={{
         label: 'Add fill',
-        disabled: disabled || value !== null || !first,
+        disabled: disabled || value !== null,
         onAdd: () => {
-          if (first) void set(`var(${first.name})`)
+          void set(first ? `var(${first.name})` : TOKENLESS_COLOR)
         },
       }}
     >

@@ -6,7 +6,7 @@ import type { StyleValue } from '@/shared/records/elements'
 import type { FrameRecord } from '@/shared/records/list'
 import type { FontList } from '@/shared/records/sourcing'
 import type { TokenRow } from '@/shared/records/tokens'
-import type { Theme } from '@/shared/theme'
+import { type Theme, TOKENLESS_COLOR } from '@/shared/theme'
 
 import { installedFontSheet, useInstalledFonts } from '../../assets/sourcing'
 import { ActionTooltip } from '../../chrome/action-tooltip'
@@ -200,7 +200,7 @@ export function SeveralElements({
             members={members}
             stated={statedFill}
             property={fillProperty}
-            addValue={colors[0] ? `var(${colors[0].name})` : null}
+            addValue={colors[0] ? `var(${colors[0].name})` : TOKENLESS_COLOR}
             tokens={colors}
             theme={theme}
             disabled={disabled}
