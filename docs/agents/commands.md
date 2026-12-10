@@ -93,6 +93,7 @@ A component is a main file at `assets/components/<name>.html`, and a copy is its
 - That record's `dropped` names each selector only an outside element reached or an outside theme or state gated, and the main links any kit sheet the element drew with
 - `component list` answers each component with the frames and other components holding a copy, and marks a tag left with no main as `orphaned`
 - `component remove <name>` refuses `component-in-use` while any copy remains, unless `--force` leaves each copy drawing its text alone
+- The board writes a developer's override of one copy's part as `#<id>::part(<part>)` in the frame's `<style>`, giving the copy an id where it has none, so keep both
 
 ## Design references
 
