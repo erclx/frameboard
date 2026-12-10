@@ -645,7 +645,7 @@ const failedCases: FailedCase[] = []
 let ranCases = 0
 
 for (const { captureCase, kind, viewport, label } of Array.from(
-  { length: 5 },
+  { length: 40 },
   () => RUNS,
 ).flat()) {
   const began = Date.now()
@@ -664,12 +664,12 @@ for (const { captureCase, kind, viewport, label } of Array.from(
   const note = (text: string) =>
     console.error(`PROOF ${label} ${Date.now() - began}ms ${text}`)
   page.on('console', (msg) => {
-    if (msg.type() === 'error') note(`console: ${msg.text().slice(0, 300)}`)
+    if (msg.type() !== 'debug') note(`console: ${msg.text().slice(0, 300)}`)
   })
   page.on('pageerror', (error) => note(`pageerror: ${error.message}`))
   page.on('framenavigated', (frame) => note(`nav ${frame.url()}`))
   page.on('response', (response) => {
-    if (/hero|spin|viewer|elements/.test(response.url())) {
+    if (/landing|elements|place|insert|edit|undo/.test(response.url())) {
       note(`${response.status()} ${response.url()}`)
     }
   })
@@ -727,6 +727,10 @@ for (const { captureCase, kind, viewport, label } of Array.from(
           const of = (selector: string) => document.querySelector(selector)
           return JSON.stringify({
             url: location.href,
+            texts: [...document.querySelectorAll('[data-name="Text"]')].map(
+              (text) => text.outerHTML,
+            ),
+            focus: document.activeElement?.outerHTML.slice(0, 120),
             viewers: [...document.querySelectorAll('model-viewer')].map(
               (viewer) => ({
                 loaded: (viewer as unknown as { loaded?: boolean }).loaded,
@@ -736,12 +740,11 @@ for (const { captureCase, kind, viewport, label } of Array.from(
             selected: of('[data-element-selection]') !== null,
             handles: of('[data-model-handles]')?.outerHTML.slice(0, 120),
             inspector: of('[data-inspector]')?.textContent?.slice(0, 700),
-            clip: of('button[aria-label="Clip"]')?.outerHTML.slice(0, 150),
+            clip: of('[aria-label="Tools"]')?.textContent,
             staging: of('[data-staging]') !== null,
-            hero: of('[data-frame="webapp/home/hero"] iframe')?.outerHTML.slice(
-              0,
-              400,
-            ),
+            hero: of(
+              '[data-frame="marketing/launch/landing"] iframe',
+            )?.outerHTML.slice(0, 400),
           })
         }),
         new Promise((resolve) => setTimeout(() => resolve('no answer'), 3000)),
