@@ -55,8 +55,16 @@ const FACTS: MainFacts = {
       name: 'Button',
       text: null,
       style: { padding: '8px 12px' },
+      part: null,
     },
-    { index: 8, tag: 'slot', name: 'slot', text: 'Button', style: {} },
+    {
+      index: 8,
+      tag: 'slot',
+      name: 'slot',
+      text: 'Button',
+      style: {},
+      part: null,
+    },
   ],
 }
 

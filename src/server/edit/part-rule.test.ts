@@ -144,9 +144,9 @@ describe('writePartRule', () => {
       const result = written(source, set('color', 'blue'))
 
       expect(result.html).toContain('#\\31 st\\:save::part(label) {')
-      expect(partStyles(result.html, copyIn(result.html)).label).toEqual({
-        color: 'blue',
-      })
+      expect(partStyles(result.html, copyIn(result.html)).get('label')).toEqual(
+        { color: 'blue' },
+      )
     })
   })
 
@@ -268,10 +268,12 @@ describe('partStyles', () => {
       '<style>#save::part(label) { color: red; padding: 4px; } #save::part(icon) { color: blue; } fb-button::part(label) { color: gray; }</style><style>#save::part(label) { COLOR: green !important; }</style>',
     )
 
-    expect(partStyles(source, copyIn(source))).toEqual({
-      label: { color: 'green !important', padding: '4px' },
-      icon: { color: 'blue' },
-    })
+    expect(partStyles(source, copyIn(source))).toEqual(
+      new Map([
+        ['label', { color: 'green !important', padding: '4px' }],
+        ['icon', { color: 'blue' }],
+      ]),
+    )
   })
 
   it('reads nothing from a rule under a condition, which the copy may not meet', () => {
@@ -279,7 +281,7 @@ describe('partStyles', () => {
       '<style>@media print { #save::part(label) { color: red; } }</style>',
     )
 
-    expect(partStyles(source, copyIn(source))).toEqual({})
+    expect(partStyles(source, copyIn(source)).size).toBe(0)
   })
 
   it('reads nothing for a copy with no id', () => {
@@ -288,7 +290,7 @@ describe('partStyles', () => {
       '<fb-button>Save</fb-button>',
     )
 
-    expect(partStyles(source, copyIn(source))).toEqual({})
+    expect(partStyles(source, copyIn(source)).size).toBe(0)
   })
 
   it('reads past a sheet that does not parse', () => {
@@ -296,8 +298,8 @@ describe('partStyles', () => {
       '<style>h1 { color: "</style><style>#save::part(label) { color: red; }</style>',
     )
 
-    expect(partStyles(source, copyIn(source))).toEqual({
-      label: { color: 'red' },
-    })
+    expect(partStyles(source, copyIn(source))).toEqual(
+      new Map([['label', { color: 'red' }]]),
+    )
   })
 })

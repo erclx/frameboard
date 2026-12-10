@@ -104,19 +104,20 @@ export function writePartRule(
 export function partStyles(
   source: string,
   index: number,
-): Record<string, Record<string, string>> {
+): Map<string, Record<string, string>> {
   const copy = parseFrame(source).elements[index]
   const id = copy && idOf(copy)
-  if (id === undefined) return {}
+  const styles = new Map<string, Record<string, string>>()
+  if (id === undefined) return styles
   const opening = `#${cssIdentifier(id)}::part(`
-  const styles: Record<string, Record<string, string>> = {}
   for (const { css } of ownSheets(source)) {
     for (const rule of topRules(parseSheet(css))) {
       const selector = rule.selector.replace(/\s*([()])\s*/g, '$1')
       if (!selector.startsWith(opening) || !selector.endsWith(')')) continue
       const part = selector.slice(opening.length, -1)
       if (!isPartName(part)) continue
-      const held = (styles[part] ??= {})
+      const held = styles.get(part) ?? {}
+      styles.set(part, held)
       for (const { prop, value, important } of declarationsIn(rule)) {
         held[prop.toLowerCase()] = important ? `${value} !important` : value
       }
