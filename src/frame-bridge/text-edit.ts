@@ -19,6 +19,32 @@ function hideRing(element: HTMLElement): () => void {
   }
 }
 
+/**
+ * Holds a copy's shadow tree at its drawn white space, answering what lets it go, since a plain-text edit turns the host `pre-wrap`.
+ * Top-level elements take the old value in a layer the main's rules outrank, and top-level bare white space steps out.
+ */
+function holdShadowSpace(element: HTMLElement): () => void {
+  const root = element.shadowRoot
+  if (!root) return () => {}
+  const sheet = new CSSStyleSheet()
+  sheet.replaceSync(
+    `@layer frameboard-text-edit { :host > * { white-space: ${getComputedStyle(element).whiteSpace}; } }`,
+  )
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
+  const blanks = [...root.childNodes]
+    .filter((node) => node instanceof Text && node.data.trim() === '')
+    .map((node) => ({ node, next: node.nextSibling }))
+  for (const { node } of blanks) node.remove()
+  return () => {
+    for (const { node, next } of blanks.toReversed()) {
+      root.insertBefore(node, next?.parentNode === root ? next : null)
+    }
+    root.adoptedStyleSheets = root.adoptedStyleSheets.filter(
+      (held) => held !== sheet,
+    )
+  }
+}
+
 /** A line break in a platform's two-character or old Mac form. */
 const BREAKS = /\r\n|\r/g
 
@@ -83,6 +109,7 @@ export function openTextEdit(
     showRing()
     element.removeAttribute('contenteditable')
     element.removeAttribute(EDITING)
+    showSpace()
     element.removeEventListener('keydown', keydown)
     element.removeEventListener('paste', paste)
     element.removeEventListener('blur', commit)
@@ -179,6 +206,7 @@ export function openTextEdit(
   }
 
   const showRing = hideRing(element)
+  const showSpace = holdShadowSpace(element)
   element.setAttribute('contenteditable', 'plaintext-only')
   element.setAttribute(EDITING, '')
   element.addEventListener('keydown', keydown)
@@ -274,6 +302,7 @@ function openRunEdit(
     showRing()
     element.removeAttribute('contenteditable')
     element.removeAttribute(EDITING)
+    showSpace()
     for (const { child, editable } of children) {
       if (editable === null) child.removeAttribute('contenteditable')
       else child.setAttribute('contenteditable', editable)
@@ -383,6 +412,7 @@ function openRunEdit(
   for (const { child } of children)
     child.setAttribute('contenteditable', 'false')
   const showRing = hideRing(element)
+  const showSpace = holdShadowSpace(element)
   element.setAttribute('contenteditable', 'plaintext-only')
   element.setAttribute(EDITING, '')
   element.addEventListener('keydown', keydown)

@@ -34,3 +34,4 @@ Owns the Parts group under a copy's slot rows, a disclosure per part its main ex
 - The main view's editor writes styles inline alone, so a rule under `:host([variant])` stays the agent's to change
 - A first override can add a `<style>` ahead of the copy, so the inspector keys Properties by the copy's place among its frame's copies, or a focused field would unmount
 - A failed main write stays as a toast until dismissed, since Done unmounts the editor that sent it
+- A plain-text edit turns a copy host's white space to `pre-wrap` down its shadow tree, so `src/frame-bridge/text-edit.ts` holds the old value or the main's indentation draws

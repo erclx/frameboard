@@ -90,3 +90,63 @@ test.describe('a component copy', () => {
     await expect(label(0)).toHaveCSS('color', GREEN)
   })
 })
+
+test.describe('a drawn component copy', () => {
+  let board: FixtureBoard
+  let server: BoardServer
+
+  test.beforeEach(async () => {
+    board = copyFixtureBoard('basic')
+    const drive = resolve('scripts/lib/drive-components')
+    const mains = join(board.root, 'webapp/assets/components')
+    mkdirSync(mains, { recursive: true })
+    writeFileSync(
+      join(mains, 'fb-button.html'),
+      readFileSync(join(drive, 'fb-button.html'), 'utf8'),
+    )
+    writeFileSync(
+      join(board.root, `${HERO}.html`),
+      readFileSync(join(drive, 'settings.html'), 'utf8'),
+    )
+    server = await serveBoard(board.root)
+  })
+
+  test.afterEach(async () => {
+    await server.stop()
+    board.cleanup()
+  })
+
+  test('keeps its drawn size through a click and a double-click into it', async ({
+    page,
+  }) => {
+    const copy = page
+      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .locator('fb-button')
+      .first()
+    const button = copy.locator('button')
+    const size = async (): Promise<string> => {
+      const box = await button.boundingBox()
+      return box ? `${Math.round(box.width)}x${Math.round(box.height)}` : 'none'
+    }
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    await expect(button).toBeVisible()
+    const drawn = await button.boundingBox()
+    if (!drawn) throw new Error('The Save changes copy draws no button')
+    const before = await size()
+    const center = {
+      x: drawn.x + drawn.width / 2,
+      y: drawn.y + drawn.height / 2,
+    }
+
+    await page.mouse.click(center.x, center.y)
+    const clicked = await size()
+    // The double-click lands on the slot's text, which opens it for typing.
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(copy).toHaveAttribute('data-frameboard-editing')
+    await expect(page.getByRole('region', { name: 'Properties' })).toBeVisible()
+    const entered = await size()
+
+    expect({ clicked, entered }).toEqual({ clicked: before, entered: before })
+  })
+})
