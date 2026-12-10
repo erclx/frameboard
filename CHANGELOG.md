@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.66.0](https://github.com/erclx/frameboard/compare/v0.65.0...v0.66.0) (2026-12-10)
+
+
+### Features
+
+* **desktop:** drive the packaged app end to end on each runner ([#572](https://github.com/erclx/frameboard/issues/572)) ([d189bad](https://github.com/erclx/frameboard/commit/d189badfad17a1f59d855ae885da61f05e9637df))
+* **desktop:** hold the start card still and draw the app icon ([#570](https://github.com/erclx/frameboard/issues/570)) ([6474748](https://github.com/erclx/frameboard/commit/6474748cae8baff0e4c8b3750e51d3493951bf30))
+* **rail:** open the app's picker and land switches on home ([#571](https://github.com/erclx/frameboard/issues/571)) ([5a0b9dc](https://github.com/erclx/frameboard/commit/5a0b9dc3917ebd29952ea52cf5f57e90321634cc))
+
 ## [0.65.0](https://github.com/erclx/frameboard/compare/v0.64.0...v0.65.0) (2026-12-10)
 
 
