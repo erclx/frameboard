@@ -123,10 +123,8 @@ export const matchFiles: MatchFiles = (a, b) => {
 }
 
 /**
- * Sorts every image any of the three trees holds into exactly one list, so the
- * counts sum to the whole set. A committed image neither run wrote is stale,
- * since both runs agree it is gone, unless its case failed, and is left out
- * when a filter narrowed the runs.
+ * Sorts every image any of the three trees holds into at most one list. A committed image
+ * neither run wrote is stale, failed when its case failed, and left out under a filter.
  */
 export function sortDrift(
   committed: ImageFiles,
