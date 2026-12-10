@@ -21,6 +21,8 @@ export interface FrameReport {
   width: number
   /** Whether every video in the page has decoded a frame. */
   videosDecoded: boolean
+  /** Whether every 3D model has loaded and the page has run freely since, for `MODEL_FRAMES` frames. */
+  modelsDrawn: boolean
   /** The page's first running animation, null while it runs none. */
   animation: { playState: string; currentTime: number | null } | null
   /** Each probed selector's first match, null where nothing matches. */
@@ -42,6 +44,9 @@ export interface FrameAct {
   atCaret?: boolean
 }
 
+/** How many frames a loaded model must hold, since its first paint can hold the page for seconds. */
+const MODEL_FRAMES = 10
+
 const PROBE = 'capture-probe'
 const ACT = 'capture-act'
 
@@ -56,7 +61,7 @@ export async function probeFrames(
   frames: number,
 ): Promise<void> {
   await page.addInitScript(
-    ({ selectors, frames, PROBE, ACT }) => {
+    ({ selectors, frames, modelFrames, PROBE, ACT }) => {
       if (window === window.top) {
         const reports = new Map<MessageEventSource, Record<string, unknown>>()
         addEventListener('message', (event) => {
@@ -119,7 +124,15 @@ export async function probeFrames(
         )
       })
       let left = frames
+      let loaded = 0
       const report = () => {
+        // A viewer the page never defines has no `loaded`, so it holds nothing up.
+        const loading = [
+          ...document.querySelectorAll<HTMLElement & { loaded?: boolean }>(
+            'model-viewer',
+          ),
+        ].some((model) => model.loaded === false)
+        loaded = loading ? 0 : loaded + 1
         const animation = document.getAnimations()[0]
         parent.postMessage(
           {
@@ -129,6 +142,7 @@ export async function probeFrames(
               videosDecoded: [...document.querySelectorAll('video')].every(
                 (video) => video.readyState >= 2,
               ),
+              modelsDrawn: loaded >= modelFrames,
               animation: animation
                 ? {
                     playState: animation.playState,
@@ -160,6 +174,6 @@ export async function probeFrames(
       }
       document.addEventListener('DOMContentLoaded', report)
     },
-    { selectors, frames, PROBE, ACT },
+    { selectors, frames, modelFrames: MODEL_FRAMES, PROBE, ACT },
   )
 }

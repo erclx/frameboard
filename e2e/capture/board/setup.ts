@@ -642,9 +642,12 @@ export function elementInFrame(
           if (--wait > 0) return
           const shown = document.querySelector(`[data-frame="${owner}"]`)
           const iframe = shown?.querySelector('iframe')
-          const element = iframe?.dataset.renderedAt
-            ? frameReport(iframe)?.elements[target]
-            : null
+          const report = iframe ? frameReport(iframe) : null
+          // The board waits five seconds on a frame, and one still loading its model can take longer.
+          const element =
+            iframe?.dataset.renderedAt && report?.modelsDrawn
+              ? report.elements[target]
+              : null
           const hit = document.querySelector('[data-hit-layer]')
           // The page just left stays mounted and hidden, so check the shown layer.
           const layer =
