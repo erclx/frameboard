@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -14,7 +14,8 @@ let home: string
 let env: NodeJS.ProcessEnv
 
 beforeEach(async () => {
-  home = await mkdtemp(join(tmpdir(), 'frameboard-desktop-'))
+  // A Windows temp folder can read as an 8.3 short name, while a recorded root is its realpath.
+  home = await realpath(await mkdtemp(join(tmpdir(), 'frameboard-desktop-')))
   env = {
     HOME: home,
     XDG_STATE_HOME: join(home, 'state'),
@@ -119,13 +120,13 @@ describe('startBoards', () => {
       {
         root: roots['Workshop deck'],
         name: 'Workshop deck',
-        folder: '~/Workshop deck',
+        folder: join('~', 'Workshop deck'),
         running: false,
       },
       {
         root: roots['client-site'],
         name: 'client-site',
-        folder: '~/client-site',
+        folder: join('~', 'client-site'),
         running: false,
       },
     ])
