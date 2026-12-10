@@ -34,10 +34,10 @@ export function chosenTheme(
 }
 
 /**
- * Two weeks after the `202601010000` the capture copy's files are touched to,
- * so each card's edited line reads alike and a time the run writes reads `just now`.
+ * Two weeks and a half day after the local `202601010000` the copy's files are
+ * touched to, so a card reads `2 weeks ago` in every zone and a run's own write `just now`.
  */
-export const PINNED_NOW = new Date('2026-01-15T00:00:00Z')
+export const PINNED_NOW = new Date('2026-01-15T12:00:00Z')
 
 /** Fixes `Date.now` at `PINNED_NOW` while timers keep running, per Playwright's clock. */
 export async function pinnedClock(page: Page): Promise<void> {

@@ -29,6 +29,27 @@ if (!/^\d+$/.test(runId)) {
   process.exit(2)
 }
 
+const branch = spawnSync('git', ['branch', '--show-current'], {
+  encoding: 'utf8',
+}).stdout.trim()
+const run = spawnSync(
+  'gh',
+  ['run', 'view', runId, '--json', 'headBranch', '--jq', '.headBranch'],
+  { encoding: 'utf8' },
+)
+const runBranch = run.stdout.trim()
+if (run.status !== 0 || runBranch === '') {
+  console.error(`gh could not read which branch run ${runId} captured`)
+  process.exit(1)
+}
+if (runBranch !== branch) {
+  // A run of another branch rendered that branch's look, so its images would overwrite this one's.
+  console.error(
+    `Run ${runId} captured ${runBranch}, not ${branch || 'a branch'}. Dispatch with --ref ${branch || '<branch>'} and pull that run.`,
+  )
+  process.exit(1)
+}
+
 const root = join(DOWNLOADS, runId)
 if (!existsSync(join(root, DRIFT_REPORT))) {
   rmSync(root, { recursive: true, force: true })

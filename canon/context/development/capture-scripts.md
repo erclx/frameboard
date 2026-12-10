@@ -28,7 +28,7 @@ The capture scripts each carry a condition the table leaves out.
 
 - `screenshot` leaves a committed image alone when at most 200 pixels differ and no channel moves past 64, which absorbs antialiased corners no mask can hold, so a smaller real change stays uncaptured
 - `FRAMEBOARD_EVIDENCE_ROOT` sends `screenshot` evidence to that folder as captured, with no tolerance, and the committed set stays unread
-- A painted change writes its images from a filtered dispatch, `gh workflow run evidence-drift.yml -f cases=<case>`, then `bun run evidence:pull <run-id>`
+- A painted change writes its images from `gh workflow run evidence-drift.yml --ref <branch> -f cases=<case>`, then `bun run evidence:pull <run-id>`
 - The home cases pin the browser clock two weeks past the copy's file times, so a card's edited line reads alike on every run and needs no mask
 - `measure:canvas` sits outside the gate, because its number describes the developer's own browser and screen and a CI runner's says nothing about either
 
@@ -39,10 +39,11 @@ The capture scripts each carry a condition the table leaves out.
 - The run writes `report.json` beside them, naming its filter and failed cases, and the workflow itself commits nothing
 - Under a filter, a committed image neither run wrote is left out rather than read as stale
 
-Committed baselines come from a run's images through `evidence:pull`, never from a developer machine.
+Committed baselines come from a run's images through `evidence:pull`, and a local `screenshot` is for looking rather than committing.
 
 - It downloads the artifact into `screenshots/drift-ci/<id>/`, copies each stale image from `run-1/`, and leaves noise and failed images as committed
 - An unfiltered pull deletes a committed image neither run wrote, since its case is gone
+- It refuses a run of any branch but the current one, since that run rendered the other branch's look
 - A filtered run reads the home bundle's `/` cases stale against a full run's images, since a case ahead of them in the full run moves the board's file times and so each card's edited line and order
 
 A case that throws is reported rather than ending a capture.
