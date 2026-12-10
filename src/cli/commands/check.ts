@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import type { Command } from 'commander'
 
-import { findLiveServer } from '@/server/address'
+import { isTimeout, probeServer } from '@/server/address'
 import {
   resolveFrameRef,
   resolvePageRef,
@@ -185,28 +185,44 @@ async function projectRefs(root: string, project: string): Promise<string[]> {
 /**
  * The browser findings a running server holds for `refs`, and whether its
  * rules ran. With no server, or one that does not answer, they did not, and
- * the static result stands alone.
+ * the static result stands alone. A server whose pid lives but that timed out
+ * reads as not answering, so the agent checks again rather than serving a
+ * second one beside it.
  */
 async function browserFindings(
   root: string,
   refs: string[],
 ): Promise<{ findings: Finding[]; run: BrowserRun }> {
-  const notRunning = {
-    findings: [],
-    run: { ran: false, reason: 'server-not-running' as const },
-  }
-  const live = await findLiveServer(root)
-  if (!live) return notRunning
+  const probe = await probeServer(root)
+  if (probe.state !== 'live') return skipped(probe.state)
   try {
     const data = (await postToBoard(
-      live,
+      probe.address,
       '/api/checks',
       { refs },
       { timeoutMs: BROWSER_TIMEOUT_MS },
     )) as { findings: Finding[]; browser: BrowserRun }
     return { findings: data.findings, run: data.browser }
-  } catch {
-    return notRunning
+  } catch (error) {
+    if (!(error instanceof Error && isTimeout(error.cause))) {
+      return skipped('none')
+    }
+    const again = await probeServer(root)
+    return skipped(again.state === 'none' ? 'none' : 'unanswered')
+  }
+}
+
+function skipped(state: 'none' | 'unanswered'): {
+  findings: Finding[]
+  run: BrowserRun
+} {
+  return {
+    findings: [],
+    run: {
+      ran: false,
+      reason:
+        state === 'unanswered' ? 'server-not-answering' : 'server-not-running',
+    },
   }
 }
 
@@ -229,6 +245,10 @@ function describe(result: CheckResult, { count = true } = {}): string {
   if (browser?.reason === 'server-not-running') {
     lines.push(
       'Browser rules did not run, since no board server is running. Run frameboard serve, then check again.',
+    )
+  } else if (browser?.reason === 'server-not-answering') {
+    lines.push(
+      'Browser rules did not run, since the board server is running but did not answer in time. Check again in a moment.',
     )
   } else if (browser?.reason === 'browser-not-found') {
     lines.push(
