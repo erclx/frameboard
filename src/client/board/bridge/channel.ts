@@ -69,6 +69,29 @@ export function subscribe<O extends BridgeOp>(
   return post(iframe, op, args, onPush as (value: unknown) => void)
 }
 
+/**
+ * Hands `op`'s reply and each push to `onValue` until the answer is called,
+ * null for a refusal, waiting on a busy frame past the wait `request` keeps.
+ */
+export function follow<O extends BridgeOp>(
+  iframe: HTMLIFrameElement,
+  op: O,
+  args: BridgeOps[O]['args'],
+  onValue: (value: BridgeOps[O]['value'] | BridgeOps[O]['push'] | null) => void,
+): () => void {
+  let live = true
+  const hand = (value: unknown) => {
+    if (live) onValue(value as BridgeOps[O]['value'] | null)
+  }
+  const followed = post<O>(iframe, op, args, hand, false)
+  void followed.opened.then(hand)
+  return () => {
+    // Closing answers the open request with null, which must not land.
+    live = false
+    followed.close()
+  }
+}
+
 /** Hears every frame's announced hash until the answer is called. */
 export function onShown(listener: ShownListener): () => void {
   listen()
@@ -81,6 +104,7 @@ function post<O extends BridgeOp>(
   op: O,
   args: unknown,
   onPush?: (value: unknown) => void,
+  waits = true,
 ): Subscription<O> {
   listen()
   const id = crypto.randomUUID()
@@ -104,10 +128,12 @@ function post<O extends BridgeOp>(
       clearTimeout(timer)
       resolve(value as BridgeOps[O]['value'] | null)
     }
-    const timer = setTimeout(() => {
-      open.delete(id)
-      settle(null)
-    }, REPLY_WAIT_MS)
+    const timer = waits
+      ? setTimeout(() => {
+          open.delete(id)
+          settle(null)
+        }, REPLY_WAIT_MS)
+      : undefined
     open.set(id, { op, target, origin, resolve: settle, onPush })
   })
   send(target, origin, { tag: BRIDGE_TAG, kind: 'request', id, op, args })
