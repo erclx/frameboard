@@ -30,7 +30,7 @@ import { InspectorPanel } from '../panel'
 import { SelectionColors } from '../selection-colors'
 import { PRIMARY, SHADOW, tokenValueOf } from './fixtures'
 import { ARRANGE_FREE_ONLY } from './several'
-import { previewStyle, useLiveElement } from './styles'
+import { previewStyle, useLiveBody, useLiveElement } from './styles'
 
 describe('SelectionColors', () => {
   it('lists each color with its chip or raw hex and no raw flag', () => {
@@ -635,6 +635,44 @@ describe('InspectorPanel with an element selected', () => {
     view.eval(`parent.postMessage(${JSON.stringify(reply)}, '*')`)
 
     await waitFor(() => expect(result.current?.text).toBe('Hi'))
+  })
+
+  it('reads the body address a busy frame replies past the reply wait', async () => {
+    layer = document.createElement('div')
+    const frame = document.createElement('div')
+    frame.dataset.frame = HERO.ref
+    const iframe = document.createElement('iframe')
+    const loaded = new Promise((resolve) =>
+      iframe.addEventListener('load', resolve, { once: true }),
+    )
+    iframe.srcdoc = '<!doctype html><html><head></head><body></body></html>'
+    frame.append(iframe)
+    layer.append(frame)
+    document.body.append(layer)
+    await loaded
+    const view = iframe.contentWindow as Window & {
+      eval: (code: string) => unknown
+    }
+    const sent = new Promise<string>((resolve) =>
+      view.addEventListener(
+        'message',
+        (event: MessageEvent<{ id: string }>) => resolve(event.data.id),
+        { once: true },
+      ),
+    )
+    vi.useFakeTimers()
+    const { result } = renderHook(() => useLiveBody(HERO.ref))
+    const id = await sent
+
+    await vi.advanceTimersByTimeAsync(8000)
+    vi.useRealTimers()
+    const value = { index: 2, hash: HASH }
+    const reply = { tag: BRIDGE_TAG, kind: 'reply', id, ok: true, value }
+    view.eval(`parent.postMessage(${JSON.stringify(reply)}, '*')`)
+
+    await waitFor(() =>
+      expect(result.current).toEqual({ frame: HERO.ref, index: 2, hash: HASH }),
+    )
   })
 
   it('reads no held size for a child of body', async () => {

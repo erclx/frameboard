@@ -212,12 +212,10 @@ export function useLiveBody(frame: string): ElementKey | null {
     const stop = followFrame(
       document.body,
       frame,
-      (iframe) => {
-        void request(iframe, 'live-body', {}).then((body) => {
+      (iframe) =>
+        follow(iframe, 'live-body', {}, (body) => {
           if (current && body) setHeld({ frame, ...body })
-        })
-        return () => {}
-      },
+        }),
       () => {},
     )
     return () => {
