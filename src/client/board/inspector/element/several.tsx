@@ -19,7 +19,7 @@ import { SelectionColors } from '../selection-colors'
 import { OpacityIcon, RadiusIcon } from './appearance'
 import { ColorRow } from './color-row'
 import { faceOf, familyIn, familyOptions, firstFamily } from './families'
-import { ColorSection, type ColorSectionProps } from './fill'
+import { ColorSection, type ColorSectionProps, TOKENLESS_COLOR } from './fill'
 import { WrapButton } from './layout'
 import { FREE_TIP } from './position'
 import { ShadowSection } from './shadow'
@@ -200,7 +200,7 @@ export function SeveralElements({
             members={members}
             stated={statedFill}
             property={fillProperty}
-            addValue={colors[0] ? `var(${colors[0].name})` : null}
+            addValue={colors[0] ? `var(${colors[0].name})` : TOKENLESS_COLOR}
             tokens={colors}
             theme={theme}
             disabled={disabled}

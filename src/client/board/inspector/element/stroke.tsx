@@ -4,7 +4,7 @@ import type { Theme } from '@/shared/theme'
 
 import { NumberField } from '../number-field'
 import { ColorRow } from './color-row'
-import { ColorSection } from './fill'
+import { ColorSection, TOKENLESS_COLOR } from './fill'
 import { type PreviewStyle, styleNumber, type WriteElement } from './write'
 
 /** A stroke width keeps two places, so a 0.5px hairline reads as written. */
@@ -18,13 +18,6 @@ const MIN_WIDTH = 1
 
 /** The token the stroke `+` reaches for first. */
 const BORDER_TOKEN = '--border'
-
-/**
- * The stroke `+` writes where the project names no color token: a mid grey
- * reading on a light and a dark frame alike, and a hex rather than
- * `currentcolor` so the row's opacity field stays live.
- */
-const TOKENLESS_STROKE = '#808080'
 
 interface StrokeSectionProps {
   /** Whether the element draws a border, which shows the row. */
@@ -80,7 +73,7 @@ export function StrokeSection({
           void write({
             kind: 'style',
             property: 'border',
-            value: `1px solid ${token === undefined ? TOKENLESS_STROKE : `var(${token})`}`,
+            value: `1px solid ${token === undefined ? TOKENLESS_COLOR : `var(${token})`}`,
           })
         },
       }}

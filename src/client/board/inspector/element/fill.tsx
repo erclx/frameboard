@@ -8,6 +8,13 @@ import type { Theme } from '@/shared/theme'
 import { ColorRow } from './color-row'
 import type { PreviewStyle, WriteElement } from './write'
 
+/**
+ * What a Fill or Stroke `+` writes where the project names no color token: a
+ * mid grey reading on a light and a dark frame alike, and a hex rather than
+ * `currentcolor` so the row's opacity field stays live.
+ */
+export const TOKENLESS_COLOR = '#808080'
+
 export interface ColorSectionProps {
   title: string
   /** Set beside the title, as the count of members holding it. */
@@ -115,9 +122,9 @@ export function FillSection({
       title="Fill"
       add={{
         label: 'Add fill',
-        disabled: disabled || value !== null || !first,
+        disabled: disabled || value !== null,
         onAdd: () => {
-          if (first) void set(`var(${first.name})`)
+          void set(first ? `var(${first.name})` : TOKENLESS_COLOR)
         },
       }}
     >

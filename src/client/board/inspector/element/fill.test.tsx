@@ -154,6 +154,49 @@ describe('FillSection', () => {
     ])
   })
 
+  it.each([
+    [false, 'background-color'],
+    [true, 'color'],
+  ])(
+    'adds a grey fill with no color token (text only %s) as %s',
+    async (textOnly, property) => {
+      const { changes, write } = recorder()
+      render(
+        <FillSection
+          textOnly={textOnly}
+          color={null}
+          backgroundColor={null}
+          tokens={[]}
+          theme="light"
+          inline={false}
+          disabled={false}
+          write={write}
+        />,
+      )
+
+      await userEvent.click(screen.getByRole('button', { name: 'Add fill' }))
+
+      expect(changes).toEqual([{ kind: 'style', property, value: '#808080' }])
+    },
+  )
+
+  it('keeps Add fill disabled where the inspector is disabled', () => {
+    render(
+      <FillSection
+        textOnly={false}
+        color={null}
+        backgroundColor={null}
+        tokens={[]}
+        theme="light"
+        inline={false}
+        disabled
+        write={recorder().write}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Add fill' })).toBeDisabled()
+  })
+
   it('writes fill opacity below 100 as color-mix() over the token', async () => {
     const { changes, write } = recorder()
     render(

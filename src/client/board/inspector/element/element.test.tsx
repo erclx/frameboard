@@ -285,6 +285,23 @@ describe('InspectorPanel with several elements selected', () => {
     ).toHaveTextContent('Mixed')
   })
 
+  it('adds a grey fill to the members holding none, with no color token', async () => {
+    await mountAndSelect([3, 4, 5])
+    await waitFor(() => expect(headings()).toContain('Fill, 2 of 3'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add fill' }))
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({
+      edits: [
+        {
+          index: 5,
+          change: { property: 'background-color', value: '#808080' },
+        },
+      ],
+    })
+  })
+
   it('merges the members’ colors in Selection colors', async () => {
     await mountAndSelect([3, 4, 5])
 
