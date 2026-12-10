@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import type { BridgeOps } from '@/shared/frame-bridge/messages'
 
-import { subscribe } from '../bridge/channel'
+import { follow } from '../bridge/channel'
 import { followFrame, shownHashOf } from '../bridge/shown'
 import type { ElementKey } from '../selection'
 
@@ -46,19 +46,12 @@ export function useLiveReading<O extends ReadingOp>(
         if (shown === null) return () => {}
         // A page at older bytes only refreshes the reading held for the node on screen.
         const stale = shown !== hash
-        let live = true
         const hold = (reading: BridgeOps[O]['value']) => {
-          if (!live) return
           const next = reading ? { at, iframe, hash: shown, reading } : null
           if (!stale) setHeld(next)
           else if (next) setHeld((last) => (last?.at === at ? next : last))
         }
-        const pushed = subscribe(iframe, op, { index, hash: shown }, hold)
-        void pushed.opened.then(hold)
-        return () => {
-          live = false
-          pushed.close()
-        }
+        return follow(iframe, op, { index, hash: shown }, hold)
       },
       // A placeholder shows no page, so it holds no element.
       () => setHeld(null),

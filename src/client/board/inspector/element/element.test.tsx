@@ -13,12 +13,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/client/components/ui/tooltip'
 import { liveStore, receiveBoard } from '@/client/live/store'
+import { BRIDGE_TAG } from '@/shared/frame-bridge/messages'
 import type { FontList } from '@/shared/records/sourcing'
 import type { TokenRow } from '@/shared/records/tokens'
 import { boardOf, frameOf, pageOf } from '@/test/board'
-import { BRIDGE } from '@/test/frame-bridge'
+import { ask, BRIDGE, bridgedFrame } from '@/test/frame-bridge'
 
-import { shownHashOf } from '../../bridge/shown'
+import { holdShown, shownHashOf } from '../../bridge/shown'
 import {
   clear,
   selectElement,
@@ -458,6 +459,7 @@ describe('InspectorPanel with an element selected', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     act(() => clear(selectionStore))
     layer?.remove()
     layer = undefined
@@ -578,6 +580,61 @@ describe('InspectorPanel with an element selected', () => {
     expect(column?.querySelector('p')?.getAttribute('style')).toBe(
       'margin: 0; width: 120px; height: 30px',
     )
+  })
+
+  it('reads what a busy frame replies past the reply wait', async () => {
+    const source = await bridgedFrame('<p style="margin: 0">Hi</p>', {
+      hash: HASH,
+    })
+    const asked = await ask(source, 'live-element', {
+      hash: HASH,
+      indexes: [3],
+    })
+    asked.close()
+    source.remove()
+    if (!('value' in asked.reply)) throw new Error('the frame refused')
+    const reading = asked.reply.value
+    layer = document.createElement('div')
+    const frame = document.createElement('div')
+    frame.dataset.frame = HERO.ref
+    const iframe = document.createElement('iframe')
+    const loaded = new Promise((resolve) =>
+      iframe.addEventListener('load', resolve, { once: true }),
+    )
+    iframe.srcdoc = '<!doctype html><html><head></head><body></body></html>'
+    frame.append(iframe)
+    layer.append(frame)
+    document.body.append(layer)
+    await loaded
+    const view = iframe.contentWindow as Window & {
+      eval: (code: string) => unknown
+    }
+    const sent = new Promise<string>((resolve) =>
+      view.addEventListener(
+        'message',
+        (event: MessageEvent<{ id: string }>) => resolve(event.data.id),
+        { once: true },
+      ),
+    )
+    holdShown(iframe, HASH)
+    vi.useFakeTimers()
+    const { result } = renderHook(() =>
+      useLiveElement({ frame: HERO.ref, index: 3, hash: HASH }),
+    )
+    const id = await sent
+
+    await vi.advanceTimersByTimeAsync(8000)
+    vi.useRealTimers()
+    const reply = {
+      tag: BRIDGE_TAG,
+      kind: 'reply',
+      id,
+      ok: true,
+      value: reading,
+    }
+    view.eval(`parent.postMessage(${JSON.stringify(reply)}, '*')`)
+
+    await waitFor(() => expect(result.current?.text).toBe('Hi'))
   })
 
   it('reads no held size for a child of body', async () => {

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { LiveElement, Placement } from '@/shared/frame-bridge/live-element'
 import type { FrameStyles, UsedColor } from '@/shared/records/elements'
 
-import { request } from '../../bridge/channel'
+import { follow, request } from '../../bridge/channel'
 import { followFrame, shownHashOf } from '../../bridge/shown'
 import { liveIframe } from '../../frame-dom'
 import type { FreeSpot } from '../../place/write'
@@ -50,13 +50,14 @@ function readShown(
     frame,
     (iframe) => {
       if (shownHashOf(iframe) !== hash) return null
-      void request(iframe, 'live-element', {
-        hash,
-        indexes: [...indexes],
-      }).then((live) => {
-        if (current && live) read(live)
-      })
-      return () => {}
+      return follow(
+        iframe,
+        'live-element',
+        { hash, indexes: [...indexes] },
+        (live) => {
+          if (current && live) read(live)
+        },
+      )
     },
     () => {},
   )
