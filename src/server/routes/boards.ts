@@ -1,5 +1,5 @@
-import { type Dirent, existsSync } from 'node:fs'
-import { readdir, realpath, stat } from 'node:fs/promises'
+import type { Dirent } from 'node:fs'
+import { access as reach, readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 
@@ -62,6 +62,12 @@ export interface BoardsRouteOptions {
   cliEntry?: CliEntry
   /** Starts a board's server, which a test replaces. */
   spawn?: SpawnBoard
+  /**
+   * True when a file exists, read off the main thread, so a macOS privacy
+   * prompt on one folder delays its listing and never the server. A test
+   * replaces it.
+   */
+  exists?: (path: string) => Promise<boolean>
 }
 
 const RootBody = z.object({ root: z.string().min(1) })
@@ -92,6 +98,7 @@ export function boardsRoutes(
             find,
           })
       : undefined,
+    exists = fileExists,
   }: BoardsRouteOptions = {},
 ): Hono {
   const app = new Hono()
@@ -127,7 +134,7 @@ export function boardsRoutes(
 
   app.post('/api/boards/browse', async (c) => {
     const { path = home } = await parseBody(c.req.raw, BrowseBody)
-    return c.json({ ok: true, data: await browse(path, home) })
+    return c.json({ ok: true, data: await browse(path, home, exists) })
   })
 
   app.post('/api/boards/open', async (c) => {
@@ -205,7 +212,11 @@ async function opened(
   return c.json({ ok: true, data: { root: target, url } })
 }
 
-async function browse(path: string, home: string): Promise<BrowseResult> {
+async function browse(
+  path: string,
+  home: string,
+  exists: (path: string) => Promise<boolean>,
+): Promise<BrowseResult> {
   if (!isAbsolute(path)) {
     throw new FrameboardError('usage', 'The path must be an absolute path.')
   }
@@ -230,18 +241,26 @@ async function browse(path: string, home: string): Promise<BrowseResult> {
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
     .map((entry) => entry.name)
     .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
-  const folders = names.slice(0, BROWSE_LIMIT).map((name) => {
-    const child = join(real, name)
-    return { name, path: child, board: boardOf(child) !== null }
-  })
-
-  const board = boardOf(real)
+  const [folders, board] = await Promise.all([
+    Promise.all(
+      names.slice(0, BROWSE_LIMIT).map(async (name) => {
+        const child = join(real, name)
+        return {
+          name,
+          path: child,
+          board: (await boardOf(child, exists)) !== null,
+        }
+      }),
+    ),
+    boardOf(real, exists),
+  ])
   const parent = dirname(real)
   return {
     path: real,
     parent: parent === real ? null : parent,
     home,
     board,
+    // After the child checks, whose prompts are answered by then, since this scan reads some children synchronously.
     populated: board === null && (await strayEntries(real)).length > 0,
     folders,
     truncated: names.length > BROWSE_LIMIT,
@@ -249,8 +268,18 @@ async function browse(path: string, home: string): Promise<BrowseResult> {
 }
 
 /** The board a folder opens as, itself or its `.frameboard/`, else null. */
-function boardOf(folder: string): string | null {
-  if (existsSync(join(folder, BOARD_FILE))) return folder
+async function boardOf(
+  folder: string,
+  exists: (path: string) => Promise<boolean>,
+): Promise<string | null> {
+  if (await exists(join(folder, BOARD_FILE))) return folder
   const hidden = join(folder, DEFAULT_BOARD_FOLDER)
-  return existsSync(join(hidden, BOARD_FILE)) ? hidden : null
+  return (await exists(join(hidden, BOARD_FILE))) ? hidden : null
+}
+
+function fileExists(path: string): Promise<boolean> {
+  return reach(path).then(
+    () => true,
+    () => false,
+  )
 }
