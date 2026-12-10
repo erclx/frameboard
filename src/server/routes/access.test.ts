@@ -59,6 +59,37 @@ describe('accessRoutes', () => {
       },
     )
 
+    it('carries a switch on to home rather than the setup guide', async () => {
+      const { routes, tickets } = setup()
+
+      const response = await routes.request(
+        `${BASE}/api/access/redeem?ticket=${tickets.mint().ticket}&landing=home`,
+      )
+
+      expect(response.headers.get('location')).toBe('/?landing=home')
+      expect(response.headers.get('set-cookie')).toContain(`${COOKIE}=${KEY}`)
+    })
+
+    it('carries no other landing value on', async () => {
+      const { routes, tickets } = setup()
+
+      const response = await routes.request(
+        `${BASE}/api/access/redeem?ticket=${tickets.mint().ticket}&landing=/evil`,
+      )
+
+      expect(response.headers.get('location')).toBe('/')
+    })
+
+    it('lands a switch with a used ticket on the expired flag', async () => {
+      const { routes, tickets } = setup()
+      const url = `${BASE}/api/access/redeem?ticket=${tickets.mint().ticket}&landing=home`
+      await routes.request(url)
+
+      const again = await routes.request(url)
+
+      expect(again.headers.get('location')).toBe('/?link=expired')
+    })
+
     it('sets no cookie when the ticket is used a second time', async () => {
       const { routes, tickets } = setup()
       const url = `${BASE}/api/access/redeem?ticket=${tickets.mint().ticket}`

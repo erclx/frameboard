@@ -36,7 +36,9 @@ export function accessRoutes(
     const ticket = c.req.query('ticket')
     if (ticket !== undefined && tickets.redeem(ticket)) {
       setKeyCookie(c, access)
-      return c.redirect('/', 303)
+      // A switch from another board lands on home, never on the setup guide.
+      const home = c.req.query('landing') === 'home'
+      return c.redirect(home ? '/?landing=home' : '/', 303)
     }
     return c.redirect('/?link=expired', 303)
   })
