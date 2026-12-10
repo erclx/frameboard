@@ -16,7 +16,8 @@ import { writeElement } from '../inspector/element/write'
 import { ExportMenu } from '../inspector/export-section'
 import type { ElementKey } from '../selection'
 import { enterMain } from './actions'
-import { fetchCopy } from './calls'
+import { fetchCopy, type PartChange, writePart } from './calls'
+import { PartsGroup } from './parts'
 
 /** The most values a variant property shows as segments, past which it takes a menu. */
 const SEGMENTS_MAX = 3
@@ -29,19 +30,28 @@ export interface PropertiesSectionProps {
   load?: (ref: string, index: number) => Promise<CopyFacts | null>
   /** Writes one change to an element of the copy's frame, `writeElement` in the app. */
   write?: (key: ElementKey, change: ElementChange) => Promise<boolean>
+  /** Writes one change to a part of the copy, `writePart` in the app. */
+  writePart?: (
+    key: ElementKey,
+    part: string,
+    change: PartChange,
+  ) => Promise<boolean>
   /** Opens the main view on the copy's main, `enterMain` in the app. */
   editMain?: (project: string, name: string, frame: string) => void
 }
 
 /**
  * Properties for a component copy: segments per variant of three values or
- * fewer, a menu past three, a field per slot, and Edit main, or the missing main.
+ * fewer, a menu past three, a field per slot, its parts' overrides, and Edit
+ * main, or the missing main.
  */
 export function PropertiesSection({
   page,
   element,
   load = fetchCopy,
   write = (key, change) => writeElement(page, key, change),
+  writePart: sendPart = (key, part, change) =>
+    writePart(page, key, part, change),
   editMain = (project, name, frame) => enterMain(project, name, frame),
 }: PropertiesSectionProps) {
   const canWrite = useLive((state) => state.canWrite)
@@ -114,6 +124,11 @@ export function PropertiesSection({
           }
         />
       ))}
+      <PartsGroup
+        parts={facts.parts}
+        disabled={disabled}
+        onWrite={(part, change) => void sendPart(key, part, change)}
+      />
     </section>
   )
 }
