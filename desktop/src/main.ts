@@ -4,6 +4,10 @@ import { homedir } from 'node:os'
 import { boardLabel } from '@/server/routes/servers'
 import { readRecentBoards } from '@/server/servers/recent'
 import { type FindLive, listServers } from '@/server/servers/registry'
+import { type DesktopPickKind, desktopPickPath } from '@/shared/desktop-pick'
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
+const PICK_KINDS: readonly DesktopPickKind[] = ['open', 'new']
 
 /** A recorded board as the start card lists it. */
 export interface StartBoard {
@@ -74,4 +78,33 @@ async function recentRoots(
   return (await readRecentBoards(env))
     .map((entry) => entry.root)
     .filter((root) => exists(root))
+}
+
+/** True for a plain-http page on this machine, the only kind a board serves. */
+export function isLoopback(url: string): boolean {
+  return loopbackUrl(url) !== null
+}
+
+/**
+ * Which system picker a navigation to the reserved loopback path asks for, or
+ * null for any other address, a query or fragment included, so the rule stays
+ * as narrow as the one path the rail sends.
+ */
+export function desktopPick(url: string): DesktopPickKind | null {
+  const parsed = loopbackUrl(url)
+  if (!parsed || parsed.search !== '' || parsed.hash !== '') return null
+  return (
+    PICK_KINDS.find((kind) => parsed.pathname === desktopPickPath(kind)) ?? null
+  )
+}
+
+function loopbackUrl(url: string): URL | null {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname)
+      ? parsed
+      : null
+  } catch {
+    return null
+  }
 }

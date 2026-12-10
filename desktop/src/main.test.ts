@@ -8,7 +8,7 @@ import { recordBoard } from '@/server/servers/recent'
 import { writeServerEntry } from '@/server/servers/registry'
 import type { AddressFile } from '@/shared/records/address'
 
-import { launch, startBoards } from './main'
+import { desktopPick, launch, startBoards } from './main'
 
 let home: string
 let env: NodeJS.ProcessEnv
@@ -163,3 +163,30 @@ function liveAddress(root: string): AddressFile {
     frameboard: '0.60.0',
   }
 }
+
+describe('desktopPick', () => {
+  it('reads each kind off the reserved loopback path', () => {
+    expect(desktopPick('http://127.0.0.1:4321/_desktop/pick/open')).toBe('open')
+    expect(desktopPick('http://localhost:4321/_desktop/pick/new')).toBe('new')
+    expect(desktopPick('http://[::1]:4321/_desktop/pick/new')).toBe('new')
+  })
+
+  it('reads nothing off a host that is not loopback', () => {
+    expect(desktopPick('https://127.0.0.1:4321/_desktop/pick/open')).toBeNull()
+    expect(desktopPick('http://example.com/_desktop/pick/open')).toBeNull()
+  })
+
+  it('reads nothing off an unreserved path', () => {
+    expect(desktopPick('http://127.0.0.1:4321/')).toBeNull()
+    expect(desktopPick('http://127.0.0.1:4321/_desktop/pick/delete')).toBeNull()
+    expect(desktopPick('http://127.0.0.1:4321/p/_desktop/pick/open')).toBeNull()
+    expect(desktopPick('not a url')).toBeNull()
+  })
+
+  it('reads nothing when the reserved path carries a query or a fragment', () => {
+    expect(
+      desktopPick('http://127.0.0.1:4321/_desktop/pick/open?x=1'),
+    ).toBeNull()
+    expect(desktopPick('http://127.0.0.1:4321/_desktop/pick/new#a')).toBeNull()
+  })
+})
