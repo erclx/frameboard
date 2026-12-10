@@ -9,6 +9,8 @@ export interface ProbedElement {
   height: number
   /** Whether the frame has the element open for typing. */
   editing: boolean
+  /** Whether a bare caret, with nothing selected, sits at the element's start. */
+  caretAtStart: boolean
   /** The element's text, which a typing capture waits to see land. */
   text: string
   /** The box of the element's last child node, such as the words after a `code`. */
@@ -123,6 +125,15 @@ export async function probeFrames(
           new ClipboardEvent('paste', { clipboardData: pasted, bubbles: true }),
         )
       })
+      const caretAtStart = (element: Element) => {
+        const held = getSelection()
+        return (
+          held !== null &&
+          held.isCollapsed &&
+          held.anchorOffset === 0 &&
+          element.contains(held.anchorNode)
+        )
+      }
       let left = frames
       let loaded = 0
       const report = () => {
@@ -160,6 +171,7 @@ export async function probeFrames(
                     element && {
                       ...box(element.getBoundingClientRect()),
                       editing: element.hasAttribute('data-frameboard-editing'),
+                      caretAtStart: caretAtStart(element),
                       text: element.textContent ?? '',
                       lastRun: lastRun(element),
                     },

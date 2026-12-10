@@ -1505,7 +1505,15 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
       evidence: true,
       excludeViewports: STATE_ONLY,
       mask: [AVATAR],
-      setup: themed(both(asWriter, pressOnLoad('^Shapes$'))),
+      setup: themed(
+        both(
+          asWriter,
+          pressOnLoad('^Shapes$'),
+          // The menu moves focus to its first row a beat after it opens.
+          focusOnLoad('[role="menuitemradio"]'),
+          readyWhen('[role="menuitemradio"]:focus'),
+        ),
+      ),
     },
     {
       section: 'pointer-caret',
@@ -1514,7 +1522,15 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
       evidence: true,
       excludeViewports: STATE_ONLY,
       mask: [AVATAR],
-      setup: themed(both(asWriter, pressOnLoad('^Pointer tools$'))),
+      setup: themed(
+        both(
+          asWriter,
+          pressOnLoad('^Pointer tools$'),
+          // The menu moves focus to its first row a beat after it opens.
+          focusOnLoad('[role="menuitemradio"]'),
+          readyWhen('[role="menuitemradio"]:focus'),
+        ),
+      ),
     },
     {
       section: 'rectangle-drawn-free',
