@@ -66,6 +66,20 @@ describe('checkTheme', () => {
     ).toEqual([])
   })
 
+  it('passes the fill and stroke added with no color token', () => {
+    expect(
+      themeOf(
+        '<h1 style="color: #808080">x</h1><div style="background-color: #808080; border: 1px solid #808080"></div>',
+      ),
+    ).toEqual([])
+  })
+
+  it('still reports another literal color beside that grey', () => {
+    expect(
+      themeOf('<p style="color: #808080; background: #fff">x</p>'),
+    ).toMatchObject([{ rule: 'theme' }])
+  })
+
   it('reports a literal color in a style attribute', () => {
     expect(themeOf('<p style="color: red">x</p>')).toMatchObject([
       { rule: 'theme', location: { line: 1, column: 4 } },
@@ -100,6 +114,10 @@ describe('setsLiteralColor', () => {
     ['box-shadow', '0 1px rgba(0,0,0,.1), 0 2px oklch(0.6 0.2 30 / .1)', true],
     ['box-shadow', '0 0 2px black', true],
     ['color', 'rgba(0,0,0,.1)', true],
+    ['color', '#808080', false],
+    ['background-color', '#80808080', false],
+    ['color', '#818181', true],
+    ['background', 'linear-gradient(#808080, #fff)', true],
   ])('reads %s: %s as %s', (property, value, expected) => {
     expect(setsLiteralColor(property, value)).toBe(expected)
   })

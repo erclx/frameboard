@@ -1,10 +1,10 @@
 import type { StyleValue } from '@/shared/records/elements'
 import type { TokenRow } from '@/shared/records/tokens'
-import type { Theme } from '@/shared/theme'
+import { type Theme, TOKENLESS_COLOR } from '@/shared/theme'
 
 import { NumberField } from '../number-field'
 import { ColorRow } from './color-row'
-import { ColorSection, TOKENLESS_COLOR } from './fill'
+import { ColorSection } from './fill'
 import { type PreviewStyle, styleNumber, type WriteElement } from './write'
 
 /** A stroke width keeps two places, so a 0.5px hairline reads as written. */

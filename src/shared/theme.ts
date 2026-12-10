@@ -23,6 +23,13 @@ export const LOOK_MARKER = 'data-frameboard'
  */
 export const RENDERED_HASH = 'data-hash'
 
+/**
+ * What a Fill or Stroke `+` writes where the project names no color token: a
+ * mid grey reading on a light and a dark frame alike, and a hex rather than
+ * `currentcolor` so the row's opacity field stays live.
+ */
+export const TOKENLESS_COLOR = '#808080'
+
 export function isTheme(value: unknown): value is Theme {
   return value === 'light' || value === 'dark'
 }

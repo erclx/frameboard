@@ -47,6 +47,6 @@ Camera holds where you look from, over the clip the model plays.
 
 ## Colors
 
-The color picker holds a hex field, opacity, and token swatches. A raw color equal to a token in the shown theme offers `Use <token>` on its row, and the `+` on Fill or Stroke writes a grey `#808080` where the project names no color token.
+The color picker holds a hex field, opacity, and token swatches. A raw color equal to a token in the shown theme offers `Use <token>` on its row, and the `+` on Fill or Stroke writes a grey `#808080` where the project names no color token, which the `theme` check passes.
 
 Selection colors lists every color the selection uses, hiding for one element when its Fill and Stroke rows already show each one, and a raw color's swatch, or its `Use <token>`, swaps it for a token on each element setting it inline, as one undo step. Select on a hovered or focused row selects the elements within the selection using that color.

@@ -3,17 +3,10 @@ import type { ReactNode } from 'react'
 
 import type { StyleValue } from '@/shared/records/elements'
 import type { TokenRow } from '@/shared/records/tokens'
-import type { Theme } from '@/shared/theme'
+import { type Theme, TOKENLESS_COLOR } from '@/shared/theme'
 
 import { ColorRow } from './color-row'
 import type { PreviewStyle, WriteElement } from './write'
-
-/**
- * What a Fill or Stroke `+` writes where the project names no color token: a
- * mid grey reading on a light and a dark frame alike, and a hex rather than
- * `currentcolor` so the row's opacity field stays live.
- */
-export const TOKENLESS_COLOR = '#808080'
 
 export interface ColorSectionProps {
   title: string
