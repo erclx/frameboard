@@ -59,7 +59,12 @@ import { TextSection } from './element/text'
 import { TransformSection } from './element/transform'
 import { TypographySection } from './element/typography'
 import { VideoSection } from './element/video'
-import { type ElementChange, shownHash, writeElement } from './element/write'
+import {
+  carriedFrom,
+  type ElementChange,
+  shownHash,
+  writeElement,
+} from './element/write'
 import { ExportSection } from './export-section'
 import { FrameCrumb, FrameSection } from './frame-section'
 import { FilmstripSection, MotionSection } from './motion-section'
@@ -317,30 +322,35 @@ function CopyProperties({ page, element }: ElementProps) {
 
 /**
  * The element's place among its frame's copies, or -1 for no copy. A write
- * adding a `<style>` moves its index before the tree holding the move arrives,
- * so the last place stands until then and Properties keeps its focus.
+ * adding a `<style>` moves its index, and the tree arrives on its own time, so
+ * the copy the write moved keeps its place and Properties its focus.
  */
-function useCopyPlace({ frame, index, hash }: ElementKey): number {
+function useCopyPlace(element: ElementKey): number {
   // The last tree stays up through a write's reload.
-  const { tree } = useShownTree(frame)
-  const [held, setHeld] = useState<{
-    frame: string
-    hash: string
-    place: number
-  } | null>(null)
-  const place =
+  const { tree } = useShownTree(element.frame)
+  const [held, setHeld] = useState<{ key: ElementKey; place: number } | null>(
+    null,
+  )
+  const listed =
     tree?.elements
       .filter(({ tag }) => isComponentName(tag))
-      .findIndex((entry) => entry.index === index) ?? -1
-  const current = tree?.hash === hash
+      .findIndex(({ index }) => index === element.index) ?? -1
+  const isHeld =
+    held !== null &&
+    (sameKey(held.key, element) || sameKey(held.key, carriedFrom(element)))
+  const isCurrent = tree?.hash === element.hash
+  const place = tree && isHeld && !isCurrent ? held.place : listed
   if (
-    current &&
-    (held?.frame !== frame || held.hash !== hash || held.place !== place)
+    (isCurrent || isHeld) &&
+    (held?.place !== place || !sameKey(held.key, element))
   ) {
-    setHeld({ frame, hash, place })
+    setHeld({ key: element, place })
   }
-  const moving = !current && held?.frame === frame && held.hash !== hash
-  return moving ? held.place : place
+  return place
+}
+
+function sameKey(a: ElementKey, b: ElementKey | null): boolean {
+  return a.frame === b?.frame && a.index === b.index && a.hash === b.hash
 }
 
 /**

@@ -42,6 +42,8 @@ describe('the inspector of a view-only tab', () => {
 
 describe('the inspector of an element', () => {
   const HASH = 'c'.repeat(64)
+  /** The hero's hash once a part write added a sheet ahead of its copies. */
+  const MOVED = 'd'.repeat(64)
   const HERO = frameOf('hero', {
     kit: 'sketch',
     box: { x: 0, y: 0, width: 400, height: 300 },
@@ -96,6 +98,12 @@ describe('the inspector of an element', () => {
           return Response.json({
             ok: true,
             data: { ref: HERO.ref, index: 3, hash: HASH, from: HASH },
+          })
+        }
+        if (url.includes('/api/components/part')) {
+          return Response.json({
+            ok: true,
+            data: { ref: HERO.ref, index: 4, hash: MOVED },
           })
         }
         const [facts] = copies
@@ -188,7 +196,6 @@ describe('the inspector of an element', () => {
   })
 
   describe('with a component copy selected', () => {
-    const MOVED = 'd'.repeat(64)
     const FACTS: CopyFacts = {
       ref: HERO.ref,
       hash: HASH,
@@ -224,19 +231,52 @@ describe('the inspector of an element', () => {
       copies.push(FACTS)
     })
 
-    it('keeps the field in focus as a new sheet ahead of the copy moves it one on', async () => {
+    /** Sets the first copy's radius, whose answer moves it from 3 to 4, its tree yet to follow. */
+    async function overrideFirst() {
       await mount('<fb-button>Save</fb-button><fb-button>Back</fb-button>', [
         copy(3),
         copy(4),
       ])
       const field = await screen.findByLabelText('Radius')
-      await userEvent.click(field)
+      await userEvent.type(field, '8px{Enter}')
+      await waitFor(() =>
+        expect(selectionStore.getState().element).toMatchObject({
+          index: 4,
+          hash: MOVED,
+        }),
+      )
+      return field
+    }
 
-      selectAt(4, MOVED)
+    it('keeps the field in focus as a new sheet ahead of the copy moves it one on', async () => {
+      const field = await overrideFirst()
+      expect(screen.getByLabelText('Radius')).toBe(field)
+
       treeAt(MOVED, [row(3), copy(4), copy(5)])
 
       expect(screen.getByLabelText('Radius')).toBe(field)
       expect(field).toHaveFocus()
+    })
+
+    it('keeps the field in focus as the tree lands ahead of the write’s answer', async () => {
+      await mount('<fb-button>Save</fb-button>', [copy(3)])
+      const field = await screen.findByLabelText('Radius')
+      await userEvent.click(field)
+
+      treeAt(MOVED, [row(3), copy(4)])
+
+      expect(screen.getByLabelText('Radius')).toBe(field)
+      expect(field).toHaveFocus()
+    })
+
+    it('starts over on another copy picked before the tree follows a write', async () => {
+      const field = await overrideFirst()
+
+      selectAt(5, MOVED)
+      expect(field).not.toBeInTheDocument()
+
+      treeAt(MOVED, [row(3), copy(4), copy(5)])
+      expect(await screen.findByLabelText('Radius')).not.toBe(field)
     })
 
     it('starts over on another copy of the frame', async () => {
