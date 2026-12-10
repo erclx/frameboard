@@ -1,0 +1,87 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+import { expect, type Locator, test } from '@playwright/test'
+
+import {
+  copyFixtureBoard,
+  type FixtureBoard,
+} from '../../test/support/fixture-board'
+import { type BoardServer, serveBoard } from '../support/board-server'
+import { undo } from '../support/history'
+
+const HERO = 'webapp/home/hero'
+
+/** `fb-button` exposing its parts, the label's own color inline, as the main view writes one. */
+const MAIN = readFileSync(
+  resolve('test/fixtures/frames/component-parts.html'),
+  'utf8',
+).replace('part="label"', 'part="label" style="color: rgb(0, 128, 0)"')
+
+const GREEN = 'rgb(0, 128, 0)'
+const RED = 'rgb(255, 0, 0)'
+
+test.describe('a component copy', () => {
+  let board: FixtureBoard
+  let server: BoardServer
+  let hero: string
+
+  test.beforeEach(async () => {
+    board = copyFixtureBoard('basic')
+    hero = join(board.root, `${HERO}.html`)
+    const mains = join(board.root, 'webapp/assets/components')
+    mkdirSync(mains, { recursive: true })
+    writeFileSync(join(mains, 'fb-button.html'), MAIN)
+    writeFileSync(
+      hero,
+      readFileSync(hero, 'utf8').replace(
+        '<p data-name="Caption">',
+        '<fb-button>Save</fb-button> <fb-button>Cancel</fb-button><p data-name="Caption">',
+      ),
+    )
+    server = await serveBoard(board.root)
+  })
+
+  test.afterEach(async () => {
+    await server.stop()
+    board.cleanup()
+  })
+
+  test("takes a part override of its own, keeping the field's focus, and undo drops it", async ({
+    page,
+  }) => {
+    const before = readFileSync(hero, 'utf8')
+    const frame = page.frameLocator(`[data-frame="${HERO}"] iframe`)
+    const label = (copy: number): Locator =>
+      frame.locator('fb-button').nth(copy).locator('[part="label"]')
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    await expect(label(0)).toHaveCSS('color', GREEN)
+
+    const box = await label(0).boundingBox()
+    if (!box) throw new Error('The first copy draws no label')
+    await page.keyboard.down('Meta')
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await page.keyboard.up('Meta')
+    const properties = page.getByRole('region', { name: 'Properties' })
+    await properties.getByRole('button', { name: 'label' }).click()
+    const color = properties.getByLabel('Text color')
+    await color.fill(RED)
+    await color.press('Enter')
+
+    // The hero holds no sheet, so this write adds one ahead of the copy.
+    await expect(label(0)).toHaveCSS('color', RED)
+    await expect(label(1)).toHaveCSS('color', GREEN)
+    await expect(color).toHaveValue(RED)
+    await expect(color).toBeFocused()
+    expect(readFileSync(hero, 'utf8')).toContain(
+      `#fb-button-1::part(label) {\n      color: ${RED};\n    }`,
+    )
+
+    await color.blur()
+    await undo(page)
+
+    await expect.poll(() => readFileSync(hero, 'utf8')).toBe(before)
+    await expect(label(0)).toHaveCSS('color', GREEN)
+  })
+})
