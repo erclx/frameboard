@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { win32 } from 'node:path'
 import { promisify } from 'node:util'
 
 import { findLiveServer } from '@/server/address'
@@ -80,10 +81,21 @@ export function createServers({
 
 /**
  * True when the process was started through `binary`, read off its command
- * line. A process that is gone, or a `ps` that fails, reads as false.
+ * line, or on Windows off its image name. A process that is gone, or a `ps`
+ * or `tasklist` that fails, reads as false.
  */
 export async function runsOn(pid: number, binary: string): Promise<boolean> {
   try {
+    if (process.platform === 'win32') {
+      const { stdout } = await execFileAsync('tasklist', [
+        '/FI',
+        `PID eq ${pid}`,
+        '/FO',
+        'CSV',
+        '/NH',
+      ])
+      return imageIs(stdout, binary)
+    }
     const { stdout } = await execFileAsync('ps', [
       '-p',
       String(pid),
@@ -94,6 +106,15 @@ export async function runsOn(pid: number, binary: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/**
+ * True when a `tasklist /FO CSV /NH` row names the image `binary` runs as,
+ * without case. A missing process prints an `INFO:` line rather than a row.
+ */
+export function imageIs(stdout: string, binary: string): boolean {
+  const image = /^"([^"]*)"/.exec(stdout.trim())?.[1]
+  return image?.toLowerCase() === win32.basename(binary).toLowerCase()
 }
 
 export interface AppSpawnOptions {
