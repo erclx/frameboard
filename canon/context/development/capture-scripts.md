@@ -29,7 +29,6 @@ The capture scripts each carry a condition the table leaves out.
 - `FRAMEBOARD_EVIDENCE_ROOT` sends `screenshot` evidence to that folder as captured, with no tolerance, and the committed set stays unread
 - A painted change inside those limits writes its image with `FRAMEBOARD_EVIDENCE_ROOT=e2e/evidence SCREENSHOT_FILTER=<case> bun run screenshot`
 - `measure:canvas` sits outside the gate, because its number describes the developer's own browser and screen and a CI runner's says nothing about either
-- `screenshot` keeps going past a case that throws, prints each under `Failed capture cases:` at the end, and exits 1, and `screenshot:drift` reads that list back, sorts what the case left unwritten as failed, and still exits 0
 
 `screenshot:drift` runs on a runner through `evidence-drift.yml`, so evidence stops being measured on a developer machine.
 
@@ -37,6 +36,11 @@ The capture scripts each carry a condition the table leaves out.
 - The run uploads `screenshots/drift/` as a 7-day artifact, whose `run-1/` and `run-2/` each mirror `e2e/evidence/`
 - Committed baselines will come from that runner's `run-1/`, and the workflow itself commits nothing
 - Under a filter, a committed image neither run wrote is left out rather than read as stale
+
+A case that throws is reported rather than ending a capture.
+
+- `screenshot` keeps going past it, lists each under `Failed capture cases:` at the end, and exits 1
+- `screenshot:drift` reads that list back, sorts what a failed case left unwritten as failed, and still exits 0
 
 `design:sync` carries more conditions than the other capture scripts.
 
