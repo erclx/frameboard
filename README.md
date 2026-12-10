@@ -39,6 +39,7 @@ The app opens your last board on launch and needs no terminal or Node install. D
 - **macOS:** take the `arm64` dmg on Apple silicon or the `x64` one on Intel
 - **First open on macOS:** the app carries no Apple certificate, so macOS blocks it once. Open System Settings, then Privacy & Security, and choose Open Anyway.
 - **Linux:** run `chmod +x Frameboard-*.AppImage` and open the AppImage, or install the deb with `sudo apt install ./Frameboard-*.deb`.
+- **Windows:** run the `.exe`, which installs for your user alone with no admin prompt. The app carries no certificate, so SmartScreen warns once. Choose More info, then Run anyway.
 
 The app does not update itself. Its Help menu links a newer release once one is out.
 
