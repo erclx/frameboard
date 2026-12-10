@@ -37,8 +37,16 @@ The start card is the one page the app draws and the one page given a preload br
 
 - The preload exposes the bridge only on a `file:` page, and every IPC handler refuses a sender that is not the start card's own URL
 - Open folder and New board share the board's Open folder rules through `openFolderTarget`, so a populated folder asks for a board folder name inside it
-- The first-launch hint and the Install capture browser line show once, keyed on a `launched` mark in the app's user data folder
+- The first-launch hint shows once, keyed on a `launched` mark in the app's user data folder, and the capture browser installs from Help alone
+- An open marks the pressed control as waiting and disables every button, while `#status` stays a visually hidden live region that shows only a failure, so the card keeps its size
 - The card's colors copy `src/client/styles.css` by hand, so a token change there needs the same change in `desktop/src/start/index.html`
+
+### `desktop/build/`
+
+Holds electron-builder's build resources, which never ship, rendered once from `src/client/public/icon.svg` in its light palette and committed.
+
+- `icon.png` draws the Windows ico and the Linux icon set, and `icon-mac.png` sets the mark on a full tile for macOS
+- A Linux window takes `icon.png` from beside `main.js`, since Windows and macOS draw the executable's own icon
 
 ### Other folders
 
