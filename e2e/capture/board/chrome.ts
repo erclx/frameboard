@@ -1706,7 +1706,7 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
           asWriter,
           noAuthor,
           accountOnLoad,
-          readyWhen('[role="menuitem"][aria-label="Set your name"]'),
+          readyWhen('[role="menuitem"][aria-label="Set your name"]:focus'),
         ),
       ),
     },

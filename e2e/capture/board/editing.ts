@@ -139,9 +139,14 @@ export function elementsInFrame(
               clientX: frame.left + (inner.left + inner.width / 2) * k,
               clientY: frame.top + (inner.top + inner.height / 2) * k,
             }
-            hit.dispatchEvent(new MouseEvent('mousedown', at))
-            window.dispatchEvent(new MouseEvent('mouseup', at))
-            if (picked === 0) hit.dispatchEvent(new MouseEvent('dblclick', at))
+            if (picked === 0) {
+              hit.dispatchEvent(
+                new MouseEvent('click', { ...at, metaKey: true }),
+              )
+            } else {
+              hit.dispatchEvent(new MouseEvent('mousedown', at))
+              window.dispatchEvent(new MouseEvent('mouseup', at))
+            }
             picked += 1
           }
           if (--left > 0) requestAnimationFrame(pick)
