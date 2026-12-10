@@ -171,11 +171,14 @@ const STYLES_READ = '[aria-labelledby="inspector-fill"] > div + div'
  * the next case's page, so these cases run last among the writing ones.
  */
 async function modelOnHero(page: Page): Promise<void> {
-  // The viewer drops its resolution on slow frames, which moves the model's edge between runs.
+  // The viewer's loading bar fades out after the model draws, so a shot can catch it at any strength.
   await page.addInitScript(() => {
-    void customElements.whenDefined('model-viewer').then((viewer) => {
-      Object.assign(viewer, { minimumRenderScale: 1 })
-    })
+    if (window === window.top) return
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(
+      'model-viewer::part(default-progress-bar) { display: none }',
+    )
+    document.adoptedStyleSheets = [sheet]
   })
   const path = join(SERVED_BOARD, 'webapp/home/hero.html')
   const assets = join(SERVED_BOARD, 'webapp/assets')
