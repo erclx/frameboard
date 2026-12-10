@@ -28,8 +28,8 @@ Owns how a claimed frame shows and how an edit waits on one, apart from `frame.t
 - A claimed frame draws a dashed `--claim` outline at screen width, fading with its tag on one 2.4s cycle only when motion is allowed, and Play hides both
 - Its label turns `--claim` with the agent's initial, its tag, and `Editing <elapsed>`, before any findings count, and its layers row carries a ringed dot
 - The inspector header shows one initial per listening session, solid while it holds a claim, pale while it only listens, and none for a holder not listening
-- `reserved.tsx` draws a reservation whose frame is not listed yet as a hatched box, the member with the latest `drawingAt` reading drawing and the rest queued
-- Zoom to fit and a page's opening fit take the reserved boxes in outside Play, and a right-click on one offers Release reservation
+- `reserved.tsx` draws an unlisted reservation as a hatched box offering Release reservation on right-click, the latest `drawingAt` member reading drawing and the rest queued
+- Zoom to fit and the opening fit count reserved boxes outside Play. A reload's claims land late, so only a page that opened empty refits to them
 
 ### `src/client/board/changes/`
 

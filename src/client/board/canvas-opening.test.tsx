@@ -3,7 +3,11 @@ import '../styles.css'
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { liveStore, receiveClaims } from '@/client/live/store'
+import {
+  liveStore,
+  receiveClaims,
+  receiveDisconnect,
+} from '@/client/live/store'
 import type { Claim } from '@/shared/records/claims'
 import type { FrameRecord, PageRecord } from '@/shared/records/list'
 
@@ -128,5 +132,32 @@ describe('a page opening beside an agent reservation', () => {
     const { container } = renderCanvas(page('studio/open-play'))
 
     expect(viewOf(container)).toBe('translate(64px, 64px) scale(1)')
+  })
+
+  it('stays put for a box reserved once the page is open', () => {
+    const { container } = renderCanvas(page('studio/open-later'))
+
+    reserve('studio/open-later')
+
+    expect(viewOf(container)).toBe('translate(64px, 64px) scale(1)')
+  })
+
+  it('fits the reserved box when the claims land after the page, as on a reload', () => {
+    receiveDisconnect(liveStore)
+    const { container } = renderCanvas(page('studio/open-reload'))
+
+    reserve('studio/open-reload')
+
+    expect(viewOf(container)).toBe(FITTED)
+  })
+
+  it('keeps a view panned before the claims land', () => {
+    receiveDisconnect(liveStore)
+    const { container } = renderCanvas(page('studio/open-reload-panned'))
+    pan(container)
+
+    reserve('studio/open-reload-panned')
+
+    expect(viewOf(container)).toBe('translate(34px, 24px) scale(1)')
   })
 })

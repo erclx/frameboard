@@ -487,6 +487,17 @@ export function Canvas({
     clearTimeout(timer)
     settle(start)
 
+    // A reload paints the board ahead of its claims, so a page left empty fits once they land.
+    const stopAwaiting = liveStore.getState().claimsRead
+      ? undefined
+      : liveStore.subscribe(({ claimsRead }) => {
+          if (!claimsRead) return
+          stopAwaiting?.()
+          const reserved = reservedBoxes()
+          if (reserved.length === 0 || !untouchedEmpty.delete(identity)) return
+          apply(fitView(reserved, sizeOf(viewport)))
+        })
+
     const resize = new ResizeObserver(() =>
       settle(pageViews.get(identity) ?? start),
     )
@@ -622,6 +633,7 @@ export function Canvas({
       cancelAnimationFrame(glide)
       moveToRef.current = null
       resize.disconnect()
+      stopAwaiting?.()
       selection.on('.zoom', null)
     }
   }, [identity])
