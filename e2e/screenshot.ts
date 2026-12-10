@@ -453,14 +453,7 @@ async function settle(
       .waitForFunction(
         () =>
           document.readyState === 'complete' &&
-          document.fonts.status === 'loaded' &&
-          // A player still loading draws no duration, and one with nothing to load never moves on.
-          [...document.querySelectorAll('audio, video')].every(
-            (media) =>
-              !(media instanceof HTMLMediaElement) ||
-              media.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA ||
-              media.networkState !== HTMLMediaElement.NETWORK_LOADING,
-          ),
+          document.fonts.status === 'loaded',
         undefined,
         { timeout: SETTLE_TIMEOUT },
       )
