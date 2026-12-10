@@ -11,6 +11,8 @@ The first six match `e2e/desktop/app.spec.ts`, so an agent drives them through P
 
 A step beyond the spec clicks menus through `Menu.getApplicationMenu()` from the main process. On an installed Windows build driven from WSL, quit with `CloseMainWindow()` on the main process and read `tasklist.exe` for the quit stop.
 
+Two traps cost an earlier drive time. The registry file under `servers/` holds no token, so a request carrying the bearer reads it from the board's `.run/address.json`. And `boundingBox()` on an element already gone waits out its timeout, so a height read across a navigation reports a false wait.
+
 ## 1. Launch
 
 1. Launch the app with an empty state folder.
@@ -39,8 +41,9 @@ Check: the second process exits at once, and the first app keeps one window.
 
 ## 5. Rail
 
-1. Go to home, click New board in the rail, and create `beta`.
-2. Go to home again and click `alpha` in the rail.
+1. Replace `dialog.showOpenDialog` again to answer an empty folder named `beta`.
+2. Go to home and click New board in the rail, which opens the system picker inside the app.
+3. Go to home again and click `alpha` in the rail.
 
 Check: `beta` opened on a port of its own, and the switch returned to `alpha`'s port.
 

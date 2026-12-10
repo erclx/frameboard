@@ -31,6 +31,7 @@ const sandbox = mkdtempSync(join(tmpdir(), 'frameboard-desktop-'))
 const home = join(sandbox, 'home')
 const state = join(sandbox, 'state')
 const alpha = join(sandbox, 'boards', 'alpha')
+const beta = join(sandbox, 'boards', 'beta')
 const env = {
   ...process.env,
   HOME: home,
@@ -109,7 +110,7 @@ async function quit(running: ElectronApplication): Promise<boolean> {
 
 test.beforeAll(() => {
   if (!APP) throw new Error('Set FRAMEBOARD_APP to the packaged app binary.')
-  for (const folder of [home, state, alpha])
+  for (const folder of [home, state, alpha, beta])
     mkdirSync(folder, { recursive: true })
 })
 
@@ -171,12 +172,16 @@ test('opens, reopens, switches through the rail, and stops its servers on quit',
   const alphaPort = portOf(window)
 
   await test.step('start a second board from the rail', async () => {
+    // Inside the app the rail opens the system picker, answered here with an empty folder.
+    await running().evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [folder],
+      })
+    }, beta)
     await window.locator('a[href="/"]').first().click()
     const rail = window.getByRole('navigation', { name: 'Boards' })
     await rail.getByRole('button', { name: 'New board…' }).click()
-    const dialog = window.getByRole('dialog')
-    await dialog.getByLabel('Board folder name').fill('beta')
-    await dialog.getByRole('button', { name: 'Create board' }).click()
     await expect
       .poll(() => portOf(window), { timeout: 60_000 })
       .not.toBe(alphaPort)
