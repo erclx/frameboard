@@ -1,0 +1,67 @@
+name: Evidence Drift
+
+# Started by hand only. It reports which evidence images are noise and which
+# are stale on one runner and gates nothing, so it has no push or pull request
+# trigger, commits nothing, and the ruleset never names it.
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: Comma-separated capture labels or parts of them, passed as SCREENSHOT_FILTER. Empty runs every case.
+        required: false
+        default: ''
+        type: string
+
+run-name: Evidence drift on ${{ github.ref_name }}${{ inputs.cases != '' && format(' for {0}', inputs.cases) || '' }}
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: 🖼️ Evidence Drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SCREENSHOT_FILTER: ${{ inputs.cases }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      # A stalled apt mirror hangs rather than fails, so the system packages go
+      # through the script that kills and retries an attempt.
+      - name: Install Playwright System Packages
+        timeout-minutes: 10
+        run: bash scripts/install-playwright-deps.sh chromium
+
+      - name: Install Playwright Chromium
+        timeout-minutes: 5
+        run: bunx playwright install chromium
+
+      # Writes the noise, stale, failed, and equal lists to the run's summary
+      # page, and exits 0 on drift or a failed case.
+      - name: Capture Twice and Sort
+        run: bun run screenshot:drift
+
+      # run-1/ and run-2/ each mirror the e2e/evidence/ layout.
+      - name: Upload Both Runs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evidence-drift
+          path: screenshots/drift/
+          retention-days: 7
+          if-no-files-found: warn
