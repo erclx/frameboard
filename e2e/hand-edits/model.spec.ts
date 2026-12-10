@@ -89,7 +89,9 @@ test.describe('a 3D model placed by hand', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
     await page.getByRole('tab', { name: 'Assets' }).click()
-    await expect(page.getByText('assets/ · 0 files')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'assets/, 0 files' }),
+    ).toBeVisible()
 
     await page.evaluate(
       (bytes) => {
@@ -109,7 +111,9 @@ test.describe('a 3D model placed by hand', () => {
       },
       [...PHONE],
     )
-    await expect(page.getByText('assets/ · 1 file')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'assets/, 1 file' }),
+    ).toBeVisible()
 
     const one = await hero(page).locator('[data-name="One"]').boundingBox()
     if (!one) throw new Error('The row draws no first child')

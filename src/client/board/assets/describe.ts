@@ -43,9 +43,9 @@ function trimmed(value: number): string {
   return value.toFixed(1).replace(/\.0$/, '')
 }
 
-/** The tile's second line, `<type> · <size>`. */
-export function describeAsset({ kind, size }: AssetFile): string {
-  return `${KIND_LABELS[kind]} · ${formatSize(size)}`
+/** The tile's second line, as its type then its size. */
+export function describeAsset({ kind, size }: AssetFile): string[] {
+  return [KIND_LABELS[kind], formatSize(size)]
 }
 
 /** The kind as a tile names it, such as `SVG` or `font`. */
@@ -86,8 +86,8 @@ export function tileLabel(file: AssetFile): string {
   const caption =
     usage === null
       ? describeAsset(file)
-      : `${kindLabel(file.kind)} · ${usage}, ${formatSize(file.size)}`
-  return `Copy path of ${file.path}, ${caption}`
+      : [kindLabel(file.kind), usage, formatSize(file.size)]
+  return `Copy path of ${file.path}, ${caption.join(', ')}`
 }
 
 /** A file name split at its last dot, the dot kept with the extension, and a dot-less name taken whole as the stem. */

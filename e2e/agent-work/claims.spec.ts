@@ -49,7 +49,7 @@ test.describe('a frame an agent claims', () => {
     await editing('studio/home/hero', '--session', 'sess-a')
 
     await expect(hero).toHaveAttribute('data-claimed')
-    await expect(hero.getByText(/editing · \d+s/)).toBeVisible()
+    await expect(hero.getByText(/Editing \d+s/)).toBeVisible()
     const refused = await editing(
       'studio/home/hero',
       '--session',
@@ -61,7 +61,7 @@ test.describe('a frame an agent claims', () => {
     await editing('studio/home/hero', '--release', '--session', 'sess-a')
 
     await expect(hero).not.toHaveAttribute('data-claimed')
-    await expect(hero.getByText(/editing ·/)).toHaveCount(0)
+    await expect(hero.getByText(/Editing \d/)).toHaveCount(0)
   })
 
   test('a drag of a claimed frame waits on the card and writes once on release', async ({

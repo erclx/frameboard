@@ -141,7 +141,7 @@ describe('SelectionColors', () => {
       renderColors(SIX)
 
       expect(
-        screen.getByRole('heading', { name: 'Selection colors · 6' }),
+        screen.getByRole('heading', { name: 'Selection colors, 6' }),
       ).toBeVisible()
     })
 
@@ -585,7 +585,7 @@ describe('SelectionColors', () => {
       renderBeside([token('--primary'), raw('#00ff00')], [token('--primary')])
 
       expect(
-        screen.getByRole('heading', { name: 'Selection colors · 2' }),
+        screen.getByRole('heading', { name: 'Selection colors, 2' }),
       ).toBeVisible()
     })
 
@@ -596,7 +596,7 @@ describe('SelectionColors', () => {
       )
 
       expect(
-        screen.getByRole('heading', { name: 'Selection colors · 1' }),
+        screen.getByRole('heading', { name: 'Selection colors, 1' }),
       ).toBeVisible()
     })
   })

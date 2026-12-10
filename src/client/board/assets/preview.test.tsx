@@ -66,7 +66,7 @@ function pane({
       id="photo"
       picture={<span />}
       title="Photo"
-      lines={['1024 × 768 · CC0 · Openverse']}
+      lines={[['1024 × 768', 'CC0', 'Openverse']]}
       save={{ state: undefined, run: () => {} }}
       file={async () => PHOTO}
       placeFrame={async () => LANDED}

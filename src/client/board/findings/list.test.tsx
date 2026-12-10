@@ -25,7 +25,7 @@ describe('FindingsList', () => {
     render(<FindingsList findings={[finding('studio/home/hero.html', 4)]} />)
 
     expect(screen.getByRole('listitem')).toHaveTextContent(
-      'unknown-token · line 4',
+      'unknown-token, line 4',
     )
   })
 
@@ -33,7 +33,7 @@ describe('FindingsList', () => {
     render(<FindingsList findings={[finding('studio/home/site.css', 1)]} />)
 
     expect(screen.getByRole('listitem')).toHaveTextContent(
-      'unknown-token · home/site.css, line 1',
+      'unknown-token, home/site.css, line 1',
     )
   })
 
@@ -43,7 +43,7 @@ describe('FindingsList', () => {
     )
 
     expect(screen.getByRole('listitem')).toHaveTextContent(
-      'unknown-token · assets/site.css',
+      'unknown-token, assets/site.css',
     )
   })
 })

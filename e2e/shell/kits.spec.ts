@@ -98,7 +98,7 @@ test.describe('a kit set on one frame', () => {
     )
     await expect(await rootOf(page, 'mobile')).toHaveCSS('--accent', '')
     await expect(page.getByRole('button', { name: /^Kits/ })).toHaveText(
-      'Kits · 1Sketch',
+      'Kits, 1Sketch',
     )
 
     await kit.click()

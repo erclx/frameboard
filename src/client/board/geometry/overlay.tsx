@@ -184,8 +184,8 @@ function FrameChip({
     <>
       <span className="max-w-60 min-w-0 truncate">{frame.name}</span>{' '}
       {at === -1 ? null : (
-        <span>
-          · {at + 1} of {order.length}
+        <span className="ml-1">
+          {at + 1} of {order.length}
         </span>
       )}
       <span className="-my-0.5 -mr-1 flex">

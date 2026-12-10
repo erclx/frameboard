@@ -89,7 +89,7 @@ export function variantCopies(
     if (combinations.length >= VARIANT_COPIES_MAX) break
   }
   return combinations.slice(0, VARIANT_COPIES_MAX).map((set) => ({
-    label: set.length === 0 ? name : set.map(({ value }) => value).join(' · '),
+    label: set.length === 0 ? name : set.map(({ value }) => value).join(', '),
     markup: `<${name}${set
       .map((attr) => ` ${attr.name}="${escapeAttribute(attr.value)}"`)
       .join('')}></${name}>`,

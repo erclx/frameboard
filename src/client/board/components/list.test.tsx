@@ -71,16 +71,16 @@ describe('ComponentsSection', () => {
     )
 
     expect(
-      await screen.findByRole('button', { name: 'Components · 2' }),
+      await screen.findByRole('button', { name: 'Components, 2' }),
     ).toBeVisible()
     expect(
       screen.getByRole('button', {
-        name: 'Place a copy of fb-button, 2 variants · in 2 frames',
+        name: 'Place a copy of fb-button, 2 variants, in 2 frames',
       }),
     ).toBeVisible()
     expect(
       screen.getByRole('button', {
-        name: 'Place a copy of fb-chip, 1 variant · unused',
+        name: 'Place a copy of fb-chip, 1 variant, unused',
       }),
     ).toBeVisible()
     expect(screen.queryByText('fb-gone')).toBeNull()
@@ -112,7 +112,7 @@ describe('ComponentsSection', () => {
       />,
     )
     const heading = await screen.findByRole('button', {
-      name: 'Components · 1',
+      name: 'Components, 1',
     })
 
     await user.click(heading)
@@ -187,7 +187,7 @@ describe('ComponentsSection', () => {
       )
 
       expect(
-        contrastOnPage(await screen.findByText('1 variant · unused')),
+        contrastOnPage(await screen.findByText('1 variant')),
       ).toBeGreaterThanOrEqual(4.5)
     })
   })

@@ -855,7 +855,7 @@ describe('Frame', () => {
       expect(
         [...list.querySelectorAll('li')].map((item) => item.textContent),
       ).toEqual([
-        'theme · line 7Sets its own colors for one theme alone.',
+        'theme, line 7Sets its own colors for one theme alone.',
         'viewportGrows with the viewport.',
       ])
     })

@@ -167,8 +167,8 @@ describe('FindView', () => {
     ).getAllByRole('listitem')
     expect(tiles).toHaveLength(2)
     expect(tiles[0]).toHaveTextContent('Photo a1')
-    expect(tiles[0]).toHaveTextContent('1024 × 768 · CC0')
-    expect(tiles[1]).toHaveTextContent('1024 × 768 · PDM')
+    expect(tiles[0]).toHaveTextContent('1024 × 768, CC0')
+    expect(tiles[1]).toHaveTextContent('1024 × 768, PDM')
     expect(
       screen.getByText('2 public domain images from Openverse'),
     ).toBeInTheDocument()
@@ -212,7 +212,7 @@ describe('FindView', () => {
     expect(
       await screen.findByRole('heading', { name: 'Untitled image' }),
     ).toBeVisible()
-    expect(within(preview()).getByText('CC0 · Openverse')).toBeVisible()
+    expect(preview()).toHaveTextContent('CC0, Openverse')
   })
 
   describe('the pick', () => {
@@ -697,10 +697,8 @@ describe('FindView', () => {
       ).getAllByRole('listitem')
       expect(tiles).toHaveLength(1)
       expect(tiles[0]).toHaveTextContent('Sofa 02')
-      expect(tiles[0]).toHaveTextContent('2.7k tris · CC0')
-      expect(
-        within(preview()).getByText('2.7k tris · CC0 · Poly Haven'),
-      ).toBeVisible()
+      expect(tiles[0]).toHaveTextContent('2.7k tris, CC0')
+      expect(preview()).toHaveTextContent('2.7k tris, CC0, Poly Haven')
       expect(findModels).toHaveBeenCalledWith(
         'webapp',
         'chair',

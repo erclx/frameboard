@@ -26,7 +26,7 @@ Owns the Note tool, its markers, the composer, and the thread, which change toge
 Owns how a claimed frame shows and how an edit waits on one, apart from `frame.tsx`, since the tag, header initials, and waiting card change together. A claim is read from the live store's `claims` slice by frame ref.
 
 - A claimed frame draws a dashed `--claim` outline at screen width, fading with its tag on one 2.4s cycle only when motion is allowed, and Play hides both
-- Its label turns `--claim` with the agent's initial, its tag, and `editing · <elapsed>`, before any findings count, and its layers row carries a ringed dot
+- Its label turns `--claim` with the agent's initial, its tag, and `Editing <elapsed>`, before any findings count, and its layers row carries a ringed dot
 - The inspector header shows one initial per listening session, solid while it holds a claim, pale while it only listens, and none for a holder not listening
 - `reserved.tsx` draws a reservation whose frame is not listed yet as a hatched box, the member with the latest `drawingAt` reading drawing and the rest queued
 - Zoom to fit takes the reserved boxes in, and a right-click on one offers Release reservation

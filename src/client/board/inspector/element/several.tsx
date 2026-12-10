@@ -1,3 +1,4 @@
+import { MetaGap } from '@/client/board/meta-parts'
 import { cn } from '@/client/lib/cn'
 import { useLive } from '@/client/live/store'
 import { useFrameTheme } from '@/client/theme/store'
@@ -61,16 +62,18 @@ type Fan = (
 ) => Promise<boolean>
 
 /**
- * `· 1 of 3` beside a section's title, while only some members hold what it
+ * `1 of 3` beside a section's title, while only some members hold what it
  * edits, which an edit there writes on those alone.
  */
 function PartOf({ count, total }: { count: number; total: number }) {
   if (count === total) return null
   return (
-    <span className="text-caption font-normal text-muted-foreground">
-      {' '}
-      · {count} of {total}
-    </span>
+    <>
+      <MetaGap />
+      <span className="text-caption font-normal text-muted-foreground">
+        {count} of {total}
+      </span>
+    </>
   )
 }
 
@@ -160,8 +163,8 @@ export function SeveralElements({
           {elements.length} elements
         </h2>
         {using ? (
-          <span className="min-w-0 truncate text-muted-foreground">
-            · using {using}
+          <span className="min-w-0 truncate pl-1 text-muted-foreground">
+            using {using}
           </span>
         ) : null}
         <span className="ml-auto min-w-0 truncate pl-1 text-muted-foreground">

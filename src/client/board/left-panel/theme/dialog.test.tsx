@@ -128,7 +128,7 @@ async function openOn(section: ThemeSection, props: TabProps = {}) {
     />,
   )
   act(() => openTheme(section, section))
-  return screen.findByRole('dialog', { name: 'Theme · studio' })
+  return screen.findByRole('dialog', { name: 'Theme, studio' })
 }
 
 /** A search finding one font, whose install waits until it is refused. */
@@ -191,7 +191,7 @@ function sectionTab(title: string) {
 }
 
 function themeDialog() {
-  return screen.queryByRole('dialog', { name: 'Theme · studio' })
+  return screen.queryByRole('dialog', { name: 'Theme, studio' })
 }
 
 async function themeClosed() {

@@ -16,19 +16,19 @@ import {
 } from './describe'
 
 describe('describeAsset', () => {
-  it.each<[AssetFile, string]>([
-    [{ path: 'hero.png', kind: 'image', size: 1_200_000 }, 'image · 1.2 MB'],
-    [{ path: 'loader.gif', kind: 'gif', size: 240_000 }, 'GIF · 240 KB'],
-    [{ path: 'logo.svg', kind: 'svg', size: 2_000 }, 'SVG · 2 KB'],
-    [{ path: 'Inter.woff2', kind: 'font', size: 98_000 }, 'font · 98 KB'],
-    [{ path: 'demo.mp4', kind: 'video', size: 4_100_000 }, 'video · 4.1 MB'],
-    [{ path: 'phone.glb', kind: 'model', size: 5_576 }, 'model · 6 KB'],
+  it.each<[AssetFile, string[]]>([
+    [{ path: 'hero.png', kind: 'image', size: 1_200_000 }, ['image', '1.2 MB']],
+    [{ path: 'loader.gif', kind: 'gif', size: 240_000 }, ['GIF', '240 KB']],
+    [{ path: 'logo.svg', kind: 'svg', size: 2_000 }, ['SVG', '2 KB']],
+    [{ path: 'Inter.woff2', kind: 'font', size: 98_000 }, ['font', '98 KB']],
+    [{ path: 'demo.mp4', kind: 'video', size: 4_100_000 }, ['video', '4.1 MB']],
+    [{ path: 'phone.glb', kind: 'model', size: 5_576 }, ['model', '6 KB']],
     [
       { path: 'shared.css', kind: 'stylesheet', size: 3_000 },
-      'stylesheet · 3 KB',
+      ['stylesheet', '3 KB'],
     ],
   ])('draws %j as %s', (file, line) => {
-    expect(describeAsset(file)).toBe(line)
+    expect(describeAsset(file)).toEqual(line)
   })
 })
 
@@ -127,12 +127,12 @@ describe('tileLabel', () => {
         size: 2_000,
         frames: 1,
       }),
-    ).toBe('Copy path of img/lake.jpg, image · 1 frame, 2 KB')
+    ).toBe('Copy path of img/lake.jpg, image, 1 frame, 2 KB')
   })
 
   it('uses the kind and size caption a listing with no counts draws', () => {
     expect(tileLabel({ path: 'lake.jpg', kind: 'image', size: 2_000 })).toBe(
-      'Copy path of lake.jpg, image · 2 KB',
+      'Copy path of lake.jpg, image, 2 KB',
     )
   })
 })

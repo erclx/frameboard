@@ -1,3 +1,4 @@
+import { MetaParts } from '@/client/board/meta-parts'
 import type { Claim } from '@/shared/records/claims'
 
 import { elapsed, initialOf } from './label'
@@ -23,13 +24,18 @@ export function ClaimTag({ claim }: { claim: Claim }) {
         {initialOf(claim.agent)}
       </span>
       <span className="truncate">
-        {tag}
-        <span
-          data-claim-elapsed
-          className="ml-1.5 font-normal text-[color-mix(in_srgb,var(--muted-foreground)_60%,var(--foreground))]"
-        >
-          editing · {elapsed(claim.claimedAt, now)}
-        </span>
+        <MetaParts
+          parts={[
+            tag,
+            <span
+              key="elapsed"
+              data-claim-elapsed
+              className="font-normal text-[color-mix(in_srgb,var(--muted-foreground)_60%,var(--foreground))]"
+            >
+              Editing {elapsed(claim.claimedAt, now)}
+            </span>,
+          ]}
+        />
       </span>
     </span>
   )

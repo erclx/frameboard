@@ -13,6 +13,7 @@ import {
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
 
 import { isEnabled, useActions } from '@/client/actions/registry'
+import { MetaParts } from '@/client/board/meta-parts'
 import { cn } from '@/client/lib/cn'
 import type { Flow, LiveLayout } from '@/shared/frame-bridge/live-element'
 import type { ElementFlow } from '@/shared/records/elements'
@@ -210,8 +211,14 @@ export function LayoutSection({
               tabIndex={0}
               className="min-w-0 truncate text-caption text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
-              <code className="font-sans text-foreground">{rule.selector}</code>
-              {' · '}shared by {rule.count} elements
+              <MetaParts
+                parts={[
+                  <code key="rule" className="font-sans text-foreground">
+                    {rule.selector}
+                  </code>,
+                  `shared by ${rule.count} elements`,
+                ]}
+              />
             </span>
           </ActionTooltip>
         ) : null}

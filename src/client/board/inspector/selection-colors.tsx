@@ -1,6 +1,7 @@
 import { Link2 } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
 
+import { MetaParts } from '@/client/board/meta-parts'
 import { Popover, PopoverContent } from '@/client/components/ui/popover'
 import { toast } from '@/client/components/ui/toast'
 import { cn } from '@/client/lib/cn'
@@ -97,7 +98,7 @@ export function SelectionColors({
         id="inspector-selection-colors"
         className="mb-2 text-xs font-semibold"
       >
-        Selection colors · {colors.length}
+        <MetaParts muted parts={['Selection colors', colors.length]} />
       </h2>
       <ul className="flex flex-col gap-1.5">
         {shown.map((color) => {

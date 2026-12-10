@@ -518,7 +518,7 @@ function boardActions(): Action[] {
         icon: Download,
         hint: () => {
           const { scale, theme } = exportStore.getState()
-          return `${scale}x · ${theme === 'both' ? 'both themes' : `${theme} theme`}`
+          return `${scale}x, ${theme === 'both' ? 'both themes' : `${theme} theme`}`
         },
         keywords: ['download', 'image', 'save'],
       },

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { MetaParts } from '@/client/board/meta-parts'
 import { useLive } from '@/client/live/store'
 import { themeStore, useShownTheme } from '@/client/theme/store'
 import { bezelBox, shownBox } from '@/shared/frame-device'
@@ -214,10 +215,14 @@ function Presenter({
     <>
       <header className="grid grid-cols-[1fr_auto_1fr] items-center pb-4 text-[14px] text-[#a4a6ab] tabular-nums">
         <span>
-          {now
-            ? `Slide ${at + 1} of ${order.length}`
-            : 'Slide not on the board'}
-          {steps > 0 ? ` · step ${step} of ${steps}` : ''}
+          <MetaParts
+            parts={[
+              now
+                ? `Slide ${at + 1} of ${order.length}`
+                : 'Slide not on the board',
+              ...(steps > 0 ? [`Step ${step} of ${steps}`] : []),
+            ]}
+          />
         </span>
         <Timer startedAt={state.startedAt} read={read} />
         <Clock read={read} />

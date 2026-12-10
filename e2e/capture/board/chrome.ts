@@ -95,7 +95,7 @@ function themeDialog(section: string): (page: Page) => Promise<void> {
  * Opens the Theme dialog on Fonts by a bare click, which marks no pointer, so
  * a control focused in it rings as it does for a key.
  */
-const fontsByKey = both(themeTab, pressOnLoad('^Fonts ·'))
+const fontsByKey = both(themeTab, pressOnLoad('^Fonts, '))
 
 /** A drawn row of the token group the Theme dialog shows. */
 const TOKEN_ROW = 'section[aria-labelledby^="tokens-"] li'

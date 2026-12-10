@@ -44,7 +44,9 @@ test.describe('assets tab', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
     await page.getByRole('tab', { name: 'Assets' }).click()
-    await expect(page.getByText('assets/ · 0 files')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'assets/, 0 files' }),
+    ).toBeVisible()
 
     await page.evaluate(
       (bytes) => {
@@ -65,7 +67,9 @@ test.describe('assets tab', () => {
       [...PNG],
     )
 
-    await expect(page.getByText('assets/ · 1 file')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'assets/, 1 file' }),
+    ).toBeVisible()
     const stored = join(board.root, 'webapp/assets/Hero-Shot.png')
     expect(readFileSync(stored).equals(PNG)).toBe(true)
 
@@ -187,7 +191,7 @@ test.describe('assets tab Find', () => {
     await field.press('Enter')
     const results = dialog.getByRole('list', { name: 'Results' })
     await expect(results.getByRole('listitem')).toHaveCount(1)
-    await expect(results).toContainText('2.7k tris · CC0')
+    await expect(results).toContainText('2.7k tris, CC0')
 
     await dialog.getByRole('button', { name: 'Insert into hero' }).click()
 

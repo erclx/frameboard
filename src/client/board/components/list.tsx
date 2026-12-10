@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { MetaParts } from '@/client/board/meta-parts'
 import { useFrameOrigin } from '@/client/live/frame-url'
 import { useLive } from '@/client/live/store'
 import { useShownTheme } from '@/client/theme/store'
@@ -48,9 +49,8 @@ export function ComponentsSection({
           className="mx-1 flex items-center gap-1 rounded-md px-1.5 py-1 text-label font-semibold outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <Caret aria-hidden className="size-3 text-muted-foreground" />
-          Components
-          <span className="font-normal text-muted-foreground">
-            · {mains.length}
+          <span>
+            <MetaParts muted parts={['Components', mains.length]} />
           </span>
         </button>
       </h3>
@@ -108,7 +108,7 @@ function ComponentTile({
         type="button"
         disabled={disabled}
         onClick={onPlace}
-        aria-label={`Place a copy of ${entry.name}, ${caption}`}
+        aria-label={`Place a copy of ${entry.name}, ${caption.join(', ')}`}
         className="group relative block w-full overflow-hidden rounded-lg bg-muted text-left outline-none hover:ring-[1.5px] hover:ring-primary focus-visible:ring-[1.5px] focus-visible:ring-primary disabled:hover:ring-0"
       >
         <span className="relative block h-14 overflow-hidden bg-background">
@@ -126,7 +126,7 @@ function ComponentTile({
         <span className="block px-[7px] py-[5px] text-label font-normal">
           <span className="block truncate font-mono">{entry.name}</span>
           <span className="block truncate text-[10px] text-muted-foreground">
-            {caption}
+            <MetaParts parts={caption} />
           </span>
         </span>
       </button>
