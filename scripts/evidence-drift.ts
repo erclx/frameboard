@@ -2,10 +2,12 @@
 // equal, or failed, leaving both runs under `screenshots/drift/`. Exits 0 on
 // drift or a reported failed case, and 1 when a capture ends with no report.
 import { spawn } from 'node:child_process'
-import { appendFileSync, rmSync } from 'node:fs'
+import { appendFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
+  DRIFT_REPORT,
+  type DriftReport,
   type FailedCase,
   type ImageFiles,
   listImages,
@@ -86,6 +88,12 @@ const { noise, stale, equal, tolerated, failed } = sortDrift(
   matchFiles,
   { failedCases: failures.map(({ label }) => label), filtered: filter !== '' },
 )
+
+const report: DriftReport = {
+  filter,
+  failedCases: failures.map(({ label }) => label),
+}
+writeFileSync(join(RUNS_ROOT, DRIFT_REPORT), `${JSON.stringify(report)}\n`)
 
 list('noise', noise)
 list('stale', stale)

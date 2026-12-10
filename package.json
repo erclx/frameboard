@@ -56,7 +56,8 @@
     "lint": "oxlint --max-warnings 0 --disable-nested-config",
     "lint:fix": "oxlint --fix --max-warnings 0 --disable-nested-config",
     "screenshot": "PREVIEW_PORT=$(bash scripts/worktree-port.sh 4173) && export PREVIEW_PORT && bash scripts/evidence-capture.sh",
-    "screenshot:drift": "bun scripts/evidence-drift.ts"
+    "screenshot:drift": "bun scripts/evidence-drift.ts",
+    "evidence:pull": "bun scripts/evidence-pull.ts"
   },
   "devDependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",

@@ -20,6 +20,7 @@ These capture and measure what the board renders.
 | `bun run measure:canvas`   | Runs every `e2e/perf/` spec in headed Chrome, such as a traced pan and zoom's dropped frames on a 108-frame page |
 | `bun run screenshot`       | Builds, serves a board copy, and captures every case into `screenshots/` and `e2e/evidence/`                     |
 | `bun run screenshot:drift` | Captures twice into `screenshots/drift/` and sorts evidence into noise, stale, equal, and failed                 |
+| `bun run evidence:pull`    | Copies a CI drift run's stale images into `e2e/evidence/`, given its run id                                      |
 | `bun run smoke:prod`       | Captures against `SCREENSHOT_BASE_URL`, failing on any console error                                             |
 | `bun run design:sync`      | Builds, then runs `references sync canon/design` over the main root's `.canon/board`                             |
 
@@ -27,15 +28,23 @@ The capture scripts each carry a condition the table leaves out.
 
 - `screenshot` leaves a committed image alone when at most 200 pixels differ and no channel moves past 64, which absorbs antialiased corners no mask can hold, so a smaller real change stays uncaptured
 - `FRAMEBOARD_EVIDENCE_ROOT` sends `screenshot` evidence to that folder as captured, with no tolerance, and the committed set stays unread
-- A painted change inside those limits writes its image with `FRAMEBOARD_EVIDENCE_ROOT=e2e/evidence SCREENSHOT_FILTER=<case> bun run screenshot`
+- A painted change writes its images from `gh workflow run evidence-drift.yml --ref <branch> -f cases=<case>`, then `bun run evidence:pull <run-id>`
+- The home cases pin the browser clock two weeks past the copy's file times, so a card's edited line reads alike on every run and needs no mask
 - `measure:canvas` sits outside the gate, because its number describes the developer's own browser and screen and a CI runner's says nothing about either
 
 `screenshot:drift` runs on a runner through `evidence-drift.yml`, so evidence stops being measured on a developer machine.
 
 - Start it with `gh workflow run evidence-drift.yml`, adding `-f cases=<labels>` to pass a comma-separated `SCREENSHOT_FILTER`, and read the lists on the run's summary page
 - The run uploads `screenshots/drift/` as a 7-day artifact, whose `run-1/` and `run-2/` each mirror `e2e/evidence/`
-- Committed baselines will come from that runner's `run-1/`, and the workflow itself commits nothing
+- The run writes `report.json` beside them, naming its filter and failed cases, and the workflow itself commits nothing
 - Under a filter, a committed image neither run wrote is left out rather than read as stale
+
+Committed baselines come from a run's images through `evidence:pull`, and a local `screenshot` is for looking rather than committing.
+
+- It downloads the artifact into `screenshots/drift-ci/<id>/`, copies each stale image from `run-1/`, and leaves noise and failed images as committed
+- An unfiltered pull deletes a committed image neither run wrote, since its case is gone
+- It refuses a run of any branch but the current one, since that run rendered the other branch's look
+- A filtered run reads the home bundle's `/` cases stale against a full run's images, since a case ahead of them in the full run moves the board's file times and so each card's edited line and order
 
 A case that throws is reported rather than ending a capture.
 

@@ -21,6 +21,7 @@ import {
   hoverOnLoad,
   noAgentChanges,
   openOverlayOnLoad,
+  pinnedClock,
   pressOnLoad,
   RAIL_BOARDS,
   readyWhen,
@@ -260,19 +261,12 @@ function homeStored(key: string, value: string): (page: Page) => Promise<void> {
   }
 }
 
-/**
- * Hides what `selector` matches without moving the layout, for a value that
- * changes between runs under an overlay a mask would paint over.
- */
-function hiddenBehind(selector: string): (page: Page) => Promise<void> {
-  return async (page) => {
-    await page.addInitScript((rule) => {
-      document.addEventListener('DOMContentLoaded', () => {
-        const style = document.createElement('style')
-        style.textContent = `${rule} { visibility: hidden; }`
-        document.head.append(style)
-      })
-    }, selector)
+/** Runs `pinnedClock` ahead of the case's own setup, so its edited lines need no mask. */
+function withPinnedClock(captureCase: CaptureCase): CaptureCase {
+  const { setup } = captureCase
+  return {
+    ...captureCase,
+    setup: setup ? both(pinnedClock, setup) : pinnedClock,
   }
 }
 
@@ -390,226 +384,214 @@ const DROP_HINT = 'li[data-drop-over] > [role="status"]'
  * The home bundle's focus and toast states. The delete is answered in the
  * browser, so the served board keeps its project.
  */
-export const HOME_BUNDLE_CASES: CaptureCase[] = (
-  ['light', 'dark'] as const
-).flatMap((theme): CaptureCase[] => [
-  {
-    section: 'unseen-next-tooltip',
-    theme,
-    route: '/p/webapp/home',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: [AVATAR],
-    setup: both(
-      browserSwept,
-      chosenTheme(theme),
-      seededChanges([
-        agentChange('webapp/home/about', 1),
-        agentChange('webapp/home/hero', 2),
-        agentChange('webapp/settings/profile', 3),
-      ]),
-      focusOnLoad('[data-change-toast] button[aria-label="Next"]'),
-      readyWhen('[data-slot="tooltip-content"]'),
-    ),
-  },
-  {
-    section: 'home-folder-pen',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[role="dialog"] [data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      asWriter,
-      filedBoard(),
-      hiddenBehind('main [data-edited]'),
-      openClientFolder,
-      focusOnLoad('[role="dialog"] button[aria-label="Rename folder"]'),
-      readyWhen(
-        '[role="dialog"] button[aria-label="Rename folder"]:focus-visible',
+export const HOME_BUNDLE_CASES: CaptureCase[] = (['light', 'dark'] as const)
+  .flatMap((theme): CaptureCase[] => [
+    {
+      section: 'unseen-next-tooltip',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: both(
+        browserSwept,
+        chosenTheme(theme),
+        seededChanges([
+          agentChange('webapp/home/about', 1),
+          agentChange('webapp/home/hero', 2),
+          agentChange('webapp/settings/profile', 3),
+        ]),
+        focusOnLoad('[data-change-toast] button[aria-label="Next"]'),
+        readyWhen('[data-slot="tooltip-content"]'),
       ),
-    ),
-  },
-  {
-    section: 'home-folder-card-ring',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      asWriter,
-      filedBoard(),
-      openClientFolder,
-      focusOnLoad('[role="dialog"] a[href^="/p/"]'),
-      readyWhen('[role="dialog"] a[href^="/p/"]:focus-visible'),
-    ),
-  },
-  {
-    section: 'home-folder-rename',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[role="dialog"] [data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      asWriter,
-      filedBoard(),
-      hiddenBehind('main [data-edited]'),
-      renameClientFolder,
-      readyWhen('[role="dialog"] input[aria-label="Rename folder Client A"]'),
-    ),
-  },
-  {
-    section: 'switch-project-folders',
-    theme,
-    route: '/p/webapp/home',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    setup: both(
-      chosenTheme(theme),
-      filedBoard(),
-      pressOnLoad('^Project menu$'),
-      chooseOnLoad('^Switch project$'),
-      chooseOnLoad('^Client A'),
-      readyWhen('[role="menuitem"][aria-current="true"]'),
-    ),
-  },
-  {
-    section: 'home-deleted-toast',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      asWriter,
-      projectDeleted,
-      readyWhen('[data-slot="toast"]:not([data-starting-style])'),
-    ),
-  },
-  {
-    // The pointer on a toast with an action, so its close button draws.
-    section: 'home-deleted-toast-hover',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      asWriter,
-      projectDeleted,
-      hoverOnLoad('[data-slot="toast"]:not([data-starting-style])'),
-      readyWhen('[data-slot="toast"]:not([data-starting-style]):hover'),
-    ),
-  },
-  {
-    section: 'home-pinned',
-    theme,
-    route: '/',
-    evidence: true,
-    mask: ['[data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      homeStored('frameboard.home.pins', JSON.stringify(['webapp'])),
-      readyWhen('[data-pin-label]'),
-    ),
-  },
-  {
-    section: 'home-card-corner',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      asWriter,
-      homeStored('frameboard.home.pins', JSON.stringify(['webapp'])),
-      focusOnLoad('main a[href^="/p/webapp"]'),
-      readyWhen('main a[href^="/p/webapp"]:focus-visible'),
-    ),
-  },
-  {
-    section: 'home-folder-focus',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      asWriter,
-      filedBoard(),
-      focusOnLoad('main button[data-project-link]'),
-      readyWhen('main button[data-project-link]:focus-visible'),
-    ),
-  },
-  {
-    section: 'home-folder-more-focus',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      asWriter,
-      filedBoard(),
-      focusOnLoad('main button[aria-label^="Folder actions"]'),
-      readyWhen('main button[aria-label^="Folder actions"]:focus-visible'),
-    ),
-  },
-  {
-    section: 'home-folder-more-menu',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      asWriter,
-      filedBoard(),
-      focusOnLoad('main button[aria-label^="Folder actions"]', 'ArrowDown'),
-      readyWhen('[data-slot="dropdown-menu-content"]'),
-    ),
-  },
-  {
-    section: 'home-folder-card-rename',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      asWriter,
-      filedBoard(),
-      focusOnLoad('main button[data-project-link]', 'F2'),
-      readyWhen('main input[aria-label="Rename folder Client A"]'),
-    ),
-  },
-  {
-    section: 'home-pinned-list',
-    theme,
-    route: '/',
-    evidence: true,
-    excludeViewports: STATE_ONLY,
-    mask: ['[data-edited]'],
-    setup: both(
-      chosenTheme(theme),
-      homeStored('frameboard.home.pins', JSON.stringify(['webapp'])),
-      homeStored('frameboard.home.layout', 'list'),
-      readyWhen('[data-pin-label]'),
-    ),
-  },
-])
+    },
+    {
+      section: 'home-folder-pen',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        openClientFolder,
+        focusOnLoad('[role="dialog"] button[aria-label="Rename folder"]'),
+        readyWhen(
+          '[role="dialog"] button[aria-label="Rename folder"]:focus-visible',
+        ),
+      ),
+    },
+    {
+      section: 'home-folder-card-ring',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        openClientFolder,
+        focusOnLoad('[role="dialog"] a[href^="/p/"]'),
+        readyWhen('[role="dialog"] a[href^="/p/"]:focus-visible'),
+      ),
+    },
+    {
+      section: 'home-folder-rename',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        renameClientFolder,
+        readyWhen('[role="dialog"] input[aria-label="Rename folder Client A"]'),
+      ),
+    },
+    {
+      section: 'switch-project-folders',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        filedBoard(),
+        pressOnLoad('^Project menu$'),
+        chooseOnLoad('^Switch project$'),
+        chooseOnLoad('^Client A'),
+        readyWhen('[role="menuitem"][aria-current="true"]'),
+      ),
+    },
+    {
+      section: 'home-deleted-toast',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        projectDeleted,
+        readyWhen('[data-slot="toast"]:not([data-starting-style])'),
+      ),
+    },
+    {
+      // The pointer on a toast with an action, so its close button draws.
+      section: 'home-deleted-toast-hover',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        projectDeleted,
+        hoverOnLoad('[data-slot="toast"]:not([data-starting-style])'),
+        readyWhen('[data-slot="toast"]:not([data-starting-style]):hover'),
+      ),
+    },
+    {
+      section: 'home-pinned',
+      theme,
+      route: '/',
+      evidence: true,
+      setup: both(
+        chosenTheme(theme),
+        homeStored('frameboard.home.pins', JSON.stringify(['webapp'])),
+        readyWhen('[data-pin-label]'),
+      ),
+    },
+    {
+      section: 'home-card-corner',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        homeStored('frameboard.home.pins', JSON.stringify(['webapp'])),
+        focusOnLoad('main a[href^="/p/webapp"]'),
+        readyWhen('main a[href^="/p/webapp"]:focus-visible'),
+      ),
+    },
+    {
+      section: 'home-folder-focus',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        focusOnLoad('main button[data-project-link]'),
+        readyWhen('main button[data-project-link]:focus-visible'),
+      ),
+    },
+    {
+      section: 'home-folder-more-focus',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        focusOnLoad('main button[aria-label^="Folder actions"]'),
+        readyWhen('main button[aria-label^="Folder actions"]:focus-visible'),
+      ),
+    },
+    {
+      section: 'home-folder-more-menu',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        focusOnLoad('main button[aria-label^="Folder actions"]', 'ArrowDown'),
+        readyWhen('[data-slot="dropdown-menu-content"]'),
+      ),
+    },
+    {
+      section: 'home-folder-card-rename',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        focusOnLoad('main button[data-project-link]', 'F2'),
+        readyWhen('main input[aria-label="Rename folder Client A"]'),
+      ),
+    },
+    {
+      section: 'home-pinned-list',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        homeStored('frameboard.home.pins', JSON.stringify(['webapp'])),
+        homeStored('frameboard.home.layout', 'list'),
+        readyWhen('[data-pin-label]'),
+      ),
+    },
+  ])
+  .map((captureCase) =>
+    captureCase.route === '/' ? withPinnedClock(captureCase) : captureCase,
+  )
 
 /** The home view and the loading shells, in both themes, then the home bundle. */
 /** The rail collapsed to its strip, the second `Boards` nav, which the full rail hides behind. */
@@ -664,7 +646,6 @@ export function homeCases(): CaptureCase[] {
         theme,
         route: '/',
         evidence: true,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           readyWhen(CARD_CAPTURED, CARD_UNCAPTURED),
@@ -675,7 +656,6 @@ export function homeCases(): CaptureCase[] {
         theme,
         route: '/',
         evidence: true,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -688,7 +668,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           railCollapsed,
@@ -702,7 +681,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           railCollapsed,
@@ -717,7 +695,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -731,7 +708,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -745,12 +721,10 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        // A mask paints above the dialog, so the cards behind it hide their times instead.
         setup: both(
           chosenTheme(theme),
           asWriter,
           documentsBrowsed,
-          hiddenBehind('main [data-edited]'),
           pressOnLoad('Open folder…'),
           readyWhen('[role="dialog"] input'),
         ),
@@ -761,7 +735,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           readyWhen(CARD_CAPTURED, CARD_UNCAPTURED),
@@ -774,7 +747,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -788,7 +760,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -805,7 +776,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -819,13 +789,10 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        // A mask paints above the dialog, so the cards behind it hide their times instead.
-        mask: ['[role="dialog"] [data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
           filedBoard(),
-          hiddenBehind('main [data-edited]'),
           openClientFolder,
           readyWhen('[role="dialog"] li a'),
         ),
@@ -836,7 +803,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -852,7 +818,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -871,7 +836,6 @@ export function homeCases(): CaptureCase[] {
           asWriter,
           homeStored('frameboard.home.layout', 'list'),
           // A mask paints above the hint, which sits over the row's date columns.
-          hiddenBehind('main [data-edited]'),
           holdDragOverWebapp,
           readyWhen(DROP_HINT),
         ),
@@ -882,7 +846,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -897,7 +860,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -911,7 +873,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         setup: both(
           chosenTheme(theme),
           asWriter,
@@ -925,11 +886,9 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        // A mask paints above the dialog, so the cards behind it hide their times instead.
         setup: both(
           chosenTheme(theme),
           asWriter,
-          hiddenBehind('main [data-edited]'),
           newMenu('New folder'),
           readyWhen('[role="dialog"] input[type="checkbox"]'),
         ),
@@ -940,7 +899,6 @@ export function homeCases(): CaptureCase[] {
         route: '/',
         evidence: true,
         excludeViewports: STATE_ONLY,
-        mask: ['[data-edited]'],
         sections: [
           { name: 'button', selector: 'button[aria-label="New project"]' },
         ],
@@ -1025,5 +983,5 @@ export function homeCases(): CaptureCase[] {
         ),
       },
     ]),
-  ]
+  ].map(withPinnedClock)
 }

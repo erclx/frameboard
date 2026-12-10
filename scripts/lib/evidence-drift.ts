@@ -186,3 +186,57 @@ export function changedImages(
         match(captured.get(image), committed.get(image)) === 'different',
     )
 }
+
+/** The file a drift run writes beside `run-1/` and `run-2/`, so a pull reads how far the run reached. */
+export const DRIFT_REPORT = 'report.json'
+
+/** What a drift run records about its scope, for a later pull to read back. */
+export interface DriftReport {
+  /** The `SCREENSHOT_FILTER` the run took, empty when it captured every case. */
+  filter: string
+  /** Each case either run reported failed, by its label. */
+  failedCases: string[]
+}
+
+/** Reads a drift report back, refusing one missing either field. */
+export function parseDriftReport(text: string): DriftReport {
+  const parsed: unknown = JSON.parse(text)
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !('filter' in parsed) ||
+    typeof parsed.filter !== 'string' ||
+    !('failedCases' in parsed) ||
+    !Array.isArray(parsed.failedCases) ||
+    !parsed.failedCases.every((label) => typeof label === 'string')
+  ) {
+    throw new Error(
+      `${DRIFT_REPORT} lacks a filter string or a failedCases list`,
+    )
+  }
+  return { filter: parsed.filter, failedCases: parsed.failedCases }
+}
+
+export interface Pull {
+  /** Stale images the first run wrote, to copy over the committed set. */
+  copy: string[]
+  /** Stale committed images neither run wrote on an unfiltered run, since their case is gone. */
+  remove: string[]
+}
+
+/**
+ * Turns a sorted drift into what a pull writes, leaving noise, failed, and
+ * equal images as committed. A stale image neither run wrote is removed only
+ * when the run was unfiltered, since a filter never asked about it.
+ */
+export function pullFromDrift(
+  drift: Drift,
+  first: ImageFiles,
+  { filtered = false }: Pick<DriftScope, 'filtered'> = {},
+): Pull {
+  const copy = drift.stale.filter((image) => first.has(image))
+  const remove = filtered
+    ? []
+    : drift.stale.filter((image) => !first.has(image))
+  return { copy, remove }
+}
