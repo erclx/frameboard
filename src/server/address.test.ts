@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -8,7 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { createServer } from 'node:http'
+import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,6 +22,7 @@ import {
   addressPath,
   findLiveServer,
   newAddress,
+  probeServer,
   removeAddress,
   writeAddress,
 } from './address'
@@ -149,6 +151,83 @@ describe('address', () => {
 
     it('reads a missing file as no server', async () => {
       expect(await findLiveServer(root)).toBeNull()
+    })
+  })
+
+  describe('probeServer', () => {
+    async function listen(server: Server): Promise<number> {
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve),
+      )
+      return (server.address() as AddressInfo).port
+    }
+
+    async function shut(server: Server): Promise<void> {
+      server.closeAllConnections()
+      await new Promise((resolve) => server.close(resolve))
+    }
+
+    it('reads a missing file as none', async () => {
+      expect(await probeServer(root)).toEqual({ state: 'none' })
+    })
+
+    it('reads a dead pid as none', async () => {
+      const { pid } = spawnSync(process.execPath, ['-e', ''])
+      await writeAddress(
+        root,
+        newAddress({ root, host: '127.0.0.1', port: 4173, pid }),
+      )
+
+      expect(await probeServer(root)).toEqual({ state: 'none' })
+    })
+
+    it('reads a live pid serving another board as none', async () => {
+      const other = join(root, 'another-board')
+      mkdirSync(other)
+      const running = await serveBoard(other)
+      await writeAddress(
+        root,
+        newAddress({ root, host: '127.0.0.1', port: running.port }),
+      )
+
+      expect(await probeServer(root)).toEqual({ state: 'none' })
+    })
+
+    it('reads a refused connection under a live pid as none', async () => {
+      const closed = createServer()
+      const port = await listen(closed)
+      await shut(closed)
+      await writeAddress(root, newAddress({ root, host: '127.0.0.1', port }))
+
+      expect(await probeServer(root)).toEqual({ state: 'none' })
+    })
+
+    it('reads a live pid whose health check stalls past the timeout as unanswered', async () => {
+      const stalled = createServer(() => {})
+      const port = await listen(stalled)
+      const address = newAddress({ root, host: '127.0.0.1', port })
+      await writeAddress(root, address)
+
+      try {
+        expect(await probeServer(root, { timeoutMs: 100 })).toEqual({
+          state: 'unanswered',
+          address,
+        })
+      } finally {
+        await shut(stalled)
+      }
+    })
+
+    it('reads a server answering for the same board as live', async () => {
+      const running = await serveBoard(root)
+      const address = newAddress({
+        root,
+        host: '127.0.0.1',
+        port: running.port,
+      })
+      await writeAddress(root, address)
+
+      expect(await probeServer(root)).toEqual({ state: 'live', address })
     })
   })
 })
