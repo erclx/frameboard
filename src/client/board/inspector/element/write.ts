@@ -146,8 +146,34 @@ export function writeElement(
   change: ElementChange,
   deps: WriteDeps = {},
 ): Promise<boolean> {
+  return sendElement(
+    page,
+    key,
+    { path: '/api/frames/edit', body: { change }, change },
+    deps,
+  )
+}
+
+/** A write of one element, sent with the element's `ref`, `index`, and `hash` beside its body. */
+export interface ElementRequest {
+  path: string
+  body: Readonly<Record<string, unknown>>
+  /** The element's own change, whose typed text a refusal keeps. */
+  change?: ElementChange
+}
+
+/**
+ * Sends one write of an element through any route answering `EditResult`, in
+ * the frame's turn as `writeElement` does, a new index carrying the selection.
+ */
+export function sendElement(
+  page: string,
+  key: ElementKey,
+  request: ElementRequest,
+  deps: WriteDeps = {},
+): Promise<boolean> {
   return inFrameTurn(key.frame, (prior) =>
-    editInTurn(prior, page, key, change, deps),
+    editInTurn(prior, page, key, request, deps),
   ).then((landed) => landed !== null)
 }
 
@@ -304,7 +330,7 @@ async function editInTurn(
   prior: Promise<Landed> | undefined,
   page: string,
   key: ElementKey,
-  change: ElementChange,
+  { path, body, change }: ElementRequest,
   {
     selection = selectionStore,
     send = fetch,
@@ -335,8 +361,8 @@ async function editInTurn(
       rememberHash(key.frame, hash)
       try {
         return await writeBoard<EditResult>(
-          '/api/frames/edit',
-          { ref: key.frame, index, hash, change },
+          path,
+          { ref: key.frame, index, hash, ...body },
           'POST',
           send,
         )
@@ -378,18 +404,19 @@ async function editInTurn(
       from: follows ? [...before.from, hash] : [key.hash],
       to: answer.hash,
       at,
-      shifted: (follows && before.shifted) || relocated,
+      shifted:
+        (follows && before.shifted) || relocated || answer.index !== index,
     }
   } catch (error) {
     if (!(error instanceof WaitDropped)) {
-      const text = change.kind === 'text' ? change.value : undefined
+      const text = change?.kind === 'text' ? change.value : undefined
       const stale =
         error instanceof BoardWriteError && error.code === 'stale-address'
       // A kept count leaves the index on this element, and the Text field applies whole texts alone.
       const kept =
         stale &&
         text !== undefined &&
-        change.kind === 'text' &&
+        change?.kind === 'text' &&
         change.run === undefined &&
         error.details.moved === false
       if (kept) keptTexts.set(textKey(key), text)
