@@ -591,10 +591,11 @@ function useRevealSelected(): void {
     const reveal = () => {
       const target = pending
       if (!target) return
-      const { frame, index } = target.element
+      const { frame, index, hash } = target.element
       const tree = treeOf(frame)
       const keys = [frame]
-      if (tree) {
+      // A tree of other bytes names other elements, so the reveal waits for its own.
+      if (tree?.hash === hash) {
         pending = null
         for (
           let parent = up(tree.elements, index);

@@ -36,7 +36,7 @@ afterEach(() => {
 })
 
 describe('the components page', () => {
-  it('lays two frames holding four copies of a main in two variants', async () => {
+  it('lays two frames holding four copies of a main in two variants, exposing two parts', async () => {
     const seeded = await seedDrive(root, new Date())
 
     const settings = readFileSync(
@@ -55,6 +55,8 @@ describe('the components page', () => {
     expect(`${settings}${checkout}`.match(/<fb-button/g)).toHaveLength(4)
     expect(main).toMatch(/:host\(\[variant=['"]primary['"]\]\)/)
     expect(main).toMatch(/:host\(\[variant=['"]ghost['"]\]\)/)
+    expect(main).toContain('part="icon"')
+    expect(main).toContain('part="label"')
   })
 
   it('leaves a main a reel edited alone on a second seed', async () => {

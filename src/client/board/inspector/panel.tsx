@@ -59,7 +59,12 @@ import { TextSection } from './element/text'
 import { TransformSection } from './element/transform'
 import { TypographySection } from './element/typography'
 import { VideoSection } from './element/video'
-import { type ElementChange, shownHash, writeElement } from './element/write'
+import {
+  carriedFrom,
+  type ElementChange,
+  shownHash,
+  writeElement,
+} from './element/write'
 import { ExportSection } from './export-section'
 import { FrameCrumb, FrameSection } from './frame-section'
 import { FilmstripSection, MotionSection } from './motion-section'
@@ -304,17 +309,48 @@ const NOT_ON_SCREEN = (
 
 /** Properties for a selected component copy, leading its Design sections, and nothing for any other element. */
 function CopyProperties({ page, element }: ElementProps) {
-  // The last tree stays up through a write's reload, so Properties keeps its focus.
-  const { tree } = useShownTree(element.frame)
-  const row = tree?.elements.find((entry) => entry.index === element.index)
-  if (!row || !isComponentName(row.tag)) return null
+  const place = useCopyPlace(element)
+  if (place === -1) return null
   return (
     <PropertiesSection
-      key={`properties:${element.frame}\n${element.index}`}
+      key={`properties:${element.frame}\n${place}`}
       page={page}
       element={element}
     />
   )
+}
+
+/**
+ * The element's place among its frame's copies, or -1 for no copy. A write
+ * adding a `<style>` moves its index, and the tree arrives on its own time, so
+ * the copy the write moved keeps its place and Properties its focus.
+ */
+function useCopyPlace(element: ElementKey): number {
+  // The last tree stays up through a write's reload.
+  const { tree } = useShownTree(element.frame)
+  const [held, setHeld] = useState<{ key: ElementKey; place: number } | null>(
+    null,
+  )
+  const listed =
+    tree?.elements
+      .filter(({ tag }) => isComponentName(tag))
+      .findIndex(({ index }) => index === element.index) ?? -1
+  const isHeld =
+    held !== null &&
+    (sameKey(held.key, element) || sameKey(held.key, carriedFrom(element)))
+  const isCurrent = tree?.hash === element.hash
+  const place = tree && isHeld && !isCurrent ? held.place : listed
+  if (
+    (isCurrent || isHeld) &&
+    (held?.place !== place || !sameKey(held.key, element))
+  ) {
+    setHeld({ key: element, place })
+  }
+  return place
+}
+
+function sameKey(a: ElementKey, b: ElementKey | null): boolean {
+  return a.frame === b?.frame && a.index === b.index && a.hash === b.hash
 }
 
 /**

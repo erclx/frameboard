@@ -73,6 +73,13 @@ export interface CopySlot {
   text: string
 }
 
+/** One part a copy's main exposes, with what the copy's own rule sets on it. */
+export interface CopyPart {
+  name: string
+  /** The declarations of the copy's `#<id>::part(<name>)` rules, by property, empty where it has none. */
+  style: Record<string, string>
+}
+
 /** What `GET /api/components/copy` answers about one copy in a frame. */
 export interface CopyFacts {
   ref: string
@@ -87,6 +94,8 @@ export interface CopyFacts {
   values: Record<string, string>
   /** In the main's slot order, empty where it is gone. */
   slots: CopySlot[]
+  /** In the main's document order, empty where it is gone or exposes none. */
+  parts: CopyPart[]
 }
 
 /** One element of a main's body as the main view edits it. */
@@ -100,6 +109,8 @@ export interface MainElement {
   text: string | null
   /** Its inline declarations, by property, as written. */
   style: Record<string, string>
+  /** Its `part` attribute as written, naming it to a frame's `::part()` rules, else null. */
+  part: string | null
 }
 
 /** What `GET /api/components/main` answers about one main. */

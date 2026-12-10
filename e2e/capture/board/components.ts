@@ -26,19 +26,40 @@ import {
   themedFor,
 } from './setup'
 
-/** `fb-button` in two variants, the main every case draws from. */
-const BUTTON = join(
-  import.meta.dirname,
-  '../../../test/fixtures/frames/component-button.html',
-)
+const FIXTURES = join(import.meta.dirname, '../../../test/fixtures/frames')
+
+/** `fb-button` in two variants, the main every case but the parts draws from. */
+const BUTTON = join(FIXTURES, 'component-button.html')
+
+/** `fb-button` in two variants, exposing an `icon` and a `label` part. */
+const PARTS = join(FIXTURES, 'component-parts.html')
 
 const HERO = 'webapp/home/hero'
 
+/** Two copies of `fb-button`, nothing on them overridden. */
+function copiesOnHero(page: Page): Promise<void> {
+  return serveCopies(page, BUTTON)
+}
+
+/** Two copies of an `fb-button` exposing its parts, the first copy's label overridden. */
+function partsOnHero(page: Page): Promise<void> {
+  return serveCopies(
+    page,
+    PARTS,
+    '<style>#save::part(label) { color: var(--accent); font-size: 18px; }</style>',
+  )
+}
+
 /**
- * Serves `fb-button` beside hero with two copies under its headline, and puts
- * hero back and the main away once the capture page closes.
+ * Serves `fb-button` beside hero with two copies under its headline, hero's
+ * head also holding `style`, and puts hero back and the main away once the
+ * capture page closes.
  */
-async function copiesOnHero(page: Page): Promise<void> {
+async function serveCopies(
+  page: Page,
+  source: string,
+  style = '',
+): Promise<void> {
   const hero = join(SERVED_BOARD, `${HERO}.html`)
   const folder = join(SERVED_BOARD, 'webapp/assets/components')
   const main = join(folder, 'fb-button.html')
@@ -48,17 +69,19 @@ async function copiesOnHero(page: Page): Promise<void> {
   // A box of its own, so a capture can press the copy as a person does.
   writeFileSync(
     main,
-    readFileSync(BUTTON, 'utf8').replace(
+    readFileSync(source, 'utf8').replace(
       'display: contents',
       'display: inline-block',
     ),
   )
   writeFileSync(
     hero,
-    original.replace(
-      '<p data-name="Caption">',
-      '<fb-button variant="primary">Save changes</fb-button> <fb-button variant="ghost">Cancel</fb-button><p data-name="Caption">',
-    ),
+    original
+      .replace('</head>', `${style}</head>`)
+      .replace(
+        '<p data-name="Caption">',
+        '<fb-button id="save" variant="primary">Save changes</fb-button> <fb-button variant="ghost">Cancel</fb-button><p data-name="Caption">',
+      ),
   )
   page.once('close', () => {
     writeFileSync(hero, original)
@@ -126,6 +149,22 @@ export function componentsCases(theme: 'light' | 'dark'): CaptureCase[] {
           onCopy,
           readyWhen(
             '[aria-labelledby="inspector-properties"] [role="radio"][aria-checked="true"]',
+          ),
+        ),
+      ),
+    },
+    {
+      ...shared,
+      section: 'copy-parts',
+      // Save changes selected, its label part overridden and open under Parts.
+      setup: themed(
+        both(
+          partsOnHero,
+          noAgentChanges,
+          asWriter,
+          elementInFrame(HERO, 'fb-button'),
+          readyWhen(
+            '[aria-labelledby="inspector-properties"] [aria-expanded="true"]',
           ),
         ),
       ),
