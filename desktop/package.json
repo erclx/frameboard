@@ -1,7 +1,7 @@
 {
   "name": "frameboard-desktop",
   "productName": "Frameboard",
-  "version": "0.61.0",
+  "version": "0.62.0",
   "private": true,
   "description": "Frameboard as a desktop app, serving boards with the bundled CLI",
   "license": "MIT",

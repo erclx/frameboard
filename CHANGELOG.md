@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.62.0](https://github.com/erclx/frameboard/compare/v0.61.0...v0.62.0) (2026-12-09)
+
+
+### Features
+
+* **components:** make, place, and edit components by hand on the board ([#546](https://github.com/erclx/frameboard/issues/546)) ([b87e952](https://github.com/erclx/frameboard/commit/b87e952a9ef0a4e96af504299b24986a1776b289))
+* **inspector:** give help and swatch buttons a 24px target ([#553](https://github.com/erclx/frameboard/issues/553)) ([6bd9f0b](https://github.com/erclx/frameboard/commit/6bd9f0b7b5daafdf431ed14137f9e1ebd2a942b6))
+* **inspector:** toggle a kit's modifier classes with chips ([#550](https://github.com/erclx/frameboard/issues/550)) ([b6f418b](https://github.com/erclx/frameboard/commit/b6f418b9b6429a95f70412d6b8b867ec82a61649))
+
+
+### Bug Fixes
+
+* **changes:** withdraw marks on frames the board was still writing ([#551](https://github.com/erclx/frameboard/issues/551)) ([b1f0d82](https://github.com/erclx/frameboard/commit/b1f0d826cbffa06143cfd011973cfd0d3ba8c4d8))
+
 ## [0.61.0](https://github.com/erclx/frameboard/compare/v0.60.0...v0.61.0) (2026-12-09)
 
 
