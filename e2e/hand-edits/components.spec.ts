@@ -36,7 +36,7 @@ test.describe('a component copy', () => {
       hero,
       readFileSync(hero, 'utf8').replace(
         '<p data-name="Caption">',
-        '<fb-button>Save</fb-button> <fb-button>Cancel</fb-button><p data-name="Caption">',
+        '<div data-name="Actions"><fb-button>Save</fb-button> <fb-button>Cancel</fb-button></div><p data-name="Caption">',
       ),
     )
     server = await serveBoard(board.root)
@@ -47,7 +47,7 @@ test.describe('a component copy', () => {
     board.cleanup()
   })
 
-  test("takes a part override of its own, keeping the field's focus, and undo drops it", async ({
+  test("takes a part override of its own, keeping the field's focus and its Layers row, and undo drops it", async ({
     page,
   }) => {
     const before = readFileSync(hero, 'utf8')
@@ -63,6 +63,10 @@ test.describe('a component copy', () => {
     await page.keyboard.down('Meta')
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await page.keyboard.up('Meta')
+    const row = page
+      .getByRole('list', { name: 'Elements of hero' })
+      .getByRole('button', { name: 'Save', exact: true })
+    await expect(row).toBeVisible()
     const properties = page.getByRole('region', { name: 'Properties' })
     await properties.getByRole('button', { name: 'label' }).click()
     const color = properties.getByLabel('Text color')
@@ -74,6 +78,7 @@ test.describe('a component copy', () => {
     await expect(label(1)).toHaveCSS('color', GREEN)
     await expect(color).toHaveValue(RED)
     await expect(color).toBeFocused()
+    await expect(row).toBeVisible()
     expect(readFileSync(hero, 'utf8')).toContain(
       `#fb-button-1::part(label) {\n      color: ${RED};\n    }`,
     )
