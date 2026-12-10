@@ -128,7 +128,7 @@ function checkValue(value: string): EditRefused | undefined {
     : undefined
 }
 
-function checkDeclaration({
+export function checkDeclaration({
   property,
   value,
 }: StyleDeclaration): EditRefused | undefined {
@@ -197,7 +197,7 @@ function checkChange(change: EditChange): EditRefused | undefined {
   return undefined
 }
 
-function resolve(tree: FrameTree, index: number): Element | EditRefused {
+export function resolve(tree: FrameTree, index: number): Element | EditRefused {
   if (tree.unstated) {
     return refuse(
       'address-mismatch',
