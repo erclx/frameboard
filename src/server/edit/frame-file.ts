@@ -834,9 +834,8 @@ function readSource(
 
 /**
  * Replaces the file with `html` while it still holds the bytes `hash` names,
- * read again just before the rename and before each retry of a rename
- * Windows refused. Answers false, leaving the newer bytes, when a write
- * landed meanwhile.
+ * read again before the rename and each retry. Answers false, leaving the
+ * newer bytes, when a write landed meanwhile.
  */
 function replaceFile(path: string, hash: string, html: string): boolean {
   // A leading dot keeps the temporary file from reading as a frame.

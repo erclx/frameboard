@@ -126,8 +126,7 @@ export function writeTokenSheet(
   // A leading dot keeps the watcher from reading the temp file as the sheet.
   const temp = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`)
   writeFileSync(temp, css)
-  // Read again before each retry of a rename Windows refused, so the wait
-  // never lands over an agent's newer sheet.
+  // Re-read before each retry, so a wait never lands over an agent's sheet.
   const unmoved = () => hashOrNull(path) === hash
   try {
     if (unmoved() && renameOverSync(temp, path, { beforeRetry: unmoved })) {
