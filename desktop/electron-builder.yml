@@ -33,6 +33,8 @@ mac:
   # signing. The built-in entitlements carry disable-library-validation.
   identity: '-'
 linux:
+  # Without it, the Linux set falls back to mac.icon, the tile.
+  icon: build/icon.png
   category: Development
   target:
     - AppImage
