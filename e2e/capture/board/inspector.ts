@@ -171,6 +171,12 @@ const STYLES_READ = '[aria-labelledby="inspector-fill"] > div + div'
  * the next case's page, so these cases run last among the writing ones.
  */
 async function modelOnHero(page: Page): Promise<void> {
+  // The viewer drops its resolution on slow frames, which moves the model's edge between runs.
+  await page.addInitScript(() => {
+    void customElements.whenDefined('model-viewer').then((viewer) => {
+      Object.assign(viewer, { minimumRenderScale: 1 })
+    })
+  })
   const path = join(SERVED_BOARD, 'webapp/home/hero.html')
   const assets = join(SERVED_BOARD, 'webapp/assets')
   const original = readFileSync(path, 'utf8')
