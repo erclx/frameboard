@@ -49,6 +49,16 @@ Holds electron-builder's build resources, which never ship, rendered once from `
 - `linux.icon` names `icons/` on purpose, since the Linux set otherwise falls back to `mac.icon` and ships the tile
 - A Linux window takes `icon.png` from beside `main.js`, since Windows and macOS draw the executable's own icon
 
+### `e2e/desktop/`
+
+`app.spec.ts` drives the packaged app named by `FRAMEBOARD_APP` through Playwright's Electron launch, opening a board, relaunching onto it, switching through the rail, and checking no `serve` outlives quit. `canon/drive/desktop.md` adds the checks only a person makes.
+
+- Run it with `bun run test:desktop` after `bun run --cwd desktop dist`, pointing `FRAMEBOARD_APP` at the unpacked binary beside the installer, under `xvfb-run -a` on Linux
+- The desktop workflow runs it after Build the App, first setting `kernel.apparmor_restrict_unprivileged_userns=0` on Linux, since Ubuntu 24.04 blocks the sandbox otherwise
+- Playwright's Electron launch adds `--no-sandbox` on Linux unless `chromiumSandbox: true` is set, so the spec sets it to run as a user's copy does
+- Every launch sets its own `HOME`, `XDG_*`, `LOCALAPPDATA`, `APPDATA`, and `--user-data-dir`, and `test:e2e` ignores the folder, since each launch takes the single-instance lock
+- An installed Windows build is driven from WSL through `tasklist.exe` and `PrintWindow` from `powershell.exe`, since WSL2 NAT cannot reach its loopback port
+
 ### Other folders
 
 `.github/workflows/desktop.yml` builds an AppImage and deb for Linux and an x64 installer for Windows on a pull request touching `desktop/` or the root modules it builds from. A `v` tag or a dispatch also builds a dmg and zip for macOS arm64 and x64, and the tag attaches all of them to the release.

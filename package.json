@@ -1,6 +1,6 @@
 {
   "name": "frameboard",
-  "version": "0.65.0",
+  "version": "0.66.0",
   "description": "A local design board that coding agents draw on as plain HTML files",
   "keywords": [
     "design",
@@ -43,6 +43,7 @@
     "test:e2e:changed": "WORKTREE_PORT_OFFSET=$(bash scripts/worktree-port.sh) && export WORKTREE_PORT_OFFSET && bun scripts/test-locked.ts playwright test --only-changed",
     "test:e2e:ui": "WORKTREE_PORT_OFFSET=$(bash scripts/worktree-port.sh) && export WORKTREE_PORT_OFFSET && playwright test --ui",
     "test:e2e:report": "playwright show-report",
+    "test:desktop": "playwright test --config e2e/desktop/playwright.config.ts",
     "check:full": "bun scripts/verify.ts && bun run test:e2e",
     "measure:canvas": "bun run build && playwright test -c e2e/perf/playwright.config.ts",
     "smoke:prod": "bun e2e/screenshot.ts --check-console-clean --require-base-url",

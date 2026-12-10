@@ -45,3 +45,10 @@ paths = [
 ]
 classes = ["phone", "desktop"]
 why = "A published copy opens the board on a phone, panels and all, while the phone link opens frames alone"
+
+# The packaged desktop app. A window has no address for canon pr local, so a
+# drive launches the unpacked binary through canon/drive/desktop.md.
+[drive.targets.desktop]
+launch = "bun install --frozen-lockfile && bun install --frozen-lockfile --cwd desktop && node desktop/node_modules/electron/install.js && bun run build && bun run --cwd desktop build && cd desktop && bunx electron-builder --dir --publish never"
+personas = ["a developer in the desktop app"]
+scripts = ["canon/drive/desktop.md"]

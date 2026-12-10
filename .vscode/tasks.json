@@ -1,0 +1,56 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Board: up",
+      "detail": "Serve the design board from .canon/board and open it",
+      "type": "shell",
+      "command": "frameboard serve --root .canon/board",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Board: down",
+      "detail": "Stop the board server Board: up started",
+      "type": "shell",
+      "command": "frameboard servers stop .canon/board",
+      "problemMatcher": []
+    },
+    {
+      "label": "Dev",
+      "detail": "Run the board app in watch mode. Ctrl-C stops it.",
+      "type": "shell",
+      "command": "bun run dev",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Format and check",
+      "detail": "Fix formatting, then run the gate a commit runs",
+      "type": "shell",
+      "command": "bun run format && bun run check:changed",
+      "problemMatcher": []
+    },
+    {
+      "label": "Install packages",
+      "detail": "Run after a pull that adds packages, at the root and in desktop/",
+      "type": "shell",
+      "command": "bun install --frozen-lockfile && bun install --frozen-lockfile --cwd desktop",
+      "problemMatcher": []
+    },
+    {
+      "label": "Desktop: test",
+      "detail": "Package the Linux app and drive it through the desktop spec, under a virtual display",
+      "type": "shell",
+      "command": "bun run build && bun run --cwd desktop build && (cd desktop && bunx electron-builder --linux --dir --publish never) && FRAMEBOARD_APP=\"$PWD/desktop/dist/linux-unpacked/frameboard-desktop\" xvfb-run -a bun run test:desktop",
+      "problemMatcher": []
+    },
+    {
+      "label": "Desktop: Windows app status",
+      "detail": "List the Frameboard.exe processes on the Windows side. Runs under WSL alone.",
+      "type": "shell",
+      "command": "tasklist.exe /FI \"IMAGENAME eq Frameboard.exe\"",
+      "problemMatcher": []
+    }
+  ]
+}
