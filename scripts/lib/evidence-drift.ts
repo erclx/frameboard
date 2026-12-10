@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { join, posix, relative, sep } from 'node:path'
 
 import { PNG } from 'pngjs'
 
@@ -24,6 +24,60 @@ export interface Drift {
   equal: string[]
   /** The images in `equal` that matched only within the raster tolerance. */
   tolerated: string[]
+  /** Images only one run wrote, or a failed case left unwritten, so neither run measured them. */
+  failed: string[]
+}
+
+export interface DriftScope {
+  /** Each case a run reported failed, labelled `<section>/<viewport>--<theme>` as the harness names it. */
+  failedCases?: readonly string[]
+  /** The runs were narrowed by `SCREENSHOT_FILTER`, so a committed image neither run wrote was never asked about. */
+  filtered?: boolean
+}
+
+/** A case the capture harness could not finish, by its label. */
+export interface FailedCase {
+  label: string
+  message: string
+}
+
+/** The line the harness opens its failure report on, and the drift script reads it back from. */
+export const FAILED_CASES_HEADING = 'Failed capture cases:'
+
+/** The report the harness prints, one indented `<label>: <message>` line per case. */
+export function formatFailedCases(failures: readonly FailedCase[]): string {
+  return [
+    FAILED_CASES_HEADING,
+    ...failures.map(
+      ({ label, message }) =>
+        `  ${label}: ${message.replace(/\s+/g, ' ').trim()}`,
+    ),
+  ].join('\n')
+}
+
+/** Every case the report in `output` names, empty when the output carries none. */
+export function readFailedCases(output: string): FailedCase[] {
+  const lines = output.split(/\r?\n/)
+  const at = lines.indexOf(FAILED_CASES_HEADING)
+  if (at === -1) return []
+  const failures: FailedCase[] = []
+  for (const line of lines.slice(at + 1)) {
+    const entry = /^ {2}(\S+): (.*)$/.exec(line)
+    if (entry === null) break
+    failures.push({ label: entry[1] ?? '', message: entry[2] ?? '' })
+  }
+  return failures
+}
+
+/** Whether `image` is one the case `label` writes, its full page or a section beneath it. */
+function writtenBy(image: string, label: string): boolean {
+  const split = label.lastIndexOf('/')
+  const section = label.slice(0, split)
+  const dir = posix.dirname(image)
+  return (
+    posix.basename(image, '.png') === label.slice(split + 1) &&
+    (dir === section || dir.startsWith(`${section}/`))
+  )
 }
 
 export function listImages(root: string): Map<string, string> {
@@ -71,21 +125,42 @@ export const matchFiles: MatchFiles = (a, b) => {
 /**
  * Sorts every image any of the three trees holds into exactly one list, so the
  * counts sum to the whole set. A committed image neither run wrote is stale,
- * since both runs agree it is gone.
+ * since both runs agree it is gone, unless its case failed, and is left out
+ * when a filter narrowed the runs.
  */
 export function sortDrift(
   committed: ImageFiles,
   first: ImageFiles,
   second: ImageFiles,
   match: MatchFiles = matchFiles,
+  { failedCases = [], filtered = false }: DriftScope = {},
 ): Drift {
-  const drift: Drift = { noise: [], stale: [], equal: [], tolerated: [] }
+  const drift: Drift = {
+    noise: [],
+    stale: [],
+    equal: [],
+    tolerated: [],
+    failed: [],
+  }
   const images = new Set([
     ...committed.keys(),
     ...first.keys(),
     ...second.keys(),
   ])
   for (const image of [...images].sort()) {
+    const inFirst = first.has(image)
+    const inSecond = second.has(image)
+    if (inFirst !== inSecond) {
+      drift.failed.push(image)
+      continue
+    }
+    if (!inFirst) {
+      if (failedCases.some((label) => writtenBy(image, label))) {
+        drift.failed.push(image)
+        continue
+      }
+      if (filtered) continue
+    }
     const between = match(first.get(image), second.get(image))
     const against = match(first.get(image), committed.get(image))
     if (between === 'different') drift.noise.push(image)

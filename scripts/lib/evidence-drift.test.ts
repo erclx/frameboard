@@ -7,10 +7,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   changedImages,
+  formatFailedCases,
   listImages,
   type MatchFiles,
   matchImages,
   RASTER_TOLERANCE,
+  readFailedCases,
   sortDrift,
 } from './evidence-drift.ts'
 
@@ -47,14 +49,49 @@ describe('sortDrift', () => {
     expect(drift.equal).toEqual([])
   })
 
-  it('calls an image noise when only one run wrote it', () => {
+  it('calls an image failed, not noise or stale, when only one run wrote it', () => {
     const drift = sortDrift(
-      files({}),
+      files({ 'a.png': '1' }),
       files({ 'a.png': '1' }),
       files({}),
       byName,
     )
-    expect(drift.noise).toEqual(['a.png'])
+    expect(drift.failed).toEqual(['a.png'])
+    expect(drift.noise).toEqual([])
+    expect(drift.stale).toEqual([])
+  })
+
+  it('calls a committed image failed when neither run wrote it because its case failed', () => {
+    const drift = sortDrift(
+      files({
+        'use-token/1280--light.png': '1',
+        'use-token/panel/1280--light.png': '1',
+        'use-token/1280--dark.png': '1',
+      }),
+      files({ 'use-token/1280--dark.png': '1' }),
+      files({ 'use-token/1280--dark.png': '1' }),
+      byName,
+      { failedCases: ['use-token/1280--light'] },
+    )
+    expect(drift.failed).toEqual([
+      'use-token/1280--light.png',
+      'use-token/panel/1280--light.png',
+    ])
+    expect(drift.stale).toEqual([])
+    expect(drift.equal).toEqual(['use-token/1280--dark.png'])
+  })
+
+  it('leaves out a committed image neither run wrote when a filter narrowed the runs', () => {
+    const drift = sortDrift(
+      files({ 'other/1280--light.png': '1', 'home/1280--light.png': '1' }),
+      files({ 'home/1280--light.png': '1' }),
+      files({ 'home/1280--light.png': '1' }),
+      byName,
+      { filtered: true },
+    )
+    expect(drift.equal).toEqual(['home/1280--light.png'])
+    expect(drift.stale).toEqual([])
+    expect(drift.failed).toEqual([])
   })
 
   it('calls an image stale when both runs agree against the committed set', () => {
@@ -110,6 +147,29 @@ describe('sortDrift', () => {
     expect(drift.equal).toEqual(['a.png'])
     expect(drift.tolerated).toEqual(['a.png'])
     expect(drift.noise).toEqual([])
+  })
+})
+
+describe('readFailedCases', () => {
+  it('reads back every case the harness reported failed, beside its other output', () => {
+    const output = [
+      'captured screenshots/localhost/home/1280--light.png',
+      formatFailedCases([
+        { label: 'use-token/1280--light', message: 'Timeout 15000ms exceeded' },
+        { label: 'use-token/1280--dark', message: 'line one\nline two' },
+      ]),
+      'console errors detected:',
+      '  home/1280--light: boom',
+    ].join('\n')
+
+    expect(readFailedCases(output)).toEqual([
+      { label: 'use-token/1280--light', message: 'Timeout 15000ms exceeded' },
+      { label: 'use-token/1280--dark', message: 'line one line two' },
+    ])
+  })
+
+  it('reads output with no failure report as no failed case', () => {
+    expect(readFailedCases('captured a.png\n')).toEqual([])
   })
 })
 
