@@ -24,6 +24,7 @@ function facts(overrides: Partial<CopyFacts> = {}): CopyFacts {
     variants: [{ name: 'variant', values: ['primary', 'ghost', 'link'] }],
     values: { variant: 'primary' },
     slots: [{ name: '', index: SAVE.index, text: 'Save changes' }],
+    parts: [],
     ...overrides,
   }
 }

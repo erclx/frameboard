@@ -229,17 +229,33 @@ export type ViewerScript =
 
 /**
  * Writes the viewer's script at the end of the frame's head unless a script
- * there already loads one, an agent's own copy included. A frame stating no
- * head takes it ahead of its content, where the browser builds the head.
+ * there already loads one, an agent's own copy included.
  */
 export function ensureViewerScript(source: string): ViewerScript {
   const before = parseFrame(source)
   if (before.elements.some(loadsViewer)) {
     return { ok: true, html: source, index: null }
   }
+  return appendToHead(source, VIEWER_SCRIPT, "the viewer's script")
+}
+
+export type HeadAppended =
+  | { readonly ok: true; readonly html: string; readonly index: number }
+  | EditRefused
+
+/**
+ * Writes one element at the end of the frame's head, answering its index as
+ * written. A frame stating no head takes it ahead of its content, where the
+ * browser builds the head. `what` names the element in a refusal.
+ */
+export function appendToHead(
+  source: string,
+  markup: string,
+  what: string,
+): HeadAppended {
+  const before = parseFrame(source)
   const { offset, lead } = headEnd(source, before)
-  const written =
-    source.slice(0, offset) + lead + VIEWER_SCRIPT + source.slice(offset)
+  const written = source.slice(0, offset) + lead + markup + source.slice(offset)
 
   const after = parseFrame(written)
   const index = after.elements.findIndex(
@@ -258,7 +274,7 @@ export function ensureViewerScript(source: string): ViewerScript {
   ) {
     return refuse(
       'verify-failed',
-      "the viewer's script would change more than the frame's head, so nothing was written",
+      `${what} would change more than the frame's head, so nothing was written`,
     )
   }
   return { ok: true, html: written, index }
@@ -274,7 +290,7 @@ function loadsViewer(element: Element): boolean {
 
 /**
  * Where a head's last child ends, with the line break and indent that child
- * sits on, so the script lands on a line of its own. An unstated head takes
+ * sits on, so the element lands on a line of its own. An unstated head takes
  * the offset its content would start at.
  */
 function headEnd(

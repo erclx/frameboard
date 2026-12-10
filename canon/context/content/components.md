@@ -21,8 +21,17 @@ Owns reading a project's mains with their variants and slots, building its scrip
 - `component add` writes the main, then swaps the element for a copy, taking the main back when the swap is refused, and starts the capture browser only once the name and hash pass
 - The lift reads both themes, links the kit sheets reaching the element, rewrites an ungated outside ancestor to `:host`, and answers the rest as `dropped`
 
+### `src/server/edit/part-rule.ts`
+
+Owns a copy's hand override, one `#<id>::part(<part>)` rule in the frame's own `<style>`, read back as that copy's values.
+
+- A copy with no id takes `<tag>-<n>`, skipping a number any id, rule, or link in the file still names, so a stale rule never restyles a new copy
+- The rule goes in the last sheet that always applies, or in a `<style>` added at the head's end, which moves every later element's index one on
+- The id outranks an agent's `fb-button::part(label)` rule, which stays as written
+
 ## Gotchas
 
+- Renaming a copy's id or removing the copy leaves its rule in the sheet, reaching nothing, for the agent to clean
 - An edit to a main reloads every frame of its project, copy or not, since a main is a non-media file under `assets/`
 - A frame opened outside Frameboard draws each copy's text alone, as it already draws without its tokens
 - `component remove --force` leaves every remaining copy drawing its text alone, and `component list` marks that tag `orphaned`

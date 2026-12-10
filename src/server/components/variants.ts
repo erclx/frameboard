@@ -1,6 +1,7 @@
 import { type DefaultTreeAdapterMap, parse } from 'parse5'
 
 import { escapeAttribute } from '@/server/edit/attribute'
+import { isPartName } from '@/shared/components'
 import type { VariantProperty } from '@/shared/records/components'
 
 type Node = DefaultTreeAdapterMap['node']
@@ -51,6 +52,18 @@ export function mainSlots(html: string): string[] {
     else if (!named.includes(name)) named.push(name)
   })
   return unnamed ? ['', ...named] : named
+}
+
+/** Each part a main exposes to a `::part()` rule, once in document order. */
+export function mainParts(html: string): string[] {
+  const parts = new Set<string>()
+  walk(parse(html), (element) => {
+    const stated = element.attrs.find((attr) => attr.name === 'part')?.value
+    for (const name of stated?.split(/\s+/) ?? []) {
+      if (isPartName(name)) parts.add(name)
+    }
+  })
+  return [...parts]
 }
 
 /** One copy the main surface lays out, with the values it was given. */
