@@ -8,6 +8,7 @@ import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import { writeBoard } from '@/client/live/write'
 import { openOverlay } from '@/client/palette/overlay'
+import { type DesktopPickKind, desktopPickPath } from '@/shared/desktop-pick'
 
 /** Another board running on this machine, as `POST /api/servers/list` answers it. */
 export interface RunningBoard {
@@ -98,8 +99,8 @@ export function createServers(
           'POST',
           send,
         )
-        if (newTab) go.newTab(url)
-        else go.here(url)
+        if (newTab) go.newTab(switchLink(url))
+        else go.here(switchLink(url))
       } catch (error) {
         refused(`Couldn't open ${board.name}`, error)
       }
@@ -128,8 +129,8 @@ export function createServers(
           'POST',
           send,
         )
-        if (newTab) go.newTab(url)
-        else go.here(url)
+        if (newTab) go.newTab(switchLink(url))
+        else go.here(switchLink(url))
         return true
       } catch (error) {
         refused(`Couldn't open ${board.name}`, error)
@@ -156,6 +157,11 @@ export function createServers(
         send,
       )
       go.here(url)
+    },
+
+    /** Asks the desktop app for its picker through a path it catches, so no picked path reaches the page. */
+    systemPicker(kind: DesktopPickKind): void {
+      go.here(desktopPickPath(kind))
     },
 
     /** Drops a board from the recent list, leaving its folder. */
@@ -197,6 +203,16 @@ export function createServers(
 export type Servers = ReturnType<typeof createServers>
 
 export const servers = createServers()
+
+/**
+ * A board's write link as a switch follows it, flagged so the board lands on
+ * its home rather than its setup guide. A folder just opened sends no flag.
+ */
+function switchLink(url: string): string {
+  const link = new URL(url)
+  link.searchParams.set('landing', 'home')
+  return link.toString()
+}
 
 function refused(title: string, error: unknown): void {
   toast.add({

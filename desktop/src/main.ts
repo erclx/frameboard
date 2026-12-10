@@ -4,6 +4,10 @@ import { homedir } from 'node:os'
 import { boardLabel } from '@/server/routes/servers'
 import { readRecentBoards } from '@/server/servers/recent'
 import { type FindLive, listServers } from '@/server/servers/registry'
+import { type DesktopPickKind, desktopPickPath } from '@/shared/desktop-pick'
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
+const PICK_KINDS: readonly DesktopPickKind[] = ['open', 'new']
 
 /** A recorded board as the start card lists it. */
 export interface StartBoard {
@@ -74,4 +78,60 @@ async function recentRoots(
   return (await readRecentBoards(env))
     .map((entry) => entry.root)
     .filter((root) => exists(root))
+}
+
+/** True for a plain-http page on this machine, the only kind a board serves. */
+export function isLoopback(url: string): boolean {
+  return loopbackUrl(url) !== null
+}
+
+/**
+ * Which system picker a navigation to the reserved loopback path asks for, or
+ * null for any other address, a query or fragment included, so the rule stays
+ * as narrow as the one path the rail sends.
+ */
+export function desktopPick(url: string): DesktopPickKind | null {
+  const parsed = loopbackUrl(url)
+  if (!parsed || parsed.search !== '' || parsed.hash !== '') return null
+  return (
+    PICK_KINDS.find((kind) => parsed.pathname === desktopPickPath(kind)) ?? null
+  )
+}
+
+/**
+ * True when a page sits on a running board's own origin, so a frame's page on
+ * the frame origin, loaded into the window by a link, never reaches the picker.
+ */
+export function isBoardPage(
+  url: string,
+  boards: readonly { url: string }[],
+): boolean {
+  const page = loopbackUrl(url)
+  if (!page) return false
+  return boards.some((board) => loopbackUrl(board.url)?.origin === page.origin)
+}
+
+/**
+ * Which picker a navigation to `target` asks for, answered only when `from`,
+ * the page that started it, is a running board's own, so a frame's page in the
+ * window aiming at the board's address opens nothing.
+ */
+export function boardPick(
+  target: string,
+  from: string,
+  boards: readonly { url: string }[],
+): DesktopPickKind | null {
+  const kind = desktopPick(target)
+  return kind && isBoardPage(from, boards) ? kind : null
+}
+
+function loopbackUrl(url: string): URL | null {
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname)
+      ? parsed
+      : null
+  } catch {
+    return null
+  }
 }

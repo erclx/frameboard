@@ -9,12 +9,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/client/components/ui/dropdown-menu'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/client/components/ui/tooltip'
 import { cn } from '@/client/lib/cn'
 import {
   type RecentBoard,
   type Servers,
   servers,
 } from '@/client/servers/servers'
+import { DESKTOP_AGENT_TOKEN } from '@/shared/desktop-pick'
 
 import { Mark } from '../mark'
 import { useRailCollapsed } from './collapse'
@@ -69,6 +75,10 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
   const forget = async (board: RecentBoard) => {
     if (await calls.forget(board)) await loadRecent(calls)
   }
+  // The app picks with its own system picker, which a web page cannot open.
+  const inApp = navigator.userAgent.includes(DESKTOP_AGENT_TOKEN)
+  const pickFolder = (mode: FolderDialogMode) =>
+    inApp ? calls.systemPicker(mode) : setDialog(mode)
   const shown = boards ?? []
   const starter = shown.find((board) => board.root === starting)
 
@@ -105,13 +115,13 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
           </p>
         ) : null}
         <div className="mt-auto grid shrink-0 gap-2 border-t border-border p-3">
-          <Button variant="outline" onClick={() => setDialog('open')}>
+          <Button variant="outline" onClick={() => pickFolder('open')}>
             Open folder…
           </Button>
           <Button
             variant="ghost"
             className="text-muted-foreground"
-            onClick={() => setDialog('new')}
+            onClick={() => pickFolder('new')}
           >
             New board…
           </Button>
@@ -120,8 +130,8 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
       <BoardStrip
         boards={shown}
         picks={picks}
-        onOpenFolder={() => setDialog('open')}
-        onNewBoard={() => setDialog('new')}
+        onOpenFolder={() => pickFolder('open')}
+        onNewBoard={() => pickFolder('new')}
         className={collapsed ? 'flex' : 'flex md:hidden'}
       />
       <p role="status" className="sr-only">
@@ -135,6 +145,10 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
     </>
   )
 }
+
+// From a row's button to just past the rail's edge, over the More menu, its gap, and the list's inset.
+const ROW_TIP_OFFSET = 44
+const SELF_ROW_TIP_OFFSET = 12
 
 interface BoardRowProps {
   board: RecentBoard
@@ -152,37 +166,51 @@ function BoardRow({ board, picks, onForget }: BoardRowProps) {
         board.self && 'bg-accent',
       )}
     >
-      <button
-        type="button"
-        aria-current={board.self ? 'true' : undefined}
-        aria-busy={starting || undefined}
-        aria-label={`${board.name}, ${board.folder}, ${statusOf(board, starting)}`}
-        onClick={(event) => picks.pick(board, opensNewTab(event))}
-        onKeyDown={(event) =>
-          pickOnNewTabKey(event, () => picks.pick(board, true))
-        }
-        onAuxClick={(event) => {
-          if (event.button === 1) picks.pick(board, true)
-        }}
-        className={cn(
-          'flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-[7px] pr-1 pl-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-          board.self && 'cursor-default',
-        )}
-      >
-        <RunningDot running={board.running} starting={starting} />
-        <span className="grid min-w-0 flex-1">
-          <span className="truncate font-medium">{board.name}</span>
-          {/* The muted ink falls under 4.5:1 on the selected fill, so a marked or hovered row deepens it. */}
-          <span
-            className={cn(
-              'truncate text-label font-normal text-muted-foreground group-hover/row:text-foreground/70 group-has-[button:focus-visible]/row:text-foreground/70',
-              board.self && 'text-foreground/70',
-            )}
-          >
-            {starting ? 'Starting…' : board.folder}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              aria-current={board.self ? 'true' : undefined}
+              aria-busy={starting || undefined}
+              aria-label={`${board.name}, ${board.folder}, ${statusOf(board, starting)}`}
+              onClick={(event) => picks.pick(board, opensNewTab(event))}
+              onKeyDown={(event) =>
+                pickOnNewTabKey(event, () => picks.pick(board, true))
+              }
+              onAuxClick={(event) => {
+                if (event.button === 1) picks.pick(board, true)
+              }}
+              className={cn(
+                'flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-[7px] pr-1 pl-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                board.self && 'cursor-default',
+              )}
+            />
+          }
+        >
+          <RunningDot running={board.running} starting={starting} />
+          <span className="grid min-w-0 flex-1">
+            <span className="truncate font-medium">{board.name}</span>
+            {/* The muted ink falls under 4.5:1 on the selected fill, so a marked or hovered row deepens it. */}
+            <span
+              className={cn(
+                'truncate text-label font-normal text-muted-foreground group-hover/row:text-foreground/70 group-has-[button:focus-visible]/row:text-foreground/70',
+                board.self && 'text-foreground/70',
+              )}
+            >
+              {starting ? 'Starting…' : board.folder}
+            </span>
           </span>
-        </span>
-      </button>
+        </TooltipTrigger>
+        {/* The full root, which the row shortens to ~ and truncates. */}
+        <TooltipContent
+          side="right"
+          sideOffset={board.self ? SELF_ROW_TIP_OFFSET : ROW_TIP_OFFSET}
+          className="wrap-anywhere"
+        >
+          {board.root}
+        </TooltipContent>
+      </Tooltip>
       {board.self ? null : (
         <DropdownMenu>
           <DropdownMenuTrigger

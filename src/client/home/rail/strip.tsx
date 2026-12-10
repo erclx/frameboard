@@ -103,7 +103,7 @@ function Initial({ board, picks }: { board: RecentBoard; picks: BoardPicks }) {
       </TooltipTrigger>
       <TooltipContent side="right" className="grid gap-0.5">
         <span className="font-medium">{board.name}</span>
-        <span className="opacity-80">{board.folder}</span>
+        <span className="wrap-anywhere opacity-80">{board.root}</span>
       </TooltipContent>
     </Tooltip>
   )

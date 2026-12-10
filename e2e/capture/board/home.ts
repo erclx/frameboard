@@ -690,6 +690,19 @@ export function homeCases(): CaptureCase[] {
         ),
       },
       {
+        section: 'home-rail-row-tooltip',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          hoverOnLoad('nav[aria-label="Boards"] li:nth-child(2) > button'),
+          readyWhen('[data-slot="tooltip-content"]'),
+        ),
+      },
+      {
         section: 'home-rail-one',
         theme,
         route: '/',

@@ -15,6 +15,8 @@ const COMPASS: RunningBoard = {
 }
 
 const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
+/** The link a switch to another board follows, landing on its home. */
+const SWITCH = `${LINK}&landing=home`
 
 /** A server answering every request with `body`, recording each path and body sent. */
 function answering(body: unknown, status = 200) {
@@ -76,7 +78,7 @@ describe('servers', () => {
     expect(sent).toEqual([
       { path: '/api/servers/open', body: { root: COMPASS.root } },
     ])
-    expect(went).toEqual([`here ${LINK}`])
+    expect(went).toEqual([`here ${SWITCH}`])
   })
 
   it('opens a board in a new tab, leaving this one', async () => {
@@ -85,7 +87,7 @@ describe('servers', () => {
 
     await createServers(send, go).open(COMPASS, { newTab: true })
 
-    expect(went).toEqual([`new tab ${LINK}`])
+    expect(went).toEqual([`new tab ${SWITCH}`])
   })
 
   it('stops a board and says so', async () => {
@@ -153,7 +155,7 @@ describe('board rail calls', () => {
     expect(sent).toEqual([
       { path: '/api/boards/start', body: { root: CANON.root } },
     ])
-    expect(went).toEqual([`new tab ${LINK}`])
+    expect(went).toEqual([`new tab ${SWITCH}`])
   })
 
   it('raises a toast and opens nothing when a start is refused', async () => {
@@ -221,6 +223,19 @@ describe('board rail calls', () => {
     await expect(
       createServers(send).openFolder('/home/ada/Documents'),
     ).rejects.toMatchObject({ code: 'root-populated' })
+  })
+
+  it("asks the desktop app for each of its pickers through the page's own address", () => {
+    const { went, go } = navigation()
+    const calls = createServers(answering({}).send, go)
+
+    calls.systemPicker('open')
+    calls.systemPicker('new')
+
+    expect(went).toEqual([
+      'here /_desktop/pick/open',
+      'here /_desktop/pick/new',
+    ])
   })
 
   it('forgets a board', async () => {

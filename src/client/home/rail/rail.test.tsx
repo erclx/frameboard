@@ -10,7 +10,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 
@@ -53,6 +53,9 @@ const PORTFOLIO: RecentBoard = {
 }
 
 const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
+const SWITCH = `${LINK}&landing=home`
+/** The kit's tooltip popup. */
+const TOOLTIP = '[data-slot="tooltip-content"]'
 
 function project(name: string): ProjectRecord {
   return {
@@ -233,7 +236,7 @@ describe('board rail', () => {
       await within(rail()).findByRole('button', { name: /^Portfolio,/ }),
     )
 
-    await waitFor(() => expect(went).toEqual([`here ${LINK}`]))
+    await waitFor(() => expect(went).toEqual([`here ${SWITCH}`]))
     expect(sent).toContainEqual({
       path: '/api/boards/start',
       body: { root: PORTFOLIO.root },
@@ -251,7 +254,7 @@ describe('board rail', () => {
     await user.click(row)
     await user.keyboard('{/Control}')
 
-    await waitFor(() => expect(went).toEqual([`new tab ${LINK}`]))
+    await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
   })
 
   it('opens a board from the keyboard on Enter', async () => {
@@ -263,7 +266,7 @@ describe('board rail', () => {
     row.focus()
     await userEvent.keyboard('{Enter}')
 
-    await waitFor(() => expect(went).toEqual([`here ${LINK}`]))
+    await waitFor(() => expect(went).toEqual([`here ${SWITCH}`]))
   })
 
   it.each([
@@ -279,7 +282,7 @@ describe('board rail', () => {
 
       fireEvent.keyDown(row, { key: 'Enter', ...modifier })
 
-      await waitFor(() => expect(went).toEqual([`new tab ${LINK}`]))
+      await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
     },
   )
 
@@ -292,7 +295,31 @@ describe('board rail', () => {
 
     fireEvent.keyDown(initial, { key: 'Enter', ctrlKey: true })
 
-    await waitFor(() => expect(went).toEqual([`new tab ${LINK}`]))
+    await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
+  })
+
+  it("shows a row's full board folder on hover", async () => {
+    renderHome([SELF, CLIENT])
+    const row = await within(rail()).findByRole('button', {
+      name: /^client-site,/,
+    })
+
+    await userEvent.hover(row)
+
+    const root = await screen.findByText(CLIENT.root)
+    expect(root.closest(TOOLTIP)).not.toBeNull()
+  })
+
+  it("shows a row's full board folder on keyboard focus", async () => {
+    renderHome([SELF, CLIENT])
+    const row = await within(rail()).findByRole('button', {
+      name: /^client-site,/,
+    })
+
+    act(() => row.focus())
+
+    const root = await screen.findByText(CLIENT.root)
+    expect(root.closest(TOOLTIP)).not.toBeNull()
   })
 
   it('starts nothing on a press of the open board', async () => {
@@ -376,6 +403,19 @@ describe('collapsing the rail', () => {
     expect(localStorage.getItem(RAIL_KEY)).toBe('rail')
   })
 
+  it("shows an initial's full board folder on hover", async () => {
+    railStore.setState({ collapsed: true })
+    renderHome([SELF, CLIENT])
+    const initial = await within(rail()).findByRole('button', {
+      name: /^client-site,/,
+    })
+
+    await userEvent.hover(initial)
+
+    const root = await screen.findByText(CLIENT.root)
+    expect(root.closest(TOOLTIP)).toHaveTextContent('client-site')
+  })
+
   it('keeps Open folder and New board in the strip', async () => {
     railStore.setState({ collapsed: true })
     renderHome([SELF])
@@ -386,6 +426,45 @@ describe('collapsing the rail', () => {
     expect(
       within(rail()).getByRole('button', { name: 'New board…' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('opening a folder inside the desktop app', () => {
+  beforeEach(() => {
+    railStore.setState({ collapsed: false })
+    recentStore.setState({ boards: null })
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 Chrome/140.0 Electron/45.6.2 FrameboardDesktop/0.64.0',
+    )
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    cleanup()
+    act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  it('asks the app for its picker on Open folder, opening no dialog', async () => {
+    const { went } = renderHome([SELF])
+
+    await userEvent.click(
+      within(rail()).getByRole('button', { name: 'Open folder…' }),
+    )
+
+    expect(went).toEqual(['here /_desktop/pick/open'])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('asks the app for its picker on New board from the strip', async () => {
+    railStore.setState({ collapsed: true })
+    const { went } = renderHome([SELF])
+
+    await userEvent.click(
+      within(rail()).getByRole('button', { name: 'New board…' }),
+    )
+
+    expect(went).toEqual(['here /_desktop/pick/new'])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 

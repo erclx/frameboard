@@ -26,13 +26,13 @@ A card names its project and holds its quickest actions.
 
 ## Board rail
 
-The rail beside home lists every board served on this machine, so you switch between boards without a terminal.
+The rail beside home lists every board served on this machine, so you switch between boards without a terminal. A tab that only reads shows no rail.
 
 - The open board is marked, a filled dot marks a running board and a hollow one a stopped board, and a press on a stopped one starts it
-- The toggle beside the board's name narrows the rail to a strip of initials, a hover naming each board and its folder
-- Open folder opens a folder as a board, and asks a name for a new board folder inside one that holds other files
+- A board you switch to opens on its home, never its setup guide, and a hover on a row shows the board's full folder path
+- The toggle beside the board's name narrows the rail to a strip of initials, a hover naming each board and its full folder path
+- Open folder opens a folder as a board, and asks a name for a new board folder inside one that holds other files. In the desktop app, it and New board open the system folder picker.
 - New board makes a board in a new folder you name, and a row's More menu removes a board from the list without touching its folder
-- A tab that only reads shows no rail
 
 ## Rules turned off
 
