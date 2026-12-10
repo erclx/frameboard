@@ -33,8 +33,9 @@ mac:
   # signing. The built-in entitlements carry disable-library-validation.
   identity: '-'
 linux:
-  # Without it, the Linux set falls back to mac.icon, the tile.
-  icon: build/icon.png
+  # One file per hicolor size, so a desktop finds 256x256 and below. Without
+  # it, the Linux set falls back to mac.icon, the tile.
+  icon: build/icons
   category: Development
   target:
     - AppImage

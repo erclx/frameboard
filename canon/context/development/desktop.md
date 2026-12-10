@@ -45,7 +45,8 @@ The start card is the one page the app draws and the one page given a preload br
 
 Holds electron-builder's build resources, which never ship, rendered once from `src/client/public/icon.svg` in its light palette and committed.
 
-- `icon.png` draws the Windows ico and the Linux icon set, and `icon-mac.png` sets the mark on a full tile for macOS
+- `icon.png` draws the Windows ico, `icons/` holds one PNG per hicolor size for Linux, and `icon-mac.png` sets the mark on a full tile for macOS
+- `linux.icon` names `icons/` on purpose, since the Linux set otherwise falls back to `mac.icon` and ships the tile
 - A Linux window takes `icon.png` from beside `main.js`, since Windows and macOS draw the executable's own icon
 
 ### Other folders
