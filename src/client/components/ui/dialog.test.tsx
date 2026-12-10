@@ -23,7 +23,16 @@ describe('DialogContent', () => {
     await resizeWindow(1280, 800)
   })
 
-  // Polls `offsetTop`, which skips the zoom while `top` transitions to its pin.
+  // Read at once, so a `top` still sliding from the middle would show.
+  it('opens on its pinned line, with no slide from the middle', async () => {
+    await resizeWindow(1280, 720)
+
+    const dialog = await openFixedDialog()
+
+    expect(dialog.offsetTop).toBe(144)
+  })
+
+  // `offsetTop` reads layout, so the opening zoom does not move the number.
   it.each([
     { height: 720, top: 144 },
     { height: 1000, top: 270 },
@@ -34,14 +43,14 @@ describe('DialogContent', () => {
 
       const dialog = await openFixedDialog()
 
-      await expect.poll(() => dialog.offsetTop).toBe(top)
+      expect(dialog.offsetTop).toBe(top)
     },
   )
 
   it('pins again at 45% when the window resizes', async () => {
     await resizeWindow(1280, 720)
     const dialog = await openFixedDialog()
-    await expect.poll(() => dialog.offsetTop).toBe(144)
+    expect(dialog.offsetTop).toBe(144)
 
     await resizeWindow(1280, 1000)
 
@@ -53,6 +62,6 @@ describe('DialogContent', () => {
 
     const dialog = await openFixedDialog()
 
-    await expect.poll(() => dialog.offsetTop).toBe(16)
+    expect(dialog.offsetTop).toBe(16)
   })
 })
