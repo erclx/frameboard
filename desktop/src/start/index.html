@@ -188,16 +188,6 @@
       button.action.primary:hover {
         background: var(--primary-fill-hover);
       }
-      button.link {
-        padding: 0;
-        border: 0;
-        background: none;
-        color: var(--foreground);
-        font: inherit;
-        font-weight: 500;
-        text-decoration: underline;
-        text-underline-offset: 2px;
-      }
       :focus-visible {
         outline: 2px solid var(--ring);
         outline-offset: 2px;
@@ -237,14 +227,17 @@
       .actions.form {
         margin-top: 12px;
       }
-      .status {
-        margin-top: 12px;
-        color: var(--muted-foreground);
-      }
-      .status:empty {
-        display: none;
+      /* The wait reaches a screen reader here while the pressed control shows it, so only a failure takes room. */
+      .status:not(.failed) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       .status.failed {
+        margin-top: 12px;
         color: var(--destructive);
       }
       .hint {
@@ -252,8 +245,45 @@
         font-size: 12px;
         color: var(--muted-foreground);
       }
-      .hint + .hint {
-        margin-top: 6px;
+      button:disabled {
+        cursor: default;
+      }
+      button.action:disabled:not(.busy) {
+        opacity: 0.5;
+      }
+      button.action:disabled:hover {
+        background: var(--card);
+      }
+      button.action.primary:disabled:hover {
+        background: var(--primary-fill);
+      }
+      .row:disabled:hover {
+        background: transparent;
+      }
+      button.action.busy {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      .spinner {
+        width: 10px;
+        height: 10px;
+        box-sizing: border-box;
+        border: 1.5px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spinner {
+          animation-duration: 2.4s;
+        }
       }
       [hidden] {
         display: none !important;
@@ -290,7 +320,9 @@
           />
           <p class="error" id="name-error" hidden></p>
           <div class="actions form">
-            <button class="action primary" type="submit">Create board</button>
+            <button class="action primary" type="submit" id="name-submit">
+              Create board
+            </button>
             <button class="action" type="button" id="name-cancel">
               Cancel
             </button>
@@ -308,13 +340,6 @@
         <div id="first-launch" hidden>
           <p class="hint">
             Open Claude Code in a board's folder and it draws frames here.
-          </p>
-          <p class="hint">
-            Home shows frames as plain boxes until the capture browser is
-            installed, about 100 MB.
-            <button class="link" type="button" id="install-browser">
-              Install capture browser
-            </button>
           </p>
         </div>
       </section>
