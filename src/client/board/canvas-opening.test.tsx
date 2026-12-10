@@ -135,6 +135,7 @@ describe('a page opening beside an agent reservation', () => {
   })
 
   it('stays put for a box reserved once the page is open', () => {
+    act(() => receiveClaims(liveStore, []))
     const { container } = renderCanvas(page('studio/open-later'))
 
     reserve('studio/open-later')
@@ -149,6 +150,16 @@ describe('a page opening beside an agent reservation', () => {
     reserve('studio/open-reload')
 
     expect(viewOf(container)).toBe(FITTED)
+  })
+
+  it('waits for the first claims alone, even when they are empty', () => {
+    receiveDisconnect(liveStore)
+    const { container } = renderCanvas(page('studio/open-once'))
+    act(() => receiveClaims(liveStore, []))
+
+    reserve('studio/open-once')
+
+    expect(viewOf(container)).toBe('translate(64px, 64px) scale(1)')
   })
 
   it('keeps a view panned before the claims land', () => {
