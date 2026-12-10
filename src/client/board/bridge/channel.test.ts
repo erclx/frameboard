@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { BRIDGE_TAG } from '@/shared/frame-bridge/messages'
 
-import { request, subscribe } from './channel'
+import { follow, request, subscribe } from './channel'
 
 const HASH = 'c'.repeat(64)
 const BRIDGE =
@@ -211,5 +211,120 @@ describe('subscribe', () => {
     await drained
 
     expect(pushes).toEqual([AFTER])
+  })
+})
+
+const MEASURED = [
+  {
+    index: 3,
+    box: { x: 0, y: 0, width: 10, height: 20 },
+    read: null,
+    placed: null,
+    nested: false,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  },
+]
+
+describe('follow', () => {
+  it('hands a reply a busy frame sends past the reply wait', async () => {
+    const asked = await mount('')
+    const sent = nextRequestId(asked)
+    const values: unknown[] = []
+    vi.useFakeTimers()
+
+    follow(asked, 'measure', { hash: HASH, indexes: [3] }, (value) =>
+      values.push(value),
+    )
+    const id = await sent
+    await vi.advanceTimersByTimeAsync(8000)
+    const drained = untilDrained()
+    postFrom(asked, {
+      tag: BRIDGE_TAG,
+      kind: 'reply',
+      id,
+      ok: true,
+      value: MEASURED,
+    })
+    postFrom(asked, 'drained')
+    await drained
+
+    expect(values).toEqual([MEASURED])
+  })
+
+  it('hands each push after a late reply', async () => {
+    const asked = await mount('')
+    const sent = nextRequestId(asked)
+    const values: unknown[] = []
+    vi.useFakeTimers()
+
+    follow(asked, 'measure', { hash: HASH, indexes: [3] }, (value) =>
+      values.push(value),
+    )
+    const id = await sent
+    await vi.advanceTimersByTimeAsync(8000)
+    const drained = untilDrained()
+    postFrom(asked, {
+      tag: BRIDGE_TAG,
+      kind: 'reply',
+      id,
+      ok: true,
+      value: null,
+    })
+    postFrom(asked, { tag: BRIDGE_TAG, kind: 'push', id, value: MEASURED })
+    postFrom(asked, 'drained')
+    await drained
+
+    expect(values).toEqual([null, MEASURED])
+  })
+
+  it('hands null for a request the frame refuses', async () => {
+    const asked = await mount('')
+    const sent = nextRequestId(asked)
+    const values: unknown[] = []
+
+    follow(asked, 'measure', { hash: HASH, indexes: [3] }, (value) =>
+      values.push(value),
+    )
+    const id = await sent
+    const drained = untilDrained()
+    postFrom(asked, {
+      tag: BRIDGE_TAG,
+      kind: 'reply',
+      id,
+      ok: false,
+      error: 'no such element',
+    })
+    postFrom(asked, 'drained')
+    await drained
+
+    expect(values).toEqual([null])
+  })
+
+  it('hands nothing once its caller closes it', async () => {
+    const asked = await mount('')
+    const sent = nextRequestId(asked)
+    const values: unknown[] = []
+    const close = follow(
+      asked,
+      'measure',
+      { hash: HASH, indexes: [3] },
+      (value) => values.push(value),
+    )
+    const id = await sent
+
+    close()
+    const drained = untilDrained()
+    postFrom(asked, {
+      tag: BRIDGE_TAG,
+      kind: 'reply',
+      id,
+      ok: true,
+      value: MEASURED,
+    })
+    postFrom(asked, { tag: BRIDGE_TAG, kind: 'push', id, value: MEASURED })
+    postFrom(asked, 'drained')
+    await drained
+
+    expect(values).toEqual([])
   })
 })
