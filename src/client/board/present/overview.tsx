@@ -100,13 +100,22 @@ export function Overview({
       className="absolute inset-0 z-10 overflow-y-auto bg-[#0c0c0d] p-6 text-[13px] text-[#a4a6ab] outline-none"
     >
       <header className="mb-4 flex items-center justify-between gap-4">
-        <p>
+        <p className="flex shrink-0 gap-3 whitespace-nowrap">
           <b className="font-semibold text-[#f1f1ee]">{count}</b>
-          <span aria-live="polite">{typed ? ` · go to ${typed}` : ''}</span>
+          <span aria-live="polite">{typed ? `Go to ${typed}` : ''}</span>
         </p>
-        <p className="flex flex-wrap items-center justify-end gap-x-1">
-          <Key>G</Key> opens this · arrows move · <Key>Enter</Key> goes ·{' '}
-          <Key>Esc</Key> returns
+        <p className="flex flex-wrap items-center justify-end gap-x-3.5 gap-y-1">
+          {HELP.map(({ keys, verb }) => (
+            <span
+              key={verb}
+              className="inline-flex items-center gap-[5px] whitespace-nowrap"
+            >
+              {keys.map((key) => (
+                <Key key={key}>{key}</Key>
+              ))}{' '}
+              {verb}
+            </span>
+          ))}
         </p>
       </header>
       <ul
@@ -130,6 +139,14 @@ export function Overview({
     </section>
   )
 }
+
+/** What the overview's keys do, each key staying on one line with its verb. */
+const HELP = [
+  { keys: ['G'], verb: 'opens this' },
+  { keys: ['←', '→'], verb: 'move' },
+  { keys: ['Enter'], verb: 'goes' },
+  { keys: ['Esc'], verb: 'returns' },
+]
 
 function Cell({
   slide,

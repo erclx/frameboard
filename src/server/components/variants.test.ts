@@ -90,10 +90,10 @@ describe('variantCopies', () => {
     ])
 
     expect(copies.map((copy) => copy.label)).toEqual([
-      'sm · primary',
-      'sm · ghost',
-      'md · primary',
-      'md · ghost',
+      'sm, primary',
+      'sm, ghost',
+      'md, primary',
+      'md, ghost',
     ])
     expect(copies[1]?.markup).toBe(
       '<fb-button size="sm" variant="ghost"></fb-button>',

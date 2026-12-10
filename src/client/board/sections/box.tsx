@@ -178,16 +178,11 @@ function Ribbon({
           {TONE_WORD[tone]}
         </span>
         <span className="truncate font-normal">{name}</span>
-        {folded.length > 0 ? (
-          <span aria-hidden className="-mx-1 shrink-0 font-normal">
-            ·
-          </span>
-        ) : null}
         {alone ? <FoldedLabel frame={alone} /> : null}
         {folded.length > 1 ? (
           <span
             data-ribbon-count
-            className="min-w-0 shrink-[1000] truncate text-label font-normal"
+            className="ml-1 min-w-0 shrink-[1000] truncate text-label font-normal"
           >
             {folded.length} frames
           </span>
@@ -220,7 +215,7 @@ function FoldedLabel({ frame }: { frame: Folded }) {
   return (
     <span
       data-ribbon-fold={frame.ref}
-      className="flex min-w-0 shrink-[1000] items-center gap-1 text-label font-normal"
+      className="ml-1 flex min-w-0 shrink-[1000] items-center gap-1 text-label font-normal"
     >
       <span className="truncate" title={frame.name}>
         {frame.name}

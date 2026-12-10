@@ -36,14 +36,18 @@ describe('the model viewer runtime', () => {
   it('stays out of the grid and the count', async () => {
     renderFiles([HERO, VIEWER])
 
-    expect(await screen.findByText('assets/ · 1 file')).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'assets/, 1 file' }),
+    ).toBeVisible()
     expect(screen.queryByText(VIEWER_FILE)).toBeNull()
   })
 
   it('leaves the empty state showing when it is the only file', async () => {
     renderFiles([VIEWER])
 
-    expect(await screen.findByText('assets/ · 0 files')).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'assets/, 0 files' }),
+    ).toBeVisible()
     expect(screen.getByText(/^No files yet/)).toBeVisible()
   })
 })
@@ -52,7 +56,7 @@ describe('the empty state', () => {
   it('says there are no files once', async () => {
     renderFiles([])
 
-    await screen.findByText('assets/ · 0 files')
+    await screen.findByRole('heading', { name: 'assets/, 0 files' })
 
     expect(screen.getAllByText(/No file/)).toHaveLength(1)
   })

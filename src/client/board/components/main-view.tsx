@@ -261,7 +261,7 @@ export function MainInspector({
         >
           <Component aria-hidden className="size-3 text-muted-foreground" />
           <span className="font-mono">{main.name}</span>
-          <span className="font-normal text-muted-foreground">· main</span>
+          <span className="pl-0.5 font-normal text-muted-foreground">main</span>
         </h2>
         <dl className="grid gap-1.5 text-xs">
           {facts.variants.length === 0 ? null : (

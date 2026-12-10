@@ -26,7 +26,9 @@ describe('DropGhost', () => {
       }),
     )
 
-    expect(screen.getByText('New frame · 640 × 360')).toBeVisible()
+    expect(screen.getByText('New frame').parentElement).toHaveTextContent(
+      'New frame, 640 × 360',
+    )
     expect(screen.getByText('showcase')).toBeVisible()
     expect(
       container.querySelector<HTMLElement>('[data-drop-ghost]')?.style,
@@ -52,7 +54,9 @@ describe('DropGhost', () => {
       }),
     )
 
-    expect(screen.getByText('New frame · 300 × Hug')).toBeVisible()
+    expect(screen.getByText('New frame').parentElement).toHaveTextContent(
+      'New frame, 300 × Hug',
+    )
   })
 
   it('shows the frame a carried element would make, hugging both ways', () => {
@@ -68,7 +72,9 @@ describe('DropGhost', () => {
       }),
     )
 
-    expect(screen.getByText('New frame · Hug × Hug')).toBeVisible()
+    expect(screen.getByText('New frame').parentElement).toHaveTextContent(
+      'New frame, Hug × Hug',
+    )
     expect(screen.getByText('buy')).toBeVisible()
     expect(
       container.querySelector<HTMLElement>('[data-drop-ghost]')?.style,

@@ -1,5 +1,6 @@
 import { useStore } from 'zustand'
 
+import { MetaParts } from '@/client/board/meta-parts'
 import { cn } from '@/client/lib/cn'
 
 import { screen, sizeLabel } from '../geometry/draw'
@@ -37,7 +38,7 @@ export function DropGhost() {
         {name}
       </span>
       <span className="text-label font-medium whitespace-nowrap [transform:scale(calc(1/var(--zoom,1)))]">
-        New frame · {sizeLabel(box, hugging)}
+        <MetaParts parts={['New frame', sizeLabel(box, hugging)]} />
       </span>
     </div>
   )

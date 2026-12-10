@@ -117,7 +117,7 @@ export function GenerateView({
                     <GeneratedImage project={project} picture={picture} />
                   }
                   title={picture.saved.path}
-                  meta={`${picture.width} × ${picture.height}`}
+                  meta={[`${picture.width} × ${picture.height}`]}
                   picked={picture.id === picked}
                   onPick={() => updateSession(project, { picked: picture.id })}
                 />
@@ -141,8 +141,11 @@ export function GenerateView({
             }
             title={shown.saved.path}
             lines={[
-              `${shown.width} × ${shown.height} · ${shown.model} on ${shown.provider}`,
-              shown.prompt,
+              [
+                `${shown.width} × ${shown.height}`,
+                `${shown.model} on ${shown.provider}`,
+              ],
+              [shown.prompt],
             ]}
             file={async () => ({
               project,

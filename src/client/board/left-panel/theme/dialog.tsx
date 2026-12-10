@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { useStore } from 'zustand'
 
+import { MetaParts } from '@/client/board/meta-parts'
 import { DialogTitle } from '@/client/components/ui/dialog'
 import {
   Tabs,
@@ -91,7 +92,7 @@ export function ThemeDialog({
     >
       <WideDialogHeader>
         <DialogTitle className="min-w-0 truncate text-panel leading-normal font-semibold">
-          Theme · {project}
+          <MetaParts muted parts={['Theme', project]} />
         </DialogTitle>
       </WideDialogHeader>
       <Tabs

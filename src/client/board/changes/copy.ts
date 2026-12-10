@@ -82,7 +82,7 @@ export function toastCopy(
       : agent
         ? `${capitalized(agent)} changed ${count} frames`
         : `${count} frames changed`,
-    detail: `on ${pages} ${pages === 1 ? 'page' : 'pages'} · ${at} of ${count}`,
+    detail: `on ${pages} ${pages === 1 ? 'page' : 'pages'}, ${at} of ${count}`,
     show: true,
     next: true,
     markAll: true,

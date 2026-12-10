@@ -10,6 +10,7 @@ import {
 
 import { reportRefusal } from '@/client/board/left-panel/page-actions'
 import { leftTabStore } from '@/client/board/left-panel/tab-store'
+import { MetaParts } from '@/client/board/meta-parts'
 import { placeAtCenter } from '@/client/board/place/write'
 import { canvasView } from '@/client/board/view'
 import { Button } from '@/client/components/ui/button'
@@ -253,7 +254,10 @@ export function FilesView({
     >
       <div className="flex items-center justify-between pt-2.5 pr-1.5 pb-1 pl-3 text-label text-muted-foreground">
         <h3>
-          assets/ · {count} {count === 1 ? 'file' : 'files'}
+          <MetaParts
+            muted
+            parts={['assets/', `${count} ${count === 1 ? 'file' : 'files'}`]}
+          />
         </h3>
         <button
           ref={adder}
@@ -520,8 +524,12 @@ function Group({ group, open, onToggle, tile }: GroupProps) {
           className="mx-1 flex items-center gap-1 rounded-md px-1.5 py-1 text-label font-semibold outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <Caret aria-hidden className="size-3 text-muted-foreground" />
-          {group.folder === '' ? 'assets/' : group.folder}
-          <span className="font-normal text-muted-foreground">· {count}</span>
+          <span>
+            <MetaParts
+              muted
+              parts={[group.folder === '' ? 'assets/' : group.folder, count]}
+            />
+          </span>
         </button>
       </h4>
       {open ? (

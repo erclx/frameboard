@@ -63,7 +63,7 @@ describe('tileCaption', () => {
         frames: ['a/b/c'],
         components: [],
       }),
-    ).toBe('6 variants · in 1 frame')
+    ).toEqual(['6 variants', 'in 1 frame'])
   })
 })
 

@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react'
 import { useStore } from 'zustand'
 
+import { MetaParts } from '@/client/board/meta-parts'
 import { Button } from '@/client/components/ui/button'
 import { cn } from '@/client/lib/cn'
 import { useLive } from '@/client/live/store'
@@ -115,7 +116,19 @@ function Card({
       className="group flex min-w-0 flex-col gap-1 rounded-lg bg-secondary p-2.5 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="font-semibold">
-        {count ? `${title} · ${count}` : title}
+        <MetaParts
+          muted
+          parts={
+            count
+              ? [
+                  title,
+                  <span key="count" className={QUIET}>
+                    {count}
+                  </span>,
+                ]
+              : [title]
+          }
+        />
       </span>
       {children}
     </button>

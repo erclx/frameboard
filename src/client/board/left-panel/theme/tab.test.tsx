@@ -111,16 +111,16 @@ describe('ThemeTab', () => {
       ])
       renderTab({ fonts: [installed('Lora')] })
 
-      expect(await card('Kits · 1')).toHaveTextContent('Sketch')
-      expect(await card('Fonts · 6')).toHaveTextContent('Lora')
-      expect(await card('Colors · 2')).toBeInTheDocument()
-      expect(await card('Radius, type, other · 3')).toBeInTheDocument()
+      expect(await card('Kits, 1')).toHaveTextContent('Sketch')
+      expect(await card('Fonts, 6')).toHaveTextContent('Lora')
+      expect(await card('Colors, 2')).toBeInTheDocument()
+      expect(await card('Radius, type, other, 3')).toBeInTheDocument()
     })
 
     it('set each font name in its own face', async () => {
       renderTab({ fonts: [installed('Lora')] })
 
-      const fonts = await card('Fonts · 6')
+      const fonts = await card('Fonts, 6')
       expect(within(fonts).getByText('Lora')).toHaveStyle({
         fontFamily: "'Lora', sans-serif",
       })
@@ -184,7 +184,7 @@ describe('ThemeTab', () => {
       liveBoard()
 
       await waitFor(() => expect(reads).toBeGreaterThan(before))
-      expect(await card(`Colors · ${reads}`)).toBeInTheDocument()
+      expect(await card(`Colors, ${reads}`)).toBeInTheDocument()
     })
 
     it('fit a 220px panel, a long kit name and thirty fonts cut to one line', async () => {
@@ -215,7 +215,7 @@ describe('ThemeTab', () => {
         </div>,
       )
 
-      await card('Fonts · 30')
+      await card('Fonts, 30')
       const panel = screen.getByTestId('panel')
       expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth)
     })
@@ -234,7 +234,7 @@ describe('ThemeTab', () => {
 
       expect(themeDialogStore.getState()).toMatchObject({ open: true, section })
       expect(
-        await screen.findByRole('dialog', { name: 'Theme · studio' }),
+        await screen.findByRole('dialog', { name: 'Theme, studio' }),
       ).toBeInTheDocument()
     })
 
@@ -255,7 +255,7 @@ describe('ThemeTab', () => {
       await userEvent.click(await card('View theme…'))
 
       expect(
-        await screen.findByRole('dialog', { name: 'Theme · studio' }),
+        await screen.findByRole('dialog', { name: 'Theme, studio' }),
       ).toBeInTheDocument()
     })
 
@@ -266,7 +266,7 @@ describe('ThemeTab', () => {
     ])('hands the focus back to %s on Esc', async (title, key) => {
       renderTab()
       await userEvent.click(await card(title))
-      await screen.findByRole('dialog', { name: 'Theme · studio' })
+      await screen.findByRole('dialog', { name: 'Theme, studio' })
 
       await userEvent.keyboard(key)
 

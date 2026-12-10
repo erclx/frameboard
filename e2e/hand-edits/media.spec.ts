@@ -326,7 +326,9 @@ test.describe('an asset renamed, replaced, and deleted from its tile menu', () =
     await expect(dialog).toContainText('Its link in home / hero breaks')
     await dialog.getByRole('button', { name: 'Delete' }).click()
     await expect.poll(() => existsSync(at('assets/lake.png'))).toBe(false)
-    await expect(page.getByText('assets/ · 0 files')).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'assets/, 0 files' }),
+    ).toBeVisible()
 
     await undo(page)
 

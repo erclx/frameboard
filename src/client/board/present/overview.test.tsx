@@ -246,6 +246,13 @@ describe('moving and jumping', () => {
     expect(shown()).toBe('studio/home/slide-11')
   })
 
+  it('says which slide a typed number goes to', async () => {
+    present(slidesOf(...TWELVE))
+    await userEvent.keyboard('g11')
+
+    expect(screen.getByText('Go to 11')).toBeVisible()
+  })
+
   it('stays open and moves nothing on a number past the last slide', async () => {
     present(slidesOf(...TWELVE))
     await userEvent.keyboard('{ArrowRight}g13{Enter}')

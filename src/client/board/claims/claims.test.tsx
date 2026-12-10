@@ -64,7 +64,7 @@ describe('the claim tag on a frame label', () => {
     )
 
     expect(container.querySelector('[data-claim-tag]')?.textContent).toBe(
-      'CClaude · visual-styleediting · 40s',
+      'CClaude · visual-style, Editing 40s',
     )
   })
 
@@ -80,7 +80,7 @@ describe('the claim tag on a frame label', () => {
 
     act(() => vi.advanceTimersByTime(2000))
 
-    expect(screen.getByText('editing · 42s')).toBeVisible()
+    expect(screen.getByText('Editing 42s')).toBeVisible()
   })
 
   it('outlines the claimed frame in Edit', () => {

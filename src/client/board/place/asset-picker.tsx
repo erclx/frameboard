@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 
+import { MetaParts } from '@/client/board/meta-parts'
 import { Popover, PopoverContent } from '@/client/components/ui/popover'
 import { useLive } from '@/client/live/store'
 import type { AssetAddResult, AssetList } from '@/shared/records/assets'
@@ -112,8 +113,13 @@ function PickerList({
   return (
     <>
       <h3 className="px-3 pt-2.5 pb-1 text-label text-muted-foreground">
-        Image, video, audio, or model · {files.length}{' '}
-        {files.length === 1 ? 'file' : 'files'}
+        <MetaParts
+          muted
+          parts={[
+            'Image, video, audio, or model',
+            `${files.length} ${files.length === 1 ? 'file' : 'files'}`,
+          ]}
+        />
       </h3>
       {files.length === 0 ? (
         <div className="flex flex-col items-start gap-2 px-3 pt-1 pb-3">
@@ -159,7 +165,7 @@ function PickerList({
                 <span className="block truncate px-[7px] py-[5px] text-label font-normal">
                   <span title={file.path}>{file.path}</span>
                   <span className="block text-[10px] text-muted-foreground">
-                    {describeAsset(file)}
+                    <MetaParts parts={describeAsset(file)} />
                   </span>
                 </span>
               </button>

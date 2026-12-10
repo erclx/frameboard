@@ -509,7 +509,7 @@ describe('InspectorPanel', () => {
 
       renderPanel()
 
-      await screen.findByRole('heading', { name: 'Selection colors · 3' })
+      await screen.findByRole('heading', { name: 'Selection colors, 3' })
       const rows = await screen.findAllByRole('listitem')
       expect(rows.map((row) => row.textContent)).toEqual([
         'ABCDEF100%',
