@@ -1,10 +1,11 @@
 import { renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { BRIDGE_TAG } from '@/shared/frame-bridge/messages'
 import { BRIDGE } from '@/test/frame-bridge'
 
 import { request } from '../bridge/channel'
-import { shownHashOf } from '../bridge/shown'
+import { holdShown, shownHashOf } from '../bridge/shown'
 import { stampRenderedHash } from '../frame-dom'
 import { heldGhost, heldMeasures, useGhosts, useMeasures } from './measures'
 
@@ -15,6 +16,7 @@ const FRAME = 'studio/home/hero'
 let container: HTMLDivElement | undefined
 
 afterEach(() => {
+  vi.useRealTimers()
   container?.remove()
   container = undefined
 })
@@ -91,6 +93,57 @@ describe('useMeasures', () => {
     stampRenderedHash(iframe, NEXT)
 
     await expect.poll(() => result.current?.[0]?.box.width).toBe(100)
+  })
+
+  it('holds what a busy frame replies past the reply wait', async () => {
+    container = document.createElement('div')
+    const frame = document.createElement('div')
+    frame.dataset.frame = FRAME
+    const iframe = document.createElement('iframe')
+    frame.append(iframe)
+    container.append(frame)
+    const loaded = new Promise((resolve) =>
+      iframe.addEventListener('load', resolve, { once: true }),
+    )
+    iframe.srcdoc = '<!doctype html><html><head></head><body></body></html>'
+    document.body.append(container)
+    await loaded
+    const view = iframe.contentWindow as Window & {
+      eval: (code: string) => unknown
+    }
+    const sent = new Promise<string>((resolve) =>
+      view.addEventListener(
+        'message',
+        (event: MessageEvent<{ id: string }>) => resolve(event.data.id),
+        { once: true },
+      ),
+    )
+    holdShown(iframe, HASH)
+    const keys = [{ frame: FRAME, index: 3, hash: HASH }]
+    vi.useFakeTimers()
+    const { result } = renderHook(() => useMeasures(container ?? null, keys))
+    const id = await sent
+
+    await vi.advanceTimersByTimeAsync(8000)
+    vi.useRealTimers()
+    const member = {
+      index: 3,
+      box: { x: 10, y: 20, width: 100, height: 50 },
+      read: null,
+      placed: null,
+      nested: false,
+      margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    }
+    const reply = {
+      tag: BRIDGE_TAG,
+      kind: 'reply',
+      id,
+      ok: true,
+      value: [member],
+    }
+    view.eval(`parent.postMessage(${JSON.stringify(reply)}, '*')`)
+
+    await expect.poll(() => result.current?.[0]?.box).toEqual(member.box)
   })
 
   it('holds nothing for keys read from other bytes', async () => {

@@ -76,5 +76,5 @@ Holds the config the ship chain and the toolkit read, beside the sync record in 
 - The browser project runs in `frameboard-checks.yml` and not in `unit-tests`, which installs no browser
 - No `canon tooling sync` writes `release-please.yml`, so a later fix to canon's copy reaches this one only by hand
 - `initial-version` is `0.0.1` so a `0.0.0` manifest never cuts `1.0.0`, and `bump-minor-pre-major` lands a breaking change on 0.x as a minor bump
-- Release-please skips a commit only when every file it touches is excluded, so a commit pairing `canon` or `.claude` with `src/` or `plugins/` still releases
+- Release-please skips a commit only when `exclude-paths` covers every file it touches, so a fix to only a `scripts/copy-*.ts` build step cuts no release and one in `.github/` still does
 - `.prettierignore` carries `/CHANGELOG.md`, because oxfmt rejects the changelog release-please writes and a sync overwrites `.oxfmtrc.json`

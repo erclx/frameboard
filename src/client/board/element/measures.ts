@@ -5,7 +5,7 @@ import type {
   MemberMeasure,
 } from '@/shared/frame-bridge/live-element'
 
-import { subscribe } from '../bridge/channel'
+import { follow } from '../bridge/channel'
 import { followFrame, shownHashOf } from '../bridge/shown'
 import type { ElementKey } from '../selection'
 
@@ -86,22 +86,7 @@ export function useMeasures(
       frame,
       (iframe) => {
         if (shownHashOf(iframe) !== hash) return null
-        // Closing answers the open request with null, which must not land.
-        let live = true
-        const held = (members: readonly MemberMeasure[] | null) => {
-          if (live) hold(members)
-        }
-        const measure = subscribe(
-          iframe,
-          'measure',
-          { hash, indexes: wanted },
-          held,
-        )
-        void measure.opened.then(held)
-        return () => {
-          live = false
-          measure.close()
-        }
+        return follow(iframe, 'measure', { hash, indexes: wanted }, hold)
       },
       () => hold(null),
     )
@@ -148,18 +133,7 @@ export function useGhosts(
     const stop = followFrame(
       container,
       ref,
-      (iframe) => {
-        let live = true
-        const held = (overflow: FrameOverflow | null) => {
-          if (live) hold(overflow)
-        }
-        const overflow = subscribe(iframe, 'overflow', {}, held)
-        void overflow.opened.then(held)
-        return () => {
-          live = false
-          overflow.close()
-        }
-      },
+      (iframe) => follow(iframe, 'overflow', {}, hold),
       () => hold(null),
     )
     return () => {
