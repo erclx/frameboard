@@ -91,9 +91,12 @@ function browsed(overrides: Partial<BrowsedPath>): BrowsedPath {
 function boardServer({
   boards,
   folders = {},
+  listing,
 }: {
   boards: RecentBoard[]
   folders?: Record<string, BrowsedPath>
+  /** Holds each browse answer until it settles. */
+  listing?: Promise<void>
 }) {
   const sent: { path: string; body: Record<string, unknown> }[] = []
   const went: string[] = []
@@ -105,6 +108,7 @@ function boardServer({
       case '/api/boards/list':
         return Response.json({ ok: true, data: { boards: listed } })
       case '/api/boards/browse': {
+        await listing
         const shown = folders[body.path ?? '/home/ada']
         return shown
           ? Response.json({ ok: true, data: shown })
@@ -133,8 +137,9 @@ function boardServer({
 function renderHome(
   boards: RecentBoard[],
   folders?: Record<string, BrowsedPath>,
+  listing?: Promise<void>,
 ) {
-  const server = boardServer({ boards, folders })
+  const server = boardServer({ boards, folders, listing })
   const projects = [project('drawings')]
   liveStore.setState({ canWrite: true, board: { root: SELF.root, projects } })
   render(
@@ -647,6 +652,23 @@ describe('Open folder dialog', () => {
 
     // The dialog moves focus a frame after it opens, which a loaded runner shows.
     await waitFor(() => expect(document.activeElement).toBe(dialog))
+  })
+
+  // 15vh of the 800px test window, the top line of a growing dialog.
+  it('keeps its top edge when its folder list arrives', async () => {
+    let arrive = () => {}
+    const listing = new Promise<void>((resolve) => (arrive = resolve))
+    renderHome([SELF], FOLDERS, listing)
+    await userEvent.click(
+      within(rail()).getByRole('button', { name: 'Open folder…' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    const loading = dialog.offsetTop
+
+    arrive()
+    await within(dialog).findByText('~')
+
+    expect([loading, dialog.offsetTop]).toEqual([120, 120])
   })
 
   it('goes up a folder', async () => {
