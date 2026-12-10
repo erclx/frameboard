@@ -1192,6 +1192,7 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
             theme,
             route: '/p/marketing/launch',
             evidence: true,
+            writes: 'board' as const,
             excludeViewports: STATE_ONLY,
             mask: [AVATAR],
             setup: themed(
