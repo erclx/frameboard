@@ -11,8 +11,9 @@ node_modules/
 *.local
 !.env.example
 
-# VSCode
-.vscode/
+# VSCode, keeping the shared tasks and every personal setting ignored
+.vscode/*
+!.vscode/tasks.json
 
 # Claude
 .claude/worktrees/
