@@ -76,6 +76,8 @@ export function createComponent(
 export type MainChange =
   | { kind: 'style'; property: string; value: string }
   | { kind: 'text'; value: string }
+  /** The part names the element takes, each separated by spaces, none dropping them. */
+  | { kind: 'part'; value: string }
 
 export interface EditMain {
   project: string

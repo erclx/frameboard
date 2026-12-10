@@ -6,6 +6,8 @@ export interface FieldProps {
   label: string
   value: string
   placeholder?: string
+  /** A line under the field saying what its value does. */
+  hint?: string
   disabled: boolean
   onCommit: (value: string) => void
 }
@@ -15,6 +17,7 @@ export function Field({
   label,
   value,
   placeholder,
+  hint,
   disabled,
   onCommit,
 }: FieldProps) {
@@ -38,6 +41,7 @@ export function Field({
         value={draft ?? value}
         placeholder={placeholder}
         disabled={disabled}
+        aria-describedby={hint === undefined ? undefined : `${id}-hint`}
         spellCheck={false}
         onChange={(event) => setDraft(event.currentTarget.value)}
         onBlur={commit}
@@ -54,6 +58,14 @@ export function Field({
         }}
         className="h-[26px] rounded-md border-0 bg-input px-2 text-xs md:text-xs dark:bg-input"
       />
+      {hint === undefined ? null : (
+        <p
+          id={`${id}-hint`}
+          className="mt-1 text-caption text-muted-foreground"
+        >
+          {hint}
+        </p>
+      )}
     </div>
   )
 }

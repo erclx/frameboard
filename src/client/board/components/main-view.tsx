@@ -319,7 +319,7 @@ interface ElementFieldsProps {
   write: (change: EditMain['change']) => void
 }
 
-/** One element's text, where it holds text alone, and its inline styles, labels above. */
+/** One element's text, where it holds text alone, its inline styles, and the part it names, labels above. */
 function ElementFields({ element, disabled, write }: ElementFieldsProps) {
   return (
     <>
@@ -341,6 +341,14 @@ function ElementFields({ element, disabled, write }: ElementFieldsProps) {
           onCommit={(value) => write({ kind: 'style', property, value })}
         />
       ))}
+      <Field
+        label="Part"
+        value={element.part ?? ''}
+        placeholder="Not set"
+        hint="Names it in each copy’s Properties, to restyle one copy alone."
+        disabled={disabled}
+        onCommit={(value) => write({ kind: 'part', value })}
+      />
     </>
   )
 }
