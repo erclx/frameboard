@@ -82,6 +82,7 @@ paths = [
   ".prettierignore",
   ".gitignore",
   ".gitattributes",
+  ".vscode/",
   "commitlint.config.js",
   "components.json",
   "rolldown.config.ts",
