@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { Hono } from 'hono'
+import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 
 import { readFrame } from '@/server/board/frames'
@@ -11,14 +11,24 @@ import { refuseClaimed } from '@/server/claims/gate'
 import { addComponent, type LiftRules } from '@/server/components/lift'
 import { mainPath } from '@/server/components/mains'
 import { componentUsage } from '@/server/components/usage'
-import { mainSlots, mainVariants } from '@/server/components/variants'
+import {
+  mainParts,
+  mainSlots,
+  mainVariants,
+} from '@/server/components/variants'
 import { contentHash, type Element, parseFrame } from '@/server/edit/address'
-import { editFrameFile } from '@/server/edit/frame-file'
+import type { EditChange, EditRefused } from '@/server/edit/apply'
+import { editFrameFile, writePartFrameFile } from '@/server/edit/frame-file'
+import { partStyles } from '@/server/edit/part-rule'
 import { declaredValues } from '@/server/edit/style'
 import type { History } from '@/server/history/stack'
 import { followEdit, notesPath } from '@/server/notes/store'
 import { ASSETS_FOLDER } from '@/shared/board-files'
-import { COMPONENTS_FOLDER, isComponentName } from '@/shared/components'
+import {
+  COMPONENTS_FOLDER,
+  isComponentName,
+  isPartName,
+} from '@/shared/components'
 import { FrameboardError } from '@/shared/errors'
 import type {
   BoardComponentList,
@@ -29,6 +39,7 @@ import type {
   MainElement,
   MainFacts,
 } from '@/shared/records/components'
+import type { EditResult } from '@/shared/records/edit'
 
 import { type Access, requireWriter } from '../access/guard'
 import { answerRefusal, parseBody } from './envelope'
@@ -55,6 +66,18 @@ const editSchema = z.object({
   change: z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('style'), property, value }),
     z.object({ kind: z.literal('text'), value }),
+    z.object({ kind: z.literal('part'), value }),
+  ]),
+})
+
+const partSchema = z.object({
+  ref,
+  index: z.int().min(0),
+  hash,
+  part: z.string().min(1).max(256),
+  change: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('style'), property, value }),
+    z.object({ kind: z.literal('clear') }),
   ]),
 })
 
@@ -74,9 +97,9 @@ export interface ComponentRoutesOptions {
 }
 
 /**
- * The board's hand side of components: listing a project's mains with their
- * variants, reading one copy or one main, making a main from an element, and
- * writing one element of a main. Reads are open, and writes need the key.
+ * The board's hand side of components: listing mains, reading one copy or one
+ * main, making a main from an element, and writing one element of a main or
+ * one part of a copy. Reads are open, and writes need the key.
  */
 export function componentRoutes(
   root: string,
@@ -114,7 +137,8 @@ export function componentRoutes(
     })
     const frameRef = `${frame.project}/${frame.page}/${frame.name}`
     const bytes = await readFile(frame.path)
-    const { elements } = parseFrame(bytes.toString('utf8'))
+    const source = bytes.toString('utf8')
+    const { elements } = parseFrame(source)
     const copy = elements[index]
     if (!copy || !isComponentName(copy.tagName)) {
       throw new FrameboardError(
@@ -131,6 +155,7 @@ export function componentRoutes(
         return held ? [[name, held.value]] : []
       }),
     )
+    const styles = partStyles(source, index)
     const data: CopyFacts = {
       ref: frameRef,
       hash: contentHash(bytes),
@@ -143,6 +168,13 @@ export function componentRoutes(
         html === null
           ? []
           : mainSlots(html).map((slot) => copySlot(elements, index, slot)),
+      parts:
+        html === null
+          ? []
+          : mainParts(html).map((part) => ({
+              name: part,
+              style: styles.get(part) ?? {},
+            })),
     }
     return c.json({ ok: true, data })
   })
@@ -227,20 +259,15 @@ export function componentRoutes(
     const result = editFrameFile(
       path,
       { index: body.index, hash: body.hash },
-      body.change,
+      body.change.kind === 'part'
+        ? partAttribute(body.change.value)
+        : body.change,
     )
     if (!result.ok) {
-      return c.json(
-        {
-          ok: false,
-          error: {
-            code: result.reason,
-            message: result.detail,
-            details: { project: project.name, name: body.name },
-          },
-        },
-        409,
-      )
+      return answerRefused(c, result, {
+        project: project.name,
+        name: body.name,
+      })
     }
     if (result.span.before !== result.span.after) {
       const journal = history.journal()
@@ -265,8 +292,72 @@ export function componentRoutes(
     return c.json({ ok: true, data })
   })
 
+  app.post('/api/components/part', requireWriter(access), async (c) => {
+    const body = await parseBody(c.req.raw, partSchema)
+    const frame = await readFrame(root, body.ref, { cwd: root })
+    await refuseClaimed(root, [frame.ref], new Date())
+    const result = writePartFrameFile(
+      frame.path,
+      body.hash,
+      body.index,
+      body.part,
+      body.change,
+    )
+    if (!result.ok) return answerRefused(c, result, { ref: frame.ref })
+    if (result.before !== result.after) {
+      const journal = history.journal()
+      journal.rewritten(frame.path, frame.ref, result.before, result.after)
+      history.record({
+        id: journal.id,
+        changes: journal.changes,
+        page: null,
+        frames: [frame.ref],
+      })
+      await followEdit(
+        notesPath(root, frame.project, frame.page),
+        frame.name,
+        body.hash,
+        result.hash,
+        result.remap,
+      )
+    }
+    const data: EditResult = {
+      ref: frame.ref,
+      index: result.index,
+      hash: result.hash,
+    }
+    return c.json({ ok: true, data })
+  })
+
   app.onError(answerRefusal)
   return app
+}
+
+/** Answers a writer's refusal, naming what it would have written in `details`. */
+function answerRefused(
+  c: Context,
+  { reason, detail }: EditRefused,
+  details: Readonly<Record<string, string>>,
+): Response {
+  return c.json(
+    { ok: false, error: { code: reason, message: detail, details } },
+    409,
+  )
+}
+
+/** The edit naming an element's parts, each separated by spaces, and dropping the attribute where none is named. */
+function partAttribute(value: string): EditChange {
+  const names = value.split(/\s+/).filter((name) => name !== '')
+  const broken = names.find((name) => !isPartName(name))
+  if (broken !== undefined) {
+    throw new FrameboardError(
+      'invalid-edit',
+      `${broken} is not a part name. Use letters, digits, hyphens, and underscores, opening on a letter.`,
+    )
+  }
+  return names.length === 0
+    ? { kind: 'attribute', name: 'part', remove: true }
+    : { kind: 'attribute', name: 'part', value: names.join(' ') }
 }
 
 function relativeMain(name: string): string {
@@ -329,6 +420,7 @@ function mainElement(element: Element, index: number): MainElement {
         return written === undefined ? [] : [[property, written]]
       }),
     ),
+    part: element.attrs.find((attr) => attr.name === 'part')?.value ?? null,
   }
 }
 

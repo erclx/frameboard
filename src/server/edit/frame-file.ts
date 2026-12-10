@@ -27,6 +27,7 @@ import {
   type Placement,
   removeElement,
 } from './insert'
+import { type PartChange, writePartRule } from './part-rule'
 import {
   type Placed,
   type PlacedSize,
@@ -734,6 +735,49 @@ export function wrapFrameFile(
     members: wrapped.members,
     span: wrapped.span,
     remap: wrapped.remap,
+  }
+}
+
+export type FrameFilePart =
+  | {
+      readonly ok: true
+      /** The file's hash after the write, the one sent when nothing changed. */
+      readonly hash: string
+      /** The copy's index in the file as written. */
+      readonly index: number
+      /** The whole file on both sides, equal when nothing changed. */
+      readonly before: string
+      readonly after: string
+      readonly remap: Remap
+    }
+  | EditRefused
+
+/**
+ * Writes one part of a copy as `writePartRule` does, refused as stale on a
+ * moved hash, so a hand override never lands over a sheet an agent changed.
+ */
+export function writePartFrameFile(
+  path: string,
+  hash: string,
+  index: number,
+  part: string,
+  change: PartChange,
+): FrameFilePart {
+  const read = readSource(path)
+  if (!read.ok) return read
+  if (read.hash !== hash) return stale(path)
+  const written = writePartRule(read.source, index, part, change)
+  if (!written.ok) return written
+  if (written.html !== read.source && !replaceFile(path, hash, written.html)) {
+    return stale(path)
+  }
+  return {
+    ok: true,
+    hash: contentHash(written.html),
+    index: written.index,
+    before: read.source,
+    after: written.html,
+    remap: written.added === null ? identity : shiftedPast(written.added, 1),
   }
 }
 

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<head><style>
+:host { display: contents; }
+:host([variant="primary"]) button { background: var(--primary); color: var(--surface); border-color: var(--primary); }
+:host([variant="ghost"]) button { background: none; }
+</style></head>
+<body>
+<button data-name="Button" style="padding: 8px 12px; font-weight: 600"><svg part="icon" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="margin-right: 8px"><circle cx="6" cy="6" r="5" fill="currentColor"></circle></svg><span part="label"><slot>Button</slot></span></button>
+</body>
+</html>

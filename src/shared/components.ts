@@ -36,3 +36,11 @@ export function isComponentName(name: string): boolean {
     !TAKEN_NAMES.has(name)
   )
 }
+
+/** A CSS identifier with no escape, so a part's name reads the same in HTML and in `::part()`. */
+const PART_NAME = /^-?[\p{L}_][\p{L}\p{N}_-]*$/u
+
+/** Whether `name` is a part a `::part()` rule can name as written. */
+export function isPartName(name: string): boolean {
+  return name.length <= COMPONENT_NAME_MAX_LENGTH && PART_NAME.test(name)
+}
