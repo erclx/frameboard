@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.65.0](https://github.com/erclx/frameboard/compare/v0.64.0...v0.65.0) (2026-12-10)
+
+
+### Features
+
+* **capture:** measure evidence drift on a ci runner by dispatch ([#566](https://github.com/erclx/frameboard/issues/566)) ([ddbef7e](https://github.com/erclx/frameboard/commit/ddbef7e254f2bb48333b3bc0b734ab03b2396470))
+* **capture:** render evidence baselines on the ci runner ([#569](https://github.com/erclx/frameboard/issues/569)) ([662db5d](https://github.com/erclx/frameboard/commit/662db5da938215f4be28ea0fa6faef608c65211a))
+
+
+### Bug Fixes
+
+* **components:** keep a copy's drawn size while its text is open ([#567](https://github.com/erclx/frameboard/issues/567)) ([d0e32e9](https://github.com/erclx/frameboard/commit/d0e32e9ef46bc58425a99e174b9fc3324c7e67b1))
+
 ## [0.64.0](https://github.com/erclx/frameboard/compare/v0.63.0...v0.64.0) (2026-12-10)
 
 
