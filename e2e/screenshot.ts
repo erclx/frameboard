@@ -5,6 +5,10 @@ import { mkdir } from 'fs/promises'
 import path from 'path'
 import { pathToFileURL } from 'url'
 
+import {
+  type FailedCase,
+  formatFailedCases,
+} from '../scripts/lib/evidence-drift.ts'
 import type {
   CaptureCase,
   CaptureModule,
@@ -637,6 +641,7 @@ async function shoot(
 const browser = await chromium.launch()
 const consoleErrors: string[] = []
 const reflowFailures: string[] = []
+const failedCases: FailedCase[] = []
 let ranCases = 0
 
 for (const { captureCase, kind, viewport, label } of RUNS) {
@@ -660,42 +665,48 @@ for (const { captureCase, kind, viewport, label } of RUNS) {
     })
   }
 
-  if (captureCase.setup) await captureCase.setup(page)
+  // One case that throws is reported at the end, so the cases after it still capture.
+  try {
+    if (captureCase.setup) await captureCase.setup(page)
 
-  await page.goto(`${BASE_URL}${captureCase.route}`)
-  await page.waitForLoadState('networkidle')
+    await page.goto(`${BASE_URL}${captureCase.route}`)
+    await page.waitForLoadState('networkidle')
 
-  const sections = await settle(page, label, captureCase.sections ?? [])
+    const sections = await settle(page, label, captureCase.sections ?? [])
 
-  if (kind === 'reflow') {
-    for (const problem of await readReflow(page)) {
-      reflowFailures.push(`${label}: ${problem}`)
+    if (kind === 'reflow') {
+      for (const problem of await readReflow(page)) {
+        reflowFailures.push(`${label}: ${problem}`)
+      }
+      console.log(`checked ${label}`)
+      continue
     }
-    console.log(`checked ${label}`)
+
+    const mask = await resolveMask(page, label, captureCase.mask ?? [])
+
+    const sweepDir = path.join(OUT_DIR, captureCase.section)
+    const evidenceDir = path.join(EVIDENCE_ROOT, captureCase.section)
+    const file = `${viewport.name}--${captureCase.theme}.png`
+    const writesEvidence = captureCase.evidence && viewport.evidence
+
+    await shoot(page, sweepDir, file, mask)
+    if (writesEvidence) await shoot(page, evidenceDir, file, mask)
+
+    if (sections.length > 0) await markFloatingChrome(page)
+
+    for (const { name, selector } of sections) {
+      await shoot(page, path.join(sweepDir, name), file, mask, selector)
+      if (writesEvidence) {
+        await shoot(page, path.join(evidenceDir, name), file, mask, selector)
+      }
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    failedCases.push({ label, message })
+    console.error(`failed ${label}: ${message}`)
+  } finally {
     await context.close()
-    continue
   }
-
-  const mask = await resolveMask(page, label, captureCase.mask ?? [])
-
-  const sweepDir = path.join(OUT_DIR, captureCase.section)
-  const evidenceDir = path.join(EVIDENCE_ROOT, captureCase.section)
-  const file = `${viewport.name}--${captureCase.theme}.png`
-  const writesEvidence = captureCase.evidence && viewport.evidence
-
-  await shoot(page, sweepDir, file, mask)
-  if (writesEvidence) await shoot(page, evidenceDir, file, mask)
-
-  if (sections.length > 0) await markFloatingChrome(page)
-
-  for (const { name, selector } of sections) {
-    await shoot(page, path.join(sweepDir, name), file, mask, selector)
-    if (writesEvidence) {
-      await shoot(page, path.join(evidenceDir, name), file, mask, selector)
-    }
-  }
-
-  await context.close()
 }
 
 await browser.close()
@@ -705,6 +716,11 @@ if (requireBaseUrl && ranCases === 0) {
     'every CASES entry is flagged evidence: true, so --require-base-url skipped all of them and checked nothing',
   )
   process.exit(1)
+}
+
+if (failedCases.length > 0) {
+  console.error(formatFailedCases(failedCases))
+  process.exitCode = 1
 }
 
 if (reflowFailures.length > 0) {
