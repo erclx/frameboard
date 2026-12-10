@@ -25,8 +25,10 @@ A selected component copy shows Properties first, naming its component, with Edi
 - Each variant the main styles is a row of segments, or a menu once it holds more than three values, and a pick writes that attribute on the copy
 - Each slot is a text field writing the copy's own text on Enter or on leaving the field
 - A copy whose main file is gone names the missing file and offers nothing to set
-- Edit main opens the main over the canvas, a copy of each variant side by side, and the inspector beside it writes fill, color, size, weight, padding, radius, or text on the main's elements
+- Edit main opens the main over the canvas, a copy of each variant side by side, and the inspector beside it writes fill, color, size, weight, padding, radius, text, or a part name on its elements
 - A change there reaches every copy on every page, and Done, Escape, or the breadcrumb returns to the frame
+
+Parts lists each part the main names, and a part's fill, color, size, weight, padding, and radius restyle that one copy alone. A blank field drops its value, and Clear drops them all. A main names a part through the Part field Edit main shows.
 
 ## Model
 

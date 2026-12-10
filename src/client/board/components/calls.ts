@@ -12,6 +12,7 @@ import type {
 } from '@/shared/records/components'
 import { type Theme, THEME_QUERY } from '@/shared/theme'
 
+import { sendElement, type WriteDeps } from '../inspector/element/write'
 import { frameInView, placeElement } from '../place/write'
 import {
   type ElementKey,
@@ -75,6 +76,8 @@ export function createComponent(
 export type MainChange =
   | { kind: 'style'; property: string; value: string }
   | { kind: 'text'; value: string }
+  /** The part names the element takes, each separated by spaces, none dropping them. */
+  | { kind: 'part'; value: string }
 
 export interface EditMain {
   project: string
@@ -87,6 +90,27 @@ export interface EditMain {
 /** Writes one element of a main, throwing the server's refusal. */
 export function editMain(body: EditMain): Promise<MainEditResult> {
   return writeBoard<MainEditResult>('/api/components/edit', body)
+}
+
+/** One change to a part of a copy, as `POST /api/components/part` takes it, a blank value dropping its declaration. */
+export type PartChange =
+  | { kind: 'style'; property: string; value: string }
+  | { kind: 'clear' }
+
+/** Writes one part of a copy into its frame's sheet and answers whether it was written, a refusal shown as a toast. */
+export function writePart(
+  page: string,
+  copy: ElementKey,
+  part: string,
+  change: PartChange,
+  deps?: WriteDeps,
+): Promise<boolean> {
+  return sendElement(
+    page,
+    copy,
+    { path: '/api/components/part', body: { part, change } },
+    deps,
+  )
 }
 
 /**

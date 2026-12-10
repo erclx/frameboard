@@ -65,7 +65,10 @@ function elementOf(index: number, name: string): TreeElement {
 }
 
 /** Holds hero's tree entry as the server's answer left it, ready with these elements or still loading. */
-function holdTree(elements: TreeElement[] | 'loading') {
+function holdTree(
+  elements: TreeElement[] | 'loading',
+  hash: string = 'a'.repeat(64),
+) {
   act(() =>
     trees.store.setState({
       byRef: {
@@ -75,7 +78,7 @@ function holdTree(elements: TreeElement[] | 'loading') {
             : {
                 status: 'ready',
                 version: 0,
-                tree: { ref: HERO.ref, hash: 'a'.repeat(64), elements },
+                tree: { ref: HERO.ref, hash, elements },
               },
       },
     }),
@@ -744,6 +747,38 @@ describe('open rows across a remount', () => {
     renderList()
 
     expect(screen.getByRole('list', { name: 'Elements of hero' })).toBeVisible()
+  })
+
+  it('keeps the selected row in view as a write moves every index, its tree to follow', () => {
+    const written = 'b'.repeat(64)
+    const at = (index: number, hash: string) =>
+      act(() =>
+        selectElement(selectionStore, 'studio/home', {
+          frame: HERO.ref,
+          index,
+          hash,
+        }),
+      )
+    const list = () => screen.getByRole('list', { name: 'Elements of hero' })
+    holdTree(NESTED)
+    renderList()
+    at(2, 'a'.repeat(64))
+    expect(within(list()).getByText('Rectangle')).toBeVisible()
+
+    at(3, written)
+    holdTree(
+      [
+        elementOf(1, 'Title'),
+        ...NESTED.map((element) => ({
+          ...element,
+          index: element.index + 1,
+          parent: element.parent === null ? null : element.parent + 1,
+        })),
+      ],
+      written,
+    )
+
+    expect(within(list()).getByText('Rectangle')).toBeVisible()
   })
 
   it('opens the rows down to an element selected while it was away', () => {

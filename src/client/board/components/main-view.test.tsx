@@ -55,8 +55,16 @@ const FACTS: MainFacts = {
       name: 'Button',
       text: null,
       style: { padding: '8px 12px' },
+      part: null,
     },
-    { index: 8, tag: 'slot', name: 'slot', text: 'Button', style: {} },
+    {
+      index: 8,
+      tag: 'slot',
+      name: 'slot',
+      text: 'Button',
+      style: {},
+      part: 'label',
+    },
   ],
 }
 
@@ -262,6 +270,43 @@ describe('MainInspector', () => {
         change: { kind: 'text', value: 'Go' },
       }),
     )
+  })
+
+  it('names the element as a part its copies can restyle', async () => {
+    const user = userEvent.setup()
+    const edit = vi.fn(async (body: EditMain) => ({
+      project: body.project,
+      name: body.name,
+      index: body.index,
+      hash: 'd'.repeat(64),
+    }))
+    renderInspector(edit)
+    const part = await screen.findByLabelText('Part')
+    expect(part).toHaveAccessibleDescription(
+      'Names it in each copy’s Properties, to restyle one copy alone.',
+    )
+
+    await user.type(part, 'label{Enter}')
+
+    expect(edit).toHaveBeenCalledExactlyOnceWith({
+      project: 'site',
+      name: 'fb-button',
+      index: 7,
+      hash: HASH,
+      change: { kind: 'part', value: 'label' },
+    })
+  })
+
+  it('shows the part an element names', async () => {
+    const user = userEvent.setup()
+    renderInspector()
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Element to edit' }),
+    )
+    await user.click(await screen.findByRole('menuitemradio', { name: 'slot' }))
+
+    expect(await screen.findByLabelText('Part')).toHaveValue('label')
   })
 
   it('keeps a refused write in view until dismissed', async () => {

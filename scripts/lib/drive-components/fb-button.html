@@ -26,6 +26,18 @@
     </style>
   </head>
   <body>
-    <button data-name="Button"><slot>Button</slot></button>
+    <button data-name="Button">
+      <svg
+        data-name="Icon"
+        part="icon"
+        width="10"
+        height="10"
+        viewBox="0 0 10 10"
+        aria-hidden="true"
+        style="margin-right: 6px"
+      >
+        <circle cx="5" cy="5" r="4" fill="currentColor" /></svg
+      ><span data-name="Label" part="label"><slot>Button</slot></span>
+    </button>
   </body>
 </html>

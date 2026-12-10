@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { mainSlots, mainSurface, mainVariants, variantCopies } from './variants'
+import {
+  mainParts,
+  mainSlots,
+  mainSurface,
+  mainVariants,
+  variantCopies,
+} from './variants'
 
 describe('mainSurface', () => {
   it('lays out a labeled copy for each variant the main reads', () => {
@@ -79,6 +85,33 @@ describe('mainSlots', () => {
 
   it('reads none from a main with no slot', () => {
     expect(mainSlots(mainOf('', '<hr>'))).toEqual([])
+  })
+})
+
+describe('mainParts', () => {
+  it('reads none from a main naming none', () => {
+    expect(mainParts(mainOf('', '<button><slot></slot></button>'))).toEqual([])
+  })
+
+  it('reads a part by its name', () => {
+    expect(mainParts(mainOf('', '<b part="label"></b>'))).toEqual(['label'])
+  })
+
+  it('names each part of an element naming two, once over the main in document order', () => {
+    const parts = mainParts(
+      mainOf(
+        '',
+        '<div part="box"><i part="label icon"></i><b part="label"></b></div>',
+      ),
+    )
+
+    expect(parts).toEqual(['box', 'label', 'icon'])
+  })
+
+  it('skips a name no ::part() rule could write as it stands', () => {
+    expect(mainParts(mainOf('', '<b part="a.b 1st label"></b>'))).toEqual([
+      'label',
+    ])
   })
 })
 
