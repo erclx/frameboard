@@ -28,11 +28,12 @@ Owns the merge checks, the release, and the landing page deploy. `verify.yml` ho
 | Windows Unit and CLI Smoke  | `platforms.yml`         | `bunx vitest run --project node`, then `bash scripts/smoke-cli.sh dist`     | the same on Windows, with LF line endings kept and the smoke run through Git Bash                                    |
 | Landing Page Gate           | `frameboard-checks.yml` | `bun run check` in `web/`                                                   | the landing page typechecks, lints, formats, passes its unit tests, builds to valid HTML, and embeds no long code    |
 
-The workflows the table leaves out own releases, labels, the landing page, the performance comparison, and the desktop app, which builds Linux and Windows on a pull request and adds macOS on a tag or a dispatch, per `canon/context/development/desktop.md`.
+The workflows the table leaves out own releases, labels, the landing page, the performance comparison, the evidence drift report, and the desktop app, which builds Linux and Windows on a pull request and adds macOS on a tag or a dispatch, per `canon/context/development/desktop.md`.
 
 - `release-please.yml` owns the release pull request and the npm publish, checking `NPM_TOKEN` before it cuts a tag and refusing a tag whose `dist/cli.js --version` differs
 - `deploy.yml` publishes `web/dist` to the `frameboard` Pages project under the branch's name, skips with a notice until the Cloudflare secrets exist, and deletes a closed pull request's previews
 - `phase-label-gate.yml` fails a pull request carrying a phase label, board reference, or session link, and `pr-local-preview.yml` owns the evidence preview
+- `evidence-drift.yml` starts by hand alone and gates nothing, running `screenshot:drift` on a runner and reporting on its summary page, per `canon/context/development/capture-scripts.md`
 - `canon/config/config.json` records `verify.yml` and `deploy.yml` as customized, so a sync keeps the trigger and the `web/` build, and a push or dispatch run keys its group on `github.run_id`
 
 ### `.github/workflows/platforms.yml`
