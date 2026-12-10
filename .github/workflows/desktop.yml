@@ -120,7 +120,24 @@ jobs:
 
       - name: Verify the Ad-hoc Seal
         if: matrix.name == 'macOS'
-        run: codesign --verify --verbose=2 desktop/dist/mac-arm64/Frameboard.app
+        run: |
+          codesign --verify --deep --strict --verbose=2 desktop/dist/mac-arm64/Frameboard.app
+          codesign --verify --deep --strict --verbose=2 desktop/dist/mac/Frameboard.app
+
+      # An ad-hoc app loads the Electron framework only with library validation off.
+      - name: Verify the Library Validation Entitlement
+        if: matrix.name == 'macOS'
+        run: |
+          codesign -d --entitlements - --xml desktop/dist/mac-arm64/Frameboard.app > "$RUNNER_TEMP/entitlements.xml"
+          grep -q 'com.apple.security.cs.disable-library-validation' "$RUNNER_TEMP/entitlements.xml"
+
+      # The runner is Apple silicon, so only arm64 launches. dyld loads the
+      # framework under the seal before the Node mode exits.
+      - name: Launch the arm64 App
+        if: matrix.name == 'macOS'
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+        run: desktop/dist/mac-arm64/Frameboard.app/Contents/MacOS/Frameboard -e "process.exit(0)"
 
       # Kept on success too, since the artifacts are what a reviewer downloads to try the app.
       - name: Upload Artifacts
