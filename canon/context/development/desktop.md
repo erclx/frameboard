@@ -27,6 +27,7 @@ Owns the Electron app, a second project with its own `package.json`, `bun.lock`,
 
 - `serve` runs on the app's own binary under `ELECTRON_RUN_AS_NODE`, so no Node install is needed, and the flag reaches every board the home rail starts from that server
 - A board a terminal serves is reused and left running on quit, and every server on the app's own binary stops through `POST /api/shutdown`, so a board the rail started inside the app stops too
+- `runsOn` reads that binary off `ps` on macOS and Linux, and off the `tasklist` image name on Windows, which a terminal `serve` on `node.exe` never matches
 - A crash skips that stop, and the server runs on like any hand-run `serve`, listed by `frameboard servers` and the palette
 - A second launch focuses the first window through the single-instance lock
 
@@ -41,9 +42,10 @@ The start card is the one page the app draws and the one page given a preload br
 
 ### Other folders
 
-`.github/workflows/desktop.yml` builds an AppImage and deb for Linux on a pull request touching `desktop/` or the root modules it builds from. A `v` tag or a dispatch also builds a dmg and zip for macOS arm64 and x64, and the tag attaches all of them to the release.
+`.github/workflows/desktop.yml` builds an AppImage and deb for Linux and an x64 installer for Windows on a pull request touching `desktop/` or the root modules it builds from. A `v` tag or a dispatch also builds a dmg and zip for macOS arm64 and x64, and the tag attaches all of them to the release.
 
-- Every build is ad-hoc signed with `mac.identity: "-"`, so Gatekeeper blocks a downloaded copy until the user chooses Open Anyway
+- The macOS build is ad-hoc signed with `mac.identity: "-"`, so Gatekeeper blocks a downloaded copy until the user chooses Open Anyway
+- The Windows build is unsigned, so SmartScreen warns once, and electron-builder's one-click NSIS defaults install it per user with no admin prompt
 - A hand-written entitlements file would drop the built-in `disable-library-validation`, which an ad-hoc build needs to launch
 - `desktop/package.json` versions with the package through `release-please-config.json`
 - The app never updates itself, and `desktop/src/release-check.ts` links a newer GitHub release from the Help menu at most once a day

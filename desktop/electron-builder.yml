@@ -34,3 +34,9 @@ linux:
     - AppImage
     - deb
   maintainer: Frameboard
+# electron-builder's one-click NSIS defaults, oneClick true and perMachine
+# false, install per user, so the installer asks for no admin prompt.
+win:
+  target:
+    - target: nsis
+      arch: [x64]
