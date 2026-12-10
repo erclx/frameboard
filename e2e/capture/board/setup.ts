@@ -33,6 +33,17 @@ export function chosenTheme(
   }
 }
 
+/**
+ * Two weeks after the `202601010000` the capture copy's files are touched to,
+ * so each card's edited line reads alike and a time the run writes reads `just now`.
+ */
+export const PINNED_NOW = new Date('2026-01-15T00:00:00Z')
+
+/** Fixes `Date.now` at `PINNED_NOW` while timers keep running, per Playwright's clock. */
+export async function pinnedClock(page: Page): Promise<void> {
+  await page.clock.setFixedTime(PINNED_NOW)
+}
+
 /** Answers the Theme tab's read with no sheets, since the preview board always has one. */
 export async function noTokens(page: Page): Promise<void> {
   await page.route('**/api/projects/*/tokens', (route) =>
