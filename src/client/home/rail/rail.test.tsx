@@ -54,6 +54,8 @@ const PORTFOLIO: RecentBoard = {
 
 const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
 const SWITCH = `${LINK}&landing=home`
+/** The kit's tooltip popup. */
+const TOOLTIP = '[data-slot="tooltip-content"]'
 
 function project(name: string): ProjectRecord {
   return {
@@ -296,6 +298,30 @@ describe('board rail', () => {
     await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
   })
 
+  it("shows a row's full board folder on hover", async () => {
+    renderHome([SELF, CLIENT])
+    const row = await within(rail()).findByRole('button', {
+      name: /^client-site,/,
+    })
+
+    await userEvent.hover(row)
+
+    const root = await screen.findByText(CLIENT.root)
+    expect(root.closest(TOOLTIP)).not.toBeNull()
+  })
+
+  it("shows a row's full board folder on keyboard focus", async () => {
+    renderHome([SELF, CLIENT])
+    const row = await within(rail()).findByRole('button', {
+      name: /^client-site,/,
+    })
+
+    act(() => row.focus())
+
+    const root = await screen.findByText(CLIENT.root)
+    expect(root.closest(TOOLTIP)).not.toBeNull()
+  })
+
   it('starts nothing on a press of the open board', async () => {
     const { sent } = renderHome([SELF, CLIENT])
 
@@ -375,6 +401,19 @@ describe('collapsing the rail', () => {
 
     expect(rail().getBoundingClientRect().width).toBe(260)
     expect(localStorage.getItem(RAIL_KEY)).toBe('rail')
+  })
+
+  it("shows an initial's full board folder on hover", async () => {
+    railStore.setState({ collapsed: true })
+    renderHome([SELF, CLIENT])
+    const initial = await within(rail()).findByRole('button', {
+      name: /^client-site,/,
+    })
+
+    await userEvent.hover(initial)
+
+    const root = await screen.findByText(CLIENT.root)
+    expect(root.closest(TOOLTIP)).toHaveTextContent('client-site')
   })
 
   it('keeps Open folder and New board in the strip', async () => {
