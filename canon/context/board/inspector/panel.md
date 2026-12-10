@@ -17,7 +17,7 @@ Owns the right panel under the avatar and zoom header, its Design, Slides, and E
 
 - An element selected inside a frame shows that frame as one row under the tab strip, and the Frame tool lists its presets and devices there as radio rows
 - `label-tip.tsx` keeps a label's sentence in a hidden node the control names in `aria-describedby`, shown on hover and keyboard focus
-- Stroke's `+` writes `border: 1px solid var(--border)`, else the first color token, else `#808080` in a project naming none
+- Fill's `+` writes the first color token and Stroke's a 1px solid border, preferring `--border`. Either writes `#808080` in a project naming no color token
 - Every number is `number-field.tsx` on base-ui's `NumberField`, stepping by one or ten with Shift and scrubbing from a prefix zone at least 24px wide
 - A step or a scrub previews first and writes once on keyup or release, Esc puts the stored value back, and a `Mixed` step moves each frame from its own value
 
