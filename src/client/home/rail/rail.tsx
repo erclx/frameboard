@@ -15,6 +15,7 @@ import {
   type Servers,
   servers,
 } from '@/client/servers/servers'
+import { DESKTOP_AGENT_TOKEN } from '@/shared/desktop-pick'
 
 import { Mark } from '../mark'
 import { useRailCollapsed } from './collapse'
@@ -69,6 +70,10 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
   const forget = async (board: RecentBoard) => {
     if (await calls.forget(board)) await loadRecent(calls)
   }
+  // The app picks with its own system picker, which a web page cannot open.
+  const inApp = navigator.userAgent.includes(DESKTOP_AGENT_TOKEN)
+  const pickFolder = (mode: FolderDialogMode) =>
+    inApp ? calls.systemPicker(mode) : setDialog(mode)
   const shown = boards ?? []
   const starter = shown.find((board) => board.root === starting)
 
@@ -105,13 +110,13 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
           </p>
         ) : null}
         <div className="mt-auto grid shrink-0 gap-2 border-t border-border p-3">
-          <Button variant="outline" onClick={() => setDialog('open')}>
+          <Button variant="outline" onClick={() => pickFolder('open')}>
             Open folder…
           </Button>
           <Button
             variant="ghost"
             className="text-muted-foreground"
-            onClick={() => setDialog('new')}
+            onClick={() => pickFolder('new')}
           >
             New board…
           </Button>
@@ -120,8 +125,8 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
       <BoardStrip
         boards={shown}
         picks={picks}
-        onOpenFolder={() => setDialog('open')}
-        onNewBoard={() => setDialog('new')}
+        onOpenFolder={() => pickFolder('open')}
+        onNewBoard={() => pickFolder('new')}
         className={collapsed ? 'flex' : 'flex md:hidden'}
       />
       <p role="status" className="sr-only">

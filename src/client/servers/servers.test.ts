@@ -223,6 +223,19 @@ describe('board rail calls', () => {
     ).rejects.toMatchObject({ code: 'root-populated' })
   })
 
+  it("asks the desktop app for each of its pickers through the page's own address", () => {
+    const { went, go } = navigation()
+    const calls = createServers(answering({}).send, go)
+
+    calls.systemPicker('open')
+    calls.systemPicker('new')
+
+    expect(went).toEqual([
+      'here /_desktop/pick/open',
+      'here /_desktop/pick/new',
+    ])
+  })
+
   it('forgets a board', async () => {
     const { sent, send } = answering({
       ok: true,

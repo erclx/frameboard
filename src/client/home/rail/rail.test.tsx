@@ -10,7 +10,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 
@@ -386,6 +386,45 @@ describe('collapsing the rail', () => {
     expect(
       within(rail()).getByRole('button', { name: 'New board…' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('opening a folder inside the desktop app', () => {
+  beforeEach(() => {
+    railStore.setState({ collapsed: false })
+    recentStore.setState({ boards: null })
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 Chrome/140.0 Electron/45.6.2 FrameboardDesktop/0.64.0',
+    )
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    cleanup()
+    act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  it('asks the app for its picker on Open folder, opening no dialog', async () => {
+    const { went } = renderHome([SELF])
+
+    await userEvent.click(
+      within(rail()).getByRole('button', { name: 'Open folder…' }),
+    )
+
+    expect(went).toEqual(['here /_desktop/pick/open'])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('asks the app for its picker on New board from the strip', async () => {
+    railStore.setState({ collapsed: true })
+    const { went } = renderHome([SELF])
+
+    await userEvent.click(
+      within(rail()).getByRole('button', { name: 'New board…' }),
+    )
+
+    expect(went).toEqual(['here /_desktop/pick/new'])
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 

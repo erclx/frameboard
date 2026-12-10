@@ -8,6 +8,7 @@ import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import { writeBoard } from '@/client/live/write'
 import { openOverlay } from '@/client/palette/overlay'
+import { type DesktopPickKind, desktopPickPath } from '@/shared/desktop-pick'
 
 /** Another board running on this machine, as `POST /api/servers/list` answers it. */
 export interface RunningBoard {
@@ -156,6 +157,15 @@ export function createServers(
         send,
       )
       go.here(url)
+    },
+
+    /**
+     * Asks the desktop app for its own folder picker through the reserved
+     * path, which the app catches and the page never loads, so a picked path
+     * never reaches the page.
+     */
+    systemPicker(kind: DesktopPickKind): void {
+      go.here(desktopPickPath(kind))
     },
 
     /** Drops a board from the recent list, leaving its folder. */
