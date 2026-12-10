@@ -40,6 +40,16 @@ The start card is the one page the app draws and the one page given a preload br
 - The first-launch hint and the Install capture browser line show once, keyed on a `launched` mark in the app's user data folder
 - The card's colors copy `src/client/styles.css` by hand, so a token change there needs the same change in `desktop/src/start/index.html`
 
+### `e2e/desktop/`
+
+`app.spec.ts` drives the packaged app named by `FRAMEBOARD_APP` through Playwright's Electron launch, opening a board, relaunching onto it, switching through the rail, and checking no `serve` outlives quit. `canon/drive/desktop.md` adds the checks only a person makes.
+
+- Run it with `bun run test:desktop` after `bun run --cwd desktop dist`, pointing `FRAMEBOARD_APP` at the unpacked binary beside the installer, under `xvfb-run -a` on Linux
+- The desktop workflow runs it after Build the App, first setting `kernel.apparmor_restrict_unprivileged_userns=0` on Linux, since Ubuntu 24.04 blocks the sandbox otherwise
+- Playwright's Electron launch adds `--no-sandbox` on Linux unless `chromiumSandbox: true` is set, so the spec sets it to run as a user's copy does
+- Every launch sets its own `HOME`, `XDG_*`, `LOCALAPPDATA`, `APPDATA`, and `--user-data-dir`, and `test:e2e` ignores the folder, since each launch takes the single-instance lock
+- An installed Windows build is driven from WSL through `tasklist.exe` and `PrintWindow` from `powershell.exe`, since WSL2 NAT cannot reach its loopback port
+
 ### Other folders
 
 `.github/workflows/desktop.yml` builds an AppImage and deb for Linux and an x64 installer for Windows on a pull request touching `desktop/` or the root modules it builds from. A `v` tag or a dispatch also builds a dmg and zip for macOS arm64 and x64, and the tag attaches all of them to the release.
@@ -50,47 +60,10 @@ The start card is the one page the app draws and the one page given a preload br
 - `desktop/package.json` versions with the package through `release-please-config.json`
 - The app never updates itself, and `desktop/src/release-check.ts` links a newer GitHub release from the Help menu at most once a day
 
-## Driving the app
-
-An agent tries every app check first, and a person is asked only for an OS prompt, an install, or a taste call. Both routes below drive the app a user installs rather than a source build.
-
-### The spec
-
-`e2e/desktop/app.spec.ts` launches the packaged binary named by `FRAMEBOARD_APP` through Playwright's Electron launch, opens a board, relaunches onto it, starts a second board from the rail, switches back, and checks no `serve` outlives quit.
-
-- Run it with `bun run test:desktop` after `bun run --cwd desktop dist`, pointing `FRAMEBOARD_APP` at the unpacked binary beside the installer, under `xvfb-run -a` on Linux
-- The desktop workflow runs it after Build the App on each platform, so Linux and Windows drive it on a pull request and macOS on a tag or a dispatch
-- `test:e2e` ignores `e2e/desktop/`, and its own config starts no web server and runs one worker, since each launch takes the single-instance lock
-- Every launch sets its own `HOME`, `XDG_*`, `LOCALAPPDATA`, `APPDATA`, and `--user-data-dir`, so no run reads the developer's recent boards or lock
-- The folder picker is replaced from the main process with `dialog.showOpenDialog`, and menus click through `Menu.getApplicationMenu()`
-
-### The Windows route from WSL
-
-An installed Windows build is driven from WSL through interop, since WSL2 NAT cannot reach the app's loopback port and Windows has no Node on its path.
-
-- Read processes with `tasklist.exe`, and run anything else through `powershell.exe`, such as `Invoke-RestMethod` against the board's address
-- Capture the window with `PrintWindow` from `powershell.exe`, which sees native chrome even behind other windows
-- Close the app with `CloseMainWindow()` on its main process, then read `tasklist.exe` again for the quit stop
-
-### What a person checks
-
-The spec covers launch, open, reopen, the rail, the second launch, and the quit stop. A person still makes the checks below, since no runner sees them.
-
-- SmartScreen on Windows and Open Anyway on macOS for a downloaded build
-- The installer itself, and the app's icon in the dock, taskbar, and launcher
-- The look of the start card and the window chrome
-
-### Traps
-
-Each trap below cost the 0.64.0 drive time.
-
-- Playwright's Electron launch adds `--no-sandbox` on Linux unless `chromiumSandbox: true` is set, so a drive without it runs unsandboxed
-- Ubuntu 24.04 blocks the sandbox's unprivileged user namespaces, so CI sets `kernel.apparmor_restrict_unprivileged_userns=0` before the spec
-- The registry file under `servers/` holds no token by design, so a request with its entry gets a 401, and the bearer lives in the board's `.run/address.json`
-- `boundingBox()` on an element already gone waits out its timeout before returning, so a height read across a navigation reports a false 28s
-
 ## Gotchas
 
 - Launching the app from source needs the Electron binary, which `ELECTRON_SKIP_BINARY_DOWNLOAD=1` skips, so run `node desktop/node_modules/electron/install.js` before `bunx electron desktop`
 - A window the board opens in a new tab gets a window of its own with no preload, and an outside link opens in the system browser
 - electron-builder 26 reads `mac.sign` as a custom sign function, so an object there skips signing without an error and ships Electron's broken seal
+- The registry file under `servers/` holds no token by design, so a request with its entry gets a 401, and the bearer lives in the board's `.run/address.json`
+- `boundingBox()` on an element already gone waits out its timeout before returning, so a height read across a navigation reports a false wait
