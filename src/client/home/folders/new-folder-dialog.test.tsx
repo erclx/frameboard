@@ -166,14 +166,14 @@ describe('NewFolderDialog', () => {
     expect(sent).toEqual([])
   })
 
-  it('opens centered in the window, since its height holds still', async () => {
+  it('opens at the optical center, since its height holds still', async () => {
     renderHome()
     const dialog = await openDialog()
     await Promise.all(dialog.getAnimations().map((motion) => motion.finished))
 
     const box = dialog.getBoundingClientRect()
 
-    expect(box.top).toBeCloseTo(window.innerHeight - box.bottom, 0)
+    expect(box.top).toBeCloseTo((window.innerHeight - box.height) * 0.45, 0)
   })
 
   it('holds still when an error line appears', async () => {

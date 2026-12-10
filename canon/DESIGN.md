@@ -40,8 +40,8 @@ The chrome is a quiet grey workbench that steps back so the frames carry the col
 ## Spacing
 
 - Use Tailwind's default spacing scale with no custom steps.
-- A growing dialog, such as the palette or Find, rests at 15vh clamped to 48px to 160px, and a fixed one centers.
-- A dialog never moves as its content grows, and its body scrolls under a fixed header and actions.
+- A growing dialog, such as Find, rests at 15vh clamped to 48px to 160px, a fixed one at 45% of the free space.
+- A dialog never moves as content grows, its body scrolls under a fixed header and actions, and a tall growing one clears the toolbar.
 
 ## Layout
 

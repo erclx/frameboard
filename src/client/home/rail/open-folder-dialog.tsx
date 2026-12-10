@@ -48,9 +48,11 @@ export function OpenFolderDialog({
         if (!open) onClose()
       }}
     >
-      {/* The popup takes focus, since the list is still loading and the first control would be Cancel. */}
+      {/* Top-anchored, since it grows once its list arrives. The popup takes focus,
+          since the first control while loading would be Cancel. */}
       <DialogContent
         ref={popup}
+        anchor="top"
         initialFocus={popup}
         showCloseButton={false}
         className="gap-3 p-4 sm:max-w-120"
