@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.63.0](https://github.com/erclx/frameboard/compare/v0.62.0...v0.63.0) (2026-12-10)
+
+
+### Features
+
+* **board:** drop the middle dots that join values in labels ([#554](https://github.com/erclx/frameboard/issues/554)) ([bc75d9e](https://github.com/erclx/frameboard/commit/bc75d9ebc834ef7055b8cacbd38a1044a3a16bec))
+* **desktop:** ship an unsigned Windows installer ([#557](https://github.com/erclx/frameboard/issues/557)) ([6637da5](https://github.com/erclx/frameboard/commit/6637da5cee4ac74c2df751abcba78fc882ad0cbd))
+
+
+### Bug Fixes
+
+* **desktop:** sign the macOS app ad hoc so releases carry it ([#559](https://github.com/erclx/frameboard/issues/559)) ([dd445f2](https://github.com/erclx/frameboard/commit/dd445f28c21093082c882cfd56c9e7acf389d740))
+* **records:** retry a rename over a held target on windows ([#558](https://github.com/erclx/frameboard/issues/558)) ([589b3e3](https://github.com/erclx/frameboard/commit/589b3e3de154eb50f209d4c56edb593b26e21475))
+
 ## [0.62.0](https://github.com/erclx/frameboard/compare/v0.61.0...v0.62.0) (2026-12-09)
 
 
