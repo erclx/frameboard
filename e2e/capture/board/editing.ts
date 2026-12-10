@@ -436,6 +436,9 @@ function textLinesHeld(ref: string): (page: Page) => Promise<void> {
 /** A placed Text while it is open for typing, never one an earlier case left in the copy. */
 const OPEN_TEXT = '[data-name="Text"][data-frameboard-editing]'
 
+/** How many frames pass between two Text tool clicks, about a second, past the time a placed one takes to open. */
+const CLICK_GAP = 60
+
 /**
  * Clicks the armed Text tool into `ref` at 40 by 45 percent of its box, and
  * marks the page once the frame holds the placed paragraph open for typing.
@@ -444,11 +447,12 @@ function newTextOpen(ref: string): (page: Page) => Promise<void> {
   return async (page) => {
     await probeFrames(page, [OPEN_TEXT], PRESS_FRAMES)
     await page.addInitScript(
-      ({ owner, frames, open }) => {
+      ({ owner, frames, open, gap }) => {
         if (window !== window.top) return
         const { frameReport } = window as unknown as ProbeWindow
         let left = frames
-        let clicked = false
+        let sinceClick = gap
+        let first: string | null = null
         const run = () => {
           const iframe = document.querySelector<HTMLIFrameElement>(
             `[data-frame="${owner}"] iframe`,
@@ -462,7 +466,11 @@ function newTextOpen(ref: string): (page: Page) => Promise<void> {
             document.documentElement.setAttribute('data-new-text-open', '')
             return
           }
-          if (!clicked && iframe?.dataset.renderedAt && hit && armed) {
+          if (iframe?.dataset.renderedAt && hit && armed) first ??= iframe.src
+          // The board refuses a click before the frame's bridge has said what it
+          // shows, which can land after its load, so a click that wrote nothing
+          // leaves the frame on its first bytes and repeats slowly.
+          if (iframe?.src === first && hit && armed && sinceClick++ >= gap) {
             const box = iframe.getBoundingClientRect()
             hit.dispatchEvent(
               new MouseEvent('click', {
@@ -473,7 +481,7 @@ function newTextOpen(ref: string): (page: Page) => Promise<void> {
                 clientY: box.top + box.height * 0.45,
               }),
             )
-            clicked = true
+            sinceClick = 0
           }
           if (--left > 0) requestAnimationFrame(run)
           else console.error(`No placed Text in ${owner} opened for typing`)
@@ -482,7 +490,7 @@ function newTextOpen(ref: string): (page: Page) => Promise<void> {
           requestAnimationFrame(run),
         )
       },
-      { owner: ref, frames: PRESS_FRAMES, open: OPEN_TEXT },
+      { owner: ref, frames: PRESS_FRAMES, open: OPEN_TEXT, gap: CLICK_GAP },
     )
   }
 }
