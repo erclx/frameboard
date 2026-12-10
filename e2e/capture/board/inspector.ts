@@ -194,59 +194,8 @@ async function modelOnHero(page: Page): Promise<void> {
   page.once('close', () => writeFileSync(path, original))
 }
 
-/**
- * Double-clicks hero's model until the board selects it. A pick waits on its
- * frame's element tree, and one made before the server has read hero's new
- * bytes selects nothing, so the press repeats rather than trusting one.
- */
-async function modelSelected(page: Page): Promise<void> {
-  await probeFrames(page, ['model-viewer'], PRESS_FRAMES)
-  await page.addInitScript(
-    ({ frames, gap }) => {
-      if (window !== window.top) return
-      const { frameReport } = window as unknown as ProbeWindow
-      let left = frames
-      let wait = 0
-      const pick = () => {
-        if (document.querySelector('[data-element-selection]')) return
-        if (--left <= 0) {
-          console.error('No model on webapp/home/hero to select')
-          return
-        }
-        requestAnimationFrame(pick)
-        if (--wait > 0) return
-        const shown = document.querySelector('[data-frame="webapp/home/hero"]')
-        const iframe = shown?.querySelector('iframe')
-        const model = iframe?.dataset.renderedAt
-          ? frameReport(iframe)?.elements['model-viewer']
-          : null
-        const hit = document.querySelector('[data-hit-layer]')
-        const layer = [
-          ...document.querySelectorAll<HTMLElement>('[data-layer]'),
-        ].find((each) => each.checkVisibility())
-        if (!shown || !model || !hit || !layer) return
-        if (layer.hasAttribute('data-staging')) return
-        wait = gap
-        const k = Number(layer.style.getPropertyValue('--zoom') || 1)
-        const frame = shown.getBoundingClientRect()
-        const inner = model
-        const at = {
-          bubbles: true,
-          cancelable: true,
-          view: window,
-          clientX: frame.left + (inner.left + inner.width / 2) * k,
-          clientY: frame.top + (inner.top + inner.height / 2) * k,
-        }
-        hit.dispatchEvent(new MouseEvent('mousedown', at))
-        window.dispatchEvent(new MouseEvent('mouseup', at))
-        hit.dispatchEvent(new MouseEvent('dblclick', at))
-      }
-      document.addEventListener('DOMContentLoaded', pick)
-    },
-    // Two seconds between presses, past the time a pick takes to land.
-    { frames: PRESS_FRAMES, gap: 120 },
-  )
-}
+/** Selects hero's model. */
+const modelSelected = elementOnHero('model-viewer')
 
 /**
  * Double-clicks the selected model once its section reads it, which enters
@@ -328,15 +277,34 @@ async function heldMidway(page: Page): Promise<void> {
   )
 }
 
+/** Set on `body` once the hero frame reports its slide finished. */
+const SLIDE_FINISHED = 'body[data-slide-finished]'
+
 /**
  * Finishes the hero's slide on its own clock once its page runs it, as a
  * page left to play reaches its end, so the Motion section reads it ended.
  */
 async function slideFinished(page: Page): Promise<void> {
+  await probeFrames(page, [], PRESS_FRAMES)
   await page.addInitScript(
     ({ frames }) => {
+      if (window === window.top) {
+        const { frameReport } = window as unknown as ProbeWindow
+        let left = frames
+        const read = () => {
+          const hero = document.querySelector<HTMLIFrameElement>(
+            '[data-frame="webapp/home/hero"] > iframe',
+          )
+          const ended =
+            hero && frameReport(hero)?.animation?.playState === 'finished'
+          if (ended) document.body.dataset.slideFinished = ''
+          else if (--left > 0) requestAnimationFrame(read)
+          else console.error('The hero never ended its slide')
+        }
+        document.addEventListener('DOMContentLoaded', read)
+        return
+      }
       // Run in the hero frame itself, which sits on its own port.
-      if (window === window.top) return
       if (!location.pathname.endsWith('/webapp/home/hero.html')) return
       let left = frames
       const step = () => {
@@ -861,13 +829,13 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
       route: '/p/webapp/home',
       evidence: true,
       excludeViewports: STATE_ONLY,
-      // Hero's write can raise a toast that comes and goes between runs.
-      mask: [AVATAR, '[data-slot="toast"]'],
+      mask: [AVATAR],
       // A Free-placed paragraph hugging its words beside a Text tool one.
       setup: themed(
         both(
           asWriter,
           placedTextOnHero,
+          noAgentChanges,
           elementOnHero('[data-name="Centered"]'),
           readyWhen('[data-element-selection]'),
         ),
@@ -966,8 +934,8 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
           noAgentChanges,
           asWriter,
           headlineOnHero,
-          // Focus scrolls Selection colors into view and shows Select alone.
-          focusHeld('button[aria-label="Copy #4f46e5"]'),
+          // Focus scrolls the Fill row and its swap into view.
+          focusHeld('button[aria-label="Fill color"]'),
           readyWhen(FOCUS_HELD),
         ),
       ),
@@ -1137,14 +1105,15 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
       evidence: true,
       excludeViewports: STATE_ONLY,
       mask: [AVATAR],
-      // An animated hero's Export tab with its filmstrip.
+      // An animated hero's Export tab with its filmstrip, its slide run to the end so the box holds still.
       setup: themed(
         both(
           slidingHero,
           noAgentChanges,
           onCanvas({ select: ['webapp/home/hero'] }),
+          slideFinished,
           inspectorTab('Export'),
-          readyWhen('#inspector-filmstrip'),
+          readyWhen(`${SLIDE_FINISHED}:has(#inspector-filmstrip)`),
         ),
       ),
     },

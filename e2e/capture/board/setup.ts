@@ -605,51 +605,19 @@ export function readyWhen(
 }
 
 /**
- * Selects the hero frame and double-clicks its headline once the frame has
- * loaded, so the capture shows the element outline, its size chip, and the
- * layers rows opened down to it.
+ * Selects the hero's headline once its frame has loaded, so the capture shows
+ * the element outline, its size chip, and the layers rows opened down to it.
  */
-export async function headlineOnHero(page: Page): Promise<void> {
-  await probeFrames(page, ['h1'], PRESS_FRAMES)
-  await page.addInitScript((frames) => {
-    if (window !== window.top) return
-    const { frameReport } = window as unknown as ProbeWindow
-    let left = frames
-    const pick = () => {
-      const hero = document.querySelector('[data-frame="webapp/home/hero"]')
-      const iframe = hero?.querySelector('iframe')
-      // A frame names the file it shows only once its load has stamped it.
-      const heading = iframe?.dataset.renderedAt
-        ? frameReport(iframe)?.elements.h1
-        : null
-      const hit = document.querySelector('[data-hit-layer]')
-      const layer = document.querySelector<HTMLElement>('[data-layer]')
-      if (!hero || !heading || !hit || !layer) {
-        if (--left > 0) requestAnimationFrame(pick)
-        else console.error('No hero headline to select')
-        return
-      }
-      const k = Number(layer.style.getPropertyValue('--zoom') || 1)
-      const frame = hero.getBoundingClientRect()
-      const inner = heading
-      const at = {
-        bubbles: true,
-        cancelable: true,
-        view: window,
-        clientX: frame.left + (inner.left + inner.width / 2) * k,
-        clientY: frame.top + (inner.top + inner.height / 2) * k,
-      }
-      hit.dispatchEvent(new MouseEvent('mousedown', at))
-      window.dispatchEvent(new MouseEvent('mouseup', at))
-      hit.dispatchEvent(new MouseEvent('dblclick', at))
-    }
-    document.addEventListener('DOMContentLoaded', pick)
-  }, PRESS_FRAMES)
-}
+export const headlineOnHero = (page: Page): Promise<void> =>
+  elementInFrame('webapp/home/hero', 'h1')(page)
+
+/** How many frames pass between two picks of one element, past the time a pick takes to land. */
+const PICK_GAP = 120
 
 /**
- * Double-clicks `selector` in `ref` once every canvas video decodes, at its
- * middle or with `low` its bottom left, clear of a container's children.
+ * Cmd-clicks `selector` in `ref` until the board selects it, at its middle or
+ * with `low` its bottom left. A double-click would open text for typing once
+ * the tab may write, and a pick before the server reads new bytes selects nothing.
  */
 export function elementInFrame(
   ref: string,
@@ -659,11 +627,19 @@ export function elementInFrame(
   return async (page) => {
     await probeFrames(page, [selector], PRESS_FRAMES)
     await page.addInitScript(
-      ({ owner, target, frames, low }) => {
+      ({ owner, target, frames, gap, low }) => {
         if (window !== window.top) return
         const { frameReport } = window as unknown as ProbeWindow
         let left = frames
+        let wait = 0
         const pick = () => {
+          if (document.querySelector('[data-element-selection]')) return
+          if (--left <= 0) {
+            console.error(`No ${target} on ${owner} to select`)
+            return
+          }
+          requestAnimationFrame(pick)
+          if (--wait > 0) return
           const shown = document.querySelector(`[data-frame="${owner}"]`)
           const iframe = shown?.querySelector('iframe')
           const element = iframe?.dataset.renderedAt
@@ -683,11 +659,8 @@ export function elementInFrame(
               // A frame yet to report shows no video, as a blank page does.
               (each) => frameReport(each)?.videosDecoded !== false,
             )
-          if (!shown || !element || !hit || !layer || !decoded) {
-            if (--left > 0) requestAnimationFrame(pick)
-            else console.error(`No ${target} on ${owner} to select`)
-            return
-          }
+          if (!shown || !element || !hit || !layer || !decoded) return
+          wait = gap
           const k = Number(layer.style.getPropertyValue('--zoom') || 1)
           const frame = shown.getBoundingClientRect()
           const inner = element
@@ -695,6 +668,7 @@ export function elementInFrame(
             bubbles: true,
             cancelable: true,
             view: window,
+            metaKey: true,
             clientX:
               frame.left +
               (low ? inner.left + 8 : inner.left + inner.width / 2) * k,
@@ -702,13 +676,17 @@ export function elementInFrame(
               frame.top +
               (low ? inner.bottom - 8 : inner.top + inner.height / 2) * k,
           }
-          hit.dispatchEvent(new MouseEvent('mousedown', at))
-          window.dispatchEvent(new MouseEvent('mouseup', at))
-          hit.dispatchEvent(new MouseEvent('dblclick', at))
+          hit.dispatchEvent(new MouseEvent('click', at))
         }
         document.addEventListener('DOMContentLoaded', pick)
       },
-      { owner: ref, target: selector, frames: PRESS_FRAMES, low },
+      {
+        owner: ref,
+        target: selector,
+        frames: PRESS_FRAMES,
+        gap: PICK_GAP,
+        low,
+      },
     )
   }
 }
@@ -783,7 +761,15 @@ export function focusOnLoad(
           const target = boardLive
             ? document.querySelector<HTMLElement>(selector)
             : null
-          if (!target) {
+          // A popup still scaling in would anchor its tooltip a pixel off.
+          const moving = document
+            .getAnimations()
+            .some(
+              ({ playState, effect }) =>
+                playState === 'running' &&
+                effect?.getComputedTiming().endTime !== Infinity,
+            )
+          if (!target || (moving && left > 0)) {
             if (--left > 0) requestAnimationFrame(act)
             return
           }
