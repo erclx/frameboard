@@ -23,8 +23,7 @@ describe('DialogContent', () => {
     await resizeWindow(1280, 800)
   })
 
-  // `offsetTop` reads layout, so the opening zoom does not move the number. It
-  // is polled, since the popup's transition carries `top` to the pinned line.
+  // Polls `offsetTop`, which skips the zoom while `top` transitions to its pin.
   it.each([
     { height: 720, top: 144 },
     { height: 1000, top: 270 },
