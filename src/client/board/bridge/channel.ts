@@ -70,11 +70,8 @@ export function subscribe<O extends BridgeOp>(
 }
 
 /**
- * Runs `op` for a caller that treats its reply and its pushes alike, handing
- * each to `onValue` until the answer is called, null for a refusal. It waits
- * on a busy frame for as long as the caller holds it, so a reply landing past
- * the wait `request` keeps still reaches `onValue`, and so does every push
- * after it.
+ * Hands `op`'s reply and each push to `onValue` until the answer is called,
+ * null for a refusal, waiting on a busy frame past the wait `request` keeps.
  */
 export function follow<O extends BridgeOp>(
   iframe: HTMLIFrameElement,
