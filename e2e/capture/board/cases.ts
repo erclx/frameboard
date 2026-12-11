@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, statSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -115,6 +115,41 @@ function onWatchSettled(captureCase: CaptureCase): CaptureCase {
   }
 }
 
+/** The local time `scripts/evidence-capture.sh` touches the copy's files to. */
+const COPY_TIME = new Date(2026, 0, 1, 0, 0)
+
+/** Sets each non-dot entry under `folder` back to the copy's time, returning whether any had moved. */
+function resetFileTimes(folder: string): boolean {
+  let moved = false
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue
+    const path = join(folder, entry.name)
+    if (entry.isDirectory()) moved = resetFileTimes(path) || moved
+    if (statSync(path).mtimeMs !== COPY_TIME.getTime()) {
+      utimesSync(path, COPY_TIME, COPY_TIME)
+      moved = true
+    }
+  }
+  return moved
+}
+
+/**
+ * Puts the board's file times back before a home view case, since an earlier
+ * case's restored write moves them and the cards read them.
+ */
+function onCopyFileTimes(captureCase: CaptureCase): CaptureCase {
+  const { setup } = captureCase
+  return {
+    ...captureCase,
+    setup: async (page) => {
+      if (resetFileTimes(SERVED_BOARD)) {
+        await new Promise((resolve) => setTimeout(resolve, WATCH_SETTLE_MS))
+      }
+      await setup?.(page)
+    },
+  }
+}
+
 /** Every writing section's cases, board writers ahead of asset writers, each section's themes together. */
 const WRITERS: CaptureCase[] = [
   ...writingSections('board'),
@@ -132,7 +167,10 @@ export const SHARD_GROUPS: ShardGroups<CaptureCase> = {
       !HOME_BUNDLE_CASES.includes(captureCase),
   ),
   tail: [
-    ...HOME_BUNDLE_CASES.filter(({ writes }) => writes === undefined),
+    ...HOME_BUNDLE_CASES.filter(({ writes }) => writes === undefined).map(
+      (captureCase) =>
+        captureCase.route === '/' ? onCopyFileTimes(captureCase) : captureCase,
+    ),
     ...WRITERS,
   ],
 }
