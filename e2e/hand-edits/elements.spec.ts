@@ -217,6 +217,44 @@ test.describe('selecting an element inside a frame', () => {
     await expect.poll(order).toEqual(['Headline', 'Caption'])
   })
 
+  test('a container’s last Layers row dragged left past its indent lands after the container, and undo puts it back', async ({
+    page,
+  }) => {
+    const path = join(board.root, `${HERO}.html`)
+    const read = () => readFileSync(path, 'utf8')
+    writeFileSync(
+      path,
+      '<!doctype html><html><head><meta charset="utf-8"><title>hero</title></head><body style="margin: 0; padding: 40px"><div data-name="Card" style="padding: 20px"><h1 data-name="Headline">hero</h1><p data-name="Body">text</p></div></body></html>',
+    )
+    const original = read()
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    await page
+      .getByRole('button', { name: 'Show the elements of hero' })
+      .click()
+    await page.getByRole('button', { name: 'Show what Card holds' }).click()
+    const rows = page.getByRole('list', { name: 'Elements of hero' })
+    const body = rows.getByRole('listitem').filter({ hasText: 'Body' })
+    const box = await body.boundingBox()
+    if (!box) throw new Error('The Body row has no box on screen')
+
+    // Past the bottom edge and left of the row's own indent, so it lands one level out.
+    await body.dragTo(body, {
+      targetPosition: { x: 4, y: box.height - 2 },
+    })
+
+    await expect.poll(read).toMatch(/<\/div><p data-name="Body">/)
+    await expect(rows.getByRole('listitem')).toHaveText([
+      'Card',
+      'Headline',
+      'Body',
+    ])
+
+    await undo(page)
+
+    await expect.poll(read).toBe(original)
+  })
+
   test('a hidden container and a locked heading keep across a reload, and the lock sends a press past the heading', async ({
     page,
   }) => {

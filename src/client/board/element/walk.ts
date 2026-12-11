@@ -71,3 +71,30 @@ export function siblingGap(
     before: rest[place]?.index ?? rest.at(-1)?.unlistedNext ?? null,
   }
 }
+
+/**
+ * The gap `/api/frames/move` takes to move `at` right after `after`, in the
+ * element holding `after`, as a Layers drop one level up lands it. Undefined
+ * for a place `at` already holds, or one inside `at` itself.
+ */
+export function afterGap(
+  tree: readonly TreeElement[],
+  at: number,
+  after: number,
+  body = (tree[0]?.index ?? 0) - 1,
+): { parent: number; before: number | null } | undefined {
+  const rows = new Map(tree.map((element) => [element.index, element]))
+  for (let on: number | null = after; on !== null;) {
+    if (on === at) return undefined
+    on = rows.get(on)?.parent ?? null
+  }
+  const anchor = rows.get(after)
+  if (!anchor) return undefined
+  const siblings = tree.filter((element) => element.parent === anchor.parent)
+  const next = siblings[siblings.indexOf(anchor) + 1]
+  if (next?.index === at) return undefined
+  return {
+    parent: anchor.parent ?? body,
+    before: next?.index ?? anchor.unlistedNext ?? null,
+  }
+}

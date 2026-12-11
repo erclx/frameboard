@@ -25,7 +25,7 @@ import { shownHashOf } from '../bridge/shown'
 import { reservedOn } from '../claims/reservations'
 import { WaitDropped, whenFree } from '../claims/waiting'
 import { catchUpTree, fetchTree, treeOf } from '../element/tree'
-import { siblingGap } from '../element/walk'
+import { afterGap, siblingGap } from '../element/walk'
 import { liveIframe } from '../frame-dom'
 import type { Box } from '../geometry/box'
 import { freeSpot } from '../inspector/element/styles'
@@ -606,11 +606,14 @@ export async function moveElementTo(
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
     tree = treeAtHash,
     into,
+    after,
   }: Omit<PlaceDeps, 'mode' | 'size'> & {
     /** The frame's tree at a hash, null when it no longer holds those bytes. */
     tree?: (ref: string, hash: string) => Promise<ElementTree | null>
     /** The element, by its index at the key's bytes, that it moves inside as the last child, in place of a sibling place. */
     into?: number
+    /** The element, by its index at the key's bytes, that it lands right after, one level up from its own place. */
+    after?: number
   } = {},
 ): Promise<ElementKey | null> {
   const ref = key.frame
@@ -645,14 +648,15 @@ export async function moveElementTo(
       })
       return null
     }
-    const parent =
-      into === undefined
+    const target = into ?? after
+    const anchor =
+      target === undefined
         ? undefined
         : rebased
-          ? (before.moves?.get(slot(key.hash, into)) ??
-            (before.shifted ? undefined : (before.at.get(into) ?? into)))
-          : into
-    if (into !== undefined && parent === undefined) {
+          ? (before.moves?.get(slot(key.hash, target)) ??
+            (before.shifted ? undefined : (before.at.get(target) ?? target)))
+          : target
+    if (target !== undefined && anchor === undefined) {
       notify({
         title: 'Nothing moved',
         description:
@@ -661,9 +665,11 @@ export async function moveElementTo(
       return null
     }
     const gap =
-      parent === undefined
+      anchor === undefined
         ? siblingGap(held.elements, index, to, held.body)
-        : nestGap(held.elements, index, parent)
+        : into === undefined
+          ? afterGap(held.elements, index, anchor, held.body)
+          : nestGap(held.elements, index, anchor)
     // Nothing written keeps every index, so a write behind goes as it would have.
     if (!gap) {
       return before ?? { from: [from], to: from, at: new Map(), shifted: false }

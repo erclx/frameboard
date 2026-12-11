@@ -24,6 +24,7 @@ import {
 } from '../selection'
 import { elementGlyph } from './layer-glyphs'
 import { Highlighted } from './pages-list'
+import { landsAfter, outdentAnchor } from './row-drop'
 import { HIDDEN_TEXT, RowFlags } from './row-flags'
 import { addsOne, spanTo } from './row-pick'
 
@@ -112,7 +113,19 @@ export function ElementRows({
     },
     [tree, frame.ref, page],
   )
-  useReorderMonitor(watches, move, nest)
+  const outdent = useCallback(
+    (from: number, list: string, target: Record<string | symbol, unknown>) => {
+      const element = tree?.elements.filter(
+        (candidate) => siblingList(frame.ref, candidate.parent) === list,
+      )[from]
+      const after = target.afterIndex
+      if (!tree || !element || typeof after !== 'number') return
+      const key = { frame: frame.ref, index: element.index, hash: tree.hash }
+      void moveElementTo(page, key, (place) => place, { after })
+    },
+    [tree, frame.ref, page],
+  )
+  useReorderMonitor(watches, move, nest, outdent)
   if (refused !== null) {
     return (
       <Notice depth={1} title={refused}>
@@ -127,6 +140,7 @@ export function ElementRows({
   if (rows.length === 0) return <Notice depth={1}>No elements</Notice>
   const parents = new Set(tree.elements.map((element) => element.parent))
   const places = siblingPlaces(tree.elements)
+  const { elements } = tree
   const unseen = unseenIndexes(tree.elements)
   const { hash } = tree
   const keyOf = (index: number) => ({ frame: frame.ref, index, hash })
@@ -162,6 +176,12 @@ export function ElementRows({
           open={isOpen(element.index)}
           holds={parents.has(element.index)}
           nests={holdsDrop(element)}
+          outdentTo={
+            needle
+              ? null
+              : outdentAnchor(elements, element.index, isOpen(element.index))
+          }
+          elements={elements}
           frameLists={prefix}
           unseen={unseen.has(element.index)}
           toggle={() => toggle(element.index)}
@@ -200,6 +220,10 @@ interface ElementRowProps {
   holds: boolean
   /** True when a row dropped on its middle nests inside it. */
   nests: boolean
+  /** The element a row dropped past this one's bottom edge, left of its content, lands right after, null for none. */
+  outdentTo: number | null
+  /** The frame's tree, which a dragged row's list and place name an element of. */
+  elements: readonly TreeElement[]
   /** What every sibling list of this frame starts with, which a nesting drop must come from. */
   frameLists: string
   /** True when it or an element holding it is hidden, which dims the row. */
@@ -229,6 +253,8 @@ function ElementRow({
   open,
   holds,
   nests,
+  outdentTo,
+  elements,
   frameLists,
   unseen,
   toggle,
@@ -258,11 +284,42 @@ function ElementRow({
         : undefined,
     [nests, frameLists, list, place, nestIndex],
   )
+  const [outdentOver, setOutdentOver] = useState(false)
+  const inset = FRAME_INSET + depth * INDENT
+  const outdent = useMemo(
+    () =>
+      outdentTo === null
+        ? undefined
+        : {
+            accepts: (source: Record<string | symbol, unknown>) => {
+              if (
+                typeof source.list !== 'string' ||
+                typeof source.index !== 'number' ||
+                !source.list.startsWith(frameLists)
+              ) {
+                return false
+              }
+              const moved = elements.filter(
+                (candidate) =>
+                  `${frameLists}\n${candidate.parent ?? ''}` === source.list,
+              )[source.index]
+              return (
+                moved !== undefined &&
+                landsAfter(elements, moved.index, outdentTo)
+              )
+            },
+            inset,
+            onOver: setOutdentOver,
+            data: { afterIndex: outdentTo },
+          },
+    [outdentTo, frameLists, elements, inset],
+  )
   const edge = useReorderRow(row, {
     list,
     index: place,
     enabled: canWrite && !renaming && !filtered,
     nest,
+    outdent,
   })
   const icon = (
     <RowGlyph
@@ -288,7 +345,11 @@ function ElementRow({
           )}
           style={{ paddingLeft: FRAME_INSET + depth * INDENT }}
         >
-          <DropLine edge={edge} />
+          {/* One level out, the line starts where the parent's row content does. */}
+          <DropLine
+            edge={edge}
+            left={(outdentOver ? inset - INDENT : inset) - 2}
+          />
           {filtered ? (
             <PathChevron open={onPath} />
           ) : holds ? (

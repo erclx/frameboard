@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { TreeElement } from '@/shared/records/elements'
 
-import { down, sibling, siblingGap, up } from './walk'
+import { afterGap, down, sibling, siblingGap, up } from './walk'
 
 function element(
   index: number,
@@ -143,5 +143,45 @@ describe('siblingGap', () => {
 
   it('has nowhere to go for an index the tree does not hold', () => {
     expect(siblingGap(TREE, 99, (at) => at + 1)).toBeUndefined()
+  })
+})
+
+describe('afterGap', () => {
+  it('goes right after its parent, one level up', () => {
+    expect(afterGap(TREE, 9, 6)).toEqual({ parent: 5, before: 10 })
+  })
+
+  it("goes to the grandparent's end when the parent is its last child", () => {
+    const tree = [...TREE.slice(0, 4), element(10, 6, 'b')]
+
+    expect(afterGap(tree, 10, 6)).toEqual({ parent: 5, before: null })
+  })
+
+  it('stays ahead of a script closing the grandparent at the end', () => {
+    const tree = [
+      { ...element(6, null, 'main'), unlistedNext: 11 },
+      element(7, 6),
+    ]
+
+    expect(afterGap(tree, 7, 6)).toEqual({ parent: 5, before: 11 })
+  })
+
+  it('names body by the index given, past a script the tree leaves out', () => {
+    expect(afterGap(TREE, 9, 6, 4)).toEqual({ parent: 4, before: 10 })
+  })
+
+  it('takes an element from elsewhere in the frame', () => {
+    expect(afterGap(TREE, 10, 7)).toEqual({ parent: 6, before: 8 })
+  })
+
+  it.each([
+    ['the element itself', 6, 6],
+    ['a child of the element', 6, 7],
+  ])('answers nothing after %s', (_case, at, after) => {
+    expect(afterGap(TREE, at, after)).toBeUndefined()
+  })
+
+  it('answers nothing for a place it already holds', () => {
+    expect(afterGap(TREE, 10, 6)).toBeUndefined()
   })
 })

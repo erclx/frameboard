@@ -948,6 +948,27 @@ describe('moveElementTo', () => {
     ])
   })
 
+  it('moves the element right after its parent, one level up', async () => {
+    const { sent, send } = answers({ ref: HERO.ref, index: 7, hash: ANSWERED })
+
+    await moveElementTo(
+      'studio/home',
+      { ...FIRST_DIV, index: 7 },
+      (place) => place,
+      {
+        selection: createSelectionStore(),
+        live: createLiveStore(),
+        send,
+        tree,
+        after: 3,
+      },
+    )
+
+    expect(sent).toEqual([
+      { ref: HERO.ref, hash: HASH, index: 7, parent: 2, before: null },
+    ])
+  })
+
   it('sends nothing for a nest into the element itself or what holds it already last', async () => {
     const { sent, send } = answers()
     const deps = {
