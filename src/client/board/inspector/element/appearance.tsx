@@ -1,7 +1,6 @@
 import type { Rotation } from '@/shared/frame-bridge/live-element'
 
 import { NumberField } from '../number-field'
-import { RotationRow } from './rotation'
 import { TiltSection } from './tilt'
 import { type PreviewStyle, styleNumber, type WriteElement } from './write'
 
@@ -52,6 +51,7 @@ interface AppearanceSectionProps {
   opacity: number
   /** The corner radius in px. */
   radius: number
+  /** What the 3D section reads. */
   rotation: Rotation
   /** Whether the element is a model, which turns in its own Transform section. */
   model?: boolean
@@ -62,9 +62,8 @@ interface AppearanceSectionProps {
 }
 
 /**
- * The element's Appearance section, its opacity and corner radius
- * over the Rotation row, with the 3D section under it. The layer name is
- * renamed in Layers rather than here.
+ * The element's Appearance section, its opacity and corner radius, with the
+ * 3D section under it. The layer name is renamed in Layers rather than here.
  */
 export function AppearanceSection({
   opacity,
@@ -76,7 +75,7 @@ export function AppearanceSection({
   preview,
 }: AppearanceSectionProps) {
   const percent = Math.round(opacity * 100)
-  // A model keeps its box turns only while the file holds one, so a turn it carries can still be cleared.
+  // A model keeps its tilt only while the file turns it, so a tilt it carries can still be cleared.
   const turns =
     !model || rotation.transform.own !== '' || rotation.degrees !== 0
   return (
@@ -123,14 +122,6 @@ export function AppearanceSection({
             )}
           />
         </div>
-        {turns ? (
-          <RotationRow
-            rotation={rotation}
-            disabled={disabled}
-            write={write}
-            preview={preview}
-          />
-        ) : null}
       </section>
       {turns ? (
         <TiltSection

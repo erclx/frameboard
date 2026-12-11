@@ -1,9 +1,10 @@
 import { cn } from '@/client/lib/cn'
-import type { Placement } from '@/shared/frame-bridge/live-element'
+import type { Placement, Rotation } from '@/shared/frame-bridge/live-element'
 
 import { ActionTooltip } from '../../chrome/action-tooltip'
 import type { FreeSpot } from '../../place/write'
 import { NumberField } from '../number-field'
+import { RotationRow } from './rotation'
 import { freeSpot } from './styles'
 import { type PreviewStyle, styleNumber, type WriteElement } from './write'
 
@@ -13,6 +14,7 @@ export const FREE_TIP = 'Absolute positions it inside its parent'
 
 interface PositionSectionProps {
   placement: Placement
+  rotation: Rotation
   disabled: boolean
   /** Writes an offset of a placed element, as any other declaration. */
   write: WriteElement
@@ -119,10 +121,11 @@ export function OffsetField({
 /**
  * The Position section. Absolute places the element where it renders, at its
  * rendered size unless it holds text alone, which hugs its words from where
- * they start, and X and Y then show its `left` and `top`.
+ * they start, and X and Y then show its `left` and `top`. Rotation ends it.
  */
 export function PositionSection({
   placement,
+  rotation,
   disabled,
   write,
   preview,
@@ -135,12 +138,7 @@ export function PositionSection({
       aria-labelledby="inspector-position"
       className="border-b border-sidebar-border px-3 pt-2.5 pb-3"
     >
-      <div
-        className={cn(
-          'flex items-center justify-between',
-          free ? 'mb-2' : undefined,
-        )}
-      >
+      <div className="mb-2 flex items-center justify-between">
         <h2 id="inspector-position" className="text-xs font-semibold">
           Position
         </h2>
@@ -151,24 +149,32 @@ export function PositionSection({
           hugs={hugs}
         />
       </div>
-      {free ? (
-        <div className="grid grid-cols-2 gap-1.5">
-          <OffsetField
-            side="left"
-            placement={placement}
-            disabled={disabled}
-            write={write}
-            preview={preview}
-          />
-          <OffsetField
-            side="top"
-            placement={placement}
-            disabled={disabled}
-            write={write}
-            preview={preview}
-          />
-        </div>
-      ) : null}
+      <div className="flex flex-col gap-1.5">
+        {free ? (
+          <div className="grid grid-cols-2 gap-1.5">
+            <OffsetField
+              side="left"
+              placement={placement}
+              disabled={disabled}
+              write={write}
+              preview={preview}
+            />
+            <OffsetField
+              side="top"
+              placement={placement}
+              disabled={disabled}
+              write={write}
+              preview={preview}
+            />
+          </div>
+        ) : null}
+        <RotationRow
+          rotation={rotation}
+          disabled={disabled}
+          write={write}
+          preview={preview}
+        />
+      </div>
     </section>
   )
 }

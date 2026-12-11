@@ -476,6 +476,7 @@ function ElementDesign({ page, element }: ElementProps) {
       ) : (
         <PositionSection
           placement={live.placement}
+          rotation={live.rotation}
           disabled={disabled}
           write={write}
           preview={preview}

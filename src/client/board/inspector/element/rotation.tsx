@@ -148,7 +148,7 @@ export function RotationRow({
           {lock}
         </span>
       ) : null}
-      <div className="mt-1.5 grid grid-cols-2 items-end gap-1.5">
+      <div className="grid grid-cols-2 items-end gap-1.5">
         <NumberField
           label="Rotation"
           prefix={<AngleIcon />}

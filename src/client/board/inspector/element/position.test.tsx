@@ -8,6 +8,7 @@ import { TooltipProvider } from '@/client/components/ui/tooltip'
 import type { Placement } from '@/shared/frame-bridge/live-element'
 
 import type { FreeSpot } from '../../place/write'
+import { rotationOf } from './fixtures'
 import { PositionSection } from './position'
 import type { ElementChange } from './write'
 
@@ -36,6 +37,7 @@ function renderSection(placement: Placement, { hugs = false } = {}) {
     <TooltipProvider>
       <PositionSection
         placement={placement}
+        rotation={rotationOf()}
         disabled={false}
         write={async (change) => {
           changes.push(change)
@@ -164,6 +166,23 @@ describe('PositionSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Absolute' }))
 
     expect(places).toEqual([])
+  })
+
+  it.each([
+    [
+      'a placed element, after X and Y',
+      true,
+      ['X position in its parent', 'Y position in its parent', 'Rotation'],
+    ],
+    ['an element in the flow, alone', false, ['Rotation']],
+  ])('ends on the rotation of %s', (_label, free, fields) => {
+    renderSection(placementOf({ free }))
+
+    expect(
+      screen
+        .getAllByRole('textbox')
+        .map((field) => field.getAttribute('aria-label')),
+    ).toEqual(fields)
   })
 
   it('shows no X or Y in the flow', () => {
