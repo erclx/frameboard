@@ -749,8 +749,7 @@ export function attachGestures(
     if (frame) {
       const unselected = !chosen.some(({ ref }) => ref === frame.ref)
       const holds = holdsElement(frame)
-      // The label strip carries the frame, and the body picks what lies under the press.
-      // A press that only leaves a field keeps the selection it edits, so it picks nothing.
+      // The body picks under the press, unless the press only leaves a field.
       if (
         !leaving &&
         !event.shiftKey &&

@@ -5,10 +5,9 @@ import type { Point } from './geometry/box'
 import type { ElementKey } from './selection'
 
 /**
- * The element a click would select, marked on the canvas and in Layers
- * together. It sits apart from the selection, so no hover ever reaches
- * `/api/selection` or what an agent reads. `dragging` holds it off while a
- * canvas drag runs, since a mark under a moving pointer only flickers.
+ * The element a click would select, marked on the canvas and in Layers, apart
+ * from the selection so no hover reaches `/api/selection`. `dragging` holds it
+ * off while a canvas drag runs, since a mark under a moving pointer flickers.
  */
 export const hoverStore = createStore<{
   element: ElementKey | null

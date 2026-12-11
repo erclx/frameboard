@@ -103,11 +103,9 @@ export async function pickBelow(
 }
 
 /**
- * The element a click under a point selects: the frame's own child there, or,
- * with an element of that frame held, the one there sharing its parent, so a
- * click on a sibling stays at the held depth. `deep` picks the deepest, as a
- * Ctrl-click does. A component copy stops all three. Null over the bare body
- * or where no tree read vouches for the pick.
+ * What a click under a point selects: the frame's own child, the one sharing a
+ * held element's parent, or with `deep` the deepest, stopping at a copy. Null
+ * over the bare body or where no tree read vouches for the pick.
  */
 export async function pickAtDepth(
   container: ParentNode,
