@@ -155,8 +155,7 @@ export function registerServe(
         removeServerEntry(address, io.env),
       ]).then(server.close, server.close)
     }
-    // A spawner asks for a ticket the moment it reads the address, so the
-    // token works before the file exists and nothing else knows it yet.
+    // A spawner asks for a ticket on reading the address, so the token works first.
     server.authorize(address.token)
     await writeAddress(root, address)
     await writeServerEntry(address, io.env)

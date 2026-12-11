@@ -203,8 +203,7 @@ test.afterEach(async () => {
   if (app) await quit(app)
   app = undefined
   for (const pid of [...seen, ...serverPids()].filter(alive)) process.kill(pid)
-  // Windows can hold a just-stopped server's files for a moment, which costs a
-  // leftover temp folder rather than a failed drive.
+  // Windows can briefly hold a stopped server's files, which leaves a folder, not a failure.
   try {
     rmSync(box.root, { recursive: true, force: true })
   } catch (error) {
