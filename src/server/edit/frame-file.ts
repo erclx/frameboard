@@ -36,6 +36,7 @@ import {
   type Spot,
 } from './place'
 import { type Recolor, recolorElements } from './recolor'
+import { unwrapElement } from './unwrap'
 import { wrapElements, type WrapFlow } from './wrap'
 
 export type FrameFileEdit =
@@ -735,6 +736,42 @@ export function wrapFrameFile(
     members: wrapped.members,
     span: wrapped.span,
     remap: wrapped.remap,
+  }
+}
+
+export type FrameFileUnwrap =
+  | {
+      readonly ok: true
+      readonly hash: string
+      /** Each former child's index as written, in file order. */
+      readonly children: readonly number[]
+      /** The parent's whole element on both sides, which one undo puts back. */
+      readonly span: ElementSpan
+      readonly remap: Remap
+    }
+  | EditRefused
+
+/**
+ * Puts a container's children in its place and drops it, refused as stale on
+ * a moved hash, since the index names nothing once the file moved.
+ */
+export function unwrapFrameFile(
+  path: string,
+  hash: string,
+  index: number,
+): FrameFileUnwrap {
+  const read = readSource(path)
+  if (!read.ok) return read
+  if (read.hash !== hash) return stale(path)
+  const unwrapped = unwrapElement(read.source, index)
+  if (!unwrapped.ok) return unwrapped
+  if (!replaceFile(path, hash, unwrapped.html)) return stale(path)
+  return {
+    ok: true,
+    hash: contentHash(unwrapped.html),
+    children: unwrapped.children,
+    span: unwrapped.span,
+    remap: unwrapped.remap,
   }
 }
 

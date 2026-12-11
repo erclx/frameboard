@@ -1462,6 +1462,111 @@ describe('editRoutes', () => {
     })
   })
 
+  describe('POST /api/frames/unwrap', () => {
+    function unwrap(body: unknown) {
+      return editRoutes(
+        board.root,
+        {
+          token: () => TOKEN,
+          key: 'b'.repeat(64),
+          cookieName: 'frameboard-key-111111111111',
+          isOwnOrigin: () => false,
+        },
+        history,
+      ).request('/api/frames/unwrap', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${TOKEN}`,
+        },
+        body: JSON.stringify(body),
+      })
+    }
+
+    // The caption at 6 holds its code at 7 and no text of its own.
+    const caption = () => ({ ref: HERO, hash: hash(), index: CAPTION })
+
+    it('puts the code in the caption’s place and answers where it landed', async () => {
+      const response = await unwrap(caption())
+
+      expect(await response.json()).toEqual({
+        ok: true,
+        data: { ref: HERO, children: [6], hash: hash() },
+      })
+      expect(read()).toContain(
+        '<h1 data-name="Headline">hero</h1>\n    <code data-name="Command"',
+      )
+      expect(read()).not.toContain('data-name="Caption"')
+    })
+
+    it('records one step, which undo reverts byte for byte', async () => {
+      const original = read()
+      await unwrap(caption())
+
+      expect(history.counts().undo).toBe(1)
+      await history.undo()
+
+      expect(read()).toBe(original)
+    })
+
+    it('removes it again on redo', async () => {
+      await unwrap(caption())
+      const unwrapped = read()
+      await history.undo()
+
+      await history.redo()
+
+      expect(read()).toBe(unwrapped)
+    })
+
+    it('refuses a hash the file left and writes nothing', async () => {
+      const original = read()
+
+      const response = await unwrap({ ...caption(), hash: 'f'.repeat(64) })
+
+      expect(response.status).toBe(409)
+      expect(await response.json()).toMatchObject({
+        ok: false,
+        error: { code: 'stale-address' },
+      })
+      expect(read()).toBe(original)
+    })
+
+    it('refuses an element holding no other element', async () => {
+      const original = read()
+
+      const response = await unwrap({ ...caption(), index: HEADLINE })
+
+      expect(await response.json()).toMatchObject({
+        ok: false,
+        error: { code: 'invalid-address' },
+      })
+      expect(read()).toBe(original)
+    })
+
+    it('refuses a frame an agent holds and writes nothing', async () => {
+      const original = read()
+      await claim(
+        board.root,
+        {
+          frame: HERO,
+          session: 'sess-a',
+          agent: 'claude',
+          tag: 'claude · webapp',
+        },
+        new Date(),
+      )
+
+      const response = await unwrap(caption())
+
+      expect(await response.json()).toMatchObject({
+        ok: false,
+        error: { code: 'frame-claimed' },
+      })
+      expect(read()).toBe(original)
+    })
+  })
+
   describe('POST /api/frames/remove', () => {
     function remove(body: unknown) {
       return editRoutes(

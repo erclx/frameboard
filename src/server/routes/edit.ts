@@ -34,6 +34,7 @@ import {
   type Remap,
   removeFrameFile,
   removeFrameFileAll,
+  unwrapFrameFile,
   wrapFrameFile,
 } from '@/server/edit/frame-file'
 import { mayShow } from '@/server/edit/hide'
@@ -63,6 +64,7 @@ import {
   type PlaceResult,
   type RecolorResult,
   type RemoveResult,
+  type UnwrapResult,
   type WrapResult,
 } from '@/shared/records/edit'
 import { shapePaint } from '@/shared/shape-paint'
@@ -255,6 +257,13 @@ const wrapSchema = z.object({
   }),
   /** Where the container sits when every member was placed freely, null to sit in the flow. */
   spot: z.object({ left: offset, top: offset }).nullable(),
+})
+
+const unwrapSchema = z.object({
+  ref: z.string().min(1).max(1024),
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
+  /** The container to remove, by its index in the bytes `hash` names. */
+  index: z.int().min(0),
 })
 
 const recolorSchema = z.object({
@@ -870,6 +879,42 @@ export function editRoutes(
       ref,
       index: result.index,
       members: [...result.members],
+      hash: result.hash,
+    }
+    return c.json({ ok: true, data })
+  })
+
+  app.post('/api/frames/unwrap', requireWriter(access), async (c) => {
+    const body = await parseBody(c.req.raw, unwrapSchema)
+    const frame = await resolveFrameRef(root, body.ref, { cwd: root })
+    const ref = `${frame.project}/${frame.page}/${frame.name}`
+    await refuseClaimed(root, [ref], new Date())
+    const result = unwrapFrameFile(frame.path, body.hash, body.index)
+    if (!result.ok) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: result.reason,
+            message: result.detail,
+            details: { ref, index: body.index },
+          },
+        },
+        409,
+      )
+    }
+    const journal = history.journal()
+    journal.element(frame.path, ref, result.span)
+    history.record({
+      id: journal.id,
+      changes: journal.changes,
+      page: null,
+      frames: [ref],
+    })
+    await follow(frame, body.hash, result.hash, result.remap)
+    const data: UnwrapResult = {
+      ref,
+      children: [...result.children],
       hash: result.hash,
     }
     return c.json({ ok: true, data })
