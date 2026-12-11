@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { createServer } from 'vite'
 
 import { runCli } from '../src/cli/run'
+import { scratchState } from './scratch-state'
 
 interface Served {
   url: string
@@ -46,6 +47,9 @@ if (copy) {
   process.once('exit', () => rmSync(copy, { recursive: true, force: true }))
 }
 
+const state = scratchState()
+process.once('exit', state.dispose)
+
 // Vite's own SIGTERM listener exits as soon as Vite closes, before the board
 // has removed its address file, so this process takes the signal over.
 process.removeAllListeners('SIGTERM')
@@ -76,6 +80,7 @@ const code = await runCli(
     },
     stderr: (text) => process.stderr.write(text),
     cwd: process.cwd(),
+    env: { ...process.env, ...state.env },
     openUrl: () => {},
     signal: controller.signal,
   },
