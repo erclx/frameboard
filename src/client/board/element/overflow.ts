@@ -49,13 +49,15 @@ export function pictureUrl(
 }
 
 /**
- * A picture's ref that drops its request once it leaves the page, since a
- * write landing behind it has the server refuse the bytes it named.
+ * A picture's ref that drops its request once the box drawing it stays and the
+ * picture goes, since a write landing behind it has the server refuse the bytes
+ * it named. A box that goes too may come straight back, and shares the request.
  */
 export function droppedOnLeave(image: HTMLImageElement): () => void {
+  const box = image.parentElement
   return () =>
     // After the commit, since React detaches a ref it attaches again too.
     queueMicrotask(() => {
-      if (!image.isConnected) image.removeAttribute('src')
+      if (!image.isConnected && box?.isConnected) image.removeAttribute('src')
     })
 }
