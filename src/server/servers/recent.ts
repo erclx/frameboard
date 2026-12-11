@@ -1,4 +1,6 @@
+import { realpathSync } from 'node:fs'
 import { mkdir, realpath } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
 import { z } from 'zod'
@@ -21,6 +23,8 @@ const recentBoardSchema = z.looseObject({
 const recentFileSchema = z.looseObject({
   version: z.literal(1),
   boards: z.array(recentBoardSchema),
+  /** Set once the scratch prune has run, so it never runs again. */
+  scratchPruned: z.boolean().optional(),
 })
 
 export type RecentBoard = z.infer<typeof recentBoardSchema>
@@ -65,6 +69,21 @@ export async function forgetBoard(
   return listed
 }
 
+/**
+ * Whether a root is a throwaway copy a review, capture, or drive served:
+ * one under a `.canon/tmp/` or `.claude/worktrees/` folder, or a copy of the
+ * test fixture under the OS temp folder. Folder names decide, so a board a
+ * person keeps in the temp folder stays.
+ */
+export function isScratchRoot(root: string, temp: string = tmpdir()): boolean {
+  const path = segments(root).join('/')
+  if (/(^|\/)(\.canon\/tmp|\.claude\/worktrees)\//.test(path)) return true
+  const underTemp = [temp, realOrSelf(temp)].some((folder) =>
+    `${path}/`.startsWith(`${segments(folder).join('/')}/`),
+  )
+  return underTemp && /(^|\/)test\/fixtures\/boards\//.test(path)
+}
+
 async function change(
   env: NodeJS.ProcessEnv,
   next: (boards: RecentBoard[]) => RecentBoard[],
@@ -73,11 +92,29 @@ async function change(
   await mkdir(dirname(path), { recursive: true })
   await withLocks([path], async () => {
     const current = await readFile(path)
+    // Copies served before they took a state folder of their own, dropped once.
+    const kept = current.scratchPruned
+      ? current.boards
+      : current.boards.filter((entry) => !isScratchRoot(entry.root))
     await writeRecord(path, {
       ...current,
-      boards: next(current.boards).slice(0, RECENT_CAP),
+      scratchPruned: true,
+      boards: next(kept).slice(0, RECENT_CAP),
     })
   })
+}
+
+/** A path's folder names, whichever separator it was written with. */
+function segments(path: string): string[] {
+  return path.split(/[\\/]+/).filter(Boolean)
+}
+
+function realOrSelf(path: string): string {
+  try {
+    return realpathSync.native(path)
+  } catch {
+    return path
+  }
 }
 
 async function readFile(path: string): Promise<RecentFile> {

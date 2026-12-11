@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
   forgetBoard,
+  isScratchRoot,
   readRecentBoards,
   RECENT_CAP,
   recentPath,
@@ -135,5 +136,88 @@ describe('recent boards', () => {
     const written = JSON.parse(readFileSync(recentPath(env), 'utf8'))
     expect(written.pinned).toEqual(['x'])
     expect(written.boards[1]).toMatchObject({ root: join(boards, 'a'), tag: 1 })
+  })
+
+  describe('the scratch prune', () => {
+    const temp = join(sep, 'tmp')
+    const kept = [
+      join(sep, 'home', 'me', 'boards', 'site'),
+      join(temp, 'my-board'),
+      join(sep, 'home', 'me', 'app', 'test', 'fixtures', 'boards', 'basic'),
+    ]
+    const scratch = [
+      join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'pr', 'review-ui', 'b'),
+      join(sep, 'home', 'me', 'app', '.claude', 'worktrees', 'wt', 'b'),
+      join(
+        temp,
+        'frameboard-dev-Y7bu1h',
+        'test',
+        'fixtures',
+        'boards',
+        'basic',
+      ),
+      join(
+        temp,
+        'tmp.atpQwtwEGc',
+        'app',
+        'test',
+        'fixtures',
+        'boards',
+        'basic',
+      ),
+    ]
+
+    it.each(scratch)('reads %s as a scratch copy', (root) => {
+      expect(isScratchRoot(root, temp)).toBe(true)
+    })
+
+    it.each(kept)('keeps %s', (root) => {
+      expect(isScratchRoot(root, temp)).toBe(false)
+    })
+
+    function seed(roots: string[], extra: object = {}) {
+      mkdirSync(join(state, 'state', 'frameboard'), { recursive: true })
+      writeFileSync(
+        recentPath(env),
+        JSON.stringify({
+          version: 1,
+          ...extra,
+          boards: roots.map((root) => ({
+            root,
+            openedAt: '2026-12-01T00:00:00.000Z',
+          })),
+        }),
+      )
+    }
+
+    it('drops a scratch root and keeps a project root on the first write', async () => {
+      const project = join(sep, 'home', 'me', 'boards', 'site')
+      const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'b')
+      seed([copy, project])
+
+      await recordBoard(board('a'), env)
+
+      expect(await roots()).toEqual([join(boards, 'a'), project])
+    })
+
+    it('prunes once, leaving a scratch row recorded after it', async () => {
+      const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'b')
+      seed([])
+      await recordBoard(board('a'), env)
+      await recordBoard(copy, env)
+
+      await recordBoard(board('b'), env)
+
+      expect(await roots()).toContain(copy)
+    })
+
+    it('skips a file already marked pruned', async () => {
+      const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'b')
+      seed([copy], { scratchPruned: true })
+
+      await recordBoard(board('a'), env)
+
+      expect(await roots()).toContain(copy)
+    })
   })
 })
