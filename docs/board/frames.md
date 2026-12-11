@@ -56,7 +56,7 @@ These reach a frame or an element from outside the canvas.
 
 ## Create component
 
-Right-click one element and choose Create component, or press Ctrl Alt K, to make it a component in the project's `assets/components/`.
+Press Create component beside the selected element's name, choose it from a right-click, or press Ctrl Alt K, to make the element a component in the project's `assets/components/`.
 
 - A dialog asks the name first, offering one grown from the element's text, since every copy is written as that tag
 - A name needs lowercase letters and a hyphen, such as `fb-button`, and one a component already holds is refused before anything is written

@@ -15,13 +15,26 @@ The color picker the paint rows open is in `canon/context/board/inspector/color-
 
 ### `src/client/board/inspector/element/`
 
-Owns an element's sections, from a kit's modifier chips, Layout, Size, and Position, or a model's Transform and Camera, to type, rotation, paint, Video, and Present, each read from the live node and the static cascade and writing its `style`, an attribute, one class, or its text. A write goes through `src/server/routes/edit.ts` as one undo step.
+Owns an element's sections, from a kit's modifier chips, Position with rotation, and Layout, or a model's Transform and Camera, to type, paint, Video, and Present, each read from the live node and the static cascade and writing its `style`, an attribute, one class, or its text. A write goes through `src/server/routes/edit.ts` as one undo step.
 
 - A token pick writes `var(--token)`, so it follows the theme, and over an inline `background` or `border` holding its part a paint longhand rewrites that part
 - Fill opacity below 100 percent writes `color-mix(in srgb, var(--token) N%, transparent)` over a token and an 8-digit hex over a raw hex, so children keep their own opacity
 - Colors and shadows read from the static cascade the checks use, and only a token sheet's name reads as a token, a frame's own reading as its chain's first
 - Family lists no face from a project's `assets/` folder, since nothing reads the `@font-face` rules there
 - Absolute writes `position: relative` and the size the element held on a static parent other than `body`, refused as `reanchors-descendant` where that parent anchors another element above
+
+### Layout rows
+
+Every row sits on the two field columns and trailing icon column of `layout-grid.tsx`, being Flow, Resizing, Alignment and Gap, and Padding.
+
+- A wrapping row reads as Horizontal with Wrap on, since `flowOf` names the direction alone, and a pick to Vertical drops the wrap
+- Wrap stays focusable off Horizontal, so its tooltip can say only a horizontal flow wraps
+- Resize to fit hugs both axes through `fitDeclarations`, its button from the sections' own reads and its key `element.fit` from a fresh read of the frame
+- The key over a selected frame runs `frame.fitHeight`, which leaves the width, since a frame's width is its screen size
+
+### Rotation's home
+
+Position ends on the Rotation row, after X and Y, and Appearance keeps opacity and corner radius. A model shows Transform in Position's place, so a CSS `rotate` its file holds has no field.
 
 ## Gotchas
 

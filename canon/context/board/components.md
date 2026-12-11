@@ -18,7 +18,7 @@ Owns the four component surfaces and the calls behind them, each write going thr
 - The Components section leads the Assets tab, reading `GET /api/components` again on every board message and project reload, and a tile previews its main from the frame port's `?main=1` surface
 - A tile places an empty copy in the one selected frame, always in the flow, since a copy's host draws no box a free spot could take
 - Properties leads the inspector for a copy alone, read off the frame's element tree, with segments for three values or fewer and a menu past three, and names a missing main instead
-- Create component is `component.create` on Ctrl Alt K and the element menu, asking the name before anything is written, and refusing a taken name in any case since every tag is lowercase
+- Create component is `component.create` on Ctrl Alt K, the element menu, and the inspector's breadcrumb row. It asks the name first, refusing a taken name in any case since every tag is lowercase
 - The main view is `main` on the mode store beside `mode`, drawn over the canvas while editing and dropped under Play, its editor writing an element's text, inline styles, and `part` names
 
 ### `src/client/board/components/parts.tsx`
