@@ -1,4 +1,5 @@
 import { Plus } from 'lucide-react'
+import { useRef } from 'react'
 import { useStore } from 'zustand'
 
 import { Button } from '@/client/components/ui/button'
@@ -14,7 +15,7 @@ import { addProjectIn, projectStore } from '@/client/projects/actions'
 
 import { usePins } from '../pins'
 import { type Captures, ProjectCard } from '../project-card'
-import { roveFocus } from '../rove'
+import { LINK, roveFocus } from '../rove'
 import { NATURAL, orderProjects } from '../sort'
 import { SortControl } from '../sort-menu'
 import { countOf, type HomeFolder } from './entries'
@@ -51,10 +52,18 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
   const rover = members.some((project) => project.name === focused)
     ? focused
     : members[0]?.name
+  const cards = useRef<HTMLUListElement>(null)
+  const newProject = useRef<HTMLButtonElement>(null)
   return (
     // One row of 220 px cards, from 560 px up to 1180 px or 48 px in a side.
     <DialogContent
       showCloseButton={false}
+      // The card the arrows rove from, so they work from the first key.
+      initialFocus={() =>
+        cards.current?.querySelector<HTMLElement>(`${LINK}[tabindex="0"]`) ??
+        newProject.current ??
+        true
+      }
       style={{ '--members': members.length } as React.CSSProperties}
       className="flex flex-col gap-5 overflow-hidden p-6 sm:w-[min(1180px,calc(100vw_-_96px),max(560px,calc(var(--members)*220px_+_44px)))] sm:max-w-none"
     >
@@ -88,6 +97,7 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
             }
           />
           <Button
+            ref={newProject}
             variant="outline"
             size="sm"
             disabled={!canWrite}
@@ -105,6 +115,7 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
         gutter there and the cards sit 24 px from it as from the left border.
       */}
       <ul
+        ref={cards}
         onKeyDown={(event) => roveFocus(event, 'grid')}
         className="-m-1 -mr-6 grid min-h-0 grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5 overflow-y-auto p-1 pr-6 [scrollbar-gutter:stable]"
       >

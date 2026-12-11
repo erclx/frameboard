@@ -25,6 +25,8 @@ export function roveFocus(
 ) {
   const from = event.target
   if (!(from instanceof HTMLElement) || !from.matches(LINK)) return
+  // A key from the open folder bubbles through its portal to home's own cards, which leave it.
+  if (!event.currentTarget.contains(from)) return
   const links = [...event.currentTarget.querySelectorAll<HTMLElement>(LINK)]
   const at = links.indexOf(from)
   const grid = layout === 'grid'

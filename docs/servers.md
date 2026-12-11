@@ -21,9 +21,10 @@ Each server prints its address and board folder, and the board the command ran i
 
 `servers stop <board>` takes a board folder, the folder holding it, or an address such as `http://127.0.0.1:4174`, and prints `{ url, root, pid, stopped: true }` under `--json`. Restart a stopped board with `frameboard serve` in its folder, or pick it on the home view's rail.
 
-- In the palette, Enter opens a board in this tab and Cmd or Ctrl with Enter opens it in a new one, each able to edit
+- In the palette, Enter opens a board in this tab and Cmd or Ctrl with Enter opens it in a new one, each able to edit and following this tab's theme choice
 - The palette's lists leave out the board you are on and the rail marks it, and a tab that only reads has neither
 - Every `serve` records its board folder in `recent.json` beside the `servers/` folder, newest first and 20 at most, which the rail and the desktop app read
+- A review, capture, or drive copy is never recorded there and stays off the rail, though the palette lists it while it runs, and the first `serve` after an update drops the ones already listed
 
 ## Refusals
 

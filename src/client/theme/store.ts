@@ -2,7 +2,12 @@ import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
 import { movedKeys } from '@/client/live/store'
-import { isTheme, oppositeTheme, type Theme } from '@/shared/theme'
+import {
+  isTheme,
+  isThemeChoice,
+  oppositeTheme,
+  type Theme,
+} from '@/shared/theme'
 
 /** What the developer picked: a theme, or to follow the system. */
 export type ThemeChoice = 'system' | Theme
@@ -31,6 +36,8 @@ export interface ThemeHost {
   >
   /** The element carrying the chrome's `.dark` class. */
   root: Element
+  /** The choice a rail switch carried on the address, taken over the saved one. */
+  arrived?: ThemeChoice | null
 }
 
 export function createThemeStore(): ThemeStore {
@@ -59,7 +66,8 @@ export function connectTheme(store: ThemeStore, host: ThemeHost): () => void {
     store.setState({ system: host.media.matches ? 'dark' : 'light' })
   }
 
-  store.setState({ choice: readChoice(host.storage) })
+  store.setState({ choice: host.arrived ?? readChoice(host.storage) })
+  if (host.arrived) writeChoice(host.storage, host.arrived)
   onSystem()
   apply(store.getState())
   host.media.addEventListener('change', onSystem)
@@ -74,7 +82,11 @@ export function connectTheme(store: ThemeStore, host: ThemeHost): () => void {
   }
 }
 
-/** The app's host: the window's storage, its dark query, and the document's root. */
+/**
+ * The app's host: the window's storage, its dark query, the document's root,
+ * and a theme a switch carried, dropped from the address so a reload keeps
+ * the person's own choice.
+ */
 export function windowThemeHost(win: Window): ThemeHost {
   let storage: ThemeHost['storage']
   try {
@@ -82,12 +94,33 @@ export function windowThemeHost(win: Window): ThemeHost {
   } catch {
     storage = null
   }
+  const { theme, rest } = arrivedTheme(win.location.href)
+  if (rest !== null) win.history.replaceState(win.history.state, '', rest)
   return {
     storage,
     media: win.matchMedia('(prefers-color-scheme: dark)'),
     root: win.document.documentElement,
+    arrived: theme,
   }
 }
+
+/** The theme `href` carries, and the address without it, null when it carries none. */
+export function arrivedTheme(href: string): {
+  theme: ThemeChoice | null
+  rest: string | null
+} {
+  const url = new URL(href)
+  if (!url.searchParams.has(THEME_PARAM)) return { theme: null, rest: null }
+  const carried = url.searchParams.get(THEME_PARAM)
+  url.searchParams.delete(THEME_PARAM)
+  return {
+    theme: isThemeChoice(carried) ? carried : null,
+    rest: url.toString(),
+  }
+}
+
+/** The search parameter a rail switch carries the theme in. */
+const THEME_PARAM = 'theme'
 
 export function chooseTheme(
   choice: ThemeChoice,

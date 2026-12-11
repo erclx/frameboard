@@ -1967,6 +1967,22 @@ describe('onHandMove', () => {
     expect(moves.count).toBeGreaterThan(0)
   })
 
+  it('hears no pan the chrome makes to hold the frames still', () => {
+    const { container } = renderCanvas(
+      page('studio/hand-hold', [
+        frame('a', { x: 0, y: 0, width: 200, height: 200 }),
+      ]),
+    )
+    const layer = container.querySelector<HTMLElement>('[data-layer]')
+    const before = layer?.style.transform
+    const moves = countHandMoves()
+
+    canvasView.panBy(40, 0, { hand: false })
+
+    expect(layer?.style.transform).not.toBe(before)
+    expect(moves.count).toBe(0)
+  })
+
   it('hears a press on the canvas', () => {
     const { container } = renderCanvas(
       page('studio/hand-press', [

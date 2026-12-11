@@ -2,6 +2,8 @@ import { type Context, Hono } from 'hono'
 import { setCookie } from 'hono/cookie'
 import { z } from 'zod'
 
+import { isThemeChoice } from '@/shared/theme'
+
 import { type Access, isWriter } from '../access/guard'
 import { MAX_TICKET_MINUTES, type Tickets } from '../access/tickets'
 import { answerRefusal, parseBody } from './envelope'
@@ -36,9 +38,12 @@ export function accessRoutes(
     const ticket = c.req.query('ticket')
     if (ticket !== undefined && tickets.redeem(ticket)) {
       setKeyCookie(c, access)
-      // A switch from another board lands on home, never on the setup guide.
-      const home = c.req.query('landing') === 'home'
-      return c.redirect(home ? '/?landing=home' : '/', 303)
+      // A switch lands on home, never the setup guide, in the theme it left.
+      const carried = new URLSearchParams()
+      if (c.req.query('landing') === 'home') carried.set('landing', 'home')
+      const theme = c.req.query('theme')
+      if (isThemeChoice(theme)) carried.set('theme', theme)
+      return c.redirect(carried.size > 0 ? `/?${carried}` : '/', 303)
     }
     return c.redirect('/?link=expired', 303)
   })

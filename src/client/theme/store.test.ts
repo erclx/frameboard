@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
+  arrivedTheme,
   chooseTheme,
   connectTheme,
   createThemeStore,
@@ -80,6 +81,25 @@ describe('theme store', () => {
     expect(shownTheme(store.getState())).toBe('dark')
   })
 
+  it('takes a theme a switch carried over the saved one, and saves it', () => {
+    const fake = fakeHost({ dark: false, saved: 'light' })
+
+    disconnect = connectTheme(store, { ...fake.host, arrived: 'dark' })
+
+    expect(shownTheme(store.getState())).toBe('dark')
+    expect(fake.values.get(THEME_KEY)).toBe('dark')
+  })
+
+  it('follows the system again when a switch carried system over a saved theme', () => {
+    const fake = fakeHost({ dark: true, saved: 'light' })
+
+    disconnect = connectTheme(store, { ...fake.host, arrived: 'system' })
+
+    expect(store.getState().choice).toBe('system')
+    expect(shownTheme(store.getState())).toBe('dark')
+    expect(fake.values.get(THEME_KEY)).toBe('system')
+  })
+
   it('reads a saved value that is no theme as following the system', () => {
     const fake = fakeHost({ dark: true, saved: 'sepia' })
 
@@ -135,6 +155,37 @@ describe('theme store', () => {
     chooseTheme('dark', store)
 
     expect(shownTheme(store.getState())).toBe('dark')
+  })
+
+  describe('arrivedTheme', () => {
+    it('reads the carried theme and the address without it', () => {
+      expect(
+        arrivedTheme('http://127.0.0.1:4174/?landing=home&theme=dark'),
+      ).toEqual({
+        theme: 'dark',
+        rest: 'http://127.0.0.1:4174/?landing=home',
+      })
+    })
+
+    it('reads system as a carried choice', () => {
+      expect(arrivedTheme('http://127.0.0.1:4174/?theme=system').theme).toBe(
+        'system',
+      )
+    })
+
+    it('drops a value that is no theme and carries none', () => {
+      expect(arrivedTheme('http://127.0.0.1:4174/?theme=sepia')).toEqual({
+        theme: null,
+        rest: 'http://127.0.0.1:4174/',
+      })
+    })
+
+    it('leaves an address carrying no theme alone', () => {
+      expect(arrivedTheme('http://127.0.0.1:4174/p/web')).toEqual({
+        theme: null,
+        rest: null,
+      })
+    })
   })
 
   describe('flipped frames', () => {

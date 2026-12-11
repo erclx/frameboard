@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { toast } from '@/client/components/ui/toast'
+import { chooseTheme } from '@/client/theme/store'
 
 import { createServers, type RunningBoard } from './servers'
 
@@ -15,8 +16,8 @@ const COMPASS: RunningBoard = {
 }
 
 const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
-/** The link a switch to another board follows, landing on its home. */
-const SWITCH = `${LINK}&landing=home`
+/** The link a switch to another board follows, landing on its home under this tab's theme choice. */
+const SWITCH = `${LINK}&landing=home&theme=system`
 
 /** A server answering every request with `body`, recording each path and body sent. */
 function answering(body: unknown, status = 200) {
@@ -64,6 +65,23 @@ describe('servers', () => {
 
     expect(listed).toEqual([COMPASS])
     expect(sent).toEqual([{ path: '/api/servers/list', body: {} }])
+  })
+
+  it("carries this tab's dark theme to the next board", async () => {
+    const { send } = answering({
+      ok: true,
+      data: { root: COMPASS.root, url: LINK },
+    })
+    const { went, go } = navigation()
+    chooseTheme('dark')
+
+    try {
+      await createServers(send, go).open(COMPASS)
+    } finally {
+      chooseTheme('system')
+    }
+
+    expect(went).toEqual([`here ${LINK}&landing=home&theme=dark`])
   })
 
   it('opens a board here through its own link', async () => {

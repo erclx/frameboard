@@ -10,8 +10,12 @@ export interface CanvasControls {
   fit: () => void
   /** Travels to the view showing these boxes, as zoom to fit shows the page. */
   fitTo: (boxes: readonly Box[]) => void
-  /** Moves the view by a screen offset, so a positive `dx` brings in what lies to the right. */
-  panBy: (dx: number, dy: number) => void
+  /**
+   * Moves the view by a screen offset, so a positive `dx` brings in what lies
+   * to the right. `hand: false` keeps it off the developer's moves, for a pan
+   * the chrome makes to hold the frames still.
+   */
+  panBy: (dx: number, dy: number, options?: PanOptions) => void
   /**
    * Travels to center the box at `scale`, the current zoom when absent,
    * fitting it instead only when it is larger than the viewport at that zoom.
@@ -19,6 +23,11 @@ export interface CanvasControls {
   centerOn: (box: Box, scale?: number) => void
   /** The part of the canvas the viewport shows, in canvas coordinates. */
   visible: () => Box
+}
+
+export interface PanOptions {
+  /** Whether the pan counts as the developer's move, true when absent. */
+  hand?: boolean
 }
 
 type Listener = () => void
@@ -61,7 +70,8 @@ export const canvasView = {
   zoomTo: (scale: number): void => controls?.zoomTo(scale),
   fit: (): void => controls?.fit(),
   fitTo: (boxes: readonly Box[]): void => controls?.fitTo(boxes),
-  panBy: (dx: number, dy: number): void => controls?.panBy(dx, dy),
+  panBy: (dx: number, dy: number, options?: PanOptions): void =>
+    controls?.panBy(dx, dy, options),
   centerOn: (box: Box, scale?: number): void => controls?.centerOn(box, scale),
   /** The board area the mounted canvas shows, null with none mounted. */
   visible: (): Box | null => controls?.visible() ?? null,

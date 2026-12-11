@@ -30,6 +30,11 @@ export const RENDERED_HASH = 'data-hash'
  */
 export const TOKENLESS_COLOR = '#808080'
 
+/** A theme or `system`, the choice a rail switch carries to the next board. */
+export function isThemeChoice(value: unknown): value is Theme | 'system' {
+  return value === 'system' || isTheme(value)
+}
+
 export function isTheme(value: unknown): value is Theme {
   return value === 'light' || value === 'dark'
 }

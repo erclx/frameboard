@@ -159,6 +159,30 @@ describe('FolderPanel sort', () => {
   })
 })
 
+describe('FolderPanel keys', () => {
+  const focusedName = () =>
+    document.activeElement?.querySelector('[title]')?.getAttribute('title')
+
+  it('opens with focus on the first card', async () => {
+    renderHome()
+
+    await openPanel()
+
+    expect(focusedName()).toBe('web')
+  })
+
+  it('moves focus across the cards with ArrowRight and l', async () => {
+    renderHome()
+    await openPanel()
+
+    await userEvent.keyboard('{ArrowRight}')
+    expect(focusedName()).toBe('app')
+
+    await userEvent.keyboard('l')
+    expect(focusedName()).toBe('email')
+  })
+})
+
 describe('FolderPanel width', () => {
   /** A folder named Wide holding `count` projects, beside the board's own. */
   function renderFolderOf(count: number) {

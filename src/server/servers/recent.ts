@@ -21,6 +21,8 @@ const recentBoardSchema = z.looseObject({
 const recentFileSchema = z.looseObject({
   version: z.literal(1),
   boards: z.array(recentBoardSchema),
+  /** Set once the scratch prune has run, so it never runs again. */
+  scratchPruned: z.boolean().optional(),
 })
 
 export type RecentBoard = z.infer<typeof recentBoardSchema>
@@ -38,17 +40,24 @@ export async function readRecentBoards(
   return (await readFile(recentPath(env))).boards
 }
 
-/** Puts a served root at the top, matched by realpath so a board never lists twice. */
+/**
+ * Puts a served root at the top, matched by realpath so a board never lists
+ * twice. A scratch copy is never listed, though it still lists as running.
+ */
 export async function recordBoard(
   root: string,
   env: NodeJS.ProcessEnv = process.env,
   now: Date = new Date(),
 ): Promise<void> {
   const real = await realOf(root)
-  await change(env, (boards) => [
-    { root: real, openedAt: now.toISOString() },
-    ...boards.filter((entry) => entry.root !== real),
-  ])
+  await change(env, (boards) =>
+    isScratchRoot(real)
+      ? boards
+      : [
+          { root: real, openedAt: now.toISOString() },
+          ...boards.filter((entry) => entry.root !== real),
+        ],
+  )
 }
 
 /** Drops a root from the record, leaving its folder alone. True when it was listed. */
@@ -65,6 +74,17 @@ export async function forgetBoard(
   return listed
 }
 
+/**
+ * Whether a root is a review, capture, drive, or dev copy, read off folder
+ * names, so a person's own board stays wherever it lives, `/tmp` included.
+ */
+export function isScratchRoot(root: string): boolean {
+  const path = segments(root).join('/')
+  return /(^|\/)(\.canon\/tmp|\.claude\/worktrees|test\/fixtures\/boards)\//.test(
+    path,
+  )
+}
+
 async function change(
   env: NodeJS.ProcessEnv,
   next: (boards: RecentBoard[]) => RecentBoard[],
@@ -73,11 +93,21 @@ async function change(
   await mkdir(dirname(path), { recursive: true })
   await withLocks([path], async () => {
     const current = await readFile(path)
+    // Copies served before they took a state folder of their own, dropped once.
+    const kept = current.scratchPruned
+      ? current.boards
+      : current.boards.filter((entry) => !isScratchRoot(entry.root))
     await writeRecord(path, {
       ...current,
-      boards: next(current.boards).slice(0, RECENT_CAP),
+      scratchPruned: true,
+      boards: next(kept).slice(0, RECENT_CAP),
     })
   })
+}
+
+/** A path's folder names, whichever separator it was written with. */
+function segments(path: string): string[] {
+  return path.split(/[\\/]+/).filter(Boolean)
 }
 
 async function readFile(path: string): Promise<RecentFile> {

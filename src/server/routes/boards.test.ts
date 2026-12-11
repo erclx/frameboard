@@ -8,7 +8,7 @@ import {
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -16,7 +16,7 @@ import type { AddressFile } from '@/shared/records/address'
 
 import type { Access } from '../access/guard'
 import { newAddress } from '../address'
-import { readRecentBoards, recordBoard } from '../servers/recent'
+import { readRecentBoards, recentPath, recordBoard } from '../servers/recent'
 import { writeServerEntry } from '../servers/registry'
 import { type BoardsRouteOptions, boardsRoutes, BROWSE_LIMIT } from './boards'
 
@@ -188,6 +188,43 @@ describe('boards routes', () => {
 
     it('lists this board and a running one the record has not seen', async () => {
       await runningBoard(compass)
+
+      const response = await post('/api/boards/list')
+
+      const { data } = await response.json()
+      expect(data.boards.map((board: { root: string }) => board.root)).toEqual([
+        own,
+        compass,
+      ])
+    })
+
+    it('leaves out a running scratch copy, which the palette still lists', async () => {
+      const copy = folder('home', 'repos', 'app', '.canon', 'tmp', 'pr', 'b')
+      writeFileSync(join(copy, 'board.json'), '{ "version": 1 }\n')
+      await runningBoard(copy)
+      await runningBoard(compass)
+
+      const response = await post('/api/boards/list')
+
+      const { data } = await response.json()
+      expect(data.boards.map((board: { root: string }) => board.root)).toEqual([
+        own,
+        compass,
+      ])
+    })
+
+    it('leaves out a scratch copy an older build recorded', async () => {
+      const copy = folder('home', 'repos', 'app', '.canon', 'tmp', 'pr', 'c')
+      mkdirSync(dirname(recentPath(env)), { recursive: true })
+      writeFileSync(
+        recentPath(env),
+        JSON.stringify({
+          version: 1,
+          scratchPruned: true,
+          boards: [{ root: copy, openedAt: '2026-12-09T09:00:00.000Z' }],
+        }),
+      )
+      await recordBoard(compass, env)
 
       const response = await post('/api/boards/list')
 
