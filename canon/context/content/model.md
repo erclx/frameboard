@@ -17,18 +17,18 @@ Owns the types and schemas for the layout file and every record the CLI and serv
 
 - Every record carries `"version": 1` and reads through a loose schema, so a newer Frameboard's keys survive a write by an older one
 - Projects, pages, and frames share one name rule in `src/shared/names.ts`, two names colliding when they match case-insensitively, and `assets` is reserved as a page name
-- `project.json` gains a `createdAt` once, from `project add` or the first `serve` of an empty folder, and an older project reads as made at no time, never at a file's birth time
-- `project.json` may hold `group`, `archived: true`, and a `title` in any characters, a value of another type reading as absent so a hand edit never fails the scan
+- `project.json` gains a `createdAt` once, and an older project reads as made at no time, never at a file's birth time
+- `project.json` may hold `group`, `archived: true`, and a `title`, a value of another type reading as absent
 - Refs, URLs, pins, claims, and CLI arguments keep naming the folder, which `ProjectRecord.name` carries beside `title`
 
 ### `src/server/board/`
 
-Owns reading, watching, and writing the board folder: `.frameboard/` where a first `serve` ran, a folder holding `board.json`, or a `--root` of projects alone. A project is a folder, a page a folder in it, and a frame one `.html` file, each page's `layout.json` holding boxes, sections, a transition, and each frame's own keys up to its speaker note.
+Owns reading, watching, and writing the board folder, being `.frameboard/`, a folder holding `board.json`, or a `--root` of projects alone. A project is a folder, a page a folder in it, and a frame one `.html` file, each page's `layout.json` holding boxes, sections, a transition, and each frame's own keys up to its speaker note.
 
 - Each page's `notes.json` sits beside its frames, since writing a note into a frame would shift every element address after it
 - Frame order is stacking order, so a reorder in the layers panel changes what draws on top and leaves positions alone
 - `fileProjects` in `projects.ts` writes `group` and `archived` under each file's lock and puts the modified times back, so a filing never moves a project's Edited time
-- `retitleProject` moves the folder to `titledFolder`, and its journal records the title before the move, so the undo moves the folder back before it restores the file
+- `retitleProject` moves the folder to `titledFolder`, journaling the title first so the undo moves the folder back before it restores the file
 - `placeNext`, `duplicateFrame`, `paste.ts`, and `editing.ts` read `drawnExtent` and add the new frame's own body through `xPast`, so none lands under a device
 
 ### `src/server/edit/`
@@ -43,7 +43,7 @@ Owns the edit writer, which parses a frame with parse5 and writes only inside th
 
 ### `src/server/notes/`
 
-Owns the notes record, its anchors, and delivery to a listening session, apart from `board/` since the three change together.
+Owns the notes record, its anchors, and delivery to a listening session.
 
 - `<page>/notes.json` is `{ version: 1, notes }`, each note naming its `frame`, `anchor`, `text`, `from`, `author`, `session`, `to`, `state`, and `thread`, plus `images` in `.notes/`
 - An id is `n_` and 8 hex characters, unique across the board, so a verb finds a note by scanning every page's file. `number` is one past the page's highest on a root and `null` on a reply.
@@ -55,8 +55,8 @@ Owns the notes record, its anchors, and delivery to a listening session, apart f
 
 Project files sit beside the pages.
 
-- `assets/` in a project owns images, GIFs, video, SVG, fonts, and stylesheets that any frame may link, and is the one path outside a page a frame may use
-- A drop into `assets/` accepts images, GIF, SVG, video, audio, fonts, stylesheets, and scripts, and refuses HTML and the rest by name
+- `assets/` in a project holds what any frame may link, the one path outside a page a frame may use
+- A drop into `assets/` takes media, fonts, stylesheets, and scripts, and refuses HTML and the rest by name
 - A dropped name is cut to the board's name rule, and one already taken in any letter case takes the first free `-2`, `-3`, so a drop never overwrites a file an agent wrote
 - Lock files, temp files, and dot folders hold generated files, and the watcher and scanner skip them, the watcher reading `.run/claims.json` alone
 
@@ -71,10 +71,10 @@ Project files sit beside the pages.
 Holds what a running board writes about itself, and ignores itself through its own `.gitignore`.
 
 - The address file `serve` writes holds the URL, pid, and token at mode 0600, beside the claims `editing` writes
-- `.run/thumbnails/` holds the captures home's cards and the slide overview draw, by frame and theme, emptied at each start, since a frame edited while no server ran would show a stale one
-- `.run/changes/` holds the change log and the versions it names by hash, read at start and read as empty when missing or unparsable
-- `.run/checks.json` holds each frame's check results and measure by key, a cache read as empty when missing, unparsable, or of another version, so deleting it costs one full recheck
-- `.run/board-key.json` holds the board key at mode 0600 and survives restarts, so a tab's cookie does too. Deleting it and restarting `serve` revokes every board's cookie
+- `.run/thumbnails/` holds the captures home's cards and the slide overview draw, emptied at each start so none goes stale
+- `.run/changes/` holds the change log and the versions it names by hash, read as empty when missing or unparsable
+- `.run/checks.json` caches each frame's check results by key, read as empty when missing or unparsable, so deleting it costs one full recheck
+- `.run/board-key.json` holds the board key at mode 0600 across restarts, and deleting it then restarting `serve` revokes every cookie
 
 ## Gotchas
 
@@ -82,4 +82,4 @@ Holds what a running board writes about itself, and ignores itself through its o
 - A layout that does not parse is a defect to report, never an empty file to overwrite, since overwriting erases every box it held
 - A frame that states a `head` must state a `body`, and every table its `tbody`, because the browser builds a missing one and shifts every address after it
 - A stylesheet several pages use goes in `assets/`, never in one page folder, since that folder is renamed, moved, and deleted with its page
-- The edit writer swaps a leading BOM for a space and refuses bytes that fail a UTF-8 round trip, since either would shift the parse or rewrite bytes far from the target
+- The edit writer swaps a leading BOM for a space and refuses bytes that fail a UTF-8 round trip, since either would shift the parse
