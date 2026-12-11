@@ -11,8 +11,10 @@ How you add an element to a frame and change its size and place.
 
 The Text and Shape tools drop a paragraph, rectangle, ellipse, or divider where you click, a drag sizing a rectangle or ellipse. A new Text opens empty under a caret, and one you leave empty is taken out. A blue line marks where it joins a row or column, and a dashed box follows the pointer where it lands freely.
 
-Drag an element to move it, or hold Alt as you drag to drop a copy and leave it where it was. Press Delete to take it out, or double-click or press Enter on selected text to retype it, a click inside it moving the caret and Enter adding a line. A click anywhere else ends the edit. Alt+Shift+ArrowUp and ArrowDown step it among its siblings.
+Drag an element to move it. Press Delete to take it out, or double-click or press Enter on selected text to retype it, a click inside it moving the caret and Enter adding a line. A click anywhere else ends the edit. Alt+Shift+ArrowUp and ArrowDown step it among its siblings.
 
+- Hold Alt as you drag to leave the element where it is and drop the copy that follows the pointer, which works for several at once
+- Hold Shift as you drag an Absolute element to keep it on one axis or at 45 degrees
 - Text beside another element, such as words around a `code`, retypes only the run you double-clicked, and Enter adds a line there only where the element already keeps its breaks
 
 Drag a corner or an edge of selected upright text, a shape, an image, a video, a model, or a container to resize it, text by its left and right edges only. Text wraps to the new width, a container sets each side you drag to Fixed, Shift keeps a shape's or media's ratio, and Alt resizes from the center.
@@ -21,11 +23,18 @@ Drag a corner or an edge of selected upright text, a shape, an image, a video, a
 
 ## Where a new element lands
 
-Past a frame's edge, an Absolute element shows as a dashed ghost a press drags back, unless the frame scrolls or shows its device. The ghost holds the element's picture.
+Past a frame's edge, an Absolute element shows as a dashed ghost a press drags back, unless the frame scrolls or shows its device. The ghost holds the element's picture, or its outline alone over another frame.
 
 - A new element lands where you drew it, on top of what it overlaps, unless its parent lays out as flex or grid, where it joins the flow, and a divider always joins the flow
 - A Text placed on an empty shape goes inside it, centered, as does an element dragged onto its middle, while a shape drawn on a shape lands beside it
 - Position's In flow and Absolute move it either way afterward, and In flow lets a container that hugged it hug again
+- An element dragged within its row or column slides its siblings as it goes, and Esc slides them back
+
+## Dragging out of a frame
+
+Where you let go decides which frame holds the element next.
+
+- An element, or several Absolute ones, released over another frame moves into it looking as it did, unless an agent is editing either frame or the target is locked. One undo moves it back.
 - An element dragged out of its frame and released over bare canvas moves into a frame of its own there, sized to it, and one undo moves it back
 
 ## Images, video, and audio
