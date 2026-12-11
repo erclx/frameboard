@@ -39,7 +39,7 @@ The capture scripts each carry a condition the table leaves out.
 - The run writes `report.json` beside them, naming its filter and failed cases, and the workflow itself commits nothing
 - Under a filter, a committed image neither run wrote is left out rather than read as stale
 
-A run estimated past 100 captures splits across four capture jobs and a merge job, and a full run took 23 minutes against about 48 on one job, nearly all of it the tail.
+A run estimated past 100 captures splits across four capture jobs and a merge job, and a full run took 23 minutes against about 48 on one job, missing the 20 planned because the tail alone captures for about 22.
 
 - A plan job counts each case the filter matches at 1280 through `scripts/lib/capture-shards.ts`, and `-f split=never` keeps a run on one job
 - Three jobs split the pristine cases in order, the first starting with the home cases, since a pristine case restores each file it writes
