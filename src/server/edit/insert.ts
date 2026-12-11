@@ -8,6 +8,7 @@ import {
 
 import type { PlaceableKind } from '@/shared/asset-kinds'
 import { isComponentName } from '@/shared/components'
+import { LOCKED_ATTRIBUTE } from '@/shared/element-marks'
 import { VIEWER_FILE, VIEWER_TAG } from '@/shared/model-viewer'
 import type { TokenRow } from '@/shared/records/tokens'
 import type { ShapePaint } from '@/shared/shape-paint'
@@ -15,7 +16,7 @@ import { STARTER_FONTS } from '@/shared/starter-tokens'
 
 import { type Element, type FrameTree, hasTag, parseFrame } from './address'
 import { applyEdit, type EditRefused, refuse } from './apply'
-import { spanText } from './element-span'
+import { type ElementSpan, spanText } from './element-span'
 import { statedName } from './elements'
 import type { Placed } from './place'
 
@@ -181,6 +182,45 @@ export function copyMarkup(
     }
   }
   return { ok: true, markup: spanText(source, element, 'element') }
+}
+
+/**
+ * An element's own bytes as `copyMarkup` reads them, refused for a locked
+ * element too, which no drag carries or copies.
+ */
+export function unlockedMarkup(
+  source: string,
+  index: number,
+): ReturnType<typeof copyMarkup> {
+  const element = parseFrame(source).elements[index]
+  return element?.attrs.some(({ name }) => name === LOCKED_ATTRIBUTE)
+    ? refuse(
+        'invalid-container',
+        'the element is locked, so nothing was written',
+      )
+    : copyMarkup(source, index)
+}
+
+/**
+ * The named elements no other named one holds, in document order, since an
+ * inner one goes wherever its outer one does.
+ */
+export function outermost(
+  source: string,
+  indexes: readonly number[],
+): number[] {
+  const { elements } = parseFrame(source)
+  const named = new Set<unknown>(indexes.map((index) => elements[index]))
+  return [...new Set(indexes)]
+    .filter((index) => {
+      let node: unknown = elements[index]?.parentNode
+      while (node && typeof node === 'object') {
+        if (named.has(node)) return false
+        node = 'parentNode' in node ? node.parentNode : null
+      }
+      return true
+    })
+    .toSorted((a, b) => a - b)
 }
 
 /** Every byte an insert of `element` writes, with its `data-name` and size. */
@@ -478,6 +518,148 @@ export function insertElement(
   }
 }
 
+/** One element a batch writes in, its gap read on the frame as the batch found it. */
+export interface Landing {
+  readonly markup: string
+  readonly placement: Placement
+  /** Writes start tags alone on the source the element was just written into, such as where it is placed. */
+  readonly finish?: (html: string, index: number) => Placed
+  /** Where it lands instead when `finish` would move another element anchored above its parent. */
+  readonly otherwise?: Landing
+}
+
+export type InsertedAll =
+  | {
+      readonly ok: true
+      readonly html: string
+      /** Each new element's index in `html`, in the order given. */
+      readonly indexes: readonly number[]
+      /** The new elements in the order taken out again, last in first. */
+      readonly spans: readonly InsertedSpan[]
+      /** The start tags a `finish` wrote on elements the batch did not add. */
+      readonly tags: readonly ElementSpan[]
+      /** Where an element the batch found now sits. */
+      readonly remap: (index: number) => number
+    }
+  | EditRefused
+
+/** Writes several elements in as one change, refused whole, each gap following the ones written ahead of it. */
+export function insertAll(
+  source: string,
+  landings: readonly Landing[],
+): InsertedAll {
+  let html = source
+  const added: { at: number; size: number }[] = []
+  const spans: InsertedSpan[] = []
+  const tags: { span: ElementSpan; turn: number }[] = []
+  const shifted = (index: number, turn = 0) =>
+    added
+      .slice(turn)
+      .reduce((at, each) => (at < each.at ? at : at + each.size), index)
+  const land = (landing: Landing): EditRefused | null => {
+    const { parent, before } = landing.placement
+    const inserted = insertElement(
+      html,
+      {
+        parent: shifted(parent),
+        before: before === null ? null : shifted(before),
+      },
+      landing.markup,
+    )
+    if (!inserted.ok) return inserted
+    const { index } = inserted
+    const done = landing.finish?.(inserted.html, index)
+    if (done && !done.ok) {
+      return done.reason === 'reanchors-descendant' && landing.otherwise
+        ? land(landing.otherwise)
+        : done
+    }
+    html = done?.html ?? inserted.html
+    const { elements } = parseFrame(html)
+    const element = elements[index]
+    if (!element) {
+      return refuse('verify-failed', 'the element written in was not found')
+    }
+    const size = 1 + descendants(element)
+    added.push({ at: index, size })
+    spans.unshift({
+      ...inserted.span,
+      markup: spanText(html, element, 'element'),
+    })
+    for (const span of done?.spans ?? []) {
+      const own = span.index >= index && span.index < index + size
+      if (!own) tags.push({ span, turn: added.length })
+    }
+    return null
+  }
+  for (const landing of landings) {
+    const refused = land(landing)
+    if (refused) return refused
+  }
+  const { length: count } = parseFrame(html).elements
+  return {
+    ok: true,
+    html,
+    indexes: added.map(({ at }, turn) => shifted(at, turn + 1)),
+    spans,
+    // Read where the whole batch left them, which an undo checks each against.
+    tags: tags.map(({ span, turn }) => ({
+      ...span,
+      index: shifted(span.index, turn),
+      count,
+    })),
+    remap: (index) => shifted(index),
+  }
+}
+
+/** An element to copy, and where the copy sits when the original is placed out of the flow. */
+export interface CopyItem {
+  readonly index: number
+  readonly at?: { readonly left: number; readonly top: number }
+}
+
+/**
+ * Copies several elements, each into its original's parent: a placed one last,
+ * so it stacks above, and one in the flow right after its original. Refused
+ * whole for a locked element or a part of a component copy.
+ */
+export function copyElements(
+  source: string,
+  items: readonly CopyItem[],
+  place: (
+    html: string,
+    index: number,
+    at: NonNullable<CopyItem['at']>,
+  ) => Placed,
+): InsertedAll {
+  const { elements } = parseFrame(source)
+  const named = new Map(items.map((item) => [item.index, item]))
+  const landings: Landing[] = []
+  for (const index of outermost(source, [...named.keys()])) {
+    const read = unlockedMarkup(source, index)
+    if (!read.ok) return read
+    const element = elements[index]
+    const parent = element?.parentNode
+    if (!element || !parent || !hasTag(parent)) {
+      return refuse('invalid-address', `${index} names no element in a parent`)
+    }
+    const siblings = children(parent)
+    const next = siblings[siblings.indexOf(element) + 1]
+    const at = named.get(index)?.at
+    landings.push({
+      markup: read.markup,
+      placement: {
+        parent: elements.indexOf(parent),
+        before: at || !next ? null : elements.indexOf(next),
+      },
+      ...(at
+        ? { finish: (html: string, copy: number) => place(html, copy, at) }
+        : {}),
+    })
+  }
+  return insertAll(source, landings)
+}
+
 /** How many elements `element` holds, at any depth. */
 function descendants(element: Element): number {
   return children(element).reduce(
@@ -701,6 +883,23 @@ export function removeElement(source: string, index: number): Removed {
   return { ok: true, html: removed, span: back.span }
 }
 
+/**
+ * Takes an element out as `removeElement` does, holding the whitespace a
+ * delete's span drops, so an undo is byte for byte.
+ */
+export function takeElement(source: string, index: number): Removed {
+  const removed = removeElement(source, index)
+  if (!removed.ok) return removed
+  const taken = takeOut(source, parseFrame(source), index)
+  if (!taken || restoreInserted(taken.html, taken.span)?.html !== source) {
+    return refuse(
+      'verify-failed',
+      `the element at ${index} could not be put back once taken out, so nothing was written`,
+    )
+  }
+  return { ok: true, html: taken.html, span: taken.span }
+}
+
 /** An element taken out of its frame, with a file of its own to stand in. */
 export interface ExtractedElement {
   readonly ok: true
@@ -725,17 +924,9 @@ export type Extracted = ExtractedElement | EditRefused
  * rebuild there, such as a table row.
  */
 export function extractElement(source: string, index: number): Extracted {
-  const removed = removeElement(source, index)
-  if (!removed.ok) return removed
+  const taken = takeElement(source, index)
+  if (!taken.ok) return taken
   const tree = parseFrame(source)
-  // Holds the whitespace a delete's span drops, so an undo is byte for byte.
-  const taken = takeOut(source, tree, index)
-  if (!taken || restoreInserted(taken.html, taken.span)?.html !== source) {
-    return refuse(
-      'verify-failed',
-      `the element at ${index} could not be put back once taken out, so nothing was written`,
-    )
-  }
   const element = tree.elements[index]
   const { markup } = taken.span
   const frame = element ? frameHolding(source, tree, element, markup) : ''

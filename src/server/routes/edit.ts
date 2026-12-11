@@ -26,6 +26,7 @@ import {
   editFrameFileAll,
   extractFrameFile,
   insertFrameFile,
+  insertFrameFileAll,
   moveFrameFile,
   placeFrameFile,
   placeFrameFileAll,
@@ -41,6 +42,7 @@ import { mayShow } from '@/server/edit/hide'
 import {
   assetTag,
   centerInShape,
+  copyElements,
   copyMarkup,
   elementMarkup,
   type InsertKind,
@@ -135,7 +137,7 @@ const editSchema = z.union([
   }),
 ])
 
-const insertSchema = z.object({
+const insertOneSchema = z.object({
   ref: z.string().min(1).max(1024),
   hash: z.string().regex(/^[0-9a-f]{64}$/),
   parent: z.int().min(0),
@@ -173,6 +175,27 @@ const insertSchema = z.object({
     })
     .optional(),
 })
+
+/** Copies of the frame's own elements at these indices in the bytes `hash` names, each landing in its original's parent. */
+const insertCopiesSchema = z.object({
+  ref: z.string().min(1).max(1024),
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
+  element: z.object({
+    kind: z.literal('copies'),
+    items: z
+      .array(
+        z.object({
+          index: z.int().min(0),
+          /** Where the copy lands out of the flow, else it lands in the flow right after its original. */
+          at: z.object({ left: offset, top: offset }).optional(),
+        }),
+      )
+      .min(1)
+      .max(BATCH),
+  }),
+})
+
+const insertSchema = z.union([insertOneSchema, insertCopiesSchema])
 
 const removeSchema = z.union([
   z.object({
@@ -444,6 +467,48 @@ export function editRoutes(
     const tokens = sheets
       ? readTokenTable(root, sheets(frame.project)).tokens
       : []
+    if (!('parent' in body)) {
+      const result = insertFrameFileAll(frame.path, body.hash, (source) =>
+        copyElements(source, body.element.items, (html, index, at) =>
+          placeElement(
+            html,
+            index,
+            at,
+            elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
+          ),
+        ),
+      )
+      if (!result.ok) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: result.reason,
+              message: result.detail,
+              details: { ref },
+            },
+          },
+          409,
+        )
+      }
+      const journal = history.journal()
+      journal.insertedElements(frame.path, ref, result.spans)
+      for (const tag of result.tags) journal.element(frame.path, ref, tag)
+      history.record({
+        id: journal.id,
+        changes: journal.changes,
+        page: null,
+        frames: [ref],
+      })
+      await follow(frame, body.hash, result.hash, result.remap)
+      const data: InsertResult = {
+        ref,
+        index: result.indexes.at(-1) ?? 0,
+        indexes: [...result.indexes],
+        hash: result.hash,
+      }
+      return c.json({ ok: true, data })
+    }
     let element: InsertKind | null = null
     let copied: string | null = null
     if (body.element.kind === 'copy') {

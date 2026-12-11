@@ -21,6 +21,8 @@ export const insertResultSchema = z.object({
   ref: z.string(),
   index: z.int().min(0),
   hash,
+  /** Each copy several copies landed, in file order, with `index` the last. */
+  indexes: z.array(z.int().min(0)).optional(),
 })
 
 export type InsertResult = z.infer<typeof insertResultSchema>

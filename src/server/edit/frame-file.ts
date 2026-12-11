@@ -20,10 +20,12 @@ import {
   ensureViewerScript,
   type ExtractedElement,
   extractElement,
+  type InsertedAll,
   type InsertedSpan,
   insertElement,
   type MovedSpan,
   moveElement,
+  outermost,
   type Placement,
   removeElement,
 } from './insert'
@@ -358,6 +360,29 @@ export function insertFrameFile(
   }
 }
 
+export type FrameFileInsertAll =
+  | (Omit<Extract<InsertedAll, { ok: true }>, 'html' | 'remap'> & {
+      readonly hash: string
+      readonly remap: Remap
+    })
+  | EditRefused
+
+/** Writes the several elements `write` adds as one write, refusing a moved hash as `insertFrameFile` does. */
+export function insertFrameFileAll(
+  path: string,
+  hash: string,
+  write: (source: string) => InsertedAll,
+): FrameFileInsertAll {
+  const read = readSource(path)
+  if (!read.ok) return read
+  if (read.hash !== hash) return stale(path)
+  const written = write(read.source)
+  if (!written.ok) return written
+  const { html, ...inserted } = written
+  if (!replaceFile(path, hash, html)) return stale(path)
+  return { ...inserted, hash: contentHash(html) }
+}
+
 export type FrameFileRemove =
   | {
       readonly ok: true
@@ -497,20 +522,10 @@ export function removeFrameFileAll(
   const read = readSource(path)
   if (!read.ok) return read
   if (read.hash !== hash) return stale(path)
-  const { elements } = parseFrame(read.source)
-  const named = new Set<unknown>(indexes.map((index) => elements[index]))
-  const outermost = [...new Set(indexes)].filter((index) => {
-    let node: unknown = elements[index]?.parentNode
-    while (node && typeof node === 'object') {
-      if (named.has(node)) return false
-      node = 'parentNode' in node ? node.parentNode : null
-    }
-    return true
-  })
   let html = read.source
   const spans: InsertedSpan[] = []
   const remaps: Remap[] = []
-  for (const index of outermost.toSorted((a, b) => b - a)) {
+  for (const index of outermost(read.source, indexes).toReversed()) {
     const size = subtreeSize(html, index)
     const removed = removeElement(html, index)
     if (!removed.ok) return removed

@@ -134,14 +134,15 @@ export type Change =
       present: Side
     }
   /**
-   * One hand delete's elements as one chain, since each span's gap holds only
-   * with the ones after it still out.
+   * Several elements one hand write placed or deleted, as one chain in the order
+   * taken out, since each span's gap holds only with the ones after it still out.
    */
   | {
-      kind: 'deleted'
+      kind: 'chain'
       path: string
       ref: string
       spans: readonly InsertedSpan[]
+      present: Side
     }
   /**
    * The one element a hand move took from one gap of a frame file to
@@ -258,14 +259,11 @@ async function reads(change: Change, side: Side): Promise<boolean> {
           side === change.present ? 'after' : 'before',
         )
       )
-    case 'deleted':
+    case 'chain':
       return (
         (await exists(change.path)) &&
-        chainDeleted(
-          await readFile(change.path, 'utf8'),
-          change,
-          OTHER[side],
-        ) !== undefined
+        chainMoved(await readFile(change.path, 'utf8'), change, OTHER[side]) !==
+          undefined
       )
     case 'token':
       return (await exists(change.path)) && holdsToken(change, side)
@@ -404,9 +402,9 @@ export async function restore(
           }
         )
       })
-    case 'deleted':
+    case 'chain':
       return rewriteFrame(change, (source) => {
-        const written = chainDeleted(source, change, side)
+        const written = chainMoved(source, change, side)
         return (
           written && {
             html: written.html,
@@ -442,15 +440,15 @@ async function swapWithSlot(path: string, slot: string): Promise<void> {
 }
 
 /**
- * The frame with a delete's chain restored or taken out again, undefined when
- * any one's bytes or gap no longer read.
+ * The frame with a chain's elements written back or taken out, as `side` holds
+ * them, undefined when any one's bytes or gap no longer read.
  */
-function chainDeleted(
+function chainMoved(
   source: string,
-  { spans }: Extract<Change, { kind: 'deleted' }>,
+  { spans, present }: Extract<Change, { kind: 'chain' }>,
   side: Side,
 ): { html: string; spans: readonly InsertedSpan[] } | undefined {
-  const restoring = side === 'before'
+  const restoring = side === present
   const write = restoring ? restoreInserted : removeInserted
   let html = source
   const kept: InsertedSpan[] = []
@@ -501,7 +499,7 @@ async function rewriteToken(
 async function rewriteFrame(
   change: Extract<
     Change,
-    { kind: 'element' | 'inserted' | 'deleted' | 'relocated' | 'rewritten' }
+    { kind: 'element' | 'inserted' | 'chain' | 'relocated' | 'rewritten' }
   >,
   rewrite: (source: string) => { html: string; keep: () => void } | undefined,
 ): Promise<string> {
@@ -630,7 +628,16 @@ export class StepJournal implements Journal {
     ref: string,
     spans: readonly InsertedSpan[],
   ): void {
-    this.changes.push({ kind: 'deleted', path, ref, spans })
+    this.changes.push({ kind: 'chain', path, ref, spans, present: 'before' })
+  }
+
+  /** The elements one hand write placed in a frame file, last placed first, which this journal does not write. */
+  insertedElements(
+    path: string,
+    ref: string,
+    spans: readonly InsertedSpan[],
+  ): void {
+    this.changes.push({ kind: 'chain', path, ref, spans, present: 'after' })
   }
 
   /** The element a hand move took to another gap of a frame file, which this journal does not write. */
