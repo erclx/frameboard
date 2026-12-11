@@ -70,6 +70,26 @@ describe('accessRoutes', () => {
       expect(response.headers.get('set-cookie')).toContain(`${COOKIE}=${KEY}`)
     })
 
+    it('carries a switch theme on beside the landing', async () => {
+      const { routes, tickets } = setup()
+
+      const response = await routes.request(
+        `${BASE}/api/access/redeem?ticket=${tickets.mint().ticket}&landing=home&theme=dark`,
+      )
+
+      expect(response.headers.get('location')).toBe('/?landing=home&theme=dark')
+    })
+
+    it('carries no theme but light or dark on', async () => {
+      const { routes, tickets } = setup()
+
+      const response = await routes.request(
+        `${BASE}/api/access/redeem?ticket=${tickets.mint().ticket}&theme=/evil`,
+      )
+
+      expect(response.headers.get('location')).toBe('/')
+    })
+
     it('carries no other landing value on', async () => {
       const { routes, tickets } = setup()
 

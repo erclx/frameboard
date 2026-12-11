@@ -8,6 +8,7 @@ import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import { writeBoard } from '@/client/live/write'
 import { openOverlay } from '@/client/palette/overlay'
+import { shownTheme, themeStore } from '@/client/theme/store'
 import { type DesktopPickKind, desktopPickPath } from '@/shared/desktop-pick'
 
 /** Another board running on this machine, as `POST /api/servers/list` answers it. */
@@ -206,11 +207,13 @@ export const servers = createServers()
 
 /**
  * A board's write link as a switch follows it, flagged so the board lands on
- * its home rather than its setup guide. A folder just opened sends no flag.
+ * its home rather than its setup guide, in the theme this tab shows. A folder
+ * just opened sends no flag.
  */
 function switchLink(url: string): string {
   const link = new URL(url)
   link.searchParams.set('landing', 'home')
+  link.searchParams.set('theme', shownTheme(themeStore.getState()))
   return link.toString()
 }
 
