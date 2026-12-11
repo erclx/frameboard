@@ -78,18 +78,17 @@ export function KitRow({ frames, kits, disabled, calls }: KitRowProps) {
   if (kits.length === 0 && shown === NONE) {
     return (
       <p className="mt-2.5 text-caption leading-[1.45] text-muted-foreground">
-        Kit: none in this project.{' '}
+        No kit.{' '}
         {addKit && !disabled && isEnabled(addKit) ? (
           <button
             type="button"
+            aria-label="Add a kit in Theme"
             onClick={() => addKit.run()}
             className="rounded-sm text-foreground underline underline-offset-2 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            Add one in Theme
+            Add a kit
           </button>
-        ) : (
-          'Add one in Theme.'
-        )}
+        ) : null}
       </p>
     )
   }

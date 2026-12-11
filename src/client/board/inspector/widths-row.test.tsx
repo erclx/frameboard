@@ -148,16 +148,17 @@ describe('WidthsRow', () => {
     expect(screen.getByRole('button', { name: 'Add a width' })).toBeDisabled()
   })
 
-  it('titles the row More widths, says what it does in one line, and labels the plus', () => {
+  it('titles the row More widths and says what the plus does in its tooltip', async () => {
     renderRow(HERO)
 
     const row = screen.getByRole('group', { name: 'More widths' })
-    expect(row).toHaveAccessibleDescription(
-      'Show this frame at other widths beside it, to see how the page responds.',
-    )
+    const plus = within(row).getByRole('button', { name: 'Add a width' })
+    await userEvent.hover(plus)
+
     expect(
-      within(row).getByRole('button', { name: 'Add a width' }),
-    ).toHaveTextContent('Add a width')
+      await screen.findByText(/at other widths beside it/),
+    ).toBeInTheDocument()
+    expect(plus).toHaveAccessibleDescription(/at other widths beside it/)
   })
 
   it('holds the plus with its reason for a frame hugging its width', async () => {

@@ -127,9 +127,7 @@ describe('KitRow', () => {
       renderRow(frames, { kits: [] })
 
       expect(screen.queryByRole('button', { name: /^Kit/ })).toBeNull()
-      expect(
-        screen.getByText(/^Kit: none in this project\./),
-      ).toBeInTheDocument()
+      expect(screen.getByText(/^No kit\./)).toBeInTheDocument()
     },
   )
 
@@ -147,7 +145,7 @@ describe('KitRow', () => {
     renderRow([frameOf('hero')], { kits: [] })
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Add one in Theme' }),
+      screen.getByRole('button', { name: 'Add a kit in Theme' }),
     )
 
     expect(runs).toEqual([1])
