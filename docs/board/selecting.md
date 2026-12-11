@@ -9,7 +9,7 @@ How you pick what to edit on the board, and how an undo treats an agent's later 
 
 ## Selecting
 
-On the board, Cmd-click, or Ctrl-click on Windows and Linux, selects the element under the pointer, and a double-click steps one level in from what is selected. Once one is selected, a plain click on another element of that frame selects it, and a click on the frame's bare background or label goes back to the frame.
+On the board, a click selects the frame's own child under the pointer, a double-click steps one level in, and a click on a sibling stays at that depth. A click on the frame's label or bare background selects the frame, and Cmd-click, or Ctrl-click on Windows and Linux, the deepest element. A hover outlines what a click would select.
 
 - Enter, Shift+Enter, Esc, and Tab walk the tree. The layers panel lists each frame's elements, leaving out tags that draw nothing, and pointing at a row outlines its element.
 - The eye on an element's row, or Cmd+Shift+H, hides it in the page itself, and the lock, or Cmd+Shift+L, sends your clicks and drags to what sits behind it. A locked element still selects from its row.
@@ -19,12 +19,11 @@ On the board, Cmd-click, or Ctrl-click on Windows and Linux, selects the element
 
 ## Several elements
 
-Several elements in one frame select together and edit as one.
+Several elements in one frame select together and edit as one. The inspector shows `Mixed` where their values differ and `1 of 3` on a section only some have, and an edit or Delete applies to them all as one undo step.
 
 - With an element selected, Shift-click on the canvas adds another from that frame or takes one out, and Cmd+A selects its siblings
 - In the layers panel, Shift-click selects every open row from the last one picked, and Cmd-click, or Ctrl-click on Linux, adds or takes out one row, for frames and elements alike
-- A drag from the empty body of a selected frame selects the elements it touches, and a drag from an element in it moves the frame
-- With several selected, the inspector shows `Mixed` where their values differ and `1 of 3` on a section only some have, and an edit or Delete applies to them all as one undo step
+- A drag from the empty body of a selected frame selects the elements it touches, and on an unselected frame it does nothing
 - Several selected elements take one box with corner handles and their size. A drag or an arrow key moves every Absolute one together, and a corner drag scales them in proportion, each as one undo step.
 - Several Absolute elements get the Arrange row and keys frames have, which align and distribute them
 
