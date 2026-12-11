@@ -20,6 +20,7 @@ import type { ElementTree } from '@/shared/records/elements'
 
 import { ALIGNMENTS, DISTRIBUTIONS, NUDGE_REST_MS } from '../geometry/actions'
 import type { Box } from '../geometry/box'
+import { fitElements } from '../inspector/element/fit'
 import { type ModeStore, modeStore } from '../mode'
 import { notesUi } from '../notes/tool'
 import { guessFlow } from '../place/flow-guess'
@@ -48,6 +49,9 @@ const STACK_WORDS = ['layer', 'stack', 'order'] as const
 
 /** The wrap's action, which the Layout section's header button runs. */
 export const WRAP_ACTION = 'element.wrap'
+
+/** The action hugging the selection's content on both axes, which the Resizing row's button runs. */
+export const FIT_ACTION = 'element.fit'
 
 /** The document's own wrappers, which a wrap never moves. */
 const ROOTS = new Set(['html', 'head', 'body'])
@@ -90,6 +94,8 @@ export interface ElementContext {
     keys: readonly ElementKey[],
     request: WrapRequest,
   ) => void
+  /** Hugs the elements' content on both axes, which `fitElements` does on the board. */
+  fit: (page: string, keys: readonly ElementKey[]) => void
   /** Hides, shows, locks, or unlocks the elements, which `flagElements` does on the board. */
   flag: (
     page: string,
@@ -413,6 +419,22 @@ export function elementActions(context: ElementContext): Action[] {
       },
     },
     {
+      id: FIT_ACTION,
+      label: 'Resize to fit',
+      group: 'selection',
+      command: {
+        label: 'Resize to fit',
+        keywords: ['hug', 'shrink', 'size', 'content'],
+      },
+      keys: ['$mod+Alt+Shift+KeyR'],
+      enabled: () => elementSelected() && context.writable(),
+      run: () => {
+        const state = selection.getState()
+        const keys = selectedElements(state)
+        if (state.page && keys.length > 0) context.fit(state.page, keys)
+      },
+    },
+    {
       id: 'element.down',
       label: 'Select child',
       group: 'selection',
@@ -560,6 +582,7 @@ export function useElementActions(page: string): void {
         group: (keys) => shownGroup(document, keys),
         editGroup: startGroupEdit,
         wrap: (at, keys, request) => void wrapSelection(at, keys, request),
+        fit: (at, keys) => void fitElements(at, keys),
         flag: (at, keys, flag, on) => void flagElements(at, keys, flag, on),
       }),
     )

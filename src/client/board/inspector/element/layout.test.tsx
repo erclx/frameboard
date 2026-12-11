@@ -700,6 +700,54 @@ describe('LayoutSection size', () => {
   })
 })
 
+describe('Resize to fit', () => {
+  it('hugs both axes in one write', async () => {
+    const changes = renderSection(
+      layoutOf({ parent: 'vertical' }),
+      flowOf({ width: 'fill', height: 'fixed' }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Resize to fit' }))
+
+    expect(changes).toEqual([
+      {
+        kind: 'styles',
+        declarations: [
+          { property: 'align-self', value: 'flex-start' },
+          { property: 'height', value: 'auto' },
+        ],
+      },
+    ])
+  })
+
+  it('leaves an axis hugging already alone', async () => {
+    const changes = renderSection(
+      layoutOf(),
+      flowOf({ width: 'fixed', height: 'hug' }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Resize to fit' }))
+
+    expect(changes).toEqual([
+      {
+        kind: 'styles',
+        declarations: [{ property: 'width', value: 'fit-content' }],
+      },
+    ])
+  })
+
+  it('writes nothing once both axes hug', async () => {
+    const changes = renderSection(
+      layoutOf(),
+      flowOf({ width: 'hug', height: 'hug' }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Resize to fit' }))
+
+    expect(changes).toEqual([])
+  })
+})
+
 describe('LayoutSection at a panel width', () => {
   /** Renders a row container's section as wide as the inspector's panel at `width`. */
   function renderAt(width: number, size: Partial<LiveLayout> = {}) {
@@ -721,7 +769,7 @@ describe('LayoutSection at a panel width', () => {
   it.each([200, 240])('lines up the trailing buttons at %i px', (width) => {
     renderAt(width)
 
-    const rights = ['Wrap', 'Padding per side'].map(
+    const rights = ['Wrap', 'Resize to fit', 'Padding per side'].map(
       (name) =>
         screen.getByRole('button', { name }).getBoundingClientRect().right,
     )

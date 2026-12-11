@@ -1,5 +1,6 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Shrink } from 'lucide-react'
 
+import { useActions } from '@/client/actions/registry'
 import {
   DropdownMenu,
   DropdownMenuRadioGroup,
@@ -10,9 +11,14 @@ import type { LiveLayout } from '@/shared/frame-bridge/live-element'
 import type { ElementFlow, SizeMode } from '@/shared/records/elements'
 
 import { ChromeMenuContent, MENU_ROW } from '../../chrome/menu'
+import { FIT_ACTION } from '../../element/actions'
 import { NumberField } from '../number-field'
-import { LAYOUT_CAPTION, LAYOUT_GRID } from './layout-grid'
-import { type Axis, sizeDeclarations } from './size-declarations'
+import { LAYOUT_CAPTION, LAYOUT_GRID, TrailingButton } from './layout-grid'
+import {
+  type Axis,
+  fitDeclarations,
+  sizeDeclarations,
+} from './size-declarations'
 import type { PreviewStyle, WriteElement } from './write'
 
 const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
@@ -36,7 +42,7 @@ interface SizeRowProps {
 }
 
 /**
- * W and H with their Fixed, Hug, or Fill menu. Fill shows only under a flex
+ * W and H with their Fixed, Hug, or Fill menu, and Resize to fit. Fill shows only under a flex
  * parent, as Figma offers it only inside auto layout.
  */
 export function SizeRow({
@@ -46,6 +52,7 @@ export function SizeRow({
   write,
   preview,
 }: SizeRowProps) {
+  const [fitAction] = useActions([FIT_ACTION])
   const flex = layout.parent === 'vertical' || layout.parent === 'horizontal'
   const modes: readonly SizeMode[] = flex
     ? ['fixed', 'hug', 'fill']
@@ -128,6 +135,18 @@ export function SizeRow({
       <div className={LAYOUT_GRID}>
         {axisField('width')}
         {axisField('height')}
+        <TrailingButton
+          label="Resize to fit"
+          icon={Shrink}
+          keys={fitAction?.keys}
+          disabled={disabled || size === null}
+          onPress={() => {
+            const declarations = size ? fitDeclarations(layout, size) : []
+            if (declarations.length > 0) {
+              void write({ kind: 'styles', declarations })
+            }
+          }}
+        />
       </div>
     </>
   )

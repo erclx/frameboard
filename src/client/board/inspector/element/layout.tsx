@@ -3,12 +3,12 @@ import {
   AlignHorizontalSpaceBetween,
   ArrowDown,
   ArrowRight,
+  CornerDownLeft,
   Group,
   LayoutGrid,
   Plus,
   Scan,
   Square,
-  WrapText,
 } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
 
@@ -262,7 +262,7 @@ export function LayoutSection({
             </div>
             <TrailingButton
               label="Wrap"
-              icon={WrapText}
+              icon={CornerDownLeft}
               pressed={row && wraps}
               locked={row ? null : 'only a horizontal flow wraps'}
               disabled={disabled}
