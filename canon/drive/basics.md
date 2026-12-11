@@ -92,6 +92,19 @@ Check that the frame's corner stayed on the same screen pixel through both press
 
 Check that the panel opened with focus on its first card, ArrowRight moved it to the second, and `l` moved it to the third or held it at the last.
 
+## 12. Theme across a switch
+
+1. Run `frameboard serve --no-open` in a second board folder, so a second board is running.
+2. Switch this board to dark, then open the second board from the palette's Running boards.
+
+Check that the second board draws dark from its first paint, and that its address holds no `theme` once it loads.
+
+## 13. The rail
+
+1. Go home on the second board and read every row of the rail.
+
+Check that no row sits under a `.canon/tmp/` or `.claude/worktrees/` folder or is a test fixture copy in the temp folder, this drive's own copy included, and that the copy still lists in the palette's Running boards.
+
 ## Recording a run
 
 The drive log takes one `pass` entry naming the steps that passed, and one finding per step that failed.
