@@ -611,13 +611,17 @@ export function readyWhen(
 export const headlineOnHero = (page: Page): Promise<void> =>
   elementInFrame('webapp/home/hero', 'h1')(page)
 
+/** Selects the hero's Caption, a paragraph holding its command, past the command's end so the paragraph takes the pick. */
+export const captionOnHero = (page: Page): Promise<void> =>
+  elementInFrame('webapp/home/hero', 'p')(page)
+
 /** How many frames pass between two picks of one element, past the time a pick takes to land. */
 const PICK_GAP = 120
 
 /**
- * Cmd-clicks `selector` in `ref` until the board selects it, at its middle or
- * with `low` its bottom left. A double-click would open text for typing once
- * the tab may write, and a pick before the server reads new bytes selects nothing.
+ * Deep-select clicks `selector` in `ref` until the board selects it, at its
+ * middle or with `low` its bottom left, since a double-click opens text and a
+ * pick before the server reads new bytes selects nothing.
  */
 export function elementInFrame(
   ref: string,
@@ -671,7 +675,10 @@ export function elementInFrame(
             bubbles: true,
             cancelable: true,
             view: window,
-            metaKey: true,
+            // Deep select holds Cmd on a Mac and Ctrl elsewhere.
+            ...(/Mac/.test(navigator.platform)
+              ? { metaKey: true }
+              : { ctrlKey: true }),
             clientX:
               frame.left +
               (low ? inner.left + 8 : inner.left + inner.width / 2) * k,

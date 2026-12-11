@@ -140,6 +140,13 @@ export function setup(
   const splits: number[] = []
   const moves: { page: string; at: Point; key: ElementKey }[] = []
   const extracts: { page: string; key: ElementKey; box: Box }[] = []
+  /** Each Alt-drag copy sent, at a canvas point for one in the flow or at offsets for a placed one. */
+  const copies: {
+    page: string
+    key: ElementKey
+    at?: Point
+    offsets?: PlacedOffsets
+  }[] = []
   const resizes: {
     page: string
     key: ElementKey
@@ -346,6 +353,14 @@ export function setup(
         moves.push({ page, at, key })
         return null
       },
+      copyElement: async (_layer, page, _frames, at, key) => {
+        copies.push({ page, key, at })
+        return null
+      },
+      copyPlaced: async (page, key, offsets) => {
+        copies.push({ page, key, offsets })
+        return null
+      },
       extractElement: async (page, key, box) => {
         extracts.push({ page, key, box })
         return lands ? `${PAGE}/own` : null
@@ -433,6 +448,7 @@ export function setup(
     splits,
     moves,
     extracts,
+    copies,
     resizes,
     placedMoves,
     groupEdits,

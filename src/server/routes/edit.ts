@@ -34,12 +34,14 @@ import {
   type Remap,
   removeFrameFile,
   removeFrameFileAll,
+  unwrapFrameFile,
   wrapFrameFile,
 } from '@/server/edit/frame-file'
 import { mayShow } from '@/server/edit/hide'
 import {
   assetTag,
   centerInShape,
+  copyMarkup,
   elementMarkup,
   type InsertKind,
   textFont,
@@ -63,6 +65,7 @@ import {
   type PlaceResult,
   type RecolorResult,
   type RemoveResult,
+  type UnwrapResult,
   type WrapResult,
 } from '@/shared/records/edit'
 import { shapePaint } from '@/shared/shape-paint'
@@ -157,6 +160,8 @@ const insertSchema = z.object({
       height: side,
     }),
     z.object({ kind: z.literal('component'), name: z.string().min(1).max(64) }),
+    /** A copy of the frame's own element at this index in the bytes `hash` names, an Alt drag's drop. */
+    z.object({ kind: z.literal('copy'), index: z.int().min(0) }),
   ]),
   /** Where the element lands out of the flow, against the box it counts from, else it joins the flow at the gap. */
   at: z
@@ -218,6 +223,18 @@ const spotFields = {
     .nullable(),
   /** Back in flow, the sizes to drop, being ones a placement wrote that nothing changed since. */
   drop: z.array(placedSizeSchema).max(2).optional(),
+  /** Back in flow, what a placement froze on the parent and set on text, each dropped only while the file still states it. */
+  release: z
+    .object({
+      parent: z
+        .object({
+          width: z.string().max(32).optional(),
+          height: z.string().max(32).optional(),
+        })
+        .optional(),
+      line: z.literal('nowrap').optional(),
+    })
+    .optional(),
 }
 
 const placeSchema = z.union([
@@ -255,6 +272,13 @@ const wrapSchema = z.object({
   }),
   /** Where the container sits when every member was placed freely, null to sit in the flow. */
   spot: z.object({ left: offset, top: offset }).nullable(),
+})
+
+const unwrapSchema = z.object({
+  ref: z.string().min(1).max(1024),
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
+  /** The container to remove, by its index in the bytes `hash` names. */
+  index: z.int().min(0),
 })
 
 const recolorSchema = z.object({
@@ -420,8 +444,26 @@ export function editRoutes(
     const tokens = sheets
       ? readTokenTable(root, sheets(frame.project)).tokens
       : []
-    let element: InsertKind
-    if (body.element.kind === 'component') {
+    let element: InsertKind | null = null
+    let copied: string | null = null
+    if (body.element.kind === 'copy') {
+      // Read at the bytes the write goes from, since another version's bytes never land.
+      const read = copyMarkup(readFrame(frame).html, body.element.index)
+      if (!read.ok) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: read.reason,
+              message: read.detail,
+              details: { ref, index: body.element.index },
+            },
+          },
+          409,
+        )
+      }
+      copied = read.markup
+    } else if (body.element.kind === 'component') {
       const { name } = body.element
       if (
         !isComponentName(name) ||
@@ -462,7 +504,7 @@ export function editRoutes(
       }
       element = { ...body.element, tag: assetTag(asset.kind) }
     }
-    const viewer = element.kind === 'asset' && element.tag === VIEWER_TAG
+    const viewer = element?.kind === 'asset' && element.tag === VIEWER_TAG
     // Ahead of the frame's write, so the script its head links is never missing.
     if (viewer) await ensureViewer(join(root, frame.project))
     const { at } = body
@@ -472,7 +514,10 @@ export function editRoutes(
         frame.path,
         body.hash,
         { parent: body.parent, before: free ? null : body.before },
-        elementMarkup(element, shapePaint(tokens), textFont(tokens)),
+        copied ??
+          (element
+            ? elementMarkup(element, shapePaint(tokens), textFont(tokens))
+            : ''),
         place,
         viewer,
       )
@@ -481,7 +526,7 @@ export function editRoutes(
       insert((html, index) => {
         // A paragraph's own margin would push it off the point it was placed at.
         const bare =
-          element.kind === 'text'
+          element?.kind === 'text'
             ? applyEdit(
                 html,
                 { index },
@@ -504,7 +549,7 @@ export function editRoutes(
     const result =
       !placed ||
       (!placed.ok && placed.reason === 'reanchors-descendant' && at.orFlow)
-        ? insert(element.kind === 'text' ? centerInShape : undefined)
+        ? insert(element?.kind === 'text' ? centerInShape : undefined)
         : placed
     if (!result.ok) {
       return c.json(
@@ -731,10 +776,11 @@ export function editRoutes(
       const result = placeFrameFileAll(
         frame.path,
         body.hash,
-        body.places.map(({ index, spot, drop }) => ({
+        body.places.map(({ index, spot, drop, release }) => ({
           index,
           spot,
           drop: spot ? [] : (drop ?? []),
+          release: spot ? {} : (release ?? {}),
         })),
         (html) => elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
         body.styles,
@@ -790,6 +836,7 @@ export function editRoutes(
       body.spot,
       facts,
       body.spot ? [] : (body.drop ?? []),
+      body.spot ? {} : (body.release ?? {}),
     )
     if (!result.ok) {
       return c.json(
@@ -870,6 +917,48 @@ export function editRoutes(
       ref,
       index: result.index,
       members: [...result.members],
+      hash: result.hash,
+    }
+    return c.json({ ok: true, data })
+  })
+
+  app.post('/api/frames/unwrap', requireWriter(access), async (c) => {
+    const body = await parseBody(c.req.raw, unwrapSchema)
+    const frame = await resolveFrameRef(root, body.ref, { cwd: root })
+    const ref = `${frame.project}/${frame.page}/${frame.name}`
+    await refuseClaimed(root, [ref], new Date())
+    const source = readFrame(frame)
+    // Facts read from other bytes than the hash names would pick the wrong tags.
+    const facts =
+      contentHash(source.html) === body.hash
+        ? elementPlaceFacts(source, tokenSheets(frame))
+        : []
+    const result = unwrapFrameFile(frame.path, body.hash, body.index, facts)
+    if (!result.ok) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: result.reason,
+            message: result.detail,
+            details: { ref, index: body.index },
+          },
+        },
+        409,
+      )
+    }
+    const journal = history.journal()
+    journal.element(frame.path, ref, result.span)
+    history.record({
+      id: journal.id,
+      changes: journal.changes,
+      page: null,
+      frames: [ref],
+    })
+    await follow(frame, body.hash, result.hash, result.remap)
+    const data: UnwrapResult = {
+      ref,
+      children: [...result.children],
       hash: result.hash,
     }
     return c.json({ ok: true, data })

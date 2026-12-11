@@ -36,8 +36,9 @@ Check that the box carries `border-radius: 12px` and `background: var(--primary)
 1. Select the text and the box together, then press Shift+A.
 2. Set Gap to 16, both paddings to 24, and Align center center.
 3. With the container selected, press Ctrl+Alt+Shift+R.
+4. Right-click the container, pick Remove container, then press Ctrl+Z.
 
-Check that one container holds both, with `display: flex`, `gap: 16px`, both centering keys, `width: fit-content`, and no fixed height.
+Check that one container holds both, with `display: flex`, `gap: 16px`, both centering keys, `width: fit-content`, and no fixed height. Remove container left the text and the box straight in the frame, and the undo brought the container back whole.
 
 ## 5. Child sizing and free placement
 
@@ -45,7 +46,7 @@ Check that one container holds both, with `display: flex`, `gap: 16px`, both cen
 2. Set the box's width to Fill.
 3. Switch the text to Absolute from Position, then back to In flow.
 
-Check that the Wrap toggle wrote `flex-wrap: wrap` under Horizontal and stands disabled under Vertical. Check that the box carries `align-self: stretch`, and that the text ends back in the flow.
+Check that the Wrap toggle wrote `flex-wrap: wrap` under Horizontal and stands disabled under Vertical. Check that the box carries `align-self: stretch`, that the text ends back in the flow, and that the container reads Hug again with no `width` or `height` the placement froze.
 
 ## 6. History
 
@@ -65,15 +66,16 @@ Check that every other frame's page went dark within a second and `signup` staye
 
 1. Drag an image tile from Assets into the frame.
 2. Drag a model tile and an audio tile in after it.
+3. Select the image, hold Alt, and drag it below the audio.
 
-Check that each lands inside the frame's edges, as `img`, `model-viewer`, and `audio`.
+Check that each lands inside the frame's edges, as `img`, `model-viewer`, and `audio`, and that the Alt drag left a second `img` after the audio with the first where it was.
 
 ## 9. Out of the board
 
 1. Export the frame as a PNG from the Export tab.
 2. Present the page, step once, and press Escape.
 
-Check that one PNG downloads and the presentation opens on the frame.
+Check that the default export downloads two PNGs, one in each theme, and the presentation opens on the frame.
 
 ## Recording a run
 

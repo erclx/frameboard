@@ -201,12 +201,12 @@ test.describe('fifty live frames', () => {
     const iframe = page.locator('[data-frame="perf/grid/frame-00"] iframe')
     const element = iframe.contentFrame().locator('[data-name="Box"]')
     const shown = await shownBox(iframe, element)
-    await page.keyboard.down('Meta')
+    await page.keyboard.down('ControlOrMeta')
     await page.mouse.click(
       shown.x + shown.width / 2,
       shown.y + shown.height / 2,
     )
-    await page.keyboard.up('Meta')
+    await page.keyboard.up('ControlOrMeta')
     const outline = page.locator('[data-element-selection]')
     await expect(outline.locator('[data-element-corner]')).toHaveCount(4)
     const box = await outline.boundingBox()

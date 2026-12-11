@@ -184,9 +184,9 @@ test.describe('installing a font from the Theme dialog', () => {
     await expect(async () => {
       const box = await headline.boundingBox()
       if (!box) throw new Error('the headline has no box on screen')
-      await page.keyboard.down('Meta')
+      await page.keyboard.down('ControlOrMeta')
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-      await page.keyboard.up('Meta')
+      await page.keyboard.up('ControlOrMeta')
       await expect(
         page.getByRole('button', { name: 'Font family' }),
       ).toBeVisible({ timeout: 1000 })

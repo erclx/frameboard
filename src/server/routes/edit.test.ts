@@ -711,6 +711,70 @@ describe('editRoutes', () => {
       )
     })
 
+    describe('a copy of the frame’s own element', () => {
+      const copyOfHeadline = () => ({
+        ref: HERO,
+        hash: hash(),
+        parent: BODY,
+        before: CAPTION,
+        element: { kind: 'copy', index: HEADLINE },
+      })
+
+      it('lands the headline’s bytes at the gap, keeping the original', async () => {
+        const original = read()
+
+        const response = await insert(copyOfHeadline())
+
+        expect(await response.json()).toEqual({
+          ok: true,
+          data: { ref: HERO, index: CAPTION, hash: hash() },
+        })
+        expect(read()).toBe(
+          original.replace(
+            '<p data-name="Caption">',
+            '<h1 data-name="Headline">hero</h1><p data-name="Caption">',
+          ),
+        )
+      })
+
+      it('places the copy at the offsets an Alt drag of a placed element released at', async () => {
+        await insert({
+          ...copyOfHeadline(),
+          before: null,
+          at: { left: 40, top: 12 },
+        })
+
+        expect(read()).toContain(
+          '<h1 data-name="Headline" style="position: absolute; left: 40px; top: 12px">hero</h1>',
+        )
+      })
+
+      it('records one step, which undo reverts byte for byte', async () => {
+        const original = read()
+        await insert(copyOfHeadline())
+
+        await history.undo()
+
+        expect(read()).toBe(original)
+      })
+
+      it('refuses a hash the file left and writes nothing', async () => {
+        const original = read()
+
+        const response = await insert({
+          ...copyOfHeadline(),
+          hash: 'f'.repeat(64),
+        })
+
+        expect(response.status).toBe(409)
+        expect(await response.json()).toMatchObject({
+          ok: false,
+          error: { code: 'stale-address' },
+        })
+        expect(read()).toBe(original)
+      })
+    })
+
     it('places text a new frame checks clean on default-font', async () => {
       writeFileSync(path(), skeleton('hero'))
 
@@ -1459,6 +1523,135 @@ describe('editRoutes', () => {
         ok: false,
         error: { code: 'invalid-address' },
       })
+    })
+  })
+
+  describe('POST /api/frames/unwrap', () => {
+    function unwrap(body: unknown) {
+      return editRoutes(
+        board.root,
+        {
+          token: () => TOKEN,
+          key: 'b'.repeat(64),
+          cookieName: 'frameboard-key-111111111111',
+          isOwnOrigin: () => false,
+        },
+        history,
+      ).request('/api/frames/unwrap', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${TOKEN}`,
+        },
+        body: JSON.stringify(body),
+      })
+    }
+
+    // The caption at 6 holds its code at 7 and no text of its own.
+    const caption = () => ({ ref: HERO, hash: hash(), index: CAPTION })
+
+    it('puts the code in the caption’s place and answers where it landed', async () => {
+      const response = await unwrap(caption())
+
+      expect(await response.json()).toEqual({
+        ok: true,
+        data: { ref: HERO, children: [6], hash: hash() },
+      })
+      expect(read()).toContain(
+        '<h1 data-name="Headline">hero</h1>\n    <code data-name="Command"',
+      )
+      expect(read()).not.toContain('data-name="Caption"')
+    })
+
+    it('records one step, which undo reverts byte for byte', async () => {
+      const original = read()
+      await unwrap(caption())
+
+      expect(history.counts().undo).toBe(1)
+      await history.undo()
+
+      expect(read()).toBe(original)
+    })
+
+    it('removes it again on redo', async () => {
+      await unwrap(caption())
+      const unwrapped = read()
+      await history.undo()
+
+      await history.redo()
+
+      expect(read()).toBe(unwrapped)
+    })
+
+    it('refuses a hash the file left and writes nothing', async () => {
+      const original = read()
+
+      const response = await unwrap({ ...caption(), hash: 'f'.repeat(64) })
+
+      expect(response.status).toBe(409)
+      expect(await response.json()).toMatchObject({
+        ok: false,
+        error: { code: 'stale-address' },
+      })
+      expect(read()).toBe(original)
+    })
+
+    it('refuses an element holding no other element', async () => {
+      const original = read()
+
+      const response = await unwrap({ ...caption(), index: HEADLINE })
+
+      expect(await response.json()).toMatchObject({
+        ok: false,
+        error: { code: 'invalid-address' },
+      })
+      expect(read()).toBe(original)
+    })
+
+    it('refuses a positioned container holding a placed child, writing nothing', async () => {
+      writeFileSync(
+        path(),
+        read()
+          .replace(
+            '<p data-name="Caption">',
+            '<p data-name="Caption" style="position: relative">',
+          )
+          .replace(
+            '<code data-name="Command" style="',
+            '<code data-name="Command" style="position: absolute; left: 4px; top: 4px; ',
+          ),
+      )
+      const original = read()
+
+      const response = await unwrap(caption())
+
+      expect(await response.json()).toMatchObject({
+        ok: false,
+        error: { code: 'invalid-container' },
+      })
+      expect(read()).toBe(original)
+    })
+
+    it('refuses a frame an agent holds and writes nothing', async () => {
+      const original = read()
+      await claim(
+        board.root,
+        {
+          frame: HERO,
+          session: 'sess-a',
+          agent: 'claude',
+          tag: 'claude · webapp',
+        },
+        new Date(),
+      )
+
+      const response = await unwrap(caption())
+
+      expect(await response.json()).toMatchObject({
+        ok: false,
+        error: { code: 'frame-claimed' },
+      })
+      expect(read()).toBe(original)
     })
   })
 

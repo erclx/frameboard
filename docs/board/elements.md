@@ -11,7 +11,7 @@ How you add an element to a frame and change its size and place.
 
 The Text and Shape tools drop a paragraph, rectangle, ellipse, or divider where you click, a drag sizing a rectangle or ellipse. A new Text opens empty under a caret, and one you leave empty is taken out. A blue line marks where it joins a row or column, and a dashed box follows the pointer where it lands freely.
 
-Drag an element to move it, press Delete to take it out, or double-click text to retype it, a click inside it moving the caret and Enter adding a line. A click anywhere else ends the edit. Alt+Shift+ArrowUp and ArrowDown step it among its siblings.
+Drag an element to move it, or hold Alt as you drag to drop a copy and leave it where it was. Press Delete to take it out, or double-click text to retype it, a click inside it moving the caret and Enter adding a line. A click anywhere else ends the edit. Alt+Shift+ArrowUp and ArrowDown step it among its siblings.
 
 - Text beside another element, such as words around a `code`, retypes only the run you double-clicked, and Enter adds a line there only where the element already keeps its breaks
 
@@ -25,7 +25,7 @@ Past a frame's edge, an Absolute element shows as a dashed ghost a press drags b
 
 - A new element lands where you drew it, on top of what it overlaps, unless its parent lays out as flex or grid, where it joins the flow, and a divider always joins the flow
 - A Text placed on an empty shape goes inside it, centered, as does an element dragged onto its middle, while a shape drawn on a shape lands beside it
-- Position's In flow and Absolute move it either way afterward
+- Position's In flow and Absolute move it either way afterward, and In flow lets a container that hugged it hug again
 - An element dragged out of its frame and released over bare canvas moves into a frame of its own there, sized to it, and one undo moves it back
 
 ## Images, video, and audio

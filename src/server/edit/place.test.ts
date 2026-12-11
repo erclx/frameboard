@@ -220,6 +220,81 @@ describe('placeElement', () => {
     })
   })
 
+  describe('back in flow releasing what the placement froze', () => {
+    const FROZEN =
+      '<body><div style="display: flex; position: relative; width: 274.77px; height: 161px"><p style="position: absolute; left: 0px; top: 0px; white-space: nowrap">Hi</p><b>x</b></div></body>'
+    const RELEASE = {
+      parent: { width: '274.77px', height: '161px' },
+      line: 'nowrap',
+    } as const
+
+    it('drops the parent sizes it froze and the text’s nowrap', () => {
+      const placed = placeElement(
+        FROZEN,
+        4,
+        null,
+        factsFor(FROZEN),
+        [],
+        RELEASE,
+      )
+
+      expect(placed).toMatchObject({
+        ok: true,
+        html: '<body><div style="display: flex; position: relative"><p>Hi</p><b>x</b></div></body>',
+      })
+    })
+
+    it('keeps a parent size changed since the placement froze it', () => {
+      const source = FROZEN.replace('width: 274.77px', 'width: 300px')
+
+      const placed = placeElement(
+        source,
+        4,
+        null,
+        factsFor(source),
+        [],
+        RELEASE,
+      )
+
+      expect(placed.ok && placed.html).toContain(
+        '<div style="display: flex; position: relative; width: 300px">',
+      )
+    })
+
+    it('records the parent then the element for one undo', () => {
+      const placed = placeElement(
+        FROZEN,
+        4,
+        null,
+        factsFor(FROZEN),
+        [],
+        RELEASE,
+      )
+
+      expect(placed.ok && placed.spans.map((span) => span.index)).toEqual([
+        3, 4,
+      ])
+    })
+
+    it('keeps a nowrap the placement never wrote', () => {
+      const placed = placeElement(FROZEN, 4, null, factsFor(FROZEN), [], {
+        parent: RELEASE.parent,
+      })
+
+      expect(placed.ok && placed.html).toContain(
+        '<p style="white-space: nowrap">Hi</p>',
+      )
+    })
+
+    it('leaves the parent alone with nothing to release', () => {
+      const placed = placeElement(FROZEN, 4, null, factsFor(FROZEN))
+
+      expect(placed.ok && placed.html).toContain(
+        'width: 274.77px; height: 161px',
+      )
+    })
+  })
+
   it('writes position static back in flow where only a rule places the element', () => {
     const source = '<body><p class="badge">x</p></body>'
 

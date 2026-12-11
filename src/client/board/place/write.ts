@@ -12,9 +12,10 @@ import type {
   MoveResult,
   PlaceResult,
   RemoveResult,
+  UnwrapResult,
   WrapResult,
 } from '@/shared/records/edit'
-import type { ElementTree } from '@/shared/records/elements'
+import type { ElementTree, TreeElement } from '@/shared/records/elements'
 import type { FrameRecord } from '@/shared/records/list'
 
 import { assetUrl } from '../assets/describe'
@@ -24,7 +25,7 @@ import { shownHashOf } from '../bridge/shown'
 import { reservedOn } from '../claims/reservations'
 import { WaitDropped, whenFree } from '../claims/waiting'
 import { catchUpTree, fetchTree, treeOf } from '../element/tree'
-import { siblingGap } from '../element/walk'
+import { afterGap, gapAfter, partOfCopy, siblingGap } from '../element/walk'
 import { liveIframe } from '../frame-dom'
 import type { Box } from '../geometry/box'
 import { freeSpot } from '../inspector/element/styles'
@@ -32,7 +33,7 @@ import { inFrameTurn, type Landed, sentence } from '../inspector/element/write'
 import { reportRefusal } from '../left-panel/page-actions'
 import { elementRowKey, openRows } from '../left-panel/tab-store'
 import { type ModeStore, modeStore } from '../mode'
-import type { BoardPoint } from '../notes/pick'
+import { type BoardPoint, frameUnder } from '../notes/pick'
 import {
   awaitHash,
   type ElementKey,
@@ -528,6 +529,136 @@ export async function moveElement(
   )
 }
 
+/** The deps an Alt drag's copy reads, with the frame's tree at the bytes it goes from. */
+type CopyDeps = Omit<PlaceDeps, 'mode' | 'size'> & {
+  /** The frame's tree at a hash, null when it no longer holds those bytes. */
+  tree?: (ref: string, hash: string) => Promise<ElementTree | null>
+}
+
+const NOT_COPIED = 'Nothing duplicated'
+
+/**
+ * The element's row and its frame's tree, or why no copy is made of it: a
+ * locked element takes no press, and a part of a component copy stays closed.
+ */
+async function copySource(
+  key: ElementKey,
+  tree: NonNullable<CopyDeps['tree']>,
+): Promise<{ held: ElementTree; row: TreeElement } | string> {
+  const held = await tree(key.frame, key.hash)
+  const row = held?.elements.find((element) => element.index === key.index)
+  if (!held || !row) {
+    return 'The frame changed since it was read, so nothing was written.'
+  }
+  if (row.locked) return 'The element is locked, so nothing was written.'
+  if (partOfCopy(held.elements, key.index)) {
+    return 'A component copy stays closed to hand edits, so nothing was written.'
+  }
+  return { held, row }
+}
+
+/** Sends one copy of `key` to a gap, `at` placing it there out of the flow, then selects it. */
+async function sendCopy(
+  page: string,
+  key: ElementKey,
+  gap: { parent: number; before: number | null },
+  at: { left: number; top: number } | undefined,
+  {
+    selection = selectionStore,
+    live = liveStore,
+    send = fetch,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+  }: CopyDeps,
+): Promise<ElementKey | null> {
+  const ref = key.frame
+  const answer = await writeShifting<InsertResult>(
+    ref,
+    key.hash,
+    NOT_COPIED,
+    (from) => ({
+      url: '/api/frames/insert',
+      body: {
+        ref: key.frame,
+        hash: from,
+        parent: gap.parent,
+        before: gap.before,
+        element: { kind: 'copy', index: key.index },
+        ...(at ? { at } : {}),
+      },
+    }),
+    ({ index, hash }) =>
+      selectElement(selection, page, { frame: ref, index, hash }),
+    { live, send, notify },
+  )
+  return answer && { frame: ref, index: answer.index, hash: answer.hash }
+}
+
+/**
+ * Lands one copy of an element in the flow at the gap under a point in its own
+ * frame, or right after it where that gap is its own place, keeping the
+ * original where it was. An Alt drag's release, refused outside its frame.
+ */
+export async function copyElement(
+  container: ParentNode,
+  page: string,
+  frames: readonly FrameRecord[],
+  at: BoardPoint,
+  key: ElementKey,
+  {
+    tree = treeAtHash,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+    ...deps
+  }: CopyDeps = {},
+): Promise<ElementKey | null> {
+  const refuse = (description: string) => {
+    notify({ title: NOT_COPIED, description })
+    return null
+  }
+  if (frameUnder(frames, at)?.ref !== key.frame) {
+    return refuse('A copy lands in its own frame, so nothing was written.')
+  }
+  const source = await copySource(key, tree)
+  if (typeof source === 'string') return refuse(source)
+  const under = await moveGapUnder(container, frames, at, key)
+  const gap =
+    under?.gap ?? gapAfter(source.held.elements, key.index, source.held.body)
+  if (!gap)
+    return refuse(
+      'The frame changed since it was read, so nothing was written.',
+    )
+  return sendCopy(page, key, gap, undefined, { ...deps, notify })
+}
+
+/**
+ * Lands one copy of a placed element at the offsets a drag released at, last
+ * in the original's parent so it stacks above, keeping the original put.
+ */
+export async function copyPlaced(
+  page: string,
+  key: ElementKey,
+  offsets: { left: number; top: number },
+  {
+    tree = treeAtHash,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+    ...deps
+  }: CopyDeps = {},
+): Promise<ElementKey | null> {
+  const source = await copySource(key, tree)
+  if (typeof source === 'string') {
+    notify({ title: NOT_COPIED, description: source })
+    return null
+  }
+  const { held, row } = source
+  const body = held.body ?? (held.elements[0]?.index ?? 0) - 1
+  return sendCopy(
+    page,
+    key,
+    { parent: row.parent ?? body, before: null },
+    offsets,
+    { ...deps, notify },
+  )
+}
+
 /**
  * The frame a release makes of an element drawn at `box`, named as the server
  * names it, with no name while the tree held is of other bytes.
@@ -605,11 +736,14 @@ export async function moveElementTo(
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
     tree = treeAtHash,
     into,
+    after,
   }: Omit<PlaceDeps, 'mode' | 'size'> & {
     /** The frame's tree at a hash, null when it no longer holds those bytes. */
     tree?: (ref: string, hash: string) => Promise<ElementTree | null>
     /** The element, by its index at the key's bytes, that it moves inside as the last child, in place of a sibling place. */
     into?: number
+    /** The element, by its index at the key's bytes, that it lands right after, one level up from its own place. */
+    after?: number
   } = {},
 ): Promise<ElementKey | null> {
   const ref = key.frame
@@ -644,14 +778,15 @@ export async function moveElementTo(
       })
       return null
     }
-    const parent =
-      into === undefined
+    const target = into ?? after
+    const anchor =
+      target === undefined
         ? undefined
         : rebased
-          ? (before.moves?.get(slot(key.hash, into)) ??
-            (before.shifted ? undefined : (before.at.get(into) ?? into)))
-          : into
-    if (into !== undefined && parent === undefined) {
+          ? (before.moves?.get(slot(key.hash, target)) ??
+            (before.shifted ? undefined : (before.at.get(target) ?? target)))
+          : target
+    if (target !== undefined && anchor === undefined) {
       notify({
         title: 'Nothing moved',
         description:
@@ -660,9 +795,11 @@ export async function moveElementTo(
       return null
     }
     const gap =
-      parent === undefined
+      anchor === undefined
         ? siblingGap(held.elements, index, to, held.body)
-        : nestGap(held.elements, index, parent)
+        : into === undefined
+          ? afterGap(held.elements, index, anchor, held.body)
+          : nestGap(held.elements, index, anchor)
     // Nothing written keeps every index, so a write behind goes as it would have.
     if (!gap) {
       return before ?? { from: [from], to: from, at: new Map(), shifted: false }
@@ -933,6 +1070,42 @@ export interface InlineSize {
  */
 const sizesWritten = new Map<string, Partial<InlineSize>>()
 
+/** Back in flow, what a placement froze on the parent and set on text, which the server drops while the file still states it. */
+interface Release {
+  parent?: { width?: string; height?: string }
+  line?: 'nowrap'
+}
+
+/**
+ * What each placement in this tab froze on its parent and set on its text, by
+ * frame and index, so back in flow lets a hugging parent hug again.
+ */
+const releasesWritten = new Map<string, Release>()
+
+/** The release a placement at `spot` leaves behind, null for none. */
+function releaseOf(spot: FreeSpot): Release | null {
+  const parent = Object.fromEntries(
+    (['width', 'height'] as const).flatMap((axis) => {
+      const size = spot.parent?.[axis]
+      return size === undefined
+        ? []
+        : [[axis, `${Math.round(size * 100) / 100}px`]]
+    }),
+  )
+  const release: Release = {
+    ...(Object.keys(parent).length > 0 ? { parent } : {}),
+    ...(spot.line === 'nowrap' ? { line: 'nowrap' as const } : {}),
+  }
+  return Object.keys(release).length > 0 ? release : null
+}
+
+/** Records what a placement at `spot` froze, or forgets it back in flow. */
+function rememberRelease(slot: string, spot: FreeSpot | null) {
+  const release = spot && releaseOf(spot)
+  if (release) releasesWritten.set(slot, release)
+  else releasesWritten.delete(slot)
+}
+
 function sizeSlot({ frame, index }: Pick<ElementKey, 'frame' | 'index'>) {
   return `${frame}\n${index}`
 }
@@ -983,6 +1156,7 @@ export async function placeFree(
         (axis) =>
           written[axis] !== undefined && inline?.[axis] === written[axis],
       )
+  const release = spot ? undefined : releasesWritten.get(sizeSlot(key))
   const holder = live.getState().claims[ref]
   if (holder) {
     notify({
@@ -1003,7 +1177,14 @@ export async function placeFree(
     try {
       const answer = await writeBoard<PlaceResult>(
         '/api/frames/place',
-        { ref, hash: from, index, spot, ...(drop.length > 0 ? { drop } : {}) },
+        {
+          ref,
+          hash: from,
+          index,
+          spot,
+          ...(drop.length > 0 ? { drop } : {}),
+          ...(release ? { release } : {}),
+        },
         'POST',
         send,
       )
@@ -1015,6 +1196,7 @@ export async function placeFree(
         hash: answer.hash,
       })
       const slot = sizeSlot({ frame: ref, index: answer.index })
+      rememberRelease(slot, spot)
       if (spot) {
         sizesWritten.set(
           slot,
@@ -1185,10 +1367,12 @@ export async function placeFreeAll(
               (axis) =>
                 written[axis] !== undefined && inline?.[axis] === written[axis],
             )
+        const release = spot ? undefined : releasesWritten.get(sizeSlot(at))
         return {
           index: rebased ? (before.at.get(at.index) ?? at.index) : at.index,
           spot,
           ...(drop.length > 0 ? { drop } : {}),
+          ...(release ? { release } : {}),
         }
       })
       const restyled = styles && {
@@ -1213,6 +1397,7 @@ export async function placeFreeAll(
       for (const [at, { index, spot }] of sent.entries()) {
         const slot = sizeSlot({ frame: ref, index })
         const sized = answer.placed?.[at]?.sized ?? []
+        rememberRelease(slot, spot)
         if (spot) {
           sizesWritten.set(
             slot,
@@ -1342,6 +1527,84 @@ export async function wrapSelection(
       if (!(error instanceof WaitDropped)) {
         notify({
           title: 'Nothing wrapped',
+          description:
+            error instanceof BoardWriteError
+              ? sentence(error.message)
+              : 'The board could not be reached, so nothing was written.',
+        })
+      }
+      return null
+    } finally {
+      done()
+    }
+  })
+  return landed !== null
+}
+
+/**
+ * Puts a container's children in its place and drops it, in the frame's turn,
+ * selecting the children where they landed. Every index after the container
+ * moves back one, so a queued edit goes from its own hash.
+ */
+export async function unwrapElement(
+  page: string,
+  key: ElementKey,
+  {
+    selection = selectionStore,
+    live = liveStore,
+    send = fetch,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+    catchUp = catchUpTree,
+  }: Omit<PlaceDeps, 'mode' | 'size'> & {
+    /** Brings the frame's element tree up to the bytes the write answered, `catchUpTree` by default. */
+    catchUp?: (ref: string, hash: string) => Promise<void>
+  } = {},
+): Promise<boolean> {
+  const ref = key.frame
+  const holder = live.getState().claims[ref]
+  if (holder) {
+    notify({
+      title: 'Container kept',
+      description: `${holder.tag} is editing ${ref.split('/').at(-1) ?? ref}, so nothing was written.`,
+    })
+    return false
+  }
+  const landed = await inFrameTurn(ref, async (prior): Promise<Landed> => {
+    const before = prior ? await prior : undefined
+    if (before === null) return null
+    const follows = before !== undefined && before.from.includes(key.hash)
+    const rebased = follows && (!before.shifted || before.at.has(key.index))
+    const from = rebased ? before.to : key.hash
+    const index = rebased ? (before.at.get(key.index) ?? key.index) : key.index
+    const done = awaitHash(ref)
+    rememberHash(ref, from)
+    try {
+      const answer = await writeBoard<UnwrapResult>(
+        '/api/frames/unwrap',
+        { ref, hash: from, index },
+        'POST',
+        send,
+      )
+      rememberHash(ref, answer.hash)
+      if (selection.getState().page === page) {
+        selectElements(
+          selection,
+          page,
+          answer.children.map((child) => ({
+            frame: ref,
+            index: child,
+            hash: answer.hash,
+          })),
+        )
+      }
+      done()
+      // The turn holds until Layers reads the shifted tree, or a failed read leaves it.
+      await catchUp(ref, answer.hash).catch(() => {})
+      return { from: [from], to: answer.hash, at: new Map(), shifted: true }
+    } catch (error) {
+      if (!(error instanceof WaitDropped)) {
+        notify({
+          title: 'Container kept',
           description:
             error instanceof BoardWriteError
               ? sentence(error.message)

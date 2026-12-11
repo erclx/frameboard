@@ -20,6 +20,7 @@ Every inspector number steps on arrows and scrubs from its label.
 - The Layout section sets a container's flow, wrap, gap, alignment, and padding, and a child's size as Fixed, Hug, or Fill, on that element alone even where a shared rule sets the flow
 - Resize to fit beside an element's size, or Ctrl Alt Shift R, hugs its content on both axes, and over a selected frame the key fits its height
 - Use auto layout in several elements' Layout header, Shift+A, or a right-click wraps elements sharing a parent in one flow container named Container, a row or a column by how they sit
+  - Remove container in an element's right-click menu, or Cmd+Shift+G, puts what it holds in its place and drops it with its own styles
 - Position's Absolute takes an element out of the flow where it rendered, its X and Y or a drag move it inside its parent, and its rotation and flips sit below them
 
 ## Properties

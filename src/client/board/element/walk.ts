@@ -1,3 +1,4 @@
+import { isComponentName } from '@/shared/components'
 import type { TreeElement } from '@/shared/records/elements'
 
 /**
@@ -70,4 +71,56 @@ export function siblingGap(
     parent: parent ?? body,
     before: rest[place]?.index ?? rest.at(-1)?.unlistedNext ?? null,
   }
+}
+
+/**
+ * The gap right after `after` among its siblings, ahead of a script closing
+ * its parent at the end, undefined for an element the tree does not hold.
+ */
+export function gapAfter(
+  tree: readonly TreeElement[],
+  after: number,
+  body = (tree[0]?.index ?? 0) - 1,
+): { parent: number; before: number | null } | undefined {
+  const anchor = tree.find((element) => element.index === after)
+  if (!anchor) return undefined
+  const siblings = tree.filter((element) => element.parent === anchor.parent)
+  const next = siblings[siblings.indexOf(anchor) + 1]
+  return {
+    parent: anchor.parent ?? body,
+    before: next?.index ?? anchor.unlistedNext ?? null,
+  }
+}
+
+/**
+ * The gap `/api/frames/move` takes to move `at` right after `after`, in the
+ * element holding `after`, as a Layers drop one level up lands it. Undefined
+ * for a place `at` already holds, or one inside `at` itself.
+ */
+export function afterGap(
+  tree: readonly TreeElement[],
+  at: number,
+  after: number,
+  body = (tree[0]?.index ?? 0) - 1,
+): { parent: number; before: number | null } | undefined {
+  const rows = new Map(tree.map((element) => [element.index, element]))
+  for (let on: number | null = after; on !== null;) {
+    if (on === at) return undefined
+    on = rows.get(on)?.parent ?? null
+  }
+  const gap = gapAfter(tree, after, body)
+  return gap?.before === at ? undefined : gap
+}
+
+/** Whether a component copy holds the element, whose parts stay closed to hand edits. */
+export function partOfCopy(tree: readonly TreeElement[], at: number): boolean {
+  const rows = new Map(tree.map((element) => [element.index, element]))
+  for (
+    let parent = rows.get(at)?.parent ?? null;
+    parent !== null;
+    parent = rows.get(parent)?.parent ?? null
+  ) {
+    if (isComponentName(rows.get(parent)?.tag ?? '')) return true
+  }
+  return false
 }

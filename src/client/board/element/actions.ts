@@ -16,6 +16,7 @@ import {
 } from '@/client/actions/registry'
 import { liveStore } from '@/client/live/store'
 import { align, distribute } from '@/shared/arrange'
+import { isComponentName } from '@/shared/components'
 import type { ElementTree } from '@/shared/records/elements'
 
 import { ALIGNMENTS, DISTRIBUTIONS, NUDGE_REST_MS } from '../geometry/actions'
@@ -27,6 +28,7 @@ import { guessFlow } from '../place/flow-guess'
 import {
   deleteElements,
   moveElementTo,
+  unwrapElement,
   type WrapRequest,
   wrapSelection,
 } from '../place/write'
@@ -52,6 +54,8 @@ export const WRAP_ACTION = 'element.wrap'
 
 /** The action hugging the selection's content on both axes, which the Resizing row's button runs. */
 export const FIT_ACTION = 'element.fit'
+/** Remove container's action, the inverse of the wrap. */
+export const UNWRAP_ACTION = 'element.unwrap'
 
 /** The document's own wrappers, which a wrap never moves. */
 const ROOTS = new Set(['html', 'head', 'body'])
@@ -96,6 +100,8 @@ export interface ElementContext {
   ) => void
   /** Hugs the elements' content on both axes, which `fitElements` does on the board. */
   fit: (page: string, keys: readonly ElementKey[]) => void
+  /** Puts a container's children in its place and drops it, which `unwrapElement` does on the board. */
+  unwrap: (page: string, key: ElementKey) => void
   /** Hides, shows, locks, or unlocks the elements, which `flagElements` does on the board. */
   flag: (
     page: string,
@@ -320,6 +326,26 @@ export function elementActions(context: ElementContext): Action[] {
     const members = context.group(keys)
     return members?.length ? { page: state.page, keys, members } : null
   }
+  // One element holding others, never a component copy or a part of one, which stay closed to hand edits.
+  const unwrappable = () => {
+    const state = selection.getState()
+    if (!elementSelected() || !context.writable() || !state.page) return null
+    const keys = selectedElements(state)
+    const [key] = keys
+    const tree = key ? context.treeOf(key.frame) : null
+    if (keys.length !== 1 || !key || !tree || tree.hash !== key.hash) {
+      return null
+    }
+    const rows = new Map(tree.elements.map((row) => [row.index, row]))
+    const row = rows.get(key.index)
+    if (!row || ROOTS.has(row.tag)) return null
+    if (!tree.elements.some((child) => child.parent === key.index)) return null
+    for (let at: typeof row | undefined = row; at;) {
+      if (isComponentName(at.tag)) return null
+      at = at.parent === null ? undefined : rows.get(at.parent)
+    }
+    return { page: state.page, key }
+  }
   // Each flag turns off only once every selected element holds it, as the frames' lock does.
   const flagged = (flag: ElementFlag) => {
     const held = () => {
@@ -432,6 +458,21 @@ export function elementActions(context: ElementContext): Action[] {
         const state = selection.getState()
         const keys = selectedElements(state)
         if (state.page && keys.length > 0) context.fit(state.page, keys)
+      },
+    },
+    {
+      id: UNWRAP_ACTION,
+      label: 'Remove container',
+      group: 'selection',
+      command: {
+        label: 'Remove container',
+        keywords: ['unwrap', 'ungroup', 'container', 'flatten'],
+      },
+      keys: ['$mod+Shift+KeyG'],
+      enabled: () => unwrappable() !== null,
+      run: () => {
+        const found = unwrappable()
+        if (found) context.unwrap(found.page, found.key)
       },
     },
     {
@@ -583,6 +624,7 @@ export function useElementActions(page: string): void {
         editGroup: startGroupEdit,
         wrap: (at, keys, request) => void wrapSelection(at, keys, request),
         fit: (at, keys) => void fitElements(at, keys),
+        unwrap: (at, key) => void unwrapElement(at, key),
         flag: (at, keys, flag, on) => void flagElements(at, keys, flag, on),
       }),
     )

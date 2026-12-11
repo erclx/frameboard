@@ -16,6 +16,7 @@ import type { FrameRecord } from '@/shared/records/list'
 
 import { releaseReserved, reservedOn } from '../claims/reservations'
 import { CREATE_ACTION } from '../components/actions'
+import { UNWRAP_ACTION } from '../element/actions'
 import { treeOf } from '../element/tree'
 import { up } from '../element/walk'
 import { selectedElementBoxAt } from '../geometry/hit'
@@ -216,6 +217,7 @@ const ELEMENT_IDS = [
   'tool.note',
   'element.wrap',
   CREATE_ACTION,
+  UNWRAP_ACTION,
   'element.up',
   'view.zoomToSelection',
   'element.toFront',
@@ -240,6 +242,7 @@ export function ElementItems({ noteable }: { noteable: boolean }) {
     noteTool,
     wrap,
     create,
+    unwrap,
     parent,
     zoom,
     toFront,
@@ -277,6 +280,9 @@ export function ElementItems({ noteable }: { noteable: boolean }) {
         <MenuRow action={zoom}>Zoom to selection</MenuRow>
         {!several && create && isEnabled(create) ? (
           <MenuRow action={create}>Create component</MenuRow>
+        ) : null}
+        {unwrap && isEnabled(unwrap) ? (
+          <MenuRow action={unwrap}>Remove container</MenuRow>
         ) : null}
         <ContextMenuSeparator />
         <MenuRow action={toFront}>Bring to front</MenuRow>

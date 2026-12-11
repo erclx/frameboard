@@ -58,9 +58,9 @@ test.describe('editing a selected element by hand', () => {
     await expect(async () => {
       const box = await headline.boundingBox()
       if (!box) throw new Error('the headline has no box on screen')
-      await page.keyboard.down('Meta')
+      await page.keyboard.down('ControlOrMeta')
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-      await page.keyboard.up('Meta')
+      await page.keyboard.up('ControlOrMeta')
       await expect(
         page.getByRole('heading', { name: 'Appearance' }),
       ).toBeVisible({
@@ -715,9 +715,9 @@ test.describe('setting the flow of one row a shared rule styles', () => {
     await expect(async () => {
       const box = await second.boundingBox()
       if (!box) throw new Error('the row has no box on screen')
-      await page.keyboard.down('Meta')
+      await page.keyboard.down('ControlOrMeta')
       await page.mouse.click(box.x + 3, box.y + 3)
-      await page.keyboard.up('Meta')
+      await page.keyboard.up('ControlOrMeta')
       await expect(page.getByText(/shared by 3 elements/)).toBeVisible({
         timeout: 1000,
       })

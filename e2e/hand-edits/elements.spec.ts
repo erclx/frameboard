@@ -92,9 +92,9 @@ test.describe('selecting an element inside a frame', () => {
   /** Cmd-clicks the hero's element matching `selector`, at its center on screen. */
   async function cmdClick(page: Page, selector: string): Promise<void> {
     const box = await settledBox(page, selector)
-    await page.keyboard.down('Meta')
+    await page.keyboard.down('ControlOrMeta')
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-    await page.keyboard.up('Meta')
+    await page.keyboard.up('ControlOrMeta')
   }
 
   test('the board, the verb, and edit agree on one element, and an agent write drops it to the frame', async ({
@@ -215,6 +215,44 @@ test.describe('selecting an element inside a frame', () => {
     await undo(page)
 
     await expect.poll(order).toEqual(['Headline', 'Caption'])
+  })
+
+  test('a container’s last Layers row dragged left of its icon lands after the container, and undo puts it back', async ({
+    page,
+  }) => {
+    const path = join(board.root, `${HERO}.html`)
+    const read = () => readFileSync(path, 'utf8')
+    writeFileSync(
+      path,
+      '<!doctype html><html><head><meta charset="utf-8"><title>hero</title></head><body style="margin: 0; padding: 40px"><div data-name="Card" style="padding: 20px"><h1 data-name="Headline">hero</h1><p data-name="Body">text</p></div></body></html>',
+    )
+    const original = read()
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    await page
+      .getByRole('button', { name: 'Show the elements of hero' })
+      .click()
+    await page.getByRole('button', { name: 'Show what Card holds' }).click()
+    const rows = page.getByRole('list', { name: 'Elements of hero' })
+    const body = rows.getByRole('listitem').filter({ hasText: 'Body' })
+    const box = await body.boundingBox()
+    if (!box) throw new Error('The Body row has no box on screen')
+
+    // In the row's lower half, left of its icon though right of its indent, so it lands one level out.
+    await body.dragTo(body, {
+      targetPosition: { x: 44, y: box.height - 2 },
+    })
+
+    await expect.poll(read).toMatch(/<\/div><p data-name="Body">/)
+    await expect(rows.getByRole('listitem')).toHaveText([
+      'Card',
+      'Headline',
+      'Body',
+    ])
+
+    await undo(page)
+
+    await expect.poll(read).toBe(original)
   })
 
   test('a hidden container and a locked heading keep across a reload, and the lock sends a press past the heading', async ({
@@ -472,6 +510,41 @@ test.describe('selecting an element inside a frame', () => {
     await undo(page)
 
     await expect.poll(read).toBe(placed)
+  })
+
+  test('an Alt drag of the headline lands one copy in the flow and keeps the original, and one undo takes it back', async ({
+    page,
+  }) => {
+    const path = join(board.root, `${HERO}.html`)
+    const read = () => readFileSync(path, 'utf8')
+    const original = read()
+    const headlines = () => read().match(/data-name="Headline"/g)?.length ?? 0
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+
+    await cmdClick(page, 'h1')
+    const headline = await settledBox(page, 'h1')
+    const caption = await settledBox(page, 'p')
+    const from = {
+      x: headline.x + headline.width / 2,
+      y: headline.y + headline.height / 2,
+    }
+    await page.mouse.move(from.x, from.y)
+    await page.keyboard.down('Alt')
+    await page.mouse.down()
+    // Past the caption's middle, so the gap is after it.
+    await page.mouse.move(from.x, caption.y + caption.height - 2, { steps: 6 })
+    await page.mouse.up()
+    await page.keyboard.up('Alt')
+
+    await expect.poll(headlines).toBe(2)
+    expect(read().indexOf('data-name="Headline"')).toBe(
+      original.indexOf('data-name="Headline"'),
+    )
+
+    await undo(page)
+
+    await expect.poll(read).toBe(original)
   })
 
   test('Shift+A wraps two selected elements in one flow container, and one undo takes it back', async ({

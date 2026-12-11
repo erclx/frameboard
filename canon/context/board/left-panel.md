@@ -19,7 +19,7 @@ Owns the left panel, being `project-header.tsx` with the way home, the name, and
 - A row restacks within its own group, never into or out of a section, landing at the page-wide index beside the frame it drops by
 - A canvas click waits out `REVEAL_DELAY_MS` before it centers a frame, since a travel would move the point a double-click picks at
 - The reveal reports as a hand move, so it stops Follow, and a row click fits a frame larger than the view where a canvas click never does
-- An element row's F2 stops at the row, so the board's own F2 opens no second field, and its drag moves it among its siblings, or onto a container row's middle as its last child
+- An element row's F2 stops at the row, and a drag lands it among its siblings, last inside a container row's middle, or after its parent from near a last child's bottom edge, left of its icon
 
 ### `src/client/board/left-panel/theme/`
 

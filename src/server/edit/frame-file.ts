@@ -33,9 +33,11 @@ import {
   type PlacedSize,
   placeElement,
   type PlaceFacts,
+  type Release,
   type Spot,
 } from './place'
 import { type Recolor, recolorElements } from './recolor'
+import { unwrapElement } from './unwrap'
 import { wrapElements, type WrapFlow } from './wrap'
 
 export type FrameFileEdit =
@@ -590,11 +592,12 @@ export function placeFrameFile(
   spot: Spot | null,
   facts: readonly PlaceFacts[],
   drop: readonly PlacedSize[] = [],
+  release: Release = {},
 ): FrameFilePlace {
   const read = readSource(path)
   if (!read.ok) return read
   if (read.hash !== hash) return stale(path)
-  const placed = placeElement(read.source, index, spot, facts, drop)
+  const placed = placeElement(read.source, index, spot, facts, drop, release)
   if (!placed.ok) return placed
   if (!replaceFile(path, hash, placed.html)) return stale(path)
   return {
@@ -612,6 +615,8 @@ export interface ElementPlace {
   readonly spot: Spot | null
   /** Back in flow, the sizes to drop. */
   readonly drop?: readonly PlacedSize[]
+  /** Back in flow, what the placement froze on the parent and set on text. */
+  readonly release?: Release
 }
 
 export type FrameFilePlaceAll =
@@ -661,8 +666,15 @@ export function placeFrameFileAll(
   }
   const sized = new Map<ElementPlace, readonly PlacedSize[]>()
   for (const place of places.toSorted((a, b) => a.index - b.index)) {
-    const { index, spot, drop } = place
-    const placed = placeElement(html, index, spot, factsOf(html), drop ?? [])
+    const { index, spot, drop, release } = place
+    const placed = placeElement(
+      html,
+      index,
+      spot,
+      factsOf(html),
+      drop ?? [],
+      release,
+    )
     if (!placed.ok) return placed
     html = placed.html
     spans.push(...placed.spans)
@@ -735,6 +747,43 @@ export function wrapFrameFile(
     members: wrapped.members,
     span: wrapped.span,
     remap: wrapped.remap,
+  }
+}
+
+export type FrameFileUnwrap =
+  | {
+      readonly ok: true
+      readonly hash: string
+      /** Each former child's index as written, in file order. */
+      readonly children: readonly number[]
+      /** The parent's whole element on both sides, which one undo puts back. */
+      readonly span: ElementSpan
+      readonly remap: Remap
+    }
+  | EditRefused
+
+/**
+ * Puts a container's children in its place and drops it, refused as stale on
+ * a moved hash, since the index names nothing once the file moved.
+ */
+export function unwrapFrameFile(
+  path: string,
+  hash: string,
+  index: number,
+  facts: readonly PlaceFacts[] = [],
+): FrameFileUnwrap {
+  const read = readSource(path)
+  if (!read.ok) return read
+  if (read.hash !== hash) return stale(path)
+  const unwrapped = unwrapElement(read.source, index, facts)
+  if (!unwrapped.ok) return unwrapped
+  if (!replaceFile(path, hash, unwrapped.html)) return stale(path)
+  return {
+    ok: true,
+    hash: contentHash(unwrapped.html),
+    children: unwrapped.children,
+    span: unwrapped.span,
+    remap: unwrapped.remap,
   }
 }
 

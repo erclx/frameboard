@@ -80,6 +80,15 @@ export const wrapResultSchema = z.object({
 
 export type WrapResult = z.infer<typeof wrapResultSchema>
 
+/** What `POST /api/frames/unwrap` returns: the frame it wrote, each former child's index in file order, and the hash the next write is made from. */
+export const unwrapResultSchema = z.object({
+  ref: z.string(),
+  children: z.array(z.int().min(0)),
+  hash,
+})
+
+export type UnwrapResult = z.infer<typeof unwrapResultSchema>
+
 /** What `POST /api/frames/recolor` returns: the frame, the hash the next write is made from, and how many elements the replace rewrote. */
 export const recolorResultSchema = z.object({
   ref: z.string(),

@@ -36,6 +36,14 @@ const KEYS: Readonly<Record<string, string>> = {
 /** Whether the board runs on a Mac, which names `$mod` Cmd rather than Ctrl, as tinykeys does. */
 export const IS_MAC = /Mac|iPod|iPhone|iPad/.test(navigator.platform)
 
+/** Whether a press holds `$mod`, Cmd on a Mac, where Ctrl-click is a right-click, and Ctrl elsewhere. */
+export function modHeld(
+  event: { metaKey: boolean; ctrlKey: boolean },
+  mac: boolean = IS_MAC,
+): boolean {
+  return mac ? event.metaKey : event.ctrlKey
+}
+
 /**
  * A tinykeys binding as the board prints it, such as `⌘\` for
  * `$mod+Backslash` on a Mac and `Ctrl+\` elsewhere, and `⇧1` for

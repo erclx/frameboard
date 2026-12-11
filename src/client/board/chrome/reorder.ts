@@ -24,6 +24,18 @@ export interface NestOption {
   data: Record<string, unknown>
 }
 
+/** Where a drag past a row's bottom edge, left of its content, lands the dragged row one level out. */
+export interface OutdentOption {
+  /** Whether the dragged row's data may land one level out here. */
+  accepts: (source: Record<string | symbol, unknown>) => boolean
+  /** How far right of the row's left edge its icon starts, which the pointer must sit left of. */
+  inset: number
+  /** Told whether a drag sits where a drop lands one level out. */
+  onOver: (over: boolean) => void
+  /** What an outdenting drop hands `onOutdent` about this row. */
+  data: Record<string, unknown>
+}
+
 /** Whether the pointer sits in the middle half of the row, away from either edge. */
 function inMiddle(row: HTMLElement, input: { clientY: number }): boolean {
   const box = row.getBoundingClientRect()
@@ -34,9 +46,9 @@ function inMiddle(row: HTMLElement, input: { clientY: number }): boolean {
 }
 
 /**
- * Makes one row draggable and a drop target, answering the edge a drag over
- * it lands on, top or bottom, else null. Rows of different lists never drop
- * on each other, but a `nest` takes drops on the row's middle from any list.
+ * Makes one row draggable and a drop target, answering the edge a drag lands
+ * on, else null. Rows of different lists never drop on each other, past a
+ * `nest` on the row's middle or an `outdent` left of its content at the bottom.
  */
 export function useReorderRow(
   element: RefObject<HTMLElement | null>,
@@ -45,7 +57,14 @@ export function useReorderRow(
     index,
     enabled,
     nest,
-  }: { list: string; index: number; enabled: boolean; nest?: NestOption },
+    outdent,
+  }: {
+    list: string
+    index: number
+    enabled: boolean
+    nest?: NestOption
+    outdent?: OutdentOption
+  },
 ): Edge | null {
   const [edge, setEdge] = useState<Edge | null>(null)
 
@@ -58,20 +77,33 @@ export function useReorderRow(
       dropTargetForElements({
         element: row,
         canDrop: ({ source }) =>
-          isRow(source.data, list) || (nest?.accepts(source.data) ?? false),
+          isRow(source.data, list) ||
+          (nest?.accepts(source.data) ?? false) ||
+          (outdent?.accepts(source.data) ?? false),
         getData: ({ input, source }) => {
           const edged = attachClosestEdge(data, {
             element: row,
             input,
             allowedEdges: ['top', 'bottom'],
           })
-          return nest?.accepts(source.data) && inMiddle(row, input)
-            ? { ...edged, ...nest.data, inside: true }
+          if (nest?.accepts(source.data) && inMiddle(row, input)) {
+            return { ...edged, ...nest.data, inside: true }
+          }
+          return outdent?.accepts(source.data) &&
+            extractClosestEdge(edged) === 'bottom' &&
+            input.clientX < row.getBoundingClientRect().left + outdent.inset
+            ? { ...edged, ...outdent.data, outside: true }
             : edged
         },
         onDrag: ({ self, source }) => {
           const inside = self.data.inside === true
+          const outside = self.data.outside === true
           nest?.onOver(inside)
+          outdent?.onOver(outside)
+          if (outside) {
+            setEdge('bottom')
+            return
+          }
           if (inside || !isRow(source.data, list)) {
             setEdge(null)
             return
@@ -87,28 +119,35 @@ export function useReorderRow(
         },
         onDragLeave: () => {
           nest?.onOver(false)
+          outdent?.onOver(false)
           setEdge(null)
         },
         onDrop: () => {
           nest?.onOver(false)
+          outdent?.onOver(false)
           setEdge(null)
         },
       }),
     )
-  }, [element, list, index, enabled, nest])
+  }, [element, list, index, enabled, nest, outdent])
 
   return edge
 }
 
 /**
- * Calls `onMove` when a row drops on another of its list, never for a drop in
- * place, and `onNest` when it drops on a row's middle that nests it. A test in
- * place of a list watches every list it passes.
+ * Calls `onMove` for a row dropped on another of its list, never in place,
+ * `onNest` for one nested in a row, and `onOutdent` for one a level out. A
+ * test in place of a list watches every list it passes.
  */
 export function useReorderMonitor(
   list: string | ((list: string) => boolean),
   onMove: (from: number, to: number, list: string) => void,
   onNest?: (
+    from: number,
+    list: string,
+    target: Record<string | symbol, unknown>,
+  ) => void,
+  onOutdent?: (
     from: number,
     list: string,
     target: Record<string | symbol, unknown>,
@@ -130,6 +169,10 @@ export function useReorderMonitor(
             onNest?.(source.data.index as number, of, target.data)
             return
           }
+          if (target?.data.outside === true) {
+            onOutdent?.(source.data.index as number, of, target.data)
+            return
+          }
           if (!target || !isRow(target.data, of)) return
           const from = source.data.index as number
           const to = getReorderDestinationIndex({
@@ -141,6 +184,6 @@ export function useReorderMonitor(
           if (to !== from) onMove(from, to, of)
         },
       }),
-    [list, onMove, onNest],
+    [list, onMove, onNest, onOutdent],
   )
 }

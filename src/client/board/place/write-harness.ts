@@ -1,0 +1,72 @@
+import { afterEach } from 'vitest'
+
+import { frameOf } from '@/test/board'
+import { BRIDGE } from '@/test/frame-bridge'
+
+import { request } from '../bridge/channel'
+import { leftTabStore } from '../left-panel/tab-store'
+
+/** The hash the frame renders at, which a write goes from. */
+export const HASH = 'c'.repeat(64)
+/** The hash a write answers. */
+export const ANSWERED = 'd'.repeat(64)
+export const HERO = frameOf('hero', {
+  box: { x: 100, y: 50, width: 400, height: 300 },
+})
+
+// Indices: html 0, head 1, the injected style is skipped, body 2, main 3, then its divs 4 and 5.
+export const COLUMN =
+  '<main><div style="height:40px"></div><div style="height:40px"></div></main>'
+export const ROW =
+  '<main style="display:flex"><div style="width:100px;height:40px"></div><div style="width:100px;height:40px"></div></main>'
+
+let layer: HTMLDivElement | undefined
+
+afterEach(() => {
+  layer?.remove()
+  layer = undefined
+  leftTabStore.setState({ open: {} })
+})
+
+/** A canvas layer holding one live frame showing `body`, resolved once it has loaded. */
+export async function mount(body: string): Promise<HTMLDivElement> {
+  layer = document.createElement('div')
+  layer.style.cssText = 'position:absolute;left:0;top:0'
+  const frame = document.createElement('div')
+  frame.dataset.frame = HERO.ref
+  frame.style.cssText = `position:absolute;left:${HERO.box.x}px;top:${HERO.box.y}px;width:${HERO.box.width}px;height:${HERO.box.height}px`
+  const iframe = document.createElement('iframe')
+  iframe.style.cssText = 'display:block;width:100%;height:100%;border:0'
+  const loaded = new Promise((resolve) =>
+    iframe.addEventListener('load', resolve, { once: true }),
+  )
+  iframe.srcdoc = `<!doctype html><html><head><style data-frameboard data-hash="${HASH}">body{margin:0}</style>${BRIDGE}</head><body>${body}</body></html>`
+  frame.append(iframe)
+  layer.append(frame)
+  document.body.append(layer)
+  await loaded
+  // Its reply follows the hash the bridge announced as it started.
+  await request(iframe, 'element-box', { index: 0, hash: '' })
+  iframe.dataset.renderedAt = HERO.modifiedAt
+  return layer
+}
+
+/** An empty canvas layer holding no frame, taken out after the test. */
+export function bareLayer(): HTMLDivElement {
+  layer = document.createElement('div')
+  document.body.append(layer)
+  return layer
+}
+
+/** A server answering every request with `status` and `body`, keeping each request's body. */
+export function server(status: number, body: unknown) {
+  const sent: unknown[] = []
+  const send: typeof fetch = async (_url, init) => {
+    sent.push(JSON.parse(String(init?.body)))
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    })
+  }
+  return { sent, send }
+}

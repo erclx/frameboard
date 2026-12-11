@@ -9,7 +9,7 @@ How you pick what to edit on the board, and how an undo treats an agent's later 
 
 ## Selecting
 
-On the board, Cmd-click or double-click selects an element inside a frame. Once one is selected, a plain click on another element of that frame selects it, and a click on the frame's bare background or label goes back to the frame.
+On the board, Cmd-click, Ctrl-click on Windows and Linux, or a double-click selects an element inside a frame. Once one is selected, a plain click on another element of that frame selects it, and a click on the frame's bare background or label goes back to the frame.
 
 - Enter, Esc, and Tab walk the tree, and the layers panel lists each frame's elements, leaving out scripts, styles, and other tags that draw nothing.
 - The eye on an element's row, or Cmd+Shift+H, hides it in the page itself, and the lock, or Cmd+Shift+L, sends your clicks and drags to what sits behind it. A locked element still selects from its row.

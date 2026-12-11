@@ -4,6 +4,7 @@ import type { TokenRow } from '@/shared/records/tokens'
 
 import {
   assetTag,
+  copyMarkup,
   elementMarkup,
   ensureViewerScript,
   extractElement,
@@ -804,5 +805,42 @@ describe('relocateMoved', () => {
     expect(
       relocateMoved(html.replace('>A<', '>Hi<'), span, 'before'),
     ).toBeUndefined()
+  })
+})
+
+describe('copyMarkup', () => {
+  it('reads the element with everything it holds, byte for byte', () => {
+    const source =
+      '<body><div data-name="Card" style="padding: 8px"><b>a</b></div></body>'
+
+    expect(copyMarkup(source, FIRST)).toEqual({
+      ok: true,
+      markup: '<div data-name="Card" style="padding: 8px"><b>a</b></div>',
+    })
+  })
+
+  it.each([
+    ['the body', '<body><p>x</p></body>', BODY],
+    ['an index past the file', '<body><p>x</p></body>', 9],
+  ])('refuses %s', (_case, source, index) => {
+    expect(copyMarkup(source, index)).toMatchObject({
+      ok: false,
+      reason: 'invalid-address',
+    })
+  })
+
+  it('copies a whole component copy', () => {
+    const source = '<body><x-card variant="a"></x-card></body>'
+
+    expect(copyMarkup(source, FIRST)).toMatchObject({ ok: true })
+  })
+
+  it('refuses a part of a component copy, which stays closed to hand edits', () => {
+    const source = '<body><x-card><b>a</b></x-card></body>'
+
+    expect(copyMarkup(source, FIRST + 1)).toMatchObject({
+      ok: false,
+      reason: 'invalid-container',
+    })
   })
 })

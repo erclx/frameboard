@@ -3,6 +3,7 @@ import '../styles.css'
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { IS_MAC } from '@/client/actions/keys'
 import { EDITING } from '@/shared/frame-bridge/messages'
 import type { PageRecord } from '@/shared/records/list'
 import { frameOf, pageOf } from '@/test/board'
@@ -92,7 +93,7 @@ describe('double-clicking an element in a frame', () => {
     hit: HTMLElement,
     at: { clientX: number; clientY: number },
     detail: number,
-    metaKey = false,
+    keys: MouseEventInit = {},
   ) {
     const event = (type: string) =>
       new MouseEvent(type, {
@@ -100,7 +101,7 @@ describe('double-clicking an element in a frame', () => {
         cancelable: true,
         view: window,
         detail,
-        metaKey,
+        ...keys,
         ...at,
       })
     act(() => {
@@ -242,7 +243,11 @@ describe('double-clicking an element in a frame', () => {
     expect(key.defaultPrevented).toBe(false)
   })
 
-  it('only selects a text on a Cmd-click', async () => {
+  /** Deep select's modifier, Cmd on a Mac and Ctrl elsewhere, and the one it leaves alone. */
+  const DEEP: MouseEventInit = IS_MAC ? { metaKey: true } : { ctrlKey: true }
+  const OTHER: MouseEventInit = IS_MAC ? { ctrlKey: true } : { metaKey: true }
+
+  it('only selects a text on a click holding the platform’s modifier', async () => {
     const { drawn, hit, heading } = await renderCard()
     const scale = drawn.width / CARD.box.width
     const at = {
@@ -250,11 +255,32 @@ describe('double-clicking an element in a frame', () => {
       clientY: drawn.top + 50 * scale,
     }
 
-    click(hit, at, 1)
-    click(hit, at, 1, true)
+    click(hit, at, 1, DEEP)
 
     await expect.poll(() => selectionStore.getState().element?.index).toBe(4)
     expect(heading.hasAttribute(EDITING)).toBe(false)
+  })
+
+  it('selects only the frame on a click holding the other modifier', async () => {
+    const { drawn, hit } = await renderCard()
+    const scale = drawn.width / CARD.box.width
+    const at = {
+      clientX: drawn.left + 60 * scale,
+      clientY: drawn.top + 50 * scale,
+    }
+
+    click(hit, at, 1, OTHER)
+    // A pick would answer within the frame's reply, so wait out one.
+    const iframe = document.querySelector<HTMLIFrameElement>(
+      `[data-frame="${CARD.ref}"] iframe`,
+    )
+    if (!iframe) throw new Error('no live frame')
+    await request(iframe, 'element-box', { index: 0, hash: '' })
+
+    expect(selectionStore.getState()).toMatchObject({
+      frames: [CARD.ref],
+      element: null,
+    })
   })
 })
 

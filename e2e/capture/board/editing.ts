@@ -141,7 +141,13 @@ export function elementsInFrame(
             }
             if (picked === 0) {
               hit.dispatchEvent(
-                new MouseEvent('click', { ...at, metaKey: true }),
+                // Deep select holds Cmd on a Mac and Ctrl elsewhere.
+                new MouseEvent('click', {
+                  ...at,
+                  ...(/Mac/.test(navigator.platform)
+                    ? { metaKey: true }
+                    : { ctrlKey: true }),
+                }),
               )
             } else {
               hit.dispatchEvent(new MouseEvent('mousedown', at))
