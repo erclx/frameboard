@@ -66,8 +66,9 @@ Check that every other frame's page went dark within a second and `signup` staye
 
 1. Drag an image tile from Assets into the frame.
 2. Drag a model tile and an audio tile in after it.
+3. Select the image, hold Alt, and drag it below the audio.
 
-Check that each lands inside the frame's edges, as `img`, `model-viewer`, and `audio`.
+Check that each lands inside the frame's edges, as `img`, `model-viewer`, and `audio`, and that the Alt drag left a second `img` after the audio with the first where it was.
 
 ## 9. Out of the board
 
