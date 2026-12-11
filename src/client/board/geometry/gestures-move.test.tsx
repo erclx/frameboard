@@ -117,6 +117,56 @@ describe('attachGestures', () => {
       expect(canvas.writes).toEqual([])
     })
 
+    describe('with Shift held', () => {
+      const held = { shiftKey: true }
+
+      it('locks the move to one axis, snapping to nothing off it', () => {
+        const canvas = setup()
+        detach = canvas.detach
+        select(selectionStore, PAGE, [LEFT.ref])
+
+        canvas.pointer.down(150, 95)
+        canvas.pointer.move(155, 125, held)
+        canvas.pointer.up(155, 125, held)
+
+        expect(canvas.writes[0]?.boxes).toEqual({
+          [LEFT.ref]: { x: 100, y: 130, width: 200, height: 200 },
+        })
+      })
+
+      it('locks at once on a press of the key mid-drag and lets go on its release', () => {
+        const canvas = setup()
+        detach = canvas.detach
+        const frame = canvas.part(`[data-frame="${LEFT.ref}"]`)
+        const at = () => [frame.style.left, frame.style.top]
+        const key = (type: string) =>
+          dispatchEvent(new KeyboardEvent(type, { key: 'Shift' }))
+
+        canvas.pointer.down(150, 95)
+        canvas.pointer.move(230, 115)
+        key('keydown')
+        const locked = at()
+        key('keyup')
+        const free = at()
+        canvas.pointer.up(230, 115)
+
+        expect([locked, free]).toEqual([
+          ['180px', '100px'],
+          ['180px', '120px'],
+        ])
+      })
+
+      it('still selects on a click', () => {
+        const canvas = setup()
+        detach = canvas.detach
+        select(selectionStore, PAGE, [LEFT.ref])
+
+        canvas.pointer.click(450, 95, held)
+
+        expect(selectedRefs()).toEqual([LEFT.ref, RIGHT.ref])
+      })
+    })
+
     it('snaps a near edge onto another frame and draws the guide', () => {
       const canvas = setup()
       detach = canvas.detach

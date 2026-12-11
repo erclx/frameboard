@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { snapMove, snapResize } from './snap'
+import { lockAxis, snapMove, snapResize } from './snap'
 
 const OTHER = { x: 0, y: 0, width: 400, height: 200 }
 
@@ -98,5 +98,18 @@ describe('snapResize', () => {
     )
 
     expect(snap.box.x).toBe(404)
+  })
+})
+
+describe('lockAxis', () => {
+  it.each([
+    ['right', 40, 10, { x: 40, y: 0 }],
+    ['left', -40, 10, { x: -40, y: 0 }],
+    ['up', 10, -40, { x: 0, y: -40 }],
+    ['down and right at 45 degrees', 40, 30, { x: 35, y: 35 }],
+    ['up and left at 45 degrees', -30, -41, { x: -36, y: -36 }],
+    ['nowhere', 0, 0, { x: 0, y: 0 }],
+  ])('locks a move %s', (_case, dx, dy, locked) => {
+    expect(lockAxis(dx, dy)).toEqual(locked)
   })
 })

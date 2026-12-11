@@ -103,7 +103,7 @@ import {
   selectedGroupBox,
 } from './hit'
 import { type Corner, type Handle, resizeBox, scaleBoxes } from './resize'
-import { SNAP_DISTANCE, snapMove, snapResize } from './snap'
+import { lockAxis, SNAP_DISTANCE, snapMove, snapResize } from './snap'
 import { withDrawn, withPending, writeBoxes } from './write'
 
 /** How far, in screen pixels, a press travels before it counts as a drag rather than a click. */
@@ -243,6 +243,12 @@ const CARRIES: ReadonlySet<Gesture['kind']> = new Set([
   'group-resize',
   'element-resize',
 ])
+
+/** The keys a drag reads as they go down or up. */
+const MODIFIERS: ReadonlySet<string> = new Set(['Control', 'Shift', 'Alt'])
+
+/** The drags Shift locks to one axis while it is held. */
+const LOCKS: ReadonlySet<Gesture['kind']> = new Set(['move', 'placed', 'group'])
 
 type Gesture =
   | {
@@ -483,6 +489,13 @@ export function attachGestures(
     const { x: tx, y: ty, k } = zoomTransform(target.viewport)
     return { x: (x - tx) / k, y: (y - ty) / k }
   }
+  /** Where a drag draws to, which Shift holds to one axis from its press. */
+  const dragPoint = (event: MouseEvent): Point => {
+    const point = toCanvas(event)
+    if (!event.shiftKey || !LOCKS.has(gesture.kind)) return point
+    const { x, y } = lockAxis(point.x - from.x, point.y - from.y)
+    return { x: from.x + x, y: from.y + y }
+  }
   const selected = (frames: readonly FrameRecord[]) => {
     const { page, frames: refs } = selection.getState()
     return page === target.page
@@ -499,7 +512,7 @@ export function attachGestures(
     // A key's own event has no target, so it reads the pointer's last.
     if (!box || (event.target ?? last?.target) !== hit) return null
     const all = withDrawn(target.pageFrames?.() ?? target.frames())
-    const point = toCanvas(event)
+    const point = dragPoint(event)
     if (overFrame(all, point) || frameAt(all, point, zoom())) return null
     const x = box.x + point.x - from.x
     const y = box.y + point.y - from.y
@@ -1029,7 +1042,7 @@ export function attachGestures(
   const update = (event: MouseEvent) => {
     const root = overlay()
     if (!root) return
-    const point = toCanvas(event)
+    const point = dragPoint(event)
     const dx = point.x - from.x
     const dy = point.y - from.y
     const threshold = event.ctrlKey ? -1 : SNAP_DISTANCE / zoom()
@@ -1045,7 +1058,12 @@ export function attachGestures(
           x: Math.round(bounds.x + dx),
           y: Math.round(bounds.y + dy),
         }
-        const snap = snapMove(shifted, others(), threshold)
+        // A snap would pull a locked move off its axis.
+        const snap = snapMove(
+          shifted,
+          others(),
+          event.shiftKey ? -1 : threshold,
+        )
         const ox = snap.box.x - bounds.x
         const oy = snap.box.y - bounds.y
         for (const [ref, box] of Object.entries(boxes)) {
@@ -1398,7 +1416,7 @@ export function attachGestures(
     if (root) drawRest(root)
     shiftElementOutline(0, 0)
     shiftPins([], 0, 0)
-    const point = toCanvas(event)
+    const point = dragPoint(event)
     if (gesture.kind === 'inner-marquee') {
       const { base, frame, boxes } = gesture
       const rect = rectFrom(from, point)
@@ -1639,14 +1657,18 @@ export function attachGestures(
     gesture = { kind: 'none' }
   }
 
-  // Snapping follows Ctrl at once, rather than waiting for the next move.
+  // A drag follows Ctrl, Shift, and Alt at once, rather than waiting for the next move.
   const onKey = (event: KeyboardEvent) => {
-    if (event.key !== 'Control' || !moved || !last) return
+    if (!MODIFIERS.has(event.key) || !moved || !last) return
+    const held = (key: string, flag: boolean) =>
+      event.key === key ? event.type === 'keydown' : flag
     update(
       new MouseEvent('mousemove', {
         clientX: last.clientX,
         clientY: last.clientY,
-        ctrlKey: event.type === 'keydown',
+        ctrlKey: held('Control', event.ctrlKey),
+        shiftKey: held('Shift', event.shiftKey),
+        altKey: held('Alt', event.altKey),
       }),
     )
   }

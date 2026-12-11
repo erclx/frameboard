@@ -686,6 +686,23 @@ describe('attachGestures', () => {
         expect(canvas.moves).toEqual([])
       })
 
+      it('moves the group along one axis while Shift is held', () => {
+        selectElements(selectionStore, PAGE, [FIRST, SECOND])
+        const canvas = setup(undefined, {
+          outlines: OUTLINES,
+          group: { box: GROUP, scales: false, members: FREE },
+        })
+
+        canvas.pointer.down(130, 120)
+        canvas.pointer.move(133, 160, { shiftKey: true })
+        canvas.pointer.up(133, 160, { shiftKey: true })
+
+        expect(canvas.groupEdits[0]?.commits[0]?.[0]?.declarations).toEqual([
+          { property: 'left', value: '10px' },
+          { property: 'top', value: '50px' },
+        ])
+      })
+
       it('moves the group on a drag from the bare space inside its box', async () => {
         selectElements(selectionStore, PAGE, [FIRST, SECOND])
         const canvas = setup(undefined, {
@@ -1162,6 +1179,17 @@ describe('attachGestures', () => {
           canvas.moves,
           canvas.writes,
         ]).toEqual([[{ left: 65, top: 10 }], [], []])
+      })
+
+      it('moves along one axis while Shift is held', () => {
+        const canvas = setupPlaced()
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(240, 180, { shiftKey: true })
+        canvas.pointer.up(240, 180, { shiftKey: true })
+
+        expect(canvas.placedMoves[0]?.commits).toEqual([{ left: 80, top: 30 }])
       })
 
       it('puts the original back and sends one copy at the offsets on an Alt release', () => {
