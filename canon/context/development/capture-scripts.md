@@ -39,6 +39,18 @@ The capture scripts each carry a condition the table leaves out.
 - The run writes `report.json` beside them, naming its filter and failed cases, and the workflow itself commits nothing
 - Under a filter, a committed image neither run wrote is left out rather than read as stale
 
+A run estimated past 100 captures splits across four capture jobs and a merge job, cutting a full run from about 48 minutes toward 17.
+
+- A plan job counts each case the filter matches at 1280 through `scripts/lib/capture-shards.ts`, and `-f split=never` keeps a run on one job
+- Three jobs split the pristine cases in order, the first starting with the home cases, since a pristine case writes nothing another reads
+- The last job runs the home bundle and every `writes` case in full-run order, since only those carry state, so it sets the wait
+
+Each capture job sets `CAPTURE_SHARD=<i>/<n>`, which `e2e/capture/board/cases.ts` reads, and a job a filter leaves empty captures nothing.
+
+- The merge job joins the shard trees, refusing an image two shards wrote, and alone uploads the `evidence-drift` artifact `evidence:pull` reads
+- A shard that never finished fails each of its cases, so its committed images sort failed and a pull deletes none of them
+- A filter term naming `1536` alone reads short in the estimate, which keeps the run on one job
+
 Committed baselines come from a run's images through `evidence:pull`, and a local `screenshot` is for looking rather than committing.
 
 - It downloads the artifact into `screenshots/drift-ci/<id>/`, copies each stale image from `run-1/`, and leaves noise and failed images as committed
