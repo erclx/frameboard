@@ -21,6 +21,7 @@ import {
   elementInFrame,
   focusOnLoad,
   headlineOnHero,
+  hoverOnLoad,
   noAgentChanges,
   onCanvas,
   PRESS_FRAMES,
@@ -1609,6 +1610,23 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
           readyWhen(
             'ul[aria-label="Elements of hero"] li:has([aria-current="true"]) ~ li:has([aria-current="true"])',
           ),
+        ),
+      ),
+    },
+    {
+      // The pointer resting on hero's first element row, which outlines that element in the frame.
+      section: 'layers-hover',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          onCanvas({ select: ['webapp/home/hero'] }),
+          pressOnLoad('^Show the elements of hero$'),
+          hoverOnLoad('ul[aria-label="Elements of hero"] > li'),
+          readyWhen('[data-element-hover]'),
         ),
       ),
     },
