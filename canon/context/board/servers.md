@@ -25,7 +25,7 @@ Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `
 
 Owns `recent.json` beside the servers folder, which keeps the 20 newest served roots by realpath, until Remove from list drops one.
 
-- Its first write prunes scratch copies and marks the file `scratchPruned`, so the prune runs once
+- A scratch root is never recorded, though it lists as running, and the first write prunes older ones and marks the file `scratchPruned`
 - A root under `.canon/tmp/` or `.claude/worktrees/` is scratch, and so is a test fixture copy under the OS temp folder, so a person's own board there stays
 
 ### `src/client/servers/`
@@ -42,5 +42,4 @@ Holds the tab's calls to its own server, which lists the other boards, opens or 
 
 - The tab's list is `POST /api/servers/list`, since a same-origin GET carries no `Origin` and the writer guard refuses it
 - The running-boards list leaves out the board's own server and the rail's list marks it `self`, while `frameboard servers` lists it marked `self`
-- The CLI's `io.env` picks the state folder, and the CLI tests, e2e servers, capture, preview, and dev point `XDG_STATE_HOME` and `LOCALAPPDATA` at a temp one, so no run writes the developer's own
-- A preview or dev board, served through `scripts/scratch-state.ts`, is absent from the rail and other boards' Running boards, so its printed address reaches it
+- The CLI's `io.env` picks the state folder, and the CLI tests, e2e servers, and evidence capture set `XDG_STATE_HOME` and `LOCALAPPDATA` to a temp one, so no run writes the developer's own

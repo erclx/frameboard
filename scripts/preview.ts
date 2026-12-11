@@ -5,8 +5,6 @@ import { type ChildProcess, execFile, spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
-import { scratchState } from './scratch-state'
-
 interface Served {
   url: string
   root: string
@@ -32,10 +30,6 @@ const BOARD = join(
   'basic',
 )
 const PORT = process.env.PREVIEW_PORT || '4173'
-const state = scratchState()
-const env = { ...process.env, ...state.env }
-// Synchronous, since `exit` runs no further turn of the loop.
-process.once('exit', state.dispose)
 
 const server = spawn(
   'node',
@@ -50,7 +44,7 @@ const server = spawn(
     PORT,
     '--open-route',
   ],
-  { stdio: ['ignore', 'pipe', 'inherit'], env },
+  { stdio: ['ignore', 'pipe', 'inherit'] },
 )
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => server.kill(signal))
@@ -61,11 +55,14 @@ const exited = new Promise<number>((done) =>
 
 try {
   const served = await envelope<Served>(server)
-  const { stdout } = await run(
-    'node',
-    [CLI, 'open', '--root', served.root, '--no-open', '--json'],
-    { env },
-  )
+  const { stdout } = await run('node', [
+    CLI,
+    'open',
+    '--root',
+    served.root,
+    '--no-open',
+    '--json',
+  ])
   const opened = JSON.parse(stdout).data as Opened
   console.log(`Frameboard is serving ${served.root} on ${served.url}`)
   console.log(`Edit link: ${opened.writeUrl}`)
