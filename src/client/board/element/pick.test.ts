@@ -4,7 +4,13 @@ import type { ElementTree } from '@/shared/records/elements'
 import { frameOf } from '@/test/board'
 
 import { request } from '../bridge/channel'
-import { elementsIn, onBareFrame, pickElement, pickElementRead } from './pick'
+import {
+  elementsIn,
+  onBareFrame,
+  pickBelow,
+  pickElement,
+  pickElementRead,
+} from './pick'
 
 const HASH = 'c'.repeat(64)
 const BRIDGE =
@@ -182,6 +188,116 @@ describe('pickElement', () => {
     )
 
     expect(key).toBeNull()
+  })
+})
+
+describe('pickBelow', () => {
+  /** Over the span, past "Hi " inside the h1 inside main. */
+  const ON_SPAN = { x: HERO.box.x + 20 + 30, y: HERO.box.y + 20 + 10 }
+  /** Over "Hi", inside the h1 but off the span. */
+  const ON_HEADING = { x: HERO.box.x + 20 + 4, y: HERO.box.y + 20 + 10 }
+  const key = (index: number) => ({ frame: HERO.ref, index, hash: HASH })
+
+  it('steps from the frame to its own child under the point', async () => {
+    const container = await mount(1)
+
+    const below = await pickBelow(
+      container,
+      [HERO],
+      ON_SPAN,
+      null,
+      async () => TREE,
+    )
+
+    expect(below).toEqual(key(3))
+  })
+
+  it('steps one level down from the element selected', async () => {
+    const container = await mount(1)
+
+    const below = await pickBelow(
+      container,
+      [HERO],
+      ON_SPAN,
+      key(3),
+      async () => TREE,
+    )
+
+    expect(below).toEqual(key(4))
+  })
+
+  it('stays on the deepest element under the point', async () => {
+    const container = await mount(1)
+
+    const below = await pickBelow(
+      container,
+      [HERO],
+      ON_SPAN,
+      key(5),
+      async () => TREE,
+    )
+
+    expect(below).toEqual(key(5))
+  })
+
+  it("steps from the frame's own child for a selection off the point", async () => {
+    const container = await mount(1)
+
+    const below = await pickBelow(
+      container,
+      [HERO],
+      ON_HEADING,
+      key(5),
+      async () => TREE,
+    )
+
+    expect(below).toEqual(key(3))
+  })
+
+  it('stops at a component copy, never stepping into what it holds', async () => {
+    const container = await mount(
+      1,
+      SOURCE.replace('<h1>', '<fb-card style="display:block"><h1>').replace(
+        '</h1>',
+        '</h1></fb-card>',
+      ),
+    )
+    // main 3, fb-card 4, h1 5, span 6.
+    const [main, heading, span] = TREE.elements
+    if (!main || !heading || !span) throw new Error('The tree lost a row')
+    const tree: ElementTree = {
+      ...TREE,
+      elements: [
+        main,
+        { ...heading, tag: 'fb-card', name: 'fb-card' },
+        { ...heading, index: 5, parent: 4 },
+        { ...span, index: 6, parent: 5 },
+      ],
+    }
+
+    const below = await pickBelow(
+      container,
+      [HERO],
+      ON_SPAN,
+      key(4),
+      async () => tree,
+    )
+
+    expect(below).toEqual(key(4))
+  })
+
+  it("answers null over the frame's body", async () => {
+    const container = await mount(1)
+
+    const below = await pickBelow(
+      container,
+      [HERO],
+      { x: HERO.box.x + 300, y: HERO.box.y + 250 },
+      null,
+      async () => TREE,
+    )
+
+    expect(below).toBeNull()
   })
 })
 
