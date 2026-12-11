@@ -681,6 +681,87 @@ test.describe('selecting an element inside a frame', () => {
     await expect.poll(read).toBe(original)
   })
 
+  test('an Alt drag copies several shapes, and a drop over another frame moves them into it, each one undo', async ({
+    page,
+  }) => {
+    const ABOUT = 'webapp/home/about'
+    const file = (ref: string) => join(board.root, `${ref}.html`)
+    const read = (ref: string) => readFileSync(file(ref), 'utf8')
+    const shapes = (ref: string) =>
+      read(ref).match(/data-name="(?:Red|Gold|Blue)"/g)?.length ?? 0
+    const draw = (body: string) =>
+      `<!doctype html>\n<html lang="en">\n  <head></head>\n  <body style="margin: 0; background: white">${body}</body>\n</html>\n`
+    const shape = (name: string, top: number) =>
+      `<div data-name="${name}" style="position: absolute; left: 40px; top: ${top}px; width: 80px; height: 50px; background: ${name.toLowerCase()}"></div>`
+    writeFileSync(
+      file(HERO),
+      draw(shape('Red', 40) + shape('Gold', 120) + shape('Blue', 200)),
+    )
+    writeFileSync(file(ABOUT), draw(''))
+    const box = { y: 0, width: 390, height: 400, hidden: false, locked: false }
+    writeFileSync(
+      join(board.root, 'webapp/home/layout.json'),
+      JSON.stringify({
+        version: 1,
+        frames: {
+          hero: { ...box, x: 0, order: 0 },
+          about: { ...box, x: 470, order: 1 },
+        },
+      }),
+    )
+    const [original, empty] = [read(HERO), read(ABOUT)]
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    const center = async (name: string) => {
+      const { x, y, width, height } = await settledBox(
+        page,
+        `[data-name="${name}"]`,
+      )
+      return { x: x + width / 2, y: y + height / 2 }
+    }
+
+    const red = await center('Red')
+    await page.mouse.click(red.x, red.y)
+    await expect(page.locator('[data-element-selection]')).toHaveCount(1)
+    await page.keyboard.down('Shift')
+    for (const name of ['Gold', 'Blue']) {
+      const { x, y } = await center(name)
+      await page.mouse.click(x, y)
+    }
+    await page.keyboard.up('Shift')
+    await expect(page.locator('[data-element-selection]')).toHaveCount(3)
+
+    await page.mouse.move(red.x, red.y)
+    await page.mouse.down()
+    await page.keyboard.down('Alt')
+    await page.mouse.move(red.x + 100, red.y, { steps: 8 })
+    await expect(page.locator('[data-drag-picture]')).toHaveCount(3)
+    expect(await center('Red')).toEqual(red)
+    await page.mouse.up()
+    await page.keyboard.up('Alt')
+
+    await expect.poll(() => shapes(HERO)).toBe(6)
+    await expect(page.locator('[data-element-selection]')).toHaveCount(3)
+    const copied = read(HERO)
+
+    // The copies stay selected, so the next drag takes them alone.
+    const about = await page.locator(`[data-frame="${ABOUT}"]`).boundingBox()
+    if (!about) throw new Error('the second frame has no box on screen')
+    await page.mouse.move(red.x + 100, red.y)
+    await page.mouse.down()
+    await page.mouse.move(about.x + about.width / 2, about.y + 60, { steps: 8 })
+    await page.mouse.up()
+
+    await expect.poll(() => [shapes(HERO), shapes(ABOUT)]).toEqual([3, 3])
+    await expect(page.locator('[data-element-selection]')).toHaveCount(3)
+    await expect(page.locator('[data-element-ghost]')).toHaveCount(0)
+
+    await undo(page)
+    await expect.poll(() => [read(HERO), read(ABOUT)]).toEqual([copied, empty])
+    await undo(page)
+    await expect.poll(() => read(HERO)).toBe(original)
+  })
+
   test('Shift+A wraps two selected elements in one flow container, and one undo takes it back', async ({
     page,
   }) => {
