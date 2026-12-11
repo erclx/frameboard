@@ -345,7 +345,8 @@ test.describe('selecting an element inside a frame', () => {
     const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     const selected = async () => (await selection()).element?.name ?? null
 
-    await page.mouse.dblclick(center.x, center.y)
+    // A click picks the frame's own child, and each double-click steps one level below it.
+    await page.mouse.click(center.x, center.y)
     await expect.poll(selected).toBe('Caption')
     await page.mouse.dblclick(center.x, center.y)
     await expect.poll(selected).toBe('Command')

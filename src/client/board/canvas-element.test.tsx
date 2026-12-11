@@ -128,7 +128,7 @@ describe('double-clicking an element in a frame', () => {
     click(hit, at, 2)
   }
 
-  it("selects the frame's own child under an unselected text, opening nothing", async () => {
+  it("steps through the frame's own child to an unselected text, opening nothing", async () => {
     const { drawn, hit, heading } = await renderCard()
     const scale = drawn.width / CARD.box.width
     const at = {
@@ -138,7 +138,7 @@ describe('double-clicking an element in a frame', () => {
 
     doubleClick(hit, at)
 
-    await expect.poll(() => selectionStore.getState().element?.index).toBe(3)
+    await expect.poll(() => selectionStore.getState().element?.index).toBe(4)
     expect(heading.hasAttribute(EDITING)).toBe(false)
   })
 
@@ -149,7 +149,7 @@ describe('double-clicking an element in a frame', () => {
       clientX: drawn.left + 60 * scale,
       clientY: drawn.top + 50 * scale,
     }
-    doubleClick(hit, at)
+    click(hit, at, 1)
     await expect.poll(() => selectionStore.getState().element?.index).toBe(3)
 
     doubleClick(hit, at)
@@ -165,8 +165,6 @@ describe('double-clicking an element in a frame', () => {
       clientX: drawn.left + 60 * scale,
       clientY: drawn.top + 50 * scale,
     }
-    doubleClick(hit, at)
-    await expect.poll(() => selectionStore.getState().element?.index).toBe(3)
     doubleClick(hit, at)
     await expect.poll(() => selectionStore.getState().element?.index).toBe(4)
 
@@ -214,9 +212,7 @@ describe('double-clicking an element in a frame', () => {
       clientX: card.drawn.left + x * scale,
       clientY: card.drawn.top + y * scale,
     })
-    // The card, then the heading, then the heading's text, one level per double-click.
-    doubleClick(card.hit, on(60, 50))
-    await expect.poll(() => selectionStore.getState().element?.index).toBe(3)
+    // The heading inside the card, then the heading's text.
     doubleClick(card.hit, on(60, 50))
     await expect.poll(() => selectionStore.getState().element?.index).toBe(4)
     doubleClick(card.hit, on(60, 50))
@@ -307,7 +303,7 @@ describe('double-clicking an element in a frame', () => {
     expect(heading.hasAttribute(EDITING)).toBe(false)
   })
 
-  it('selects only the frame on a click holding the other modifier', async () => {
+  it("selects the frame's own child on a click holding the other modifier", async () => {
     const { drawn, hit } = await renderCard()
     const scale = drawn.width / CARD.box.width
     const at = {
@@ -316,17 +312,8 @@ describe('double-clicking an element in a frame', () => {
     }
 
     click(hit, at, 1, OTHER)
-    // A pick would answer within the frame's reply, so wait out one.
-    const iframe = document.querySelector<HTMLIFrameElement>(
-      `[data-frame="${CARD.ref}"] iframe`,
-    )
-    if (!iframe) throw new Error('no live frame')
-    await request(iframe, 'element-box', { index: 0, hash: '' })
 
-    expect(selectionStore.getState()).toMatchObject({
-      frames: [CARD.ref],
-      element: null,
-    })
+    await expect.poll(() => selectionStore.getState().element?.index).toBe(3)
   })
 })
 

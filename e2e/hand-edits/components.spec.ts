@@ -139,13 +139,15 @@ test.describe('a drawn component copy', () => {
       y: drawn.y + drawn.height / 2,
     }
 
-    // A click picks the copy, never its part, and a double-click on it opens the slot's text for typing.
+    // A click picks Actions, the frame's own child, a double-click steps into the copy, and the next opens the slot's text for typing.
     const row = (name: string) =>
       page.getByRole('button', { name, exact: true })
     await page.mouse.click(center.x, center.y)
+    await expect(row('Actions')).toHaveAttribute('aria-current', 'true')
+    const clicked = await size()
+    await page.mouse.dblclick(center.x, center.y)
     await expect(row('Save changes')).toHaveAttribute('aria-current', 'true')
     await expect(copy).not.toHaveAttribute('data-frameboard-editing')
-    const clicked = await size()
     await page.mouse.dblclick(center.x, center.y)
     await expect(copy).toHaveAttribute('data-frameboard-editing')
     await expect(page.getByRole('region', { name: 'Properties' })).toBeVisible()

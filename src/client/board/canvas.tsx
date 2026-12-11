@@ -45,7 +45,7 @@ import { showsDeviceBar } from './device/turn'
 import { useElementActions } from './element/actions'
 import { BindingLinks } from './element/binding-links'
 import { ElementGhosts, ElementOverlay } from './element/overlay'
-import { pickBelow } from './element/pick'
+import { pickAtDepth, pickBelow } from './element/pick'
 import { followReports } from './element/report'
 import {
   editTextInPlace,
@@ -822,7 +822,7 @@ export function Canvas({
     openTextRef.current = (key) => void editText(key, false)
   })
 
-  // One level below the held selection under the pointer, else edits the text or turns the model.
+  // One level below what the click picks under the pointer, else edits the held text or turns the model.
   const doubleClick = (event: MouseEvent) => {
     const viewport = viewportRef.current
     if (
@@ -842,24 +842,26 @@ export function Canvas({
     // A step waiting on its frame's tree yields to any click made after it.
     const turn = ++picks.current
     const drawn = withDrawn(frames)
-    void pickBelow(layer, drawn, { x, y }, held, readTree).then(
-      async (below) => {
-        if (!below || turn !== picks.current) return
-        const stays =
-          held !== null &&
-          below.frame === held.frame &&
-          below.index === held.index
-        if (!stays) {
-          selectElement(selectionStore, page.ref, below)
-          return
-        }
-        const at = framePoint(drawn, below.frame, { x, y }) ?? undefined
-        const opened =
-          (await editText(below, false, at)) ||
-          (await turnInPlace(layer, below))
-        if (!opened) selectElement(selectionStore, page.ref, below)
-      },
+    // One level below what its first click picks, as that click lands at the held depth.
+    const stepped = pickAtDepth(layer, drawn, { x, y }, held, readTree).then(
+      (clicked) =>
+        clicked && pickBelow(layer, drawn, { x, y }, clicked, readTree),
     )
+    void stepped.then(async (below) => {
+      if (!below || turn !== picks.current) return
+      const stays =
+        held !== null &&
+        below.frame === held.frame &&
+        below.index === held.index
+      if (!stays) {
+        selectElement(selectionStore, page.ref, below)
+        return
+      }
+      const at = framePoint(drawn, below.frame, { x, y }) ?? undefined
+      const opened =
+        (await editText(below, false, at)) || (await turnInPlace(layer, below))
+      if (!opened) selectElement(selectionStore, page.ref, below)
+    })
   }
 
   // Off the label's controls, which click on release and would click twice.

@@ -482,7 +482,10 @@ test.describe('placing text and shapes into a frame', () => {
       .toBe(createHash('sha256').update(read()).digest('hex'))
     // The first double-click selects the text, and the next opens it.
     await page.mouse.dblclick(headline.x, headline.y)
-    await expect(page.locator('[data-element-selection]')).toBeVisible()
+    // The placed Text was selected before, so its row, not an outline, says the step landed.
+    await expect(
+      page.getByRole('button', { name: 'Headline', exact: true }),
+    ).toHaveAttribute('aria-current', 'true')
     await page.mouse.dblclick(headline.x, headline.y)
     await expect(hero(page).locator('h1')).toBeFocused()
     await page.keyboard.type('Wel')
@@ -600,11 +603,11 @@ test.describe('placing text and shapes into a frame', () => {
     const code = await hero(page).locator('li code').boundingBox()
     if (!code) throw new Error('The code has no box on screen')
 
-    // Past the code's right edge, on the run after it, stepping to the list, its item, then typing.
+    // Past the code's right edge, on the run after it: a click picks the list, a double-click steps to its item, the next types.
     const run = { x: code.x + code.width + 24, y: code.y + code.height / 2 }
     const row = (name: string) =>
       page.getByRole('button', { name, exact: true })
-    await page.mouse.dblclick(run.x, run.y)
+    await page.mouse.click(run.x, run.y)
     await expect(row('ul')).toHaveAttribute('aria-current', 'true')
     await page.mouse.dblclick(run.x, run.y)
     await expect(row('li')).toHaveAttribute('aria-current', 'true')

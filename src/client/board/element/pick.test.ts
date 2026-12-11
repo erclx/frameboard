@@ -374,7 +374,7 @@ describe('pickAtDepth', () => {
   /** Over the second card's heading. */
   const ON_SECOND = { x: HERO.box.x + 40, y: HERO.box.y + 20 + 40 + 10 }
 
-  it('picks the deepest element under the point with nothing held', async () => {
+  it("picks the frame's own child under the point with nothing held", async () => {
     const container = await mount(1)
 
     const picked = await pickAtDepth(
@@ -385,18 +385,33 @@ describe('pickAtDepth', () => {
       async () => TREE,
     )
 
-    expect(picked).toEqual(key(5))
+    expect(picked).toEqual(key(3))
   })
 
-  it('picks the deepest element for a selection in another frame', async () => {
+  it("picks the frame's own child for a selection in another frame", async () => {
     const container = await mount(1)
 
     const picked = await pickAtDepth(
       container,
       [HERO],
       ON_SPAN,
-      { ...key(3), frame: 'studio/home/about' },
+      { ...key(5), frame: 'studio/home/about' },
       async () => TREE,
+    )
+
+    expect(picked).toEqual(key(3))
+  })
+
+  it('picks the deepest element under the point while deep', async () => {
+    const container = await mount(1)
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      ON_SPAN,
+      null,
+      async () => TREE,
+      { deep: true },
     )
 
     expect(picked).toEqual(key(5))
@@ -416,7 +431,7 @@ describe('pickAtDepth', () => {
     expect(picked).toEqual(key(6))
   })
 
-  it('picks the deepest element under the point outside the held parent', async () => {
+  it("climbs to the frame's own child outside the held parent", async () => {
     const container = await mount(1, CARDS)
 
     const picked = await pickAtDepth(
@@ -424,6 +439,20 @@ describe('pickAtDepth', () => {
       [HERO],
       ON_SECOND,
       key(5),
+      async () => cardsTree(),
+    )
+
+    expect(picked).toEqual(key(3))
+  })
+
+  it('keeps the held element on a click inside it', async () => {
+    const container = await mount(1, CARDS)
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      ON_SECOND,
+      key(7),
       async () => cardsTree(),
     )
 

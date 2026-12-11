@@ -43,24 +43,25 @@ describe('attachGestures', () => {
   })
 
   describe('a plain click on a frame body', () => {
+    const CHILD = { frame: LEFT.ref, index: 3, hash: 'a'.repeat(64) }
     const DEEP = { frame: LEFT.ref, index: 7, hash: 'a'.repeat(64) }
     const HELD = { frame: LEFT.ref, index: 4, hash: 'a'.repeat(64) }
     const SIBLING = { frame: LEFT.ref, index: 5, hash: 'a'.repeat(64) }
-    /** Picks the sibling at the held depth, else the deepest element, as `pickAtDepth` does. */
+    /** Picks the deepest element while deep, else the sibling at the held depth or the frame's own child, as `pickAtDepth` does. */
     const depth = (_at: Point, held: ElementKey | null, deep: boolean) =>
-      held && !deep ? SIBLING : DEEP
+      deep ? DEEP : held ? SIBLING : CHILD
 
-    it('selects the deepest element under it with nothing selected', async () => {
+    it("selects the frame's own child under it with nothing selected", async () => {
       const canvas = setup(undefined, { depth })
       detach = canvas.detach
 
       canvas.pointer.click(200, 200)
       await answered()
 
-      expect(selectionStore.getState().element).toEqual(DEEP)
+      expect(selectionStore.getState().element).toEqual(CHILD)
     })
 
-    it('selects the element under it inside the selected frame', async () => {
+    it("selects the frame's own child under it inside the selected frame", async () => {
       select(selectionStore, PAGE, [LEFT.ref])
       const canvas = setup(undefined, { depth })
       detach = canvas.detach
@@ -68,7 +69,7 @@ describe('attachGestures', () => {
       canvas.pointer.click(200, 200)
       await answered()
 
-      expect(selectionStore.getState().element).toEqual(DEEP)
+      expect(selectionStore.getState().element).toEqual(CHILD)
     })
 
     it("selects a held element's sibling, staying at its depth", async () => {

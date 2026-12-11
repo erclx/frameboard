@@ -103,11 +103,11 @@ export async function pickBelow(
 }
 
 /**
- * The element a click under a point selects: the deepest stated one, or, with
- * an element of that frame held, the one there sharing its parent, so a click
- * on a sibling stays at the held depth. `deep` skips the held depth, as a
- * Ctrl-click does. A component copy stops both. Null over the bare body or
- * where no tree read vouches for the pick.
+ * The element a click under a point selects: the frame's own child there, or,
+ * with an element of that frame held, the one there sharing its parent, so a
+ * click on a sibling stays at the held depth. `deep` picks the deepest, as a
+ * Ctrl-click does. A component copy stops all three. Null over the bare body
+ * or where no tree read vouches for the pick.
  */
 export async function pickAtDepth(
   container: ParentNode,
@@ -125,13 +125,14 @@ export async function pickAtDepth(
   const { ref } = pick.frame
   const parents = new Map(tree.elements.map((row) => [row.index, row.parent]))
   const level =
-    !deep && held?.frame === ref && held.hash === tree.hash
+    held?.frame === ref && held.hash === tree.hash
       ? parents.get(held.index)
       : undefined
-  const index =
-    (level === undefined
-      ? undefined
-      : steps.find((step) => parents.get(step) === level)) ?? steps.at(-1)
+  const index = deep
+    ? steps.at(-1)
+    : ((level === undefined
+        ? undefined
+        : steps.find((step) => parents.get(step) === level)) ?? steps[0])
   return index === undefined ? null : { frame: ref, index, hash: tree.hash }
 }
 
