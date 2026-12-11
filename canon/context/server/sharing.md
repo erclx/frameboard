@@ -7,7 +7,7 @@ description: The read-only phone listener for one project, the copy of frames on
 
 ## Overview
 
-Owns the outputs the board hands outside the browser, being the phone link, the clipboard copy, and the published static copy. The first two sit behind the write guard in `canon/context/server/board.md`, and the client side of a copy is in `canon/context/board/hand-actions.md`.
+Owns the outputs the board hands outside the browser, being the phone link, the clipboard copy, and the published static copy. The first two sit behind the write guard in `canon/context/server/board.md`, and the client side of a copy is in `canon/context/board/canvas/hand-actions.md`.
 
 ## Layout
 

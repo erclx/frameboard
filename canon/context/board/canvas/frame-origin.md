@@ -7,7 +7,7 @@ description: The second loopback listener that serves frames, their assets, and 
 
 ## Overview
 
-Owns the listener every frame loads from, so a frame's script carries an `Origin` the write guard in `canon/context/server/board.md` refuses. The board builds each frame URL in `src/client/live/frame-url.ts` from the port and host its socket settled, and the channel that crosses the two origins is in `canon/context/board/frame-bridge.md`.
+Owns the listener every frame loads from, so a frame's script carries an `Origin` the write guard in `canon/context/server/board.md` refuses. The board builds each frame URL in `src/client/live/frame-url.ts` from the port and host its socket settled, and the channel that crosses the two origins is in `canon/context/board/canvas/frame-bridge.md`.
 
 ## Layout
 

@@ -9,7 +9,7 @@ description: Folder watcher, socket hub, claims record, write access, and the HT
 
 Owns the server half of the board, being the folder watcher and socket hub, the claims record, who may write, and the HTTP routes.
 
-The browser app is in `canon/context/board/shell.md`, undo's history in `canon/context/board/commands.md`, the live findings in `canon/context/agent/checks.md`, and the phone link and the clipboard copy in `canon/context/server/sharing.md`.
+The browser app is in `canon/context/board/canvas/shell.md`, undo's history in `canon/context/board/commands.md`, the live findings in `canon/context/agent/checks.md`, and the phone link and the clipboard copy in `canon/context/server/sharing.md`.
 
 ## Layout
 
@@ -58,7 +58,7 @@ Owns the routes that hand a tab the key, among them `POST /api/access/edit`, whi
 
 ### `src/server/routes/`
 
-Owns the HTTP route modules `app.ts` mounts, one per surface, being the frame and asset routes, access, the writes `api.ts` mounts behind `requireWriter`, and the element tree. Frames load from the port in `canon/context/board/frame-origin.md`, and the board's port sends a GET under `/frames/` there with a 307.
+Owns the HTTP route modules `app.ts` mounts, one per surface, being the frame and asset routes, access, the writes `api.ts` mounts behind `requireWriter`, and the element tree. Frames load from the port in `canon/context/board/canvas/frame-origin.md`, and the board's port sends a GET under `/frames/` there with a 307.
 
 - A non-frame file answers a single byte `Range` with a streamed 206, so a `<video>` seeks, while a frame is served whole since its head is spliced in memory
 - A non-frame file carries a weak `ETag` under `no-cache`, while a frame, a `?at=` version, a 206, and a 416 stay `no-store`, since an asset edit reloads the frames it reaches

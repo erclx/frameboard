@@ -11,9 +11,9 @@ Owns the browser app around the frames, being the board screen and canvas, secti
 
 The rest of the app sits in its own entries:
 
-- A frame's linked widths, device body, and scroll rail in `canon/context/board/frame-views.md`
-- Playback in `canon/context/board/playback.md`, the placement tools in `canon/context/board/placing.md`, and the left panel with find in `canon/context/board/left-panel.md`
-- The home view in `canon/context/board/home.md`, commands in `canon/context/board/commands.md`, agent work in `canon/context/board/agent-work.md`, and the server in `canon/context/server/board.md`
+- How a frame draws past its box in `canon/context/board/canvas/frame-views.md`, playback in `canon/context/board/canvas/playback.md`, and placing in `canon/context/board/canvas/placing.md`
+- The left panel in `canon/context/board/left-panel.md` and the home view in `canon/context/board/home.md`
+- Commands in `canon/context/board/commands.md`, agent work in `canon/context/board/agent-work.md`, and the server in `canon/context/server/board.md`
 
 ## Layout
 
@@ -29,7 +29,7 @@ Owns the board screen and canvas, with `mode.ts` holding Edit, Play, the tool, H
 
 ### `src/client/board/sections/`
 
-Owns a page's sections on the canvas, apart from `left-panel/section.tsx`, which is the panel's section heading and shares only the word. A frame label that would cross a toned section's edge folds into its ribbon with the findings badge, which the zoom handler publishes per section through `folds.ts`.
+Owns a page's sections on the canvas, apart from `left-panel/section.tsx`, the panel's heading. A frame label that would cross a toned section's edge folds into its ribbon with the findings badge, which the zoom handler publishes per section through `folds.ts`.
 
 - `box.tsx` draws each section under every frame as a faint plate, its name in the top left, or a tone's ribbon on top of its edge outside the box, and Edit dims a muted one's frames
 - The name, or a toned section's whole ribbon, is the box's one handle, and the rest of the plate is bare canvas to a press, so a marquee across a section stays free
@@ -45,7 +45,7 @@ Owns what floats over the canvas, being the toolbar, the Play banner, the Hide U
 - The Hide UI pill renders the header's own `ProjectTitle` after the way home, and a narrow window trades its Show UI for one sheet button per panel
 - A primary drag on the canvas pans under the Hand tool, or under any tool while Space is held outside a field, a button, a menu, or a dialog
 - `toolbar-stage.ts` picks one of five stages from the column's width, never the window's, and below 601 px Undo, Redo, Zoom to fit, and the theme toggle fold into `more-menu.tsx`
-- The stages hold widths measured against the bundled Geist faces, so a new control or a face swap means re-measuring, which the clip test in `toolbar.test.tsx` catches
+- The stages hold widths measured against the bundled Geist faces, which the clip test in `toolbar.test.tsx` catches
 
 ### `src/client/`
 
@@ -59,7 +59,7 @@ Owns the app shell and the controls around the canvas.
 
 ### `src/client/lib/`
 
-Owns `cn.ts`, the one import of `cn`, which registers the `--text-*` steps as font sizes. `cn.test.ts` reads the steps out of `styles.css`, so a step added there alone fails it.
+Owns `cn.ts`, the one import of `cn`, which registers the `--text-*` steps as font sizes, checked against `styles.css` by `cn.test.ts`.
 
 ### `src/client/access/`
 
@@ -68,7 +68,7 @@ Owns what a tab shows about its write access, mirroring `src/server/access/`.
 - The View only pill takes the Reconnecting pill's slot once the server answers that the tab reads, below the pills in a narrow window, and Play hides it on the board
 - The inspector opens on one View only line in the same state, read through `view-only.ts`, so neither shows before the first answer
 - Where the server offers it, both hold an Edit button in place of the command, and `edit-access.tsx` confirms once, posts the grant, and reloads the tab
-- `expired-link.ts` reads the redeem route's `link=expired` flag, strips it once access is answered, and raises a toast that stays until dismissed in a reading tab, with that button if offered
+- `expired-link.ts` reads the redeem route's `link=expired` flag, strips it once access is answered, and raises a toast that stays until dismissed
 
 ### Other folders
 
@@ -79,7 +79,7 @@ The favicon files sit beside the app.
 
 ## Gotchas
 
-- A frame's script reaches neither `parent.document` nor the board's `/api/`, since frames load from the port in `canon/context/board/frame-origin.md`
+- A frame's script reaches neither `parent.document` nor the board's `/api/`, since frames load from the port in `canon/context/board/canvas/frame-origin.md`
 - Pan and zoom write the transform from the `d3-zoom` handler, rendering nothing, and `--zoom` on a zoom's first step, then each 100 ms or past 50% drift, which `canvasView.onZoomWritten` reports
 - A plain wheel pans and a `ctrlKey` wheel zooms, and `wheel.ts` reads an axis in line mode or of 50 pixels or more as a notch, one 1.2 zoom step or a 120 ms pan, so a unit test polls after a notch pan
 - Edit's hit layer takes every press for the gestures but one in text open for typing, which the canvas cancels to move its caret. Play's shield takes the pointer everywhere but the entered frame.

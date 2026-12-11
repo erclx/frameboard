@@ -7,7 +7,7 @@ description: The home view's project cards and rows, its rail of boards, and the
 
 ## Overview
 
-Owns where the developer picks a project or another board, being the home view, its board rail, and the project actions it shares with the board's header. The board screen around a project is in `canon/context/board/shell.md`, and the palette that also runs these actions in `canon/context/board/commands.md`.
+Owns where the developer picks a project or another board, being the home view, its board rail, and the project actions it shares with the board's header. The board screen around a project is in `canon/context/board/canvas/shell.md`, and the palette that also runs these actions in `canon/context/board/commands.md`.
 
 ## Layout
 
