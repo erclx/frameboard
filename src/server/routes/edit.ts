@@ -927,7 +927,13 @@ export function editRoutes(
     const frame = await resolveFrameRef(root, body.ref, { cwd: root })
     const ref = `${frame.project}/${frame.page}/${frame.name}`
     await refuseClaimed(root, [ref], new Date())
-    const result = unwrapFrameFile(frame.path, body.hash, body.index)
+    const source = readFrame(frame)
+    // Facts read from other bytes than the hash names would pick the wrong tags.
+    const facts =
+      contentHash(source.html) === body.hash
+        ? elementPlaceFacts(source, tokenSheets(frame))
+        : []
+    const result = unwrapFrameFile(frame.path, body.hash, body.index, facts)
     if (!result.ok) {
       return c.json(
         {

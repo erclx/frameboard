@@ -1608,6 +1608,30 @@ describe('editRoutes', () => {
       expect(read()).toBe(original)
     })
 
+    it('refuses a positioned container holding a placed child, writing nothing', async () => {
+      writeFileSync(
+        path(),
+        read()
+          .replace(
+            '<p data-name="Caption">',
+            '<p data-name="Caption" style="position: relative">',
+          )
+          .replace(
+            '<code data-name="Command" style="',
+            '<code data-name="Command" style="position: absolute; left: 4px; top: 4px; ',
+          ),
+      )
+      const original = read()
+
+      const response = await unwrap(caption())
+
+      expect(await response.json()).toMatchObject({
+        ok: false,
+        error: { code: 'invalid-container' },
+      })
+      expect(read()).toBe(original)
+    })
+
     it('refuses a frame an agent holds and writes nothing', async () => {
       const original = read()
       await claim(

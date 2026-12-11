@@ -3,6 +3,8 @@ import { isComponentName } from '@/shared/components'
 import { type Element, hasTag, parseFrame } from './address'
 import { type EditRefused, refuse } from './apply'
 import { type ElementSpan, spanText } from './element-span'
+import { isPlaced } from './elements'
+import type { PlaceFacts } from './place'
 
 export type Unwrapped =
   | {
@@ -19,6 +21,48 @@ export type Unwrapped =
 
 /** The wrappers a container cannot be, since the document needs them. */
 const ROOTS = new Set(['html', 'head', 'body'])
+
+/** Elements whose content keeps its white space as written. */
+const VERBATIM = new Set([
+  'pre',
+  'textarea',
+  'listing',
+  'plaintext',
+  'script',
+  'style',
+])
+
+type Node = Element['childNodes'][number]
+
+/**
+ * The offsets a dedent leaves alone under `element`: each text run holding
+ * more than white space, and the whole content of an element keeping its own.
+ */
+function keptRanges(element: Element): [number, number][] {
+  const ranges: [number, number][] = []
+  const walk = (node: Node) => {
+    if (hasTag(node)) {
+      const at = node.sourceCodeLocation
+      if (VERBATIM.has(node.tagName) && at?.startTag && at.endTag) {
+        ranges.push([at.startTag.endOffset, at.endTag.startOffset])
+        return
+      }
+      node.childNodes.forEach(walk)
+    } else if (
+      node.nodeName === '#text' &&
+      'value' in node &&
+      String(node.value).trim() !== '' &&
+      node.sourceCodeLocation
+    ) {
+      ranges.push([
+        node.sourceCodeLocation.startOffset,
+        node.sourceCodeLocation.endOffset,
+      ])
+    }
+  }
+  element.childNodes.forEach(walk)
+  return ranges
+}
 
 function children(element: Element): Element[] {
   return element.childNodes.filter(hasTag)
@@ -43,7 +87,11 @@ function indentBefore(source: string, offset: number): string | null {
  * styles, the inverse of a wrap, refusing `verify-failed` unless only the
  * parent's contents changed.
  */
-export function unwrapElement(source: string, index: number): Unwrapped {
+export function unwrapElement(
+  source: string,
+  index: number,
+  facts: readonly PlaceFacts[] = [],
+): Unwrapped {
   const tree = parseFrame(source)
   const container = Number.isInteger(index) ? tree.elements[index] : undefined
   const parent = container?.parentNode
@@ -81,6 +129,20 @@ export function unwrapElement(source: string, index: number): Unwrapped {
       `the <${container.tagName}> holds text of its own, which would land loose, so nothing was written`,
     )
   }
+  const positioned = !['', 'static'].includes(
+    facts[index]?.position?.trim().toLowerCase() ?? '',
+  )
+  if (
+    positioned &&
+    children(container).some((child) =>
+      isPlaced(facts[tree.elements.indexOf(child)]),
+    )
+  ) {
+    return refuse(
+      'invalid-container',
+      `the <${container.tagName}> holds a placed element whose place counts from it, so nothing was written`,
+    )
+  }
   const stated = parent.sourceCodeLocation
   if (parent.tagName === 'html' || !stated?.startTag) {
     return refuse(
@@ -90,9 +152,7 @@ export function unwrapElement(source: string, index: number): Unwrapped {
   }
   const parentIndex = tree.elements.indexOf(parent)
 
-  const inner = source
-    .slice(location.startTag.endOffset, location.endTag.startOffset)
-    .trim()
+  const from = location.startTag.endOffset
   // A child drawn on its own line steps back to the container's indent.
   const outer = indentBefore(source, location.startOffset)
   const first = children(container)[0]?.sourceCodeLocation
@@ -101,10 +161,16 @@ export function unwrapElement(source: string, index: number): Unwrapped {
     outer !== null && nested !== null && nested.startsWith(outer)
       ? nested.length - outer.length
       : 0
-  const lifted =
-    step === 0
-      ? inner
-      : inner.replaceAll(new RegExp(`\\n[ \\t]{${step}}`, 'g'), '\n')
+  const kept = keptRanges(container)
+  const lifted = source
+    .slice(from, location.endTag.startOffset)
+    .replace(new RegExp(`\\n[ \\t]{${step}}`, 'g'), (run, offset: number) =>
+      step === 0 ||
+      kept.some(([start, end]) => from + offset >= start && from + offset < end)
+        ? run
+        : '\n',
+    )
+    .trim()
   const html =
     source.slice(0, location.startOffset) +
     lifted +

@@ -3,10 +3,24 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { parseFrame } from './address'
+import type { PlaceFacts } from './place'
 import { unwrapElement } from './unwrap'
 
 const FIXTURES = new URL('../../../test/fixtures/unwrap/', import.meta.url)
 const fixture = (name: string) => readFileSync(new URL(name, FIXTURES), 'utf8')
+
+const NONE: PlaceFacts = { position: null, width: false, height: false }
+
+/** Facts for every element of `source`, with the listed indices overridden. */
+function factsFor(
+  source: string,
+  overrides: Record<number, Partial<PlaceFacts>> = {},
+): PlaceFacts[] {
+  return parseFrame(source).elements.map((_, index) => ({
+    ...NONE,
+    ...overrides[index],
+  }))
+}
 
 const tags = (html: string) =>
   parseFrame(html).elements.map((element) => element.tagName)
@@ -85,6 +99,45 @@ describe('unwrapElement', () => {
       html: '<body><section><b>a</b></section><i>b</i></body>',
       children: [3, 5],
     })
+  })
+
+  it('keeps the whitespace inside a child’s text, as a code block holds it', () => {
+    const source = fixture('pre.html')
+
+    const unwrapped = unwrapElement(source, 3)
+
+    expect(unwrapped.ok && unwrapped.html).toContain(
+      '<pre>function a() {\n  return 1\n}</pre>',
+    )
+  })
+
+  it('refuses a positioned container holding a placed child, whose place counts from it', () => {
+    const source =
+      '<body><div style="position: relative"><b style="position: absolute; left: 4px; top: 4px">a</b></div></body>'
+
+    const unwrapped = unwrapElement(
+      source,
+      3,
+      factsFor(source, {
+        3: { position: 'relative' },
+        4: { position: 'absolute' },
+      }),
+    )
+
+    expect(unwrapped).toMatchObject({ ok: false, reason: 'invalid-container' })
+  })
+
+  it('takes out a static container holding a placed child, whose place counts from past it', () => {
+    const source =
+      '<body><div><b style="position: absolute; left: 4px; top: 4px">a</b></div></body>'
+
+    const unwrapped = unwrapElement(
+      source,
+      3,
+      factsFor(source, { 4: { position: 'absolute' } }),
+    )
+
+    expect(unwrapped).toMatchObject({ ok: true })
   })
 
   it.each([

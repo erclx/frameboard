@@ -770,11 +770,12 @@ export function unwrapFrameFile(
   path: string,
   hash: string,
   index: number,
+  facts: readonly PlaceFacts[] = [],
 ): FrameFileUnwrap {
   const read = readSource(path)
   if (!read.ok) return read
   if (read.hash !== hash) return stale(path)
-  const unwrapped = unwrapElement(read.source, index)
+  const unwrapped = unwrapElement(read.source, index, facts)
   if (!unwrapped.ok) return unwrapped
   if (!replaceFile(path, hash, unwrapped.html)) return stale(path)
   return {
