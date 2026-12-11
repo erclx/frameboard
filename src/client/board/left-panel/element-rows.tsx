@@ -1,5 +1,12 @@
 import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
-import { type MouseEvent, useCallback, useMemo, useRef, useState } from 'react'
+import {
+  type MouseEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { RenameField } from '@/client/components/rename-field'
 import { cn } from '@/client/lib/cn'
@@ -11,6 +18,7 @@ import { DropLine } from '../chrome/drop-line'
 import { useReorderMonitor, useReorderRow } from '../chrome/reorder'
 import { flagElements } from '../element/flags'
 import { useShownTree } from '../element/tree'
+import { hoverElement, unhoverElement, useHovered } from '../hover'
 import { writeElement } from '../inspector/element/write'
 import { ElementRowMenu } from '../menus/layers'
 import { moveElementTo } from '../place/write'
@@ -86,6 +94,7 @@ export function ElementRows({
 }: ElementRowsProps) {
   const { tree, refused } = useShownTree(frame.ref)
   const canWrite = useLive((state) => state.canWrite)
+  const hovered = useHovered()
   const [renaming, setRenaming] = useState<number | null>(null)
   const prefix = siblingList(frame.ref, null)
   const watches = useCallback(
@@ -190,7 +199,11 @@ export function ElementRows({
           tint={
             selected.includes(element.index)
               ? 'bg-primary/26'
-              : 'hover:bg-accent'
+              : hovered?.frame === frame.ref &&
+                  hovered.hash === hash &&
+                  hovered.index === element.index
+                ? 'bg-accent'
+                : 'hover:bg-accent'
           }
           isSelected={selected.includes(element.index)}
           canWrite={canWrite}
@@ -272,6 +285,13 @@ function ElementRow({
   const row = useRef<HTMLLIElement>(null)
   const [nestOver, setNestOver] = useState(false)
   const nestIndex = key.index
+  const { frame: hoverFrame, index: hoverIndex, hash: hoverHash } = key
+  // A row that goes while the pointer rests on it hears no leave.
+  useEffect(
+    () => () =>
+      unhoverElement({ frame: hoverFrame, index: hoverIndex, hash: hoverHash }),
+    [hoverFrame, hoverIndex, hoverHash],
+  )
   const nest = useMemo(
     () =>
       nests
@@ -346,6 +366,12 @@ function ElementRow({
             nestOver && 'ring-1 ring-primary ring-inset',
           )}
           style={{ paddingLeft: FRAME_INSET + depth * INDENT }}
+          // A held button is a drag passing over, and a press may start one, so neither marks.
+          onPointerEnter={(event) => {
+            if (event.buttons === 0) hoverElement(key)
+          }}
+          onPointerLeave={() => unhoverElement(key)}
+          onPointerDown={() => unhoverElement(key)}
         >
           {/* One level out, the line starts where the parent's row content does. */}
           <DropLine
