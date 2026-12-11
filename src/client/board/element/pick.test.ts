@@ -7,6 +7,7 @@ import { request } from '../bridge/channel'
 import {
   elementsIn,
   onBareFrame,
+  pickAtDepth,
   pickBelow,
   pickElement,
   pickElementRead,
@@ -343,6 +344,152 @@ describe('pickBelow', () => {
     )
 
     expect(below).toBeNull()
+  })
+})
+
+describe('pickAtDepth', () => {
+  /** Over the span, past "Hi " inside the h1 inside main. */
+  const ON_SPAN = { x: HERO.box.x + 20 + 30, y: HERO.box.y + 20 + 10 }
+  const key = (index: number) => ({ frame: HERO.ref, index, hash: HASH })
+  /** main 3 holding a card 4 with an h1 5, and a card 6 with an h1 7, stacked 40 px apart. */
+  const CARDS = SOURCE.replace(
+    '<h1>Hi <span>there</span></h1>',
+    '<section><h1>One</h1></section><section><h1>Two</h1></section>',
+  )
+  const cardsTree = (): ElementTree => {
+    const [main, heading] = TREE.elements
+    if (!main || !heading) throw new Error('The tree lost a row')
+    const card = { ...heading, tag: 'section', name: 'section' }
+    return {
+      ...TREE,
+      elements: [
+        main,
+        { ...card, index: 4, parent: 3 },
+        { ...heading, index: 5, parent: 4 },
+        { ...card, index: 6, parent: 3 },
+        { ...heading, index: 7, parent: 6 },
+      ],
+    }
+  }
+  /** Over the second card's heading. */
+  const ON_SECOND = { x: HERO.box.x + 40, y: HERO.box.y + 20 + 40 + 10 }
+
+  it('picks the deepest element under the point with nothing held', async () => {
+    const container = await mount(1)
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      ON_SPAN,
+      null,
+      async () => TREE,
+    )
+
+    expect(picked).toEqual(key(5))
+  })
+
+  it('picks the deepest element for a selection in another frame', async () => {
+    const container = await mount(1)
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      ON_SPAN,
+      { ...key(3), frame: 'studio/home/about' },
+      async () => TREE,
+    )
+
+    expect(picked).toEqual(key(5))
+  })
+
+  it("picks a held element's sibling under the point, staying at its depth", async () => {
+    const container = await mount(1, CARDS)
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      ON_SECOND,
+      key(4),
+      async () => cardsTree(),
+    )
+
+    expect(picked).toEqual(key(6))
+  })
+
+  it('picks the deepest element under the point outside the held parent', async () => {
+    const container = await mount(1, CARDS)
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      ON_SECOND,
+      key(5),
+      async () => cardsTree(),
+    )
+
+    expect(picked).toEqual(key(7))
+  })
+
+  it('picks the deepest element past the held depth while deep', async () => {
+    const container = await mount(1, CARDS)
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      ON_SECOND,
+      key(4),
+      async () => cardsTree(),
+      { deep: true },
+    )
+
+    expect(picked).toEqual(key(7))
+  })
+
+  it('stops at a component copy, never picking what it holds', async () => {
+    const container = await mount(
+      1,
+      SOURCE.replace('<h1>', '<fb-card style="display:block"><h1>').replace(
+        '</h1>',
+        '</h1></fb-card>',
+      ),
+    )
+    // main 3, fb-card 4, h1 5, span 6.
+    const [main, heading, span] = TREE.elements
+    if (!main || !heading || !span) throw new Error('The tree lost a row')
+    const tree: ElementTree = {
+      ...TREE,
+      elements: [
+        main,
+        { ...heading, tag: 'fb-card', name: 'fb-card' },
+        { ...heading, index: 5, parent: 4 },
+        { ...span, index: 6, parent: 5 },
+      ],
+    }
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      ON_SPAN,
+      null,
+      async () => tree,
+      { deep: true },
+    )
+
+    expect(picked).toEqual(key(4))
+  })
+
+  it("answers null over the frame's body", async () => {
+    const container = await mount(1)
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      { x: HERO.box.x + 300, y: HERO.box.y + 250 },
+      null,
+      async () => TREE,
+    )
+
+    expect(picked).toBeNull()
   })
 })
 
