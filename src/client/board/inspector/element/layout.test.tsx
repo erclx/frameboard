@@ -1,6 +1,6 @@
 import '../../../styles.css'
 
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -813,6 +813,22 @@ describe('LayoutSection at a panel width', () => {
       expect(mode.getBoundingClientRect().left).toBeGreaterThanOrEqual(textEnd)
     },
   )
+
+  it('scrolls a five-digit size to its end digits on focus at the default width', async () => {
+    renderAt(240, { width: 12000 })
+    const field = screen.getByRole('textbox', { name: 'Width' })
+    expect(field.scrollWidth).toBeGreaterThan(field.clientWidth)
+
+    // A refocus reselects what is already selected, so the browser scrolls nowhere by itself.
+    act(() => field.focus())
+    act(() => field.blur())
+    field.scrollLeft = 0
+    act(() => field.focus())
+
+    expect(field.scrollLeft + field.clientWidth).toBeGreaterThanOrEqual(
+      field.scrollWidth - 1,
+    )
+  })
 })
 
 describe('WrapButton', () => {
