@@ -47,7 +47,7 @@ Owns turning pointer and keys into frame boxes apart from pan and zoom, with `ge
 
 - A frame snaps to other frames' edges and centers unless Ctrl is held, and a box edit on a held frame waits for the claim, then goes with the first `expected` it started from
 - The chip takes no pointer, so its controls carry `data-label-control` for the gestures to click on release, and a drag's readout goes into `[data-move-chip]`
-- A move released with Alt held puts the frames back and sends one duplicate at the drop's offset as one undo step, and a locked frame neither moves nor copies
+- An Alt release puts the dragged frames or element back and lands one copy at the drop as one undo step, never of a locked frame or element or a part of a component copy
 - A section's corner drag resizes the box alone, a crossed frame joining or leaving it by its center, and a refused section write puts the box back
 - Esc during any drag puts everything back and writes nothing, and a cancelled resize redraws from its start boxes, since `drawRest` clears only a move's transform
 
