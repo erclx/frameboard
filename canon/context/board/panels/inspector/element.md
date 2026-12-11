@@ -9,7 +9,7 @@ description: An element's sections in the inspector, being layout, size, positio
 
 Owns the sections the inspector shows for a selected element and the bar each new control clears, from Layout and Position through type, rotation, and paint, plus what a hand edit writes into a frame.
 
-The color picker the paint rows open is in `canon/context/board/inspector/color-picker.md`, and the panel around them, its tabs, and the number field in `canon/context/board/inspector/panel.md`.
+The color picker the paint rows open is in `canon/context/board/panels/inspector/color-picker.md`, and the panel around them, its tabs, and the number field in `canon/context/board/panels/inspector/panel.md`.
 
 ## Layout
 

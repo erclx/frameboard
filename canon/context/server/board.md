@@ -9,7 +9,7 @@ description: Folder watcher, socket hub, claims record, write access, and the HT
 
 Owns the server half of the board, being the folder watcher and socket hub, the claims record, who may write, and the HTTP routes.
 
-The browser app is in `canon/context/board/canvas/shell.md`, undo's history in `canon/context/board/commands.md`, the live findings in `canon/context/agent/checks.md`, and the phone link and the clipboard copy in `canon/context/server/sharing.md`.
+The browser app is in `canon/context/board/canvas/shell.md`, undo's history in `canon/context/board/commands.md`, live findings in `canon/context/agent/checks.md`, and the phone link in `canon/context/server/sharing.md`.
 
 ## Layout
 
@@ -75,7 +75,7 @@ Owns the model viewer script. `viewer.ts` copies the pinned `@google/model-viewe
 
 ## Gotchas
 
-- A cookie write needs the board's own `Origin`, since cookies and SameSite ignore the port and another `127.0.0.1` port would otherwise write
+- A cookie write needs the board's own `Origin`, since cookies and SameSite ignore the port
 - The frame route answers 404 for board records, dot-named paths, and paths leaving the project by realpath, and routes refuse a foreign `Host` and the socket a foreign `Origin`, against DNS rebinding
 - `serve` reads `FRAMEBOARD_DISPATCH` once at start, never from a board file, so a clone cannot make Send run anything, and runs it in `cmd.exe` on Windows, which expands `%VAR%` before parsing
 - `live/project-folders.ts` finds a project renamed on disk by its folder's device, inode, and birth time, so a copy then delete, or a disk keeping no birth time, reads as one gone and another come

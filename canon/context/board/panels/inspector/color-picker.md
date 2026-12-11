@@ -7,7 +7,7 @@ description: The picker the paint rows and the Theme dialog open, its Custom and
 
 ## Overview
 
-Owns the popover a paint row opens to pick a color, being its Custom and Tokens tabs and the color math behind them. The Fill and Stroke rows that open it are in `canon/context/board/inspector/element.md`, and the Theme dialog that reuses it for a token's value in `canon/context/board/left-panel.md`.
+Owns the popover a paint row opens to pick a color, being its Custom and Tokens tabs and the color math behind them. The Fill and Stroke rows that open it are in `canon/context/board/panels/inspector/element.md`, and the Theme dialog that reuses it for a token's value in `canon/context/board/panels/left-panel.md`.
 
 ## Layout
 

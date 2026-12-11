@@ -12,7 +12,7 @@ Owns the browser app around the frames, being the board screen and canvas, secti
 The rest of the app sits in its own entries:
 
 - How a frame draws past its box in `canon/context/board/canvas/frame-views.md`, playback in `canon/context/board/canvas/playback.md`, and placing in `canon/context/board/canvas/placing.md`
-- The left panel in `canon/context/board/left-panel.md` and the home view in `canon/context/board/home.md`
+- The left panel in `canon/context/board/panels/left-panel.md` and the home view in `canon/context/board/panels/home.md`
 - Commands in `canon/context/board/commands.md`, agent work in `canon/context/board/agent-work.md`, and the server in `canon/context/server/board.md`
 
 ## Layout
