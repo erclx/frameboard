@@ -98,6 +98,7 @@ export function ElementGhosts({ frames, container }: ElementOverlayProps) {
       <FrameGhosts
         key={frame.ref}
         frame={frame}
+        others={frames}
         ghosted={ghosted}
         container={container}
       />
@@ -107,13 +108,15 @@ export function ElementGhosts({ frames, container }: ElementOverlayProps) {
 
 interface FrameGhostsProps {
   frame: FrameRecord
+  /** Every shown frame of the page, this one among them. */
+  others: readonly FrameRecord[]
   /** Whether its elements draw as ghosts, or as pictures alone. */
   ghosted: boolean
   container: HTMLElement | null
 }
 
 /** One frame's elements past its edge, each in document order so the topmost ghost draws last. */
-function FrameGhosts({ frame, ghosted, container }: FrameGhostsProps) {
+function FrameGhosts({ frame, others, ghosted, container }: FrameGhostsProps) {
   const overflow = useGhosts(container, frame.ref)
   const pending = usePendingBox(frame.ref)
   const theme = useFrameTheme(frame.ref)
@@ -123,13 +126,22 @@ function FrameGhosts({ frame, ghosted, container }: FrameGhostsProps) {
   // The route lays a frame out at its stored width, so a previewed one has no picture.
   const previewed = usePreview(frame.ref) !== undefined
   const out = useStore(carriedStore, (state) => state.out)
+  // Outlives each ghost, which a reload of the frame's page unmounts.
+  const [drawn] = useState(() => new Map<number, string>())
   if (!overflow) return null
   const page = pageBox(pending ?? frame.box, frame.device, frame.turn)
   const painted = paintedIndexes(overflow.ghosts)
   return overflow.ghosts.map(({ index, box, locked }) => {
     const key = { frame: frame.ref, index, hash: overflow.hash }
+    // A picture over another frame would read as that frame's own.
+    const bare =
+      !frame.showOverflow &&
+      others.some(
+        (other) =>
+          other.ref !== frame.ref && overlaps(drawnAt(box, page), other.box),
+      )
     const picture =
-      painted.has(index) && !previewed
+      painted.has(index) && !previewed && !bare
         ? pictureUrl(key, frame.box, theme, version)
         : null
     // Out over bare canvas, the drop ghost draws its box instead.
@@ -146,6 +158,8 @@ function FrameGhosts({ frame, ghosted, container }: FrameGhostsProps) {
         ghosted={pressed}
         order={frame.order}
         picture={picture}
+        bare={bare}
+        drawn={drawn}
       />
     )
   })
@@ -161,14 +175,32 @@ interface GhostProps {
   /** The frame's place in the stack, which a picture alone keeps. */
   order: number
   picture: string | null
+  /** Draws its outline alone, with no tint standing in for a picture. */
+  bare: boolean
+  /** The last picture each ghost of the frame loaded, by its element's index. */
+  drawn: Map<number, string>
 }
 
 /**
  * One element past its frame's edge. The ghost's attributes stand only on a
  * ghosted one, since `ghostAt` takes a press on whatever carries them.
  */
-function Ghost({ element, box, page, ghosted, order, picture }: GhostProps) {
-  const [loaded, setLoaded] = useState<string | null>(null)
+function Ghost({
+  element,
+  box,
+  page,
+  ghosted,
+  order,
+  picture,
+  bare,
+  drawn,
+}: GhostProps) {
+  const [loaded, setLoaded] = useState(drawn.get(element.index) ?? null)
+  // The last picture stands in until the next one loads.
+  const pictures =
+    picture === null
+      ? []
+      : [...new Set(loaded === null ? [picture] : [loaded, picture])]
   return (
     <div
       {...(ghosted
@@ -181,7 +213,10 @@ function Ghost({ element, box, page, ghosted, order, picture }: GhostProps) {
         : {})}
       className={cn(
         'pointer-events-none absolute',
-        ghosted && (picture === null || picture !== loaded) && 'bg-primary/28',
+        ghosted &&
+          !bare &&
+          (picture === null || loaded === null) &&
+          'bg-primary/28',
       )}
       style={{
         left: page.x + box.x,
@@ -198,18 +233,39 @@ function Ghost({ element, box, page, ghosted, order, picture }: GhostProps) {
         zIndex: ghosted ? OVERLAY_Z : order,
       }}
     >
-      {picture ? (
-        // Keyed by its address, so a new one never draws under the old pixels.
+      {pictures.map((src) => (
+        // Keyed by its address, so the one that loads stays and the last one goes.
         <img
-          key={picture}
-          src={picture}
+          key={src}
+          src={src}
           alt=""
           draggable={false}
-          className="block size-full max-w-none"
-          onLoad={() => setLoaded(picture)}
+          className={cn(
+            'block size-full max-w-none',
+            src !== (loaded ?? picture) && 'invisible absolute inset-0',
+          )}
+          onLoad={() => {
+            if (src !== picture) return
+            drawn.set(element.index, src)
+            setLoaded(src)
+          }}
         />
-      ) : null}
+      ))}
     </div>
+  )
+}
+
+/** An element's box in its frame's pixels, as it draws on the canvas. */
+function drawnAt(box: Box, page: Box): Box {
+  return { ...box, x: page.x + box.x, y: page.y + box.y }
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return (
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height
   )
 }
 
