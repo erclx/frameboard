@@ -671,7 +671,10 @@ export function elementInFrame(
             bubbles: true,
             cancelable: true,
             view: window,
-            metaKey: true,
+            // Deep select holds Cmd on a Mac and Ctrl elsewhere.
+            ...(/Mac/.test(navigator.platform)
+              ? { metaKey: true }
+              : { ctrlKey: true }),
             clientX:
               frame.left +
               (low ? inner.left + 8 : inner.left + inner.width / 2) * k,

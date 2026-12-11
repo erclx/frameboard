@@ -92,9 +92,9 @@ test.describe('selecting an element inside a frame', () => {
   /** Cmd-clicks the hero's element matching `selector`, at its center on screen. */
   async function cmdClick(page: Page, selector: string): Promise<void> {
     const box = await settledBox(page, selector)
-    await page.keyboard.down('Meta')
+    await page.keyboard.down('ControlOrMeta')
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-    await page.keyboard.up('Meta')
+    await page.keyboard.up('ControlOrMeta')
   }
 
   test('the board, the verb, and edit agree on one element, and an agent write drops it to the frame', async ({

@@ -374,9 +374,9 @@ test.describe('placing text and shapes into a frame', () => {
     const two = await hero(page).locator('[data-name="Two"]').boundingBox()
     if (!two) throw new Error('The row draws no second child')
 
-    await page.keyboard.down('Meta')
+    await page.keyboard.down('ControlOrMeta')
     await page.mouse.click(one.x, one.y)
-    await page.keyboard.up('Meta')
+    await page.keyboard.up('ControlOrMeta')
     await expect(page.locator('[data-element-selection]')).toBeVisible()
     await page.mouse.move(one.x, one.y)
     await page.mouse.down()
@@ -415,9 +415,9 @@ test.describe('placing text and shapes into a frame', () => {
     const frame = await page.locator(`[data-frame="${HERO}"]`).boundingBox()
     if (!frame) throw new Error('The hero draws no box')
 
-    await page.keyboard.down('Meta')
+    await page.keyboard.down('ControlOrMeta')
     await page.mouse.click(one.x, one.y)
-    await page.keyboard.up('Meta')
+    await page.keyboard.up('ControlOrMeta')
     await expect(page.locator('[data-element-selection]')).toBeVisible()
     await page.mouse.move(one.x, one.y)
     await page.mouse.down()
@@ -630,9 +630,9 @@ test.describe('placing text and shapes into a frame', () => {
       .toBe(createHash('sha256').update(read()).digest('hex'))
 
     const text = await centerOf(page, '[data-name="Text"]')
-    await page.keyboard.down('Meta')
+    await page.keyboard.down('ControlOrMeta')
     await page.mouse.click(text.x, text.y)
-    await page.keyboard.up('Meta')
+    await page.keyboard.up('ControlOrMeta')
     await expect(page.locator('[data-element-selection]')).toBeVisible()
     await page
       .getByRole('group', { name: 'Placement' })
@@ -699,9 +699,9 @@ test.describe('placing text and shapes into a frame', () => {
       const before = await words()
 
       const text = await centerOf(page, `[data-name="${name}"]`)
-      await page.keyboard.down('Meta')
+      await page.keyboard.down('ControlOrMeta')
       await page.mouse.click(text.x, text.y)
-      await page.keyboard.up('Meta')
+      await page.keyboard.up('ControlOrMeta')
       await expect(page.locator('[data-element-selection]')).toBeVisible()
       await page
         .getByRole('group', { name: 'Placement' })
@@ -868,9 +868,9 @@ test.describe('placing text and shapes into a frame', () => {
       await page.goto(`${server.url}/p/webapp/home`)
       const center = await centerOf(page, `[data-name="${name}"]`)
       const height = await heightOf(page, name)
-      await page.keyboard.down('Meta')
+      await page.keyboard.down('ControlOrMeta')
       await page.mouse.click(center.x, center.y)
-      await page.keyboard.up('Meta')
+      await page.keyboard.up('ControlOrMeta')
       const outline = page.locator('[data-element-selection]')
       // The chip draws with the marks, so their count reads settled once it shows.
       await expect(outline.locator('[data-chip]')).toBeVisible()
@@ -1009,9 +1009,9 @@ test.describe('placing text and shapes into a frame', () => {
       await page.goto(await server.ticketUrl())
       await page.goto(`${server.url}/p/webapp/home`)
       const center = await centerOf(page, '[data-name="Box"]')
-      await page.keyboard.down('Meta')
+      await page.keyboard.down('ControlOrMeta')
       await page.mouse.click(center.x, center.y)
-      await page.keyboard.up('Meta')
+      await page.keyboard.up('ControlOrMeta')
       await expect(page.locator('[data-element-selection]')).toBeVisible()
       const zoom = await liveLayer(page).evaluate(
         (layer) => Number(layer.style.getPropertyValue('--zoom')) || 1,

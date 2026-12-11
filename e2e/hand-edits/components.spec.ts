@@ -60,9 +60,9 @@ test.describe('a component copy', () => {
 
     const box = await label(0).boundingBox()
     if (!box) throw new Error('The first copy draws no label')
-    await page.keyboard.down('Meta')
+    await page.keyboard.down('ControlOrMeta')
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-    await page.keyboard.up('Meta')
+    await page.keyboard.up('ControlOrMeta')
     const row = page
       .getByRole('list', { name: 'Elements of hero' })
       .getByRole('button', { name: 'Save', exact: true })
