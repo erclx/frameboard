@@ -9,7 +9,6 @@ import type { AssetFile } from '@/shared/records/assets'
 
 import { FilesView } from './files'
 
-const HINT = 'No file fits? Find… searches free images and models.'
 const HERO: AssetFile = { path: 'hero.png', kind: 'image', size: 1_200 }
 const VIEWER: AssetFile = { path: VIEWER_FILE, kind: 'other', size: 800_000 }
 
@@ -19,7 +18,6 @@ function renderFiles(files: AssetFile[]) {
       project="studio"
       load={async () => ({ files })}
       loadFonts={async () => ({ version: 1, project: 'studio', fonts: [] })}
-      hint={HINT}
     />,
   )
 }
@@ -71,21 +69,10 @@ describe('the empty state', () => {
     ).toBeVisible()
   })
 
-  it('keeps the hint for a project holding files', async () => {
+  it('asks for a drop in one line for a project holding files', async () => {
     renderFiles([HERO])
 
-    expect(await screen.findByText(HINT)).toBeVisible()
-  })
-})
-
-describe('a path in the drop box', () => {
-  it('sets in the interface face rather than the mono one', async () => {
-    renderFiles([HERO])
-
-    const path = await screen.findByText('../assets/hero.png')
-
-    expect(getComputedStyle(path).fontFamily).toBe(
-      getComputedStyle(document.body).fontFamily,
-    )
+    expect(await screen.findByText('Drop files to add them')).toBeVisible()
+    expect(screen.queryByText(/A frame links one/)).not.toBeInTheDocument()
   })
 })

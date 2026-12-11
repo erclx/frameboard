@@ -3,12 +3,12 @@ import {
   AlignHorizontalSpaceBetween,
   ArrowDown,
   ArrowRight,
+  CornerDownLeft,
   Group,
   LayoutGrid,
   Plus,
   Scan,
   Square,
-  WrapText,
 } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react'
 
@@ -21,19 +21,24 @@ import type { ElementFlow } from '@/shared/records/elements'
 import { ActionTooltip } from '../../chrome/action-tooltip'
 import { WRAP_ACTION } from '../../element/actions'
 import { NumberField } from '../number-field'
+import { LAYOUT_CAPTION, LAYOUT_GRID, TrailingButton } from './layout-grid'
 import { SizeRow } from './size'
-import { Segmented } from './type-details'
+import { type Segment, Segmented } from './type-details'
 import type { PreviewStyle, WriteElement } from './write'
 
 const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
 
 const FLOWS = [
-  { value: 'block', label: 'Block', icon: Square },
+  {
+    value: 'block',
+    label: 'Block',
+    icon: Square,
+    tip: 'Block: plain HTML flow',
+  },
   { value: 'vertical', label: 'Vertical', icon: ArrowDown },
   { value: 'horizontal', label: 'Horizontal', icon: ArrowRight },
-  { value: 'wrap', label: 'Wrap', icon: WrapText },
   { value: 'grid', label: 'Grid', icon: LayoutGrid },
-] as const satisfies readonly { value: Flow; label: string; icon: unknown }[]
+] as const satisfies readonly (Segment & { value: Flow })[]
 
 const GAP_MODES = [
   {
@@ -70,8 +75,8 @@ type Declarations = { property: string; value: string }[]
 
 /**
  * The declarations a flow pick writes on the element alone, each only where
- * the computed value differs, so a pick from Horizontal to Vertical writes
- * the direction and nothing else. Grid writes `display` alone, never tracks.
+ * the computed value differs. Vertical drops the wrap, which only a row
+ * toggles, and Grid writes `display` alone, never tracks.
  */
 function flowDeclarations(layout: LiveLayout, to: Flow): Declarations {
   const declarations: Declarations = []
@@ -96,14 +101,14 @@ function flowDeclarations(layout: LiveLayout, to: Flow): Declarations {
     // Inert on a block, so they would only come back on the next flow pick.
     for (const property of FLEX_ONLY) declarations.push({ property, value: '' })
   }
-  if (to === 'vertical' || to === 'horizontal' || to === 'wrap') {
+  if (isFlex(to)) {
     set(
       'flex-direction',
       to === 'vertical' ? 'column' : 'row',
       layout.direction,
     )
-    set('flex-wrap', to === 'wrap' ? 'wrap' : 'nowrap', layout.wrap)
   }
+  if (to === 'vertical') set('flex-wrap', 'nowrap', layout.wrap)
   return declarations
 }
 
@@ -117,7 +122,7 @@ const FLEX_ONLY = [
 ] as const
 
 function isFlex(flow: Flow): boolean {
-  return flow === 'vertical' || flow === 'horizontal' || flow === 'wrap'
+  return flow === 'vertical' || flow === 'horizontal'
 }
 
 function flowDisplay({ flow, inline }: LiveLayout): string {
@@ -190,6 +195,9 @@ export function LayoutSection({
 }: LayoutSectionProps) {
   const rule = flow?.rule ?? null
   const flex = isFlex(layout.flow)
+  const row = layout.flow === 'horizontal'
+  // A file can wrap a column, which the toggle turns off and never on.
+  const wraps = flex && layout.wrap !== 'nowrap'
   const pick = (to: Flow) => {
     const declarations = flowDeclarations(layout, to)
     if (declarations.length === 0) return
@@ -238,16 +246,36 @@ export function LayoutSection({
       </div>
       {textOnly ? null : (
         <>
-          <p id="inspector-flow" className="sr-only">
+          <p id="inspector-flow" className={cn(LAYOUT_CAPTION, 'mt-0')}>
             Flow
           </p>
-          <Segmented
-            labelledBy="inspector-flow"
-            options={FLOWS}
-            current={layout.flow}
-            disabled={disabled}
-            onPick={(value) => pick(value as Flow)}
-          />
+          <div className={LAYOUT_GRID}>
+            <div className="col-span-2">
+              <Segmented
+                labelledBy="inspector-flow"
+                options={FLOWS}
+                current={layout.flow}
+                disabled={disabled}
+                fill
+                onPick={(value) => pick(value as Flow)}
+              />
+            </div>
+            <TrailingButton
+              label="Wrap"
+              icon={CornerDownLeft}
+              pressed={wraps}
+              locked={row || wraps ? null : 'only a horizontal flow wraps'}
+              disabled={disabled}
+              onPress={() =>
+                void write({
+                  kind: 'styles',
+                  declarations: [
+                    { property: 'flex-wrap', value: wraps ? 'nowrap' : 'wrap' },
+                  ],
+                })
+              }
+            />
+          </div>
         </>
       )}
       <SizeRow
@@ -285,7 +313,7 @@ interface GapRowProps {
   preview?: PreviewStyle
 }
 
-/** Alignment as a 3×3 grid beside the gap and Auto gap, for a flex container, and the gap alone for a grid. */
+/** Alignment as a 3×3 grid beside the gap and Auto gap for a flex container, and the gap alone for a grid. */
 function GapRow({ layout, flex, disabled, write, preview }: GapRowProps) {
   const vertical = layout.flow === 'vertical'
   const auto = layout.justify === 'space-between'
@@ -310,63 +338,57 @@ function GapRow({ layout, flex, disabled, write, preview }: GapRowProps) {
   if (!flex) {
     return (
       <>
-        <p className="mt-1.5 mb-[3px] ml-0.5 text-caption text-muted-foreground">
-          Gap
-        </p>
-        {gapField}
+        <p className={LAYOUT_CAPTION}>Gap</p>
+        <div className={LAYOUT_GRID}>{gapField}</div>
       </>
     )
   }
   const main = placeOf(layout.justify)
   const cross = placeOf(layout.alignItems)
   return (
-    <>
-      <p
-        id="inspector-alignment-gap"
-        className="mt-1.5 mb-[3px] ml-0.5 text-caption text-muted-foreground"
-      >
-        Alignment and gap
+    <div className={cn(LAYOUT_GRID, 'items-start gap-y-0')}>
+      <p className={LAYOUT_CAPTION}>Alignment</p>
+      <p id="inspector-gap" className={cn(LAYOUT_CAPTION, 'col-span-2')}>
+        Gap
       </p>
-      <div className="grid grid-cols-[62px_1fr] gap-1.5">
-        <AlignmentGrid
-          vertical={vertical}
-          main={auto ? null : main}
-          cross={cross}
+      <AlignmentGrid
+        vertical={vertical}
+        main={auto ? null : main}
+        cross={cross}
+        disabled={disabled}
+        onPick={(mainAt, crossAt) =>
+          void write({
+            kind: 'styles',
+            declarations: [
+              { property: 'justify-content', value: PLACE_VALUE[mainAt] },
+              { property: 'align-items', value: PLACE_VALUE[crossAt] },
+            ],
+          })
+        }
+      />
+      <div className="flex flex-col gap-1.5">
+        {gapField}
+        <Segmented
+          labelledBy="inspector-gap"
+          options={GAP_MODES}
+          current={auto ? 'auto' : 'fixed'}
           disabled={disabled}
-          onPick={(mainAt, crossAt) =>
+          onPick={(value) =>
             void write({
-              kind: 'styles',
-              declarations: [
-                { property: 'justify-content', value: PLACE_VALUE[mainAt] },
-                { property: 'align-items', value: PLACE_VALUE[crossAt] },
-              ],
+              kind: 'style',
+              property: 'justify-content',
+              // Off drops the element's own value, or names the start over a rule's.
+              value:
+                value === 'auto'
+                  ? 'space-between'
+                  : layout.ownJustify
+                    ? ''
+                    : 'flex-start',
             })
           }
         />
-        <div className="flex flex-col gap-1.5">
-          {gapField}
-          <Segmented
-            labelledBy="inspector-alignment-gap"
-            options={GAP_MODES}
-            current={auto ? 'auto' : 'fixed'}
-            disabled={disabled}
-            onPick={(value) =>
-              void write({
-                kind: 'style',
-                property: 'justify-content',
-                // Off drops the element's own value, or names the start over a rule's.
-                value:
-                  value === 'auto'
-                    ? 'space-between'
-                    : layout.ownJustify
-                      ? ''
-                      : 'flex-start',
-              })
-            }
-          />
-        </div>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -429,7 +451,7 @@ function AlignmentGrid({
           setFocused(null)
         }
       }}
-      className="grid h-[58px] grid-cols-3 grid-rows-3 rounded-md bg-input p-1"
+      className="grid h-[72px] grid-cols-3 grid-rows-3 rounded-md bg-input p-1"
     >
       {PLACES.flatMap((row, rowAt) =>
         PLACES.map((column, columnAt) => {
@@ -524,32 +546,24 @@ function PaddingRow({ padding, disabled, write, preview }: PaddingRowProps) {
       />
     )
   }
+  const toggle = (
+    <TrailingButton
+      label="Padding per side"
+      icon={Scan}
+      pressed={sides}
+      disabled={disabled}
+      onPress={() => setSides(!sides)}
+    />
+  )
   return (
     <>
-      <div className="mt-1.5 mb-[3px] ml-0.5 flex items-center justify-between">
-        <p className="text-caption text-muted-foreground">Padding</p>
-        <ActionTooltip label="Padding per side">
-          <button
-            type="button"
-            aria-label="Padding per side"
-            aria-pressed={sides}
-            disabled={disabled}
-            onClick={() => setSides(!sides)}
-            className={cn(
-              'grid size-5 place-items-center rounded-[5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50',
-              sides && 'bg-input text-foreground',
-            )}
-          >
-            <Scan aria-hidden className="size-[13px]" />
-          </button>
-        </ActionTooltip>
-      </div>
-      {/* The pair spans the W and H columns above it. */}
-      <div className="grid grid-cols-2 gap-1.5">
+      <p className={LAYOUT_CAPTION}>Padding</p>
+      <div className={LAYOUT_GRID}>
         {sides ? (
           <>
             {field('Left padding', <SideIcon side="left" />, ['left'])}
             {field('Top padding', <SideIcon side="top" />, ['top'])}
+            {toggle}
             {field('Right padding', <SideIcon side="right" />, ['right'])}
             {field('Bottom padding', <SideIcon side="bottom" />, ['bottom'])}
           </>
@@ -560,6 +574,7 @@ function PaddingRow({ padding, disabled, write, preview }: PaddingRowProps) {
               'right',
             ])}
             {field('Vertical padding', <PadIcon vertical />, ['top', 'bottom'])}
+            {toggle}
           </>
         )}
       </div>

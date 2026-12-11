@@ -789,18 +789,15 @@ describe('AssetsTab', () => {
       ).toHaveAttribute('data-open')
     })
 
-    it('names both under the tiles, over the drop hint', async () => {
+    it.each([
+      ['Find…', 'Search free images and models'],
+      ['Generate…', 'Make an image or a model'],
+    ])('says what %s does in its tooltip', async (name, tip) => {
       renderTab()
 
-      const line = await screen.findByText(
-        'No file fits? Find… searches free images and models, and Generate… makes one.',
-      )
+      await userEvent.hover(await screen.findByRole('button', { name }))
 
-      expect(
-        line.compareDocumentPosition(
-          screen.getByText('Drop files here to add them.'),
-        ),
-      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(await screen.findByText(tip)).toBeInTheDocument()
     })
   })
 })

@@ -705,9 +705,8 @@ test.describe('setting the flow of one row a shared rule styles', () => {
     board.cleanup()
   })
 
-  test('a gap on one row writes its start tag alone, and one undo restores it', async ({
-    page,
-  }) => {
+  /** Cmd-clicks the second row and waits for its sections. */
+  async function selectSecond(page: Page): Promise<void> {
     const second = page
       .frameLocator(`[data-frame="${ABOUT}"] iframe`)
       .locator('[data-name="Second"]')
@@ -723,6 +722,12 @@ test.describe('setting the flow of one row a shared rule styles', () => {
         timeout: 1000,
       })
     }).toPass({ timeout: 10_000 })
+  }
+
+  test('a gap on one row writes its start tag alone, and one undo restores it', async ({
+    page,
+  }) => {
+    await selectSecond(page)
 
     const gap = page.getByRole('textbox', { name: 'Gap', exact: true })
     await expect(gap).toHaveValue('4')
@@ -735,6 +740,22 @@ test.describe('setting the flow of one row a shared rule styles', () => {
     ])
 
     await gap.blur()
+    await undo(page)
+    await expect.poll(read).toBe(ROWS)
+  })
+
+  test('Resize to fit from the keyboard hugs the row in one write, and one undo restores it', async ({
+    page,
+  }) => {
+    await selectSecond(page)
+
+    await page.keyboard.press('ControlOrMeta+Alt+Shift+KeyR')
+
+    await expect.poll(read).not.toBe(ROWS)
+    expect(changedLines(ROWS, read())).toEqual([
+      expect.stringMatching(/data-name="Second" style="width: fit-content/),
+    ])
+
     await undo(page)
     await expect.poll(read).toBe(ROWS)
   })

@@ -1,6 +1,6 @@
 import '../../../styles.css'
 
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
@@ -149,30 +149,40 @@ describe('AppearanceSection on a model', () => {
     )
   }
 
-  it('leaves the turns to the Transform section for a model with none', () => {
+  it('shows no 3D section for a model the file never turns', () => {
     renderModel()
 
-    expect(
-      screen.queryByRole('group', { name: 'Rotate and flip' }),
-    ).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '3D' })).not.toBeInTheDocument()
   })
 
-  it('keeps the turns for a model whose file holds a transform', () => {
+  it('keeps the 3D section for a model whose file holds a transform', () => {
     renderModel(
       rotationOf({
         transform: { own: 'rotate(10deg)', ruled: false, reanchors: false },
       }),
     )
 
-    expect(screen.getByRole('group', { name: 'Rotate and flip' })).toBeVisible()
     expect(screen.getByRole('region', { name: '3D' })).toBeVisible()
   })
+})
 
-  it('keeps the turns for a model the file rotates', () => {
-    renderModel(rotationOf({ degrees: 15 }))
+describe('AppearanceSection beside Position', () => {
+  it('holds no rotation, which Position ends with', () => {
+    const { write } = recorder()
+    render(
+      <AppearanceSection
+        opacity={1}
+        radius={0}
+        rotation={rotationOf({ degrees: 15 })}
+        disabled={false}
+        write={write}
+      />,
+    )
 
-    expect(screen.getByRole('group', { name: 'Rotate and flip' })).toBeVisible()
+    const section = screen.getByRole('region', { name: 'Appearance' })
+    expect(
+      within(section).queryByRole('textbox', { name: 'Rotation' }),
+    ).not.toBeInTheDocument()
   })
 })
 

@@ -282,6 +282,8 @@ export function geometryActions(context: GeometryContext): Action[] {
       label: 'Fit height',
       group: 'frame',
       command: { label: 'Fit height to content' },
+      // Resize to fit's key, which a selected element takes first.
+      keys: ['$mod+Alt+Shift+KeyR'],
       enabled: () => movable(1)() && chosen().length === 1,
       run: () => {
         const [frame] = chosen()

@@ -82,7 +82,7 @@ export function readResize(element: Element): ResizeRead | null {
   }
 }
 
-const FLEX_PARENTS = new Set(['vertical', 'horizontal', 'wrap'])
+const FLEX_PARENTS = new Set(['vertical', 'horizontal'])
 
 function containerSizing(
   element: Element,

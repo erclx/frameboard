@@ -160,7 +160,9 @@ describe('ComponentsSection', () => {
   it('says how to make the first component when the project holds none', async () => {
     render(<ComponentsSection project="site" load={listing()} />)
 
-    expect(await screen.findByText(/No components yet/)).toBeVisible()
+    expect(await screen.findByText(/^None yet/)).toHaveTextContent(
+      'None yet. Right-click an element, then Create component.',
+    )
   })
 
   it('says the list did not load when the read fails', async () => {

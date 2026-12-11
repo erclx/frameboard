@@ -13,8 +13,6 @@ import type {
 import { fetchComponents, mainSurfaceUrl, placeCopy } from './calls'
 import { tileCaption } from './describe'
 
-const CODE = 'font-mono text-label font-normal text-foreground'
-
 export interface ComponentsSectionProps {
   project: string
   /** Reads the project's components, the API in the app. */
@@ -60,9 +58,8 @@ export function ComponentsSection({
         </p>
       ) : mains.length === 0 ? (
         <p className="mx-3 my-1 leading-[1.45] text-muted-foreground">
-          No components yet. Right-click an element in a frame and choose{' '}
-          <span className="text-foreground">Create component</span>, and it
-          lands in <code className={CODE}>assets/components/</code>.
+          None yet. Right-click an element, then{' '}
+          <span className="text-foreground">Create component</span>.
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-2 px-2 pt-0.5 pb-1">

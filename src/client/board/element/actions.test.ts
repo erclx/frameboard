@@ -90,6 +90,8 @@ function setup({
   const moved: unknown[][] = []
   /** Each wrap asked for, with the keys and the request it carried. */
   const wraps: unknown[][] = []
+  /** Each fit asked for, with the keys it named. */
+  const fits: unknown[][] = []
   /** Each flag turned on or off, with the keys it names. */
   const flags: unknown[][] = []
   /** Each group edit a nudge run started, with what it previewed and wrote. */
@@ -110,6 +112,7 @@ function setup({
     move: (at, key, to) => void moved.push([at, key, to(1, 3)]),
     group: () => members,
     wrap: (...args) => void wraps.push(args),
+    fit: (...args) => void fits.push(args),
     flag: (...args) => void flags.push(args),
     editGroup: () => {
       if (held) return null
@@ -148,6 +151,7 @@ function setup({
     moved,
     edits,
     wraps,
+    fits,
     flags,
   }
 }
@@ -969,5 +973,31 @@ describe('wrapping elements', () => {
     select(selection, [7, 8])
 
     expect(action('element.wrap').enabled?.()).toBe(false)
+  })
+})
+
+describe('Resize to fit', () => {
+  it('fits every selected element in one ask', () => {
+    const { selection, action, fits } = setup()
+    const keys = [7, 8].map((index) => ({ frame: HERO, index, hash: HASH }))
+    selectElements(selection, PAGE, keys)
+
+    action('element.fit').run()
+
+    expect(fits).toEqual([[PAGE, keys]])
+  })
+
+  it('stands disabled with a frame alone selected', () => {
+    const { selection, action } = setup()
+    select(selection, PAGE, [HERO])
+
+    expect(action('element.fit').enabled?.()).toBe(false)
+  })
+
+  it('stands disabled while the tab may not write', () => {
+    const { action, at } = setup({ writable: false })
+    at(7)
+
+    expect(action('element.fit').enabled?.()).toBe(false)
   })
 })

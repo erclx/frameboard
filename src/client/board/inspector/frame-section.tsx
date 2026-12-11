@@ -1,5 +1,11 @@
 import { ChevronDown } from 'lucide-react'
-import { Fragment, type KeyboardEvent, useRef, useState } from 'react'
+import {
+  Fragment,
+  type KeyboardEvent,
+  type ReactNode,
+  useRef,
+  useState,
+} from 'react'
 
 import { RenameField } from '@/client/components/rename-field'
 import {
@@ -221,11 +227,14 @@ export function FrameCrumb({
   page,
   frame,
   element,
+  action,
 }: {
   page: string
   frame: FrameRecord
   /** The element's name as its Layers row shows it. */
   element: string
+  /** A button ending the row. */
+  action?: ReactNode
 }) {
   return (
     <section
@@ -248,6 +257,7 @@ export function FrameCrumb({
         /
       </span>
       <span className="min-w-0 truncate font-semibold">{element}</span>
+      {action ? <span className="ml-auto flex">{action}</span> : null}
     </section>
   )
 }

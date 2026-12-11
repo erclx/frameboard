@@ -26,22 +26,26 @@ Check that the text reads `Create account today` and carries `font-size: 28px`.
 
 1. Pick the rectangle tool and drag a box inside the frame.
 2. Set Corner radius to 12, then pick `primary` from Fill token.
+3. Press Flip horizontal in Position twice.
+4. Press Create component at the end of the breadcrumb row, then Escape.
 
-Check that the box carries `border-radius: 12px` and `background: var(--primary)`.
+Check that the box carries `border-radius: 12px` and `background: var(--primary)`. Check that the first flip mirrors the box and the second puts it back, and that the name dialog opened and closed with no component made.
 
 ## 4. Auto layout
 
 1. Select the text and the box together, then press Shift+A.
 2. Set Gap to 16, both paddings to 24, and Align center center.
+3. With the container selected, press Ctrl+Alt+Shift+R.
 
-Check that one container holds both, with `display: flex`, `gap: 16px`, and both centering keys.
+Check that one container holds both, with `display: flex`, `gap: 16px`, both centering keys, `width: fit-content`, and no fixed height.
 
 ## 5. Child sizing and free placement
 
-1. Set the box's width to Fill.
-2. Switch the text to Absolute from Position, then back to In flow.
+1. Switch the container to Horizontal, turn Wrap on, then switch it to Vertical.
+2. Set the box's width to Fill.
+3. Switch the text to Absolute from Position, then back to In flow.
 
-Check that the box carries `align-self: stretch`, and that the text ends back in the flow.
+Check that the Wrap toggle wrote `flex-wrap: wrap` under Horizontal and stands disabled under Vertical. Check that the box carries `align-self: stretch`, and that the text ends back in the flow.
 
 ## 6. History
 

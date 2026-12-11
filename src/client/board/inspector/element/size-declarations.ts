@@ -20,10 +20,7 @@ export function sizeDeclarations(
   to: SizeMode,
   px?: number,
 ): Declarations {
-  const flex =
-    layout.parent === 'vertical' ||
-    layout.parent === 'horizontal' ||
-    layout.parent === 'wrap'
+  const flex = layout.parent === 'vertical' || layout.parent === 'horizontal'
   const main = flex && (layout.parent === 'vertical') === (axis === 'height')
   const declarations: Declarations = []
   if (to === 'fixed') {
@@ -70,4 +67,16 @@ export function sizeDeclarations(
     })
   }
   return declarations
+}
+
+/** The declarations hugging both axes, leaving alone one that hugs already. */
+export function fitDeclarations(
+  layout: LiveLayout,
+  size: Record<Axis, SizeMode | null>,
+): Declarations {
+  return (['width', 'height'] as const).flatMap((axis) =>
+    size[axis] === 'hug'
+      ? []
+      : sizeDeclarations(layout, axis, size[axis], 'hug'),
+  )
 }

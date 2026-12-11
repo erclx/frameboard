@@ -1,5 +1,6 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Shrink } from 'lucide-react'
 
+import { useActions } from '@/client/actions/registry'
 import {
   DropdownMenu,
   DropdownMenuRadioGroup,
@@ -10,8 +11,14 @@ import type { LiveLayout } from '@/shared/frame-bridge/live-element'
 import type { ElementFlow, SizeMode } from '@/shared/records/elements'
 
 import { ChromeMenuContent, MENU_ROW } from '../../chrome/menu'
+import { FIT_ACTION } from '../../element/actions'
 import { NumberField } from '../number-field'
-import { type Axis, sizeDeclarations } from './size-declarations'
+import { LAYOUT_CAPTION, LAYOUT_GRID, TrailingButton } from './layout-grid'
+import {
+  type Axis,
+  fitDeclarations,
+  sizeDeclarations,
+} from './size-declarations'
 import type { PreviewStyle, WriteElement } from './write'
 
 const WHOLE: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }
@@ -35,7 +42,7 @@ interface SizeRowProps {
 }
 
 /**
- * W and H with their Fixed, Hug, or Fill menu. Fill shows only under a flex
+ * W and H with their Fixed, Hug, or Fill menu, and Resize to fit. Fill shows only under a flex
  * parent, as Figma offers it only inside auto layout.
  */
 export function SizeRow({
@@ -45,10 +52,8 @@ export function SizeRow({
   write,
   preview,
 }: SizeRowProps) {
-  const flex =
-    layout.parent === 'vertical' ||
-    layout.parent === 'horizontal' ||
-    layout.parent === 'wrap'
+  const [fitAction] = useActions([FIT_ACTION])
+  const flex = layout.parent === 'vertical' || layout.parent === 'horizontal'
   const modes: readonly SizeMode[] = flex
     ? ['fixed', 'hug', 'fill']
     : ['fixed', 'hug']
@@ -63,12 +68,13 @@ export function SizeRow({
       return write({ kind: 'styles', declarations })
     }
     return (
-      <div key={axis} className="relative">
+      <div key={axis} className="@container relative">
         <NumberField
           label={label}
           prefix={axis === 'width' ? 'W' : 'H'}
+          inset="pl-[20px] @min-[84px]:pl-[22px]"
           // Clears the mode trigger, so a four-digit size still shows whole.
-          inputClassName="pr-[44px]"
+          inputClassName="pr-[30px] @min-[84px]:pr-[41px]"
           value={value}
           min={0}
           format={WHOLE}
@@ -82,10 +88,13 @@ export function SizeRow({
           <DropdownMenuTrigger
             aria-label={`${label} mode`}
             disabled={disabled || size === null}
-            className="absolute inset-y-0 right-0 flex items-center gap-px rounded-r-md px-1 text-caption text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
+            className="absolute inset-y-0 right-0 flex items-center gap-px rounded-r-md px-0.5 text-caption text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
           >
             {mode ? MODE_NAMES[mode] : 'Auto'}
-            <ChevronDown aria-hidden className="size-2.5" />
+            <ChevronDown
+              aria-hidden
+              className="hidden size-2.5 @min-[84px]:block"
+            />
           </DropdownMenuTrigger>
           <ChromeMenuContent align="end" sideOffset={6} className="w-auto">
             <DropdownMenuRadioGroup
@@ -120,11 +129,25 @@ export function SizeRow({
       </div>
     )
   }
-  // W and H label their own fields, so the row takes no caption above it.
   return (
-    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-      {axisField('width')}
-      {axisField('height')}
-    </div>
+    <>
+      <p className={LAYOUT_CAPTION}>Resizing</p>
+      <div className={LAYOUT_GRID}>
+        {axisField('width')}
+        {axisField('height')}
+        <TrailingButton
+          label="Resize to fit"
+          icon={Shrink}
+          keys={fitAction?.keys}
+          disabled={disabled || size === null}
+          onPress={() => {
+            const declarations = size ? fitDeclarations(layout, size) : []
+            if (declarations.length > 0) {
+              void write({ kind: 'styles', declarations })
+            }
+          }}
+        />
+      </div>
+    </>
   )
 }

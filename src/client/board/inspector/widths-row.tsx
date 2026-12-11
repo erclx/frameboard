@@ -31,6 +31,9 @@ const DEVICE_GROUPS = FRAME_TOOL_GROUPS.filter(({ group }) =>
   PRESETS.some(({ preset }) => preset === group),
 )
 
+const WIDTHS_TIP =
+  'Show this frame at other widths beside it, to see how the page responds'
+
 const HUGGING = 'Set the frame’s width first to show it at others'
 
 const CONTROL =
@@ -85,24 +88,13 @@ export function WidthsRow({ frame, disabled, calls }: WidthsRowProps) {
   })).filter(({ rows }) => rows.length > 0)
 
   return (
-    <div
-      role="group"
-      aria-labelledby="inspector-widths"
-      aria-describedby="inspector-widths-tip"
-      className="mt-2.5"
-    >
+    <div role="group" aria-labelledby="inspector-widths" className="mt-2.5">
       <span
         id="inspector-widths"
         className="mb-1.5 block text-caption text-muted-foreground"
       >
         More widths
       </span>
-      <p
-        id="inspector-widths-tip"
-        className="mb-1.5 text-caption leading-[1.45] text-muted-foreground"
-      >
-        Show this frame at other widths beside it, to see how the page responds.
-      </p>
       <ul className="flex flex-wrap gap-1.5">
         {shown.map((width, index) => (
           <li
@@ -143,18 +135,21 @@ export function WidthsRow({ frame, disabled, calls }: WidthsRowProps) {
             </ActionTooltip>
           ) : (
             <DropdownMenu>
-              <DropdownMenuTrigger
-                ref={plus}
-                disabled={disabled || groups.length === 0}
-                className={cn(
-                  PLUS,
-                  CONTROL,
-                  'hover:border-muted-foreground hover:text-foreground aria-expanded:bg-accent',
-                )}
-              >
-                <Plus aria-hidden className="size-[13px]" strokeWidth={1.6} />
-                Add a width
-              </DropdownMenuTrigger>
+              <ActionTooltip label={WIDTHS_TIP} side="bottom">
+                <DropdownMenuTrigger
+                  ref={plus}
+                  aria-description={WIDTHS_TIP}
+                  disabled={disabled || groups.length === 0}
+                  className={cn(
+                    PLUS,
+                    CONTROL,
+                    'hover:border-muted-foreground hover:text-foreground aria-expanded:bg-accent',
+                  )}
+                >
+                  <Plus aria-hidden className="size-[13px]" strokeWidth={1.6} />
+                  Add a width
+                </DropdownMenuTrigger>
+              </ActionTooltip>
               <ChromeMenuContent
                 align="start"
                 sideOffset={4}

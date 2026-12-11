@@ -11,6 +11,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { registerActions } from '@/client/actions/registry'
 import { TooltipProvider } from '@/client/components/ui/tooltip'
 import { liveStore, receiveBoard } from '@/client/live/store'
 import { BRIDGE_TAG } from '@/shared/frame-bridge/messages'
@@ -20,6 +21,8 @@ import { boardOf, frameOf, pageOf } from '@/test/board'
 import { ask, BRIDGE, bridgedFrame } from '@/test/frame-bridge'
 
 import { holdShown, shownHashOf } from '../../bridge/shown'
+import { CREATE_ACTION } from '../../components/actions'
+import { trees } from '../../element/tree'
 import {
   clear,
   selectElement,
@@ -479,6 +482,22 @@ describe('InspectorPanel with an element selected', () => {
       </TooltipProvider>,
     )
   }
+
+  it('reads a wrapping row in the file as Horizontal with Wrap on', async () => {
+    await mountFrame(
+      '<div style="display:flex;flex-direction:row;flex-wrap:wrap"><i></i></div>',
+    )
+
+    renderWith(3)
+
+    expect(
+      await screen.findByRole('button', { name: 'Horizontal' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Wrap' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
 
   it('shows every Design section for an element holding text alone', async () => {
     await mountFrame('<h1>Hello</h1>')
@@ -1056,6 +1075,82 @@ describe('InspectorPanel with an element selected', () => {
       screen.queryByRole('button', { name: 'Rename frame hero' }),
     ).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'X position' })).toBeNull()
+  })
+
+  describe('with a component button on the crumb row', () => {
+    const runs: string[] = []
+    let unregister: (() => void) | undefined
+
+    beforeEach(() => {
+      runs.length = 0
+      unregister = registerActions([
+        {
+          id: CREATE_ACTION,
+          label: 'Create component',
+          group: 'selection',
+          palette: false,
+          run: () => runs.push('create'),
+        },
+      ])
+    })
+
+    afterEach(() => {
+      unregister?.()
+      trees.store.setState({ byRef: {} })
+    })
+
+    /** Holds the frame's tree with one element, tagged `tag`, at index 3. */
+    function holdTree(tag: string) {
+      trees.store.setState({
+        byRef: {
+          [HERO.ref]: {
+            status: 'ready',
+            version: Number.MAX_SAFE_INTEGER,
+            tree: {
+              ref: HERO.ref,
+              hash: HASH,
+              elements: [
+                {
+                  index: 3,
+                  parent: null,
+                  tag,
+                  name: tag,
+                  textOnly: true,
+                  layout: 'block',
+                  round: false,
+                  placed: false,
+                },
+              ],
+            },
+          },
+        },
+      })
+    }
+
+    it('runs Create component on an element', async () => {
+      holdTree('h1')
+      await mountFrame('<h1>Hello</h1>')
+
+      renderWith(3)
+      const crumb = await screen.findByRole('region', { name: 'Frame' })
+      await userEvent.click(
+        within(crumb).getByRole('button', { name: 'Create component' }),
+      )
+
+      expect(runs).toEqual(['create'])
+    })
+
+    it('offers none on a component copy', async () => {
+      holdTree('fb-button')
+      await mountFrame('<fb-button>Save</fb-button>')
+
+      renderWith(3)
+      await screen.findByRole('heading', { name: 'Appearance' })
+
+      expect(
+        screen.queryByRole('button', { name: 'Create component' }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('leaves the text area out for an element holding text and elements', async () => {

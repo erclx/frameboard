@@ -22,6 +22,7 @@ import { useAuthor, useAuthorSource } from '../chrome/author'
 import { AvatarMenu } from '../chrome/avatar-menu'
 import { ZoomControl } from '../chrome/zoom-control'
 import { ClaimAvatars } from '../claims/avatars'
+import { CreateComponentButton } from '../components/create-button'
 import { MainInspector } from '../components/main-view'
 import { PropertiesSection } from '../components/properties'
 import { useLiveMedia } from '../element/media'
@@ -476,6 +477,7 @@ function ElementDesign({ page, element }: ElementProps) {
       ) : (
         <PositionSection
           placement={live.placement}
+          rotation={live.rotation}
           disabled={disabled}
           write={write}
           preview={preview}
@@ -606,11 +608,17 @@ function ElementCrumb({
   element: ElementKey
 }) {
   const tree = useElementTree(element.frame)
+  // The last tree stays up through a write's reload, so the button holds its place.
+  const shown = useShownTree(element.frame).tree
+  const row = shown?.elements.find(({ index }) => index === element.index)
   return (
     <FrameCrumb
       page={page}
       frame={frame}
       element={layerName(tree, element.index)}
+      action={
+        row && !isComponentName(row.tag) ? <CreateComponentButton /> : null
+      }
     />
   )
 }
