@@ -16,7 +16,12 @@ export function DragPictures({ frames }: { frames: readonly FrameRecord[] }) {
   return copies.map(({ key, box }) => {
     const frame = frames.find(({ ref }) => ref === key.frame)
     return frame ? (
-      <DragPicture key={key.index} element={key} box={box} frame={frame} />
+      <DragPicture
+        key={`${key.hash}-${key.index}`}
+        element={key}
+        box={box}
+        frame={frame}
+      />
     ) : null
   })
 }
@@ -34,8 +39,11 @@ function DragPicture({ element, box, frame }: DragPictureProps) {
   const version = useLive(
     ({ reloads, kept }) => (reloads[frame.ref] ?? 0) - (kept[frame.ref] ?? 0),
   )
-  const picture = pictureUrl(element, frame.box, theme, version)
-  const [loaded, setLoaded] = useState<string | null>(null)
+  // Held from the press, since the reload a copy brings leaves these bytes behind.
+  const [picture] = useState(() =>
+    pictureUrl(element, frame.box, theme, version),
+  )
+  const [loaded, setLoaded] = useState(false)
   return (
     <div
       data-drag-picture
@@ -46,7 +54,7 @@ function DragPicture({ element, box, frame }: DragPictureProps) {
         top: box.y,
         width: box.width,
         height: box.height,
-        outline: loaded === picture ? undefined : OUTLINE,
+        outline: loaded ? undefined : OUTLINE,
         zIndex: OVERLAY_Z,
       }}
     >
@@ -56,9 +64,9 @@ function DragPicture({ element, box, frame }: DragPictureProps) {
         alt=""
         draggable={false}
         className="block size-full max-w-none"
-        onLoad={() => setLoaded(picture)}
+        onLoad={() => setLoaded(true)}
         // A picture the server cannot render leaves the outline, never a broken image.
-        hidden={loaded !== picture}
+        hidden={!loaded}
       />
     </div>
   )
