@@ -10,6 +10,7 @@ import {
 import type { LiveLayout } from '@/shared/frame-bridge/live-element'
 import type { ElementFlow, SizeMode } from '@/shared/records/elements'
 
+import { ActionTooltip } from '../../chrome/action-tooltip'
 import { ChromeMenuContent, MENU_ROW } from '../../chrome/menu'
 import { FIT_ACTION } from '../../element/actions'
 import { NumberField } from '../number-field'
@@ -61,6 +62,7 @@ export function SizeRow({
     const value = axis === 'width' ? layout.width : layout.height
     const mode = size?.[axis] ?? null
     const label = axis === 'width' ? 'Width' : 'Height'
+    const modeName = mode ? MODE_NAMES[mode] : 'Auto'
     const send = (to: SizeMode, px?: number) => {
       const declarations = sizeDeclarations(layout, axis, mode, to, px)
       // The writer refuses an edit with no declarations.
@@ -73,8 +75,8 @@ export function SizeRow({
           label={label}
           prefix={axis === 'width' ? 'W' : 'H'}
           inset="pl-[20px] @min-[84px]:pl-[22px]"
-          // Clears the mode trigger, so a four-digit size still shows whole.
-          inputClassName="pr-[30px] @min-[84px]:pr-[41px]"
+          // Clears the mode trigger, a chevron alone under 92px, so four digits show whole.
+          inputClassName="pr-4 @min-[92px]:pr-[41px]"
           value={value}
           min={0}
           format={WHOLE}
@@ -85,17 +87,18 @@ export function SizeRow({
           onCommit={(change) => send('fixed', Math.max(0, change(value)))}
         />
         <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={`${label} mode`}
-            disabled={disabled || size === null}
-            className="absolute inset-y-0 right-0 flex items-center gap-px rounded-r-md px-0.5 text-caption text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
-          >
-            {mode ? MODE_NAMES[mode] : 'Auto'}
-            <ChevronDown
-              aria-hidden
-              className="hidden size-2.5 @min-[84px]:block"
-            />
-          </DropdownMenuTrigger>
+          <ActionTooltip label={`${label} mode: ${modeName}`}>
+            <DropdownMenuTrigger
+              aria-label={`${label} mode: ${modeName}`}
+              disabled={disabled || size === null}
+              className="absolute inset-y-0 right-0 flex min-w-4 items-center justify-center gap-px rounded-r-md px-0.5 text-caption text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
+            >
+              <span aria-hidden className="hidden @min-[92px]:inline">
+                {modeName}
+              </span>
+              <ChevronDown aria-hidden className="size-2.5" />
+            </DropdownMenuTrigger>
+          </ActionTooltip>
           <ChromeMenuContent align="end" sideOffset={6} className="w-auto">
             <DropdownMenuRadioGroup
               value={mode ?? AUTO}

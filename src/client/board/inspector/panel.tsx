@@ -28,7 +28,7 @@ import { PropertiesSection } from '../components/properties'
 import { useLiveMedia } from '../element/media'
 import { useLiveModel, type WriteStaged, writeStaged } from '../element/model'
 import { resizingStore } from '../element/resize'
-import { type TreeEntry, useElementTree, useShownTree } from '../element/tree'
+import { useShownTree } from '../element/tree'
 import { usePendingFrames } from '../geometry/write'
 import { useMode } from '../mode'
 import { flowOffInPlace, type FreeSpot, placeFree } from '../place/write'
@@ -396,7 +396,7 @@ function ElementExport({
   frame: FrameRecord
   element: ElementKey
 }) {
-  const tree = useElementTree(element.frame)
+  const name = useLayerName(element)
   return (
     <ExportSection
       key={`export:${element.frame}\n${element.index}`}
@@ -404,7 +404,7 @@ function ElementExport({
       element={{
         index: element.index,
         hash: element.hash,
-        name: layerName(tree, element.index),
+        name,
       }}
     />
   )
@@ -607,15 +607,15 @@ function ElementCrumb({
   frame: FrameRecord
   element: ElementKey
 }) {
-  const tree = useElementTree(element.frame)
+  const name = useLayerName(element)
   // The last tree stays up through a write's reload, so the button holds its place.
-  const shown = useShownTree(element.frame).tree
-  const row = shown?.elements.find(({ index }) => index === element.index)
+  const { tree } = useShownTree(element.frame)
+  const row = tree?.elements.find(({ index }) => index === element.index)
   return (
     <FrameCrumb
       page={page}
       frame={frame}
-      element={layerName(tree, element.index)}
+      element={name}
       action={
         row && !isComponentName(row.tag) ? <CreateComponentButton /> : null
       }
@@ -623,13 +623,28 @@ function ElementCrumb({
   )
 }
 
-/** The name an element's Layers row shows, or `element` until the frame's tree holds it. */
-function layerName(tree: TreeEntry | null, index: number): string {
-  const held =
-    tree?.status === 'ready'
-      ? tree.tree.elements.find((element) => element.index === index)
-      : undefined
-  return held?.name ?? 'element'
+/**
+ * The name the element's Layers row shows, or `element` until the frame's tree
+ * holds it. Through a write's reload it keeps the name it last read, but only
+ * for the same element, since a move or a wrap puts another at the index.
+ */
+function useLayerName(element: ElementKey): string {
+  const { tree } = useShownTree(element.frame)
+  const [held, setHeld] = useState<{ key: ElementKey; name: string } | null>(
+    null,
+  )
+  const isCurrent = tree?.hash === element.hash
+  const read =
+    tree?.elements.find(({ index }) => index === element.index)?.name ??
+    'element'
+  const isHeld =
+    held !== null &&
+    (sameKey(held.key, element) || sameKey(held.key, carriedFrom(element)))
+  const name = isCurrent ? read : isHeld ? held.name : 'element'
+  if (isCurrent && (held?.name !== name || !sameKey(held.key, element))) {
+    setHeld({ key: element, name })
+  }
+  return name
 }
 
 /**

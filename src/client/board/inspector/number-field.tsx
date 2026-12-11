@@ -244,7 +244,12 @@ export function NumberField({
         scrubValue && !disabled && ZONE_LIT,
         inputClassName,
       )}
-      onFocus={(event) => event.currentTarget.select()}
+      onFocus={(event) => {
+        const field = event.currentTarget
+        field.select()
+        // A value wider than its field shows its end digits, as a selection made by hand would.
+        field.scrollLeft = field.scrollWidth
+      }}
       onChange={(event) => {
         if (isStrayHistory(event)) event.preventBaseUIHandler()
       }}

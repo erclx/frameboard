@@ -45,14 +45,14 @@ export interface ElementEdit {
   change: ElementChange | { kind: 'hidden'; value: boolean }
 }
 
-/** The key a write found its element under, by the key it left it at, kept where the index moved. */
+/** The key a write found its element under, by the key it left it at, whether or not the index moved. */
 const carried = new Map<string, ElementKey>()
 
 function carriedKey({ frame, index, hash }: ElementKey): string {
   return `${frame}\n${index}\n${hash}`
 }
 
-/** The key the element had before a write moved its index to this one, null where none did. */
+/** The key the element had before a write landed it at this one, null where no inspector write did. */
 export function carriedFrom(key: ElementKey): ElementKey | null {
   return carried.get(carriedKey(key)) ?? null
 }
@@ -405,9 +405,7 @@ async function editInTurn(
         index: answer.index,
         hash: answer.hash,
       }
-      if (held && held.index !== landed.index) {
-        carried.set(carriedKey(landed), held)
-      }
+      if (held) carried.set(carriedKey(landed), held)
       selectElement(selection, page, landed)
     }
     done()

@@ -1,6 +1,6 @@
 import '../../../styles.css'
 
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -527,7 +527,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: 'hug', height: 'fill' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Fill' }),
     )
@@ -543,7 +543,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: 'hug', height: 'fixed' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Height mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Height mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Fill' }),
     )
@@ -565,7 +565,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: 'fill', height: 'fill' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Hug' }),
     )
@@ -602,7 +602,7 @@ describe('LayoutSection size', () => {
   it('offers no Fill under a block parent', async () => {
     renderSection(layoutOf(), flowOf({ width: null, height: 'hug' }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
 
     const modes = await screen.findAllByRole('menuitemradio')
     expect(modes.map((mode) => mode.textContent)).toEqual([
@@ -615,7 +615,7 @@ describe('LayoutSection size', () => {
   it('checks Auto for a width the browser decides', async () => {
     renderSection(layoutOf(), flowOf({ width: null, height: 'hug' }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
 
     expect(
       await screen.findByRole('menuitemradio', { name: 'Auto' }),
@@ -625,7 +625,7 @@ describe('LayoutSection size', () => {
   it('lists no Auto row once a mode is set', async () => {
     renderSection(layoutOf(), flowOf({ width: 'fixed', height: 'hug' }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
 
     const modes = await screen.findAllByRole('menuitemradio')
     expect(modes.map((mode) => mode.textContent)).toEqual(['Fixed', 'Hug'])
@@ -637,7 +637,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: null, height: 'hug' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Hug' }),
     )
@@ -656,7 +656,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: 'fixed', height: 'hug' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Hug' }),
     )
@@ -678,7 +678,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: 'hug', height: 'hug' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Height mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Height mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Fill' }),
     )
@@ -700,7 +700,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: null, height: 'hug' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Hug' }),
     )
@@ -796,15 +796,17 @@ describe('LayoutSection at a panel width', () => {
   })
 
   it.each([
-    { value: 1440, width: 240, where: 'default' },
-    { value: 390, width: 200, where: 'narrowest' },
+    { value: 1440, width: 240 },
+    { value: 390, width: 200 },
+    { value: 1472, width: 230 },
+    { value: 1472, width: 200 },
   ])(
-    'shows a size of $value px whole beside its mode at the $where width',
+    'shows a size of $value px whole beside its mode at a $width px panel',
     ({ value, width }) => {
       renderAt(width, { width: value })
 
       const field = screen.getByRole('textbox', { name: 'Width' })
-      const mode = screen.getByRole('button', { name: 'Width mode' })
+      const mode = screen.getByRole('button', { name: /^Width mode/ })
       const textEnd =
         field.getBoundingClientRect().right -
         parseFloat(getComputedStyle(field).paddingRight)
@@ -813,6 +815,22 @@ describe('LayoutSection at a panel width', () => {
       expect(mode.getBoundingClientRect().left).toBeGreaterThanOrEqual(textEnd)
     },
   )
+
+  it('scrolls a five-digit size to its end digits on focus at the default width', async () => {
+    renderAt(240, { width: 12000 })
+    const field = screen.getByRole('textbox', { name: 'Width' })
+    expect(field.scrollWidth).toBeGreaterThan(field.clientWidth)
+
+    // A refocus reselects what is already selected, so the browser scrolls nowhere by itself.
+    act(() => field.focus())
+    act(() => field.blur())
+    field.scrollLeft = 0
+    act(() => field.focus())
+
+    expect(field.scrollLeft + field.clientWidth).toBeGreaterThanOrEqual(
+      field.scrollWidth - 1,
+    )
+  })
 })
 
 describe('WrapButton', () => {
