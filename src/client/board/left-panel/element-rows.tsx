@@ -87,7 +87,7 @@ export function ElementRows({
   const { tree, refused } = useShownTree(frame.ref)
   const canWrite = useLive((state) => state.canWrite)
   const [renaming, setRenaming] = useState<number | null>(null)
-  const prefix = siblingList(frame.ref, null).slice(0, -1)
+  const prefix = siblingList(frame.ref, null)
   const watches = useCallback(
     (list: string) => list.startsWith(prefix),
     [prefix],
@@ -226,7 +226,7 @@ interface ElementRowProps {
   outdentTo: number | null
   /** The frame's tree, which a dragged row's list and place name an element of. */
   elements: readonly TreeElement[]
-  /** What every sibling list of this frame starts with, which a nesting drop must come from. */
+  /** What every sibling list of this frame starts with, ending on a newline so no frame whose name extends this one's matches, which a nesting drop must come from. */
   frameLists: string
   /** True when it or an element holding it is hidden, which dims the row. */
   unseen: boolean
@@ -303,7 +303,7 @@ function ElementRow({
               }
               const moved = elements.filter(
                 (candidate) =>
-                  `${frameLists}\n${candidate.parent ?? ''}` === source.list,
+                  `${frameLists}${candidate.parent ?? ''}` === source.list,
               )[source.index]
               return (
                 moved !== undefined &&

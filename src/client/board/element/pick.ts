@@ -1,3 +1,4 @@
+import { isComponentName } from '@/shared/components'
 import { pageBox } from '@/shared/frame-device'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
 import type { FrameRecord } from '@/shared/records/list'
@@ -55,6 +56,65 @@ export async function pickElementRead(
   const pick = await readPick(container, frames, at, { unlocked: true })
   if (!pick || pick.element === null) return null
   return statedIn(pick, await read(pick.frame.ref))
+}
+
+/**
+ * The stated elements in a pick, outermost first, ending at a component copy,
+ * whose parts stay closed to hand edits. Null where the tree was read from
+ * other bytes than the frame answered from.
+ */
+function stepsIn(pick: FramePick, tree: ElementTree | null): number[] | null {
+  const hash = pick.shown?.hash
+  if (!hash || tree?.hash !== hash) return null
+  const steps: number[] = []
+  for (const { index, tag } of (pick.shown?.chain ?? []).toReversed()) {
+    const row = tree.elements.find((candidate) => candidate.index === index)
+    if (row?.tag !== tag) continue
+    steps.push(index)
+    if (isComponentName(tag)) break
+  }
+  return steps
+}
+
+/**
+ * The stated element one level below `from`, or below its nearest ancestor,
+ * under a point: the frame's own child when neither lies there, and `from`
+ * when nothing deeper does. Null where no tree read vouches for the pick.
+ */
+export async function pickBelow(
+  container: ParentNode,
+  frames: readonly FrameRecord[],
+  at: BoardPoint,
+  from: ElementKey | null,
+  read: (ref: string) => Promise<ElementTree | null>,
+): Promise<ElementKey | null> {
+  const pick = await readPick(container, frames, at, { unlocked: true })
+  if (!pick || pick.element === null) return null
+  const tree = await read(pick.frame.ref)
+  const steps = tree && stepsIn(pick, tree)
+  if (!tree || !steps) return null
+  const { ref } = pick.frame
+  const place =
+    from?.frame === ref && from.hash === tree.hash
+      ? deepestHolding(steps, tree.elements, from.index)
+      : -1
+  const index = steps[place + 1] ?? steps[place]
+  return index === undefined ? null : { frame: ref, index, hash: tree.hash }
+}
+
+/** Where in `steps` the element `index` or its nearest ancestor there sits, -1 for neither. */
+function deepestHolding(
+  steps: readonly number[],
+  elements: readonly TreeElement[],
+  index: number,
+): number {
+  const parents = new Map(elements.map((row) => [row.index, row.parent]))
+  for (let at = parents.has(index) ? index : null; at !== null;) {
+    const place = steps.indexOf(at)
+    if (place >= 0) return place
+    at = parents.get(at) ?? null
+  }
+  return -1
 }
 
 /** Which of a frame's elements a rectangle on the board touches. */

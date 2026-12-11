@@ -37,8 +37,9 @@ Check that the box carries `border-radius: 12px` and `background: var(--primary)
 2. Set Gap to 16, both paddings to 24, and Align center center.
 3. With the container selected, press Ctrl+Alt+Shift+R.
 4. Right-click the container, pick Remove container, then press Ctrl+Z.
+5. Click bare canvas, then double-click the text three times, pressing Escape once it opens for typing, then press Enter.
 
-Check that one container holds both, with `display: flex`, `gap: 16px`, both centering keys, `width: fit-content`, and no fixed height. Remove container left the text and the box straight in the frame, and the undo brought the container back whole.
+Check that one container holds both, with `display: flex`, `gap: 16px`, both centering keys, `width: fit-content`, and no fixed height. Remove container left the text and the box straight in the frame, and the undo brought the container back whole. The first double-click selected the container, the second the text with no caret, and only the third opened it for typing, as Enter did again on the selected text.
 
 ## 5. Child sizing and free placement
 
@@ -51,9 +52,10 @@ Check that the Wrap toggle wrote `flex-wrap: wrap` under Horizontal and stands d
 ## 6. History
 
 1. Select the frame and press Ctrl+D.
-2. Press Ctrl+Z twice, then Ctrl+Shift+Z once.
+2. In Layers, drag the box's row from `signup-2` onto the middle of the container's row in `signup`.
+3. Press Ctrl+Z twice, then Ctrl+Shift+Z once.
 
-Check that the duplicate is gone and the box's Fill came back.
+Check that the drag drew no nest ring and left `signup.html` unchanged. Check that the duplicate is gone and the box's Fill came back.
 
 ## 7. Theme
 
