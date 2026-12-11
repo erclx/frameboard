@@ -75,8 +75,7 @@ type Declarations = { property: string; value: string }[]
 
 /**
  * The declarations a flow pick writes on the element alone, each only where
- * the computed value differs, so a pick from Horizontal to Vertical writes
- * the direction and nothing else. Vertical drops the wrap, which only a row
+ * the computed value differs. Vertical drops the wrap, which only a row
  * toggles, and Grid writes `display` alone, never tracks.
  */
 function flowDeclarations(layout: LiveLayout, to: Flow): Declarations {

@@ -23,7 +23,7 @@ Owns an element's sections, from a kit's modifier chips, Position with rotation,
 - Family lists no face from a project's `assets/` folder, since nothing reads the `@font-face` rules there
 - Absolute writes `position: relative` and the size the element held on a static parent other than `body`, refused as `reanchors-descendant` where that parent anchors another element above
 
-### Layout rows
+### `src/client/board/inspector/element/layout.tsx`
 
 Every row sits on the two field columns and trailing icon column of `layout-grid.tsx`, being Flow, Resizing, Alignment and Gap, and Padding.
 
@@ -32,7 +32,7 @@ Every row sits on the two field columns and trailing icon column of `layout-grid
 - Resize to fit hugs both axes through `fitDeclarations`, its button from the sections' own reads and its key `element.fit` from a fresh read of the frame
 - The key over a selected frame runs `frame.fitHeight`, which leaves the width, since a frame's width is its screen size
 
-### Rotation's home
+### `src/client/board/inspector/element/position.tsx`
 
 Position ends on the Rotation row, after X and Y, and Appearance keeps opacity and corner radius. A model shows Transform in Position's place, so a CSS `rotate` its file holds has no field.
 
