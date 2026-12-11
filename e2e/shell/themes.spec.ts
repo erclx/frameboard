@@ -99,6 +99,20 @@ test.describe('the board theme', () => {
     await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
   })
 
+  test('paints a switch-carried dark before the app loads, over a saved light', async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('frameboard.theme', 'light'),
+    )
+    // Held back, so only the inline script has run when the class is read.
+    await page.route('**/*.js', (route) => route.abort())
+
+    await page.goto('/?theme=dark')
+
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  })
+
   test('switches from the home header', async ({ page }) => {
     await page.goto('/')
 

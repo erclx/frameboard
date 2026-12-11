@@ -16,6 +16,11 @@
       } catch (error) {
         // A browser refusing storage starts from the system theme.
       }
+      // A rail switch's carried choice wins, as the theme store takes it.
+      var carried = new URLSearchParams(location.search).get('theme')
+      if (carried === 'light' || carried === 'dark' || carried === 'system') {
+        saved = carried
+      }
       document.documentElement.classList.toggle(
         'dark',
         saved === 'dark' ||
