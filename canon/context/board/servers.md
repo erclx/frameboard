@@ -25,7 +25,7 @@ Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `
 
 Owns `recent.json` beside the servers folder, which keeps the 20 newest served roots by realpath, until Remove from list drops one.
 
-- A scratch root is never recorded, the rail leaves a running one out while the palette lists it, and the first write prunes older rows and marks the file `scratchPruned`
+- A scratch root is never recorded, the rail leaves one out, recorded or running, while the palette lists it, and the first write prunes older rows and marks the file `scratchPruned`
 - A root under `.canon/tmp/`, `.claude/worktrees/`, or a `test/fixtures/boards/` copy is scratch, read off folder names, so a person's own board in `/tmp` stays
 
 ### `src/client/servers/`

@@ -116,14 +116,13 @@ export function boardsRoutes(
       listServers({ env, find }),
     ])
     const live = new Set([root, ...running.map((entry) => entry.root)])
-    // A running scratch copy stays off the rail, and the palette still lists it.
+    // A scratch copy stays off the rail, recorded by an older build or running, and the palette still lists it.
     const roots = [
-      ...new Set([
-        ...recent.map((entry) => entry.root),
-        ...running
+      ...new Set(
+        [...recent, ...running]
           .map((entry) => entry.root)
           .filter((each) => !isScratchRoot(each)),
-      ]),
+      ),
     ]
     if (!roots.includes(root)) roots.unshift(root)
     const boards: BoardRow[] = roots.map((each) => ({
