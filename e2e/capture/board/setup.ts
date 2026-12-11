@@ -620,9 +620,8 @@ const PICK_GAP = 120
 
 /**
  * Deep-select clicks `selector` in `ref` until the board selects it, at its
- * middle or with `low` its bottom left. A double-click would open text for
- * typing once the tab may write, and a pick before the server reads new bytes
- * selects nothing.
+ * middle or with `low` its bottom left, since a double-click opens text and a
+ * pick before the server reads new bytes selects nothing.
  */
 export function elementInFrame(
   ref: string,
