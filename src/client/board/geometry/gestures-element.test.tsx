@@ -8,6 +8,7 @@ import { bindKeys, registerActions } from '@/client/actions/registry'
 
 import type { GroupMember } from '../element/group'
 import { heldOutline, holdOutline } from '../element/held'
+import { hoverElement, hoverStore } from '../hover'
 import { carriedStore } from '../place/tool'
 import {
   clear,
@@ -20,6 +21,7 @@ import {
 import type { Box, Point } from './box'
 import {
   LEFT,
+  LOCKED,
   PAGE,
   pressEscape,
   RIGHT,
@@ -39,6 +41,170 @@ describe('attachGestures', () => {
     detach()
     clear(selectionStore)
     holdOutline(null)
+  })
+
+  describe('a plain click on a frame body', () => {
+    const CHILD = { frame: LEFT.ref, index: 3, hash: 'a'.repeat(64) }
+    const DEEP = { frame: LEFT.ref, index: 7, hash: 'a'.repeat(64) }
+    const HELD = { frame: LEFT.ref, index: 4, hash: 'a'.repeat(64) }
+    const SIBLING = { frame: LEFT.ref, index: 5, hash: 'a'.repeat(64) }
+    /** Picks the deepest element while deep, else the sibling at the held depth or the frame's own child, as `pickAtDepth` does. */
+    const depth = (_at: Point, held: ElementKey | null, deep: boolean) =>
+      deep ? DEEP : held ? SIBLING : CHILD
+
+    it("selects the frame's own child under it with nothing selected", async () => {
+      const canvas = setup(undefined, { depth })
+      detach = canvas.detach
+
+      canvas.pointer.click(200, 200)
+      await answered()
+
+      expect(selectionStore.getState().element).toEqual(CHILD)
+    })
+
+    it("selects the frame's own child under it inside the selected frame", async () => {
+      select(selectionStore, PAGE, [LEFT.ref])
+      const canvas = setup(undefined, { depth })
+      detach = canvas.detach
+
+      canvas.pointer.click(200, 200)
+      await answered()
+
+      expect(selectionStore.getState().element).toEqual(CHILD)
+    })
+
+    it("selects a held element's sibling, staying at its depth", async () => {
+      selectElement(selectionStore, PAGE, HELD)
+      const canvas = setup(undefined, { depth })
+      detach = canvas.detach
+
+      canvas.pointer.click(200, 200)
+      await answered()
+
+      expect(selectionStore.getState().element).toEqual(SIBLING)
+    })
+
+    it('selects the deepest element past the held depth with Ctrl held', async () => {
+      selectElement(selectionStore, PAGE, HELD)
+      const canvas = setup(undefined, { depth })
+      detach = canvas.detach
+
+      canvas.pointer.click(200, 200, { ctrlKey: true, metaKey: true })
+      await answered()
+
+      expect(selectionStore.getState().element).toEqual(DEEP)
+    })
+
+    it('selects the frame on its bare body', async () => {
+      const canvas = setup()
+      detach = canvas.detach
+
+      canvas.pointer.click(200, 200)
+      await answered()
+
+      expect(selectionStore.getState().element ?? null).toBeNull()
+      expect(selectedRefs()).toEqual([LEFT.ref])
+    })
+
+    it('selects the frame on its label strip, picking nothing', async () => {
+      const canvas = setup(undefined, { depth })
+      detach = canvas.detach
+
+      canvas.pointer.click(150, 95)
+      await answered()
+
+      expect(selectionStore.getState().element ?? null).toBeNull()
+      expect(selectedRefs()).toEqual([LEFT.ref])
+    })
+
+    it('drops a pick still waiting once a later press landed', async () => {
+      let answer: (key: ElementKey) => void = () => {}
+      const canvas = setup(undefined, {
+        depth: (at) =>
+          at.x < 300
+            ? new Promise<ElementKey>((resolve) => {
+                answer = resolve
+              })
+            : null,
+      })
+      detach = canvas.detach
+
+      canvas.pointer.click(200, 200)
+      canvas.pointer.click(450, 150)
+      answer(DEEP)
+      await answered()
+
+      expect(selectionStore.getState().element ?? null).toBeNull()
+      expect(selectedRefs()).toEqual([RIGHT.ref])
+    })
+  })
+
+  describe('a drag from a frame body', () => {
+    const DEEP = { frame: LEFT.ref, index: 7, hash: 'a'.repeat(64) }
+
+    it("moves nothing and draws no marquee from an unselected frame's bare body", async () => {
+      const canvas = setup()
+      detach = canvas.detach
+
+      canvas.pointer.down(150, 150)
+      await answered()
+      canvas.pointer.move(250, 250)
+      const marquee = canvas.part('[data-marquee]').hidden
+      canvas.pointer.up(250, 250)
+
+      expect(canvas.writes).toEqual([])
+      expect(marquee).toBe(true)
+      expect(selectedRefs()).toEqual([])
+    })
+
+    it('carries the element under the press in an unselected frame', async () => {
+      const canvas = setup(undefined, { depth: () => DEEP })
+      detach = canvas.detach
+
+      canvas.pointer.down(200, 175)
+      await answered()
+      canvas.pointer.move(200, 260)
+      canvas.pointer.up(200, 260)
+
+      expect(canvas.writes).toEqual([])
+      expect(canvas.moves).toEqual([
+        { page: PAGE, at: { x: 200, y: 260 }, key: DEEP },
+      ])
+    })
+
+    it('waits to carry until the selection measures the picked element', async () => {
+      let measured = false
+      const canvas = setup(undefined, {
+        depth: () => DEEP,
+        measured: () => measured,
+      })
+      detach = canvas.detach
+
+      canvas.pointer.down(200, 175)
+      await answered()
+      canvas.pointer.move(200, 220)
+      const early = canvas.moves.length
+      measured = true
+      canvas.pointer.move(200, 260)
+      canvas.pointer.up(200, 260)
+
+      expect(early).toBe(0)
+      expect(canvas.moves).toMatchObject([{ key: DEEP }])
+    })
+
+    it('carries nothing in a locked frame', async () => {
+      const canvas = setup(undefined, {
+        depth: () => ({ ...DEEP, frame: LOCKED.ref }),
+      })
+      detach = canvas.detach
+
+      canvas.pointer.down(200, 450)
+      await answered()
+      canvas.pointer.move(200, 480)
+      canvas.pointer.up(200, 480)
+
+      expect([canvas.moves, canvas.writes]).toEqual([[], []])
+    })
   })
 
   describe('on a selected element', () => {
@@ -442,14 +608,6 @@ describe('attachGestures', () => {
         expect(canvas.writes).toHaveLength(1)
       })
 
-      it('moves an unselected frame on a drag from its bare body', () => {
-        const canvas = setup(undefined, { bare: () => true })
-
-        canvas.pointer.drag([150, 150], [170, 170])
-
-        expect(canvas.writes).toHaveLength(1)
-      })
-
       const BOX = { kind: 'box', inset: { width: 0, height: 0 } } as const
       const FREE: GroupMember[] = [
         {
@@ -643,6 +801,29 @@ describe('attachGestures', () => {
 
       expect(canvas.moves).toEqual([])
       expect(canvas.writes).toHaveLength(1)
+    })
+
+    it('holds the hover off while the drag runs and lets it back on release', () => {
+      const canvas = setupWithElement()
+
+      canvas.pointer.down(150, 95)
+      canvas.pointer.move(190, 125)
+      const during = hoverStore.getState().dragging
+      canvas.pointer.up(190, 125)
+
+      expect([during, hoverStore.getState().dragging]).toEqual([true, false])
+    })
+
+    it('lets the hover go as the drag starts', () => {
+      const canvas = setupWithElement()
+      hoverElement({ ...ELEMENT, index: 9 })
+
+      canvas.pointer.down(150, 95)
+      canvas.pointer.move(190, 125)
+      const during = hoverStore.getState().element
+      canvas.pointer.up(190, 125)
+
+      expect(during).toBeNull()
     })
 
     it('shifts the element outline with its frame while the frame drags', () => {
@@ -1031,16 +1212,14 @@ describe('attachGestures', () => {
         ]).toEqual([null, 240])
       })
 
-      it('leaves a press on the part inside the frame to the frame', () => {
+      it('leaves a press on the part inside the frame to the frame', async () => {
         const canvas = setup(undefined, { ghost: GHOST })
         detach = canvas.detach
 
         canvas.pointer.click(280, 170)
 
-        expect([selectionStore.getState().element, selectedRefs()]).toEqual([
-          null,
-          [LEFT.ref],
-        ])
+        await vi.waitFor(() => expect(selectedRefs()).toEqual([LEFT.ref]))
+        expect(selectionStore.getState().element ?? null).toBeNull()
       })
     })
 
@@ -1298,7 +1477,11 @@ describe('attachGestures', () => {
       function setupPicking(
         pick: (at: Point) => ElementKey | null | Promise<ElementKey | null>,
       ) {
-        const canvas = setup(undefined, { elementBox: ELEMENT_BOX, pick })
+        const canvas = setup(undefined, {
+          elementBox: ELEMENT_BOX,
+          pick,
+          depth: pick,
+        })
         detach = canvas.detach
         act(() => selectElement(selectionStore, PAGE, ELEMENT))
         return canvas
@@ -1342,7 +1525,7 @@ describe('attachGestures', () => {
         expect(element()).toEqual(ELEMENT)
       })
 
-      it('selects another frame on a click there, as before', async () => {
+      it('selects the element under a click in another frame', async () => {
         const elsewhere = { frame: RIGHT.ref, index: 3, hash: 'b'.repeat(64) }
         const canvas = setupPicking(() => elsewhere)
 
@@ -1350,7 +1533,7 @@ describe('attachGestures', () => {
         await drained()
 
         expect(selectedRefs()).toEqual([RIGHT.ref])
-        expect(element()).toBeNull()
+        expect(element()).toEqual(elsewhere)
       })
 
       it('drops a pick still waiting once a later press landed', async () => {
@@ -1461,16 +1644,12 @@ describe('attachGestures', () => {
       })
     })
 
-    it('moves rather than resizes from a frame corner, whose handle is hidden', () => {
+    it('takes no resize from a frame corner, whose handle is hidden', () => {
       const canvas = setupWithElement()
 
       canvas.pointer.drag([300, 300], [340, 320])
 
-      expect(canvas.writes[0]?.boxes[LEFT.ref]).toEqual({
-        ...LEFT.box,
-        x: 140,
-        y: 120,
-      })
+      expect([canvas.writes, canvas.resizes]).toEqual([[], []])
     })
   })
 })

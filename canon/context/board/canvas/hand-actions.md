@@ -13,7 +13,7 @@ Owns what the developer does to frames by hand outside the inspector, being sele
 
 ### `src/client/board/element/`
 
-Owns picking, walking, and outlining elements, with the board's `selection.ts`: a click selects the frame, Ctrl-click (Cmd on macOS) or a double-click an element, Shift-click or a marquee several, and Enter, Esc, and Tab walk the tree. Selecting writes nothing, so addresses stay put, and it draws the media bar, binding links, and overflow ghosts.
+Owns picking, walking, and outlining elements, with the board's `selection.ts`. A click picks the frame's own child or a held element's sibling, Ctrl-click (Cmd on macOS) the deepest, a double-click one level below, and Shift-click or a marquee several. Selecting writes nothing, and it draws the media bar, binding links, ghosts, and hover line.
 
 - A selection holds the hash the frame rendered, and a reload showing other bytes drops it to the frame unless the board's own edit or undo left those bytes or is still in flight
 - An undo or redo keeps the element only while the tree at the answered hash matches the picked one in each index, parent, tag, and every name but its own
@@ -66,5 +66,5 @@ Owns the width a frame is previewed at, held in this tab's memory alone, so a re
 - A frame's hide and lock are flags in the page's layout and never write into the frame, so neither binds the agent, whose writes the claim and the file hash govern
 - A hidden frame leaves the canvas and composite captures but stays in the layers panel, and a locked one still selects from there
 - An element's hide and lock are written on it, and every canvas press and nudge passes over a locked one, a pick landing on what sits behind it while a note still pins on it
-- A drag carries a selected element, a corner or edge resizes it, and a double-clicked model turns until Esc under its handles. A frame moves from its label strip, since its bare `body` marquees.
+- A drag carries the element its press picks, a corner or edge resizes it, and a double-clicked model turns. A frame moves from its label strip, its bare `body` marqueeing only once selected.
 - A hand box write sends the boxes the gesture started from, and the server refuses the whole write with `stale-layout` when an agent moved a frame since, or `frame-locked` for a locked one

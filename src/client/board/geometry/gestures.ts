@@ -2,6 +2,7 @@ import { drag } from 'd3-drag'
 import { pointer, select as d3Select } from 'd3-selection'
 import { zoomTransform } from 'd3-zoom'
 
+import { modHeld } from '@/client/actions/keys'
 import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import { type Structure, structure } from '@/client/live/structure'
@@ -22,9 +23,11 @@ import {
   scalesAsGroup,
 } from '../element/group'
 import { heldOutline, holdOutline } from '../element/held'
+import { heldMeasures } from '../element/measures'
 import {
   elementsIn,
   onBareFrame,
+  pickAtDepth,
   pickElementRead,
   type Touching,
 } from '../element/pick'
@@ -45,6 +48,7 @@ import {
 } from '../element/resize'
 import { readTree, treeOf } from '../element/tree'
 import { openFindings } from '../findings/open'
+import { holdHover } from '../hover'
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import { cornerOf, refreshCorners, subscribeCorners } from '../pin-corner'
@@ -167,6 +171,19 @@ export interface GestureStores {
     at: Point,
   ) => Promise<ElementKey | null>
   /**
+   * The element a plain click under a point selects, at the depth of `held`
+   * unless `deep`, null over a bare body, read once its frame's tree is held.
+   */
+  pickAt: (
+    layer: HTMLElement,
+    frames: readonly FrameRecord[],
+    at: Point,
+    held: ElementKey | null,
+    deep: boolean,
+  ) => Promise<ElementKey | null>
+  /** Whether the selection has measured `key`, so a drag of it reads where it draws. */
+  measured: (key: ElementKey) => boolean
+  /**
    * Whether a press inside a selected frame lands on its bare body, which a
    * drag marquees, false at once where the board alone can tell, as for a
    * frame whose tree is not held or holds nothing.
@@ -200,6 +217,9 @@ const STORES: GestureStores = {
   editGroup: startGroupEdit,
   pickElement: (layer, frames, at) =>
     pickElementRead(layer, frames, at, readTree),
+  pickAt: (layer, frames, at, held, deep) =>
+    pickAtDepth(layer, frames, at, held, readTree, { deep }),
+  measured: (key) => heldMeasures([key]) !== null,
   onBareFrame: (layer, frames, at) => {
     const ref = frames.find(({ box }) => inBox(box, at))?.ref
     const tree = ref ? treeOf(ref) : null
@@ -227,6 +247,22 @@ type Gesture =
       /** Whether it landed on the selected frame's bare body, where a drag marquees its elements, null until the frame answers. */
       inner: boolean | null
       /** Whether the press selected the frame, which was not selected before it. */
+      fresh: boolean
+    }
+  /**
+   * A press on a frame's body outside the selection, which picks the element
+   * under it at the held depth: a click selects it, or the frame on a bare
+   * body, and a drag carries it once the selection measures it.
+   */
+  | {
+      kind: 'pick'
+      frame: FrameRecord
+      /** The pick, undefined until the frame answers. */
+      picked: ElementKey | null | undefined
+      answer: Promise<ElementKey | null>
+      /** Whether an element of the frame was held, where a bare-body drag marquees. */
+      holds: boolean
+      /** Whether the press found the frame unselected, which a click reveals. */
       fresh: boolean
     }
   /** A marquee inside one selected frame, selecting the elements it touches. */
@@ -357,6 +393,8 @@ export function attachGestures(
 ): {
   detach: () => void
   cursorAt: (event: MouseEvent) => HandleCursor | null
+  /** Drops every pick still waiting on its frame, as a double-click's own step does. */
+  dropPicks: () => void
 } {
   const { selection, mode } = stores
   let gesture: Gesture = { kind: 'none' }
@@ -709,8 +747,40 @@ export function attachGestures(
     }
     const frame = frameAt(drawn, point, zoom())
     if (frame) {
-      // Selects at once so a drag moves it, unless the press only leaves a field.
       const unselected = !chosen.some(({ ref }) => ref === frame.ref)
+      const holds = holdsElement(frame)
+      // The body picks under the press, unless the press only leaves a field.
+      if (
+        !leaving &&
+        !event.shiftKey &&
+        inBox(frame.box, point) &&
+        (unselected || holds)
+      ) {
+        const answer = stores.pickAt(
+          target.layer,
+          drawn,
+          point,
+          holds ? (state.element ?? null) : null,
+          modHeld(event),
+        )
+        const press: Gesture = {
+          kind: 'pick',
+          frame,
+          picked: undefined,
+          answer,
+          holds,
+          fresh: unselected,
+        }
+        gesture = press
+        // Selected while held, so the selection measures it before a drag carries it.
+        void answer.then((key) => {
+          if (gesture !== press) return
+          press.picked = key
+          if (key) selectElement(selection, target.page, key)
+        })
+        return
+      }
+      // Selects at once so a drag moves it, unless the press only leaves a field.
       if (!leaving && !event.shiftKey && unselected) {
         select(selection, target.page, [frame.ref])
       }
@@ -744,6 +814,40 @@ export function attachGestures(
 
   /** Turns a press into the drag it starts once it passes the click distance. */
   const begin = () => {
+    if (gesture.kind === 'pick') {
+      const { frame, picked, holds } = gesture
+      if (picked) {
+        gesture = frame.locked
+          ? { kind: 'none' }
+          : {
+              kind: 'element',
+              key: picked,
+              frame: null,
+              shift: false,
+              placed: stores.placedOffsets(target.layer, picked),
+              box: selectedElementBox(target.layer),
+            }
+      } else if (holds && !last?.altKey) {
+        gesture = {
+          kind: 'press',
+          frame,
+          shift: false,
+          inner: true,
+          fresh: false,
+        }
+      } else if (holds) {
+        gesture = {
+          kind: 'press',
+          frame,
+          shift: false,
+          inner: false,
+          fresh: false,
+        }
+      } else {
+        // An unselected frame's bare body neither moves it nor marquees.
+        gesture = { kind: 'none' }
+      }
+    }
     if (gesture.kind === 'corner') {
       const resize = stores.canWrite()
         ? stores.resizeElement(target.page, gesture.key, gesture.read)
@@ -1143,16 +1247,32 @@ export function attachGestures(
       })
   }
 
+  /** The element a click at `event` selects, at the held depth unless Ctrl is down. */
+  const pickUnder = (event: MouseEvent) =>
+    stores.pickAt(
+      target.layer,
+      withDrawn(target.frames()),
+      toCanvas(event),
+      selection.getState().element ?? null,
+      modHeld(event),
+    )
+
   // Waits on the frame's tree, and a later press drops it.
-  const pickOrFrame = (event: MouseEvent, frame: FrameRecord) => {
+  const pickedOrFrame = (
+    answer: Promise<ElementKey | null>,
+    frame: FrameRecord,
+    fresh: boolean,
+    keepOnBare = false,
+  ) => {
     const turn = presses
-    void stores
-      .pickElement(target.layer, withDrawn(target.frames()), toCanvas(event))
-      .then((key) => {
-        if (turn !== presses) return
-        if (key?.frame === frame.ref) selectElement(selection, target.page, key)
-        else select(selection, target.page, [frame.ref])
-      })
+    void answer.then((key) => {
+      if (turn !== presses) return
+      if (key?.frame === frame.ref) selectElement(selection, target.page, key)
+      else if (!keepOnBare) {
+        select(selection, target.page, [frame.ref])
+        if (fresh) revealLater(frame)
+      }
+    })
   }
 
   /** Whether an element of `frame` is selected, which a plain click there picks past. */
@@ -1193,16 +1313,22 @@ export function attachGestures(
         selection.getState().element
       ) {
         pickToggle(event)
+      } else if (gesture.kind === 'pick') {
+        pickedOrFrame(gesture.answer, gesture.frame, gesture.fresh)
       } else if (gesture.kind === 'press') {
         if (gesture.shift) toggle(selection, target.page, gesture.frame.ref)
-        else if (holdsElement(gesture.frame)) pickOrFrame(event, gesture.frame)
-        else {
+        else if (inBox(gesture.frame.box, from)) {
+          pickedOrFrame(pickUnder(event), gesture.frame, false)
+        } else {
           select(selection, target.page, [gesture.frame.ref])
           if (gesture.fresh) revealLater(gesture.frame)
         }
       } else if (gesture.kind === 'element' && gesture.frame) {
-        // A plain click inside a selected element's own box keeps it.
+        // A plain click inside a selected element's own box keeps it, and Ctrl reaches past it.
         if (gesture.shift) toggle(selection, target.page, gesture.frame.ref)
+        else if (modHeld(event)) {
+          pickedOrFrame(pickUnder(event), gesture.frame, false, true)
+        }
       } else if (gesture.kind === 'section') {
         selectSection(selection, target.page, gesture.section.name)
       } else if (gesture.kind === 'marquee' && !gesture.shift) {
@@ -1483,7 +1609,16 @@ export function attachGestures(
         ) {
           return
         }
+        // Waits on the pick, and on the selection measuring it, so the carry reads where it draws.
+        if (
+          gesture.kind === 'pick' &&
+          (gesture.picked === undefined ||
+            (gesture.picked !== null && !stores.measured(gesture.picked)))
+        ) {
+          return
+        }
         moved = true
+        holdHover(true)
         begin()
         markCarrying(CARRIES.has(gesture.kind))
       }
@@ -1494,6 +1629,7 @@ export function attachGestures(
       removeEventListener('keydown', onKey)
       removeEventListener('keyup', onKey)
       markCarrying(false)
+      holdHover(false)
       finish(event.sourceEvent)
       last = null
     })
@@ -1516,6 +1652,7 @@ export function attachGestures(
       stopCorners()
       clearTimeout(revealing)
       markCarrying(false)
+      holdHover(false)
       showGhost(null)
       selectionOfHit.on('.drag', null)
       hit.removeEventListener('contextmenu', noMenu)
@@ -1524,6 +1661,9 @@ export function attachGestures(
       removeEventListener('keyup', onKey)
     },
     cursorAt,
+    dropPicks: () => {
+      presses += 1
+    },
   }
 }
 

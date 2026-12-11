@@ -34,7 +34,7 @@ describe('attachGestures', () => {
       const canvas = setup()
       detach = canvas.detach
 
-      canvas.pointer.drag([150, 150], [180, 175])
+      canvas.pointer.drag([150, 95], [180, 120])
 
       expect(canvas.writes).toEqual([
         {
@@ -92,7 +92,7 @@ describe('attachGestures', () => {
       const canvas = setup()
       detach = canvas.detach
 
-      canvas.pointer.drag([150, 150], [152, 151])
+      canvas.pointer.drag([150, 95], [152, 96])
 
       expect(canvas.writes).toEqual([])
       expect(selectedRefs()).toEqual([LEFT.ref])
@@ -102,7 +102,7 @@ describe('attachGestures', () => {
       const canvas = setup()
       detach = canvas.detach
 
-      canvas.pointer.drag([150, 450], [250, 480])
+      canvas.pointer.drag([150, 395], [250, 425])
 
       expect(canvas.writes).toEqual([])
       expect(selectedRefs()).toEqual([LOCKED.ref])
@@ -112,7 +112,7 @@ describe('attachGestures', () => {
       const canvas = setup(undefined, { canWrite: false })
       detach = canvas.detach
 
-      canvas.pointer.drag([150, 150], [180, 175])
+      canvas.pointer.drag([150, 95], [180, 120])
 
       expect(canvas.writes).toEqual([])
     })
@@ -121,10 +121,10 @@ describe('attachGestures', () => {
       const canvas = setup()
       detach = canvas.detach
 
-      canvas.pointer.down(150, 150)
-      canvas.pointer.move(150 + 103, 150)
+      canvas.pointer.down(150, 95)
+      canvas.pointer.move(150 + 103, 95)
       const guides = canvas.part('[data-guides]').childElementCount
-      canvas.pointer.up(150 + 103, 150)
+      canvas.pointer.up(150 + 103, 95)
 
       // The right edge lands at 403, 3 short of the other frame's left edge at 400.
       expect(canvas.writes[0]?.boxes[LEFT.ref]?.x).toBe(200)
@@ -135,7 +135,7 @@ describe('attachGestures', () => {
       const canvas = setup()
       detach = canvas.detach
 
-      canvas.pointer.drag([150, 150], [150 + 103, 150], { ctrlKey: true })
+      canvas.pointer.drag([150, 95], [150 + 103, 95], { ctrlKey: true })
 
       expect(canvas.writes[0]?.boxes[LEFT.ref]?.x).toBe(203)
     })
@@ -144,11 +144,11 @@ describe('attachGestures', () => {
       const canvas = setup()
       detach = canvas.detach
 
-      canvas.pointer.down(150, 150)
-      canvas.pointer.move(150 + 103, 150)
+      canvas.pointer.down(150, 95)
+      canvas.pointer.move(150 + 103, 95)
       dispatchEvent(new KeyboardEvent('keydown', { key: 'Control' }))
       const left = canvas.part(`[data-frame="${LEFT.ref}"]`).style.left
-      canvas.pointer.up(150 + 103, 150, { ctrlKey: true })
+      canvas.pointer.up(150 + 103, 95, { ctrlKey: true })
 
       expect(left).toBe('203px')
     })
@@ -265,13 +265,13 @@ describe('attachGestures', () => {
         ])
         const unbind = bindKeys(window)
 
-        canvas.pointer.down(150, 150)
-        canvas.pointer.move(180, 175)
+        canvas.pointer.down(150, 95)
+        canvas.pointer.move(180, 120)
         await userEvent.keyboard('{Escape}')
         const afterFirst = [...ran]
         await userEvent.keyboard('{Escape}')
         const afterSecond = [...ran]
-        canvas.pointer.up(180, 175)
+        canvas.pointer.up(180, 120)
         unbind()
         unregister()
 
@@ -298,9 +298,9 @@ describe('attachGestures', () => {
         ])
         const unbind = bindKeys(window)
 
-        canvas.pointer.down(150, 150)
+        canvas.pointer.down(150, 95)
         await userEvent.keyboard('{Escape}')
-        canvas.pointer.up(150, 150)
+        canvas.pointer.up(150, 95)
         unbind()
         unregister()
 
@@ -609,7 +609,7 @@ describe('attachGestures', () => {
       detach = canvas.detach
       setPreview([LEFT.ref], 500)
 
-      canvas.pointer.click(450, 150)
+      canvas.pointer.click(450, 95)
 
       expect(selectedRefs()).toEqual([LEFT.ref])
     })
@@ -619,7 +619,7 @@ describe('attachGestures', () => {
       detach = canvas.detach
       setPreview([LEFT.ref], 500)
 
-      canvas.pointer.drag([450, 150], [480, 175])
+      canvas.pointer.drag([450, 95], [480, 120])
 
       expect(canvas.writes).toEqual([
         {
@@ -636,10 +636,10 @@ describe('attachGestures', () => {
       detach = canvas.detach
       setPreview([LEFT.ref], 500)
 
-      canvas.pointer.down(450, 150)
-      canvas.pointer.move(480, 175)
+      canvas.pointer.down(450, 95)
+      canvas.pointer.move(480, 120)
       pressEscape()
-      canvas.pointer.up(480, 175)
+      canvas.pointer.up(480, 120)
 
       const left = canvas.part(`[data-frame="${LEFT.ref}"]`)
       expect([left.style.left, left.style.width, canvas.writes]).toEqual([

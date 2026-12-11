@@ -72,6 +72,8 @@ export function setup(
     placed,
     ghost,
     pick = () => null,
+    depth = () => null,
+    measured = () => true,
     bare = () => false,
     inner = [],
     outlines = [],
@@ -106,6 +108,14 @@ export function setup(
     ghost?: { key: ElementKey; box: Box }
     /** What a Shift-click picks at each point, null by default. */
     pick?: (at: Point) => ElementKey | null | Promise<ElementKey | null>
+    /** What a plain click picks at each point given the held element, null for a bare body by default. */
+    depth?: (
+      at: Point,
+      held: ElementKey | null,
+      deep: boolean,
+    ) => ElementKey | null | Promise<ElementKey | null>
+    /** Whether the selection has measured a picked element, so a drag can carry it, true by default. */
+    measured?: (key: ElementKey) => boolean
     /** Whether a point inside a selected frame is its bare body, false by default. */
     bare?: (at: Point) => boolean
     /** The elements a marquee inside a frame touches, none by default. */
@@ -366,6 +376,8 @@ export function setup(
         return lands ? `${PAGE}/own` : null
       },
       pickElement: async (_layer, _frames, at) => pick(at),
+      pickAt: async (_layer, _frames, at, held, deep) => depth(at, held, deep),
+      measured,
       // False at once as the store answers where it can tell, else the frame's word.
       onBareFrame: (_layer, _frames, at) =>
         bare(at) ? Promise.resolve(true) : false,

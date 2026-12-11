@@ -46,7 +46,7 @@ import { showsDeviceBar } from './device/turn'
 import { useElementActions } from './element/actions'
 import { BindingLinks } from './element/binding-links'
 import { ElementGhosts, ElementOverlay } from './element/overlay'
-import { pickBelow, pickElementRead } from './element/pick'
+import { pickAtDepth, pickBelow } from './element/pick'
 import { followReports } from './element/report'
 import {
   editTextInPlace,
@@ -66,6 +66,7 @@ import { SelectionOverlay } from './geometry/overlay'
 import { followPending, withDrawn } from './geometry/write'
 import { GuideCard } from './guide/card'
 import { useShowsGuide } from './guide/state'
+import { trackHover } from './hover'
 import { writeElement, writeElements } from './inspector/element/write'
 import {
   foldRooms,
@@ -202,6 +203,7 @@ export function Canvas({
   const cursorAtRef = useRef<
     ReturnType<typeof attachGestures>['cursorAt'] | null
   >(null)
+  const dropPicksRef = useRef<(() => void) | null>(null)
   // The markers read the live frames, so they render again once the layer exists.
   const [layer, setLayer] = useState<HTMLDivElement | null>(null)
   const moveToRef = useRef<((view: View) => void) | null>(null)
@@ -546,10 +548,51 @@ export function Canvas({
       hovered = ref
       markHovered(layer, ref)
     }
+    // What a click there would select, outlined on the canvas and tinted in Layers.
+    const pointing = trackHover((at, deep) =>
+      pickAtDepth(
+        layer,
+        withDrawn(framesRef.current),
+        at,
+        selectionStore.getState().element ?? null,
+        readTree,
+        { deep },
+      ),
+    )
+    const pointAt = (event: PointerEvent, at: { x: number; y: number }) => {
+      const { mode, tool, spacePan } = modeStore.getState()
+      const picks =
+        mode === 'edit' &&
+        tool === 'move' &&
+        !spacePan &&
+        event.buttons === 0 &&
+        event.pointerType !== 'touch'
+      // The label strip and the canvas pick no element, so they mark none.
+      const body = withDrawn(framesRef.current).some(
+        ({ box, hidden }) =>
+          !hidden &&
+          at.x >= box.x &&
+          at.x <= box.x + box.width &&
+          at.y >= box.y &&
+          at.y <= box.y + box.height,
+      )
+      resting = picks && body ? { at, deep: modHeld(event) } : null
+      if (resting) pointing.move(resting.at, resting.deep)
+      else pointing.clear()
+    }
+    // A click changes the held depth under a resting pointer, so the hover picks again.
+    let resting: { at: { x: number; y: number }; deep: boolean } | null = null
+    const stopRepick = selectionStore.subscribe((state, prior) => {
+      if (resting && state.element !== prior.element) {
+        pointing.move(resting.at, resting.deep)
+      }
+    })
     const track = (event: PointerEvent) => {
       // A held button in Play pans, so no frame reads as enterable until release.
       if (event.buttons !== 0 && modeStore.getState().mode === 'play') {
         hover(null)
+        resting = null
+        pointing.clear()
         viewport.style.cursor = ''
         return
       }
@@ -561,6 +604,7 @@ export function Canvas({
       if (hoveredFrame && railReach(hoveredFrame, event)) return
       const transform = zoomTransform(viewport)
       const [x, y] = transform.invert(pointer(event, viewport))
+      pointAt(event, { x, y })
       // A label folded into a ribbon hovers its frame from there.
       hover(
         frameAt(withDrawn(framesRef.current), { x, y }, transform.k)?.ref ??
@@ -579,6 +623,8 @@ export function Canvas({
     }
     const leave = () => {
       hover(null)
+      resting = null
+      pointing.clear()
       viewport.style.cursor = ''
     }
     viewport.addEventListener('pointermove', track)
@@ -633,6 +679,8 @@ export function Canvas({
       viewport.removeEventListener('pointerdown', press, { capture: true })
       viewport.removeEventListener('pointermove', track)
       viewport.removeEventListener('pointerleave', leave)
+      stopRepick()
+      pointing.clear()
       controlsRef.current = null
       clearTimeout(timer)
       clearTimeout(zoomHold)
@@ -704,7 +752,7 @@ export function Canvas({
     for (const type of ['mousedown', 'click', 'dblclick'] as const) {
       viewport.addEventListener(type, keepFollowing, { capture: true })
     }
-    const { detach, cursorAt } = attachGestures(hit, {
+    const { detach, cursorAt, dropPicks } = attachGestures(hit, {
       viewport,
       layer,
       page: page.ref,
@@ -713,6 +761,7 @@ export function Canvas({
       pageFrames: () => pageFramesRef.current,
     })
     cursorAtRef.current = cursorAt
+    dropPicksRef.current = dropPicks
     // Cleared, since an inline cursor would beat a newly armed tool's class.
     const stopMode = modeStore.subscribe(() => {
       viewport.style.cursor = ''
@@ -726,6 +775,7 @@ export function Canvas({
       stopMode()
       detach()
       cursorAtRef.current = null
+      dropPicksRef.current = null
       viewport.style.cursor = ''
     }
   }, [page.ref, playing])
@@ -820,7 +870,7 @@ export function Canvas({
     openTextRef.current = (key) => void editText(key, false)
   })
 
-  // One level below the held selection under the pointer, else edits the text or turns the model.
+  // One level below what the click picks under the pointer, else edits the held text or turns the model.
   const doubleClick = (event: MouseEvent) => {
     const viewport = viewportRef.current
     if (
@@ -834,52 +884,31 @@ export function Canvas({
     )
       return
     const held = pressedOn.current
+    // Its own clicks' picks yield to the step, so they never land after it.
+    dropPicksRef.current?.()
     const [x, y] = zoomTransform(viewport).invert(pointer(event, viewport))
     // A step waiting on its frame's tree yields to any click made after it.
     const turn = ++picks.current
     const drawn = withDrawn(frames)
-    void pickBelow(layer, drawn, { x, y }, held, readTree).then(
-      async (below) => {
-        if (!below || turn !== picks.current) return
-        const stays =
-          held !== null &&
-          below.frame === held.frame &&
-          below.index === held.index
-        if (!stays) {
-          selectElement(selectionStore, page.ref, below)
-          return
-        }
-        const at = framePoint(drawn, below.frame, { x, y }) ?? undefined
-        const opened =
-          (await editText(below, false, at)) ||
-          (await turnInPlace(layer, below))
-        if (!opened) selectElement(selectionStore, page.ref, below)
-      },
+    // One level below what its first click picks, as that click lands at the held depth.
+    const stepped = pickAtDepth(layer, drawn, { x, y }, held, readTree).then(
+      (clicked) =>
+        clicked && pickBelow(layer, drawn, { x, y }, clicked, readTree),
     )
-  }
-
-  /** Selects the deepest element under `event`, as a Ctrl-click does. */
-  const pickInside = (event: MouseEvent) => {
-    const viewport = viewportRef.current
-    // Only the Move tool selects, so every other tool picks nothing.
-    if (
-      noting ||
-      hand ||
-      framing ||
-      sectioning ||
-      placing ||
-      !viewport ||
-      !layer
-    )
-      return
-    const [x, y] = zoomTransform(viewport).invert(pointer(event, viewport))
-    // A pick waiting on its frame's tree yields to any click made after it.
-    const turn = ++picks.current
-    const drawn = withDrawn(frames)
-    void pickElementRead(layer, drawn, { x, y }, readTree).then((element) => {
-      if (element && turn === picks.current) {
-        selectElement(selectionStore, page.ref, element)
+    void stepped.then(async (below) => {
+      if (!below || turn !== picks.current) return
+      const stays =
+        held !== null &&
+        below.frame === held.frame &&
+        below.index === held.index
+      if (!stays) {
+        selectElement(selectionStore, page.ref, below)
+        return
       }
+      const at = framePoint(drawn, below.frame, { x, y }) ?? undefined
+      const opened =
+        (await editText(below, false, at)) || (await turnInPlace(layer, below))
+      if (!opened) selectElement(selectionStore, page.ref, below)
     })
   }
 
@@ -1148,10 +1177,6 @@ export function Canvas({
                   if (pick) notesUi.setState({ open: { kind: 'new', pick } })
                   else closeNote()
                 })
-              }}
-              // The click follows the gestures' pointerup, so it picks inside the frame just selected.
-              onClick={(event) => {
-                if (modHeld(event)) pickInside(event.nativeEvent)
               }}
               onMouseDownCapture={(event) => {
                 if (event.detail <= 1) {

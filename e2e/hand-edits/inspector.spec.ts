@@ -14,9 +14,16 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { frameLabel } from '../support/canvas'
 import { undo } from '../support/history'
 
 const HERO = 'webapp/home/hero'
+
+/** Selects a frame from its label strip, since a click on its body picks the element there. */
+async function clickLabel(page: Page, ref: string): Promise<void> {
+  const label = await frameLabel(page.locator(`[data-frame="${ref}"]`))
+  await page.mouse.click(label.x, label.y)
+}
 
 /** The lines two versions of a file differ on, which a hand edit keeps to the edited element's. */
 function changedLines(before: string, after: string): string[] {
@@ -416,7 +423,7 @@ test.describe('filling a selected frame by hand', () => {
     await expect(headline).toBeVisible()
     // As for the headline above, a click before the canvas fits lands beside the frame.
     await expect(async () => {
-      await headline.click()
+      await clickLabel(page, HERO)
       await expect(
         page.getByRole('button', { name: 'Rename frame hero' }),
       ).toBeVisible({ timeout: 1000 })
@@ -492,7 +499,7 @@ test.describe('showing a selected frame at another width by hand', () => {
     await expect(headline).toBeVisible()
     // As for the headline above, a click before the canvas fits lands beside the frame.
     await expect(async () => {
-      await headline.click()
+      await clickLabel(page, HERO)
       await expect(
         page.getByRole('button', { name: 'Rename frame hero' }),
       ).toBeVisible({ timeout: 1000 })
@@ -546,7 +553,7 @@ test.describe('exporting a selected frame', () => {
     await page.getByRole('tab', { name: 'Export' }).click()
     // As above, a click before the canvas fits lands beside the frame.
     await expect(async () => {
-      await headline.click()
+      await clickLabel(page, HERO)
       await expect(
         page.getByRole('button', { name: 'Export 2 files' }),
       ).toBeVisible({ timeout: 1000 })
@@ -598,7 +605,7 @@ test.describe('the colors a selected frame uses', () => {
     await expect(headline).toBeVisible()
     // As above, a click before the canvas fits lands beside the frame.
     await expect(async () => {
-      await headline.click()
+      await clickLabel(page, HERO)
       await expect(
         page.getByRole('button', { name: 'Rename frame hero' }),
       ).toBeVisible({ timeout: 1000 })
@@ -647,7 +654,7 @@ test.describe('the colors a selected frame uses', () => {
       .locator('h1')
     await expect(headline).toHaveCSS('color', 'rgb(79, 70, 229)')
     await expect(async () => {
-      await headline.click()
+      await clickLabel(page, HERO)
       await expect(
         page.getByRole('button', { name: 'Rename frame hero' }),
       ).toBeVisible({ timeout: 1000 })

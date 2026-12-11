@@ -10,6 +10,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { frameLabel } from '../support/canvas'
 import { undo } from '../support/history'
 
 const CLI = resolve('dist/cli.js')
@@ -345,7 +346,8 @@ test.describe('selecting an element inside a frame', () => {
     const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     const selected = async () => (await selection()).element?.name ?? null
 
-    await page.mouse.dblclick(center.x, center.y)
+    // A click picks the frame's own child, and each double-click steps one level below it.
+    await page.mouse.click(center.x, center.y)
     await expect.poll(selected).toBe('Caption')
     await page.mouse.dblclick(center.x, center.y)
     await expect.poll(selected).toBe('Command')
@@ -404,6 +406,103 @@ test.describe('selecting an element inside a frame', () => {
     await expect(
       page.getByRole('button', { name: 'Right', exact: true }),
     ).toHaveAttribute('aria-current', 'true')
+  })
+
+  /** Writes a row holding two boxes into the hero, under its caption. */
+  function addRow(): void {
+    const path = join(board.root, `${HERO}.html`)
+    writeFileSync(
+      path,
+      readFileSync(path, 'utf8').replace(
+        '</body>',
+        '<div data-name="Row" style="display: flex; gap: 40px; padding: 10px"><div data-name="Left" style="width: 80px; height: 60px; background: var(--muted)"></div><div data-name="Right" style="width: 80px; height: 60px; background: var(--muted)"></div></div>\n  </body>',
+      ),
+    )
+  }
+
+  const centerOf = (box: Box) => ({
+    x: box.x + box.width / 2,
+    y: box.y + box.height / 2,
+  })
+
+  test("a click picks the frame's own child, a sibling click stays at the depth a double-click reached, and a drag on the bare body moves nothing", async ({
+    page,
+  }) => {
+    addRow()
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    const left = centerOf(await settledBox(page, '[data-name="Left"]'))
+    const right = centerOf(await settledBox(page, '[data-name="Right"]'))
+    const hero = page.locator(`[data-frame="${HERO}"]`)
+    const frame = await hero.boundingBox()
+    if (!frame) throw new Error('The hero has no box on screen')
+    const layout = join(board.root, 'webapp/home/layout.json')
+    const before = readFileSync(layout, 'utf8')
+    const name = async () => (await selection()).element?.name ?? null
+
+    // Below every element, on the body's own padding.
+    const bare = { x: frame.x + frame.width / 2, y: frame.y + frame.height - 6 }
+    await page.mouse.move(bare.x, bare.y)
+    await page.mouse.down()
+    await page.mouse.move(bare.x + 80, bare.y - 60, { steps: 6 })
+    await expect(page.locator('[data-marquee]')).toBeHidden()
+    await page.mouse.up()
+    // A later click on the label bounds the wait, since a move would write first.
+    const label = await frameLabel(hero)
+    await page.mouse.click(label.x, label.y)
+    await expect.poll(async () => (await selection()).frames).toEqual([HERO])
+    expect(readFileSync(layout, 'utf8')).toBe(before)
+    expect(await hero.boundingBox()).toEqual(frame)
+
+    await page.mouse.click(left.x, left.y)
+    await expect.poll(name).toBe('Row')
+    await page.mouse.dblclick(left.x, left.y)
+    await expect.poll(name).toBe('Left')
+    await page.mouse.click(right.x, right.y)
+    await expect.poll(name).toBe('Right')
+  })
+
+  test('a hover outlines what a click would pick and tints its Layers row, and draws nothing while a drag runs', async ({
+    page,
+  }) => {
+    addRow()
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    const left = centerOf(await settledBox(page, '[data-name="Left"]'))
+    const right = centerOf(await settledBox(page, '[data-name="Right"]'))
+    const row = await settledBox(page, '[data-name="Row"]')
+    const mark = page.locator('[data-element-hover]')
+    const layers = (name: string) =>
+      page.getByRole('button', { name, exact: true })
+
+    await page.mouse.move(left.x, left.y)
+    await expect(mark).toBeVisible()
+    const outlined = await mark.boundingBox()
+    expect(Math.round(outlined?.width ?? 0)).toBe(Math.round(row.width))
+
+    // Stepped in to Right, a hover on its sibling marks the sibling and tints its row.
+    await page.mouse.click(right.x, right.y)
+    await page.mouse.dblclick(right.x, right.y)
+    await expect(layers('Right')).toHaveAttribute('aria-current', 'true')
+    // The pointer still rests on Right, which the step selected, so nothing else stays marked.
+    await expect(mark).toHaveCount(0)
+    // The tint sits on the row's list item, around its name button.
+    const tint = () =>
+      layers('Left').evaluate(
+        (node) => getComputedStyle(node.closest('li') ?? node).backgroundColor,
+      )
+    const resting = await tint()
+    await page.mouse.move(left.x, left.y)
+    await expect.poll(tint).not.toBe(resting)
+    await expect(mark).toBeVisible()
+
+    const label = await frameLabel(page.locator(`[data-frame="${HERO}"]`))
+    await page.mouse.move(label.x, label.y)
+    await page.mouse.down()
+    await page.mouse.move(left.x, left.y, { steps: 6 })
+    await expect(mark).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
   })
 
   test('Absolute places an element in a static parent as two start tags, and one undo takes both back', async ({
