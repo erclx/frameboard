@@ -438,6 +438,37 @@ export const HOME_BUNDLE_CASES: CaptureCase[] = (['light', 'dark'] as const)
       ),
     },
     {
+      section: 'home-folder-opened',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        openClientFolder,
+        readyWhen('[role="dialog"] li:first-child a[data-project-link]:focus'),
+      ),
+    },
+    {
+      section: 'home-folder-arrow',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        openClientFolder,
+        focusOnLoad('[role="dialog"] a[data-project-link]', 'ArrowRight', true),
+        readyWhen(
+          '[role="dialog"] li:nth-child(2) a[data-project-link]:focus-visible',
+        ),
+      ),
+    },
+    {
       section: 'home-folder-rename',
       theme,
       route: '/',
@@ -640,6 +671,18 @@ async function documentsBrowsed(page: Page): Promise<void> {
 
 export function homeCases(): CaptureCase[] {
   return [
+    // A switch carried dark onto a board whose own choice reads light.
+    {
+      section: 'home-theme-carried',
+      theme: 'dark',
+      route: '/?theme=dark',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme('light'),
+        readyWhen(CARD_CAPTURED, CARD_UNCAPTURED),
+      ),
+    },
     ...(['light', 'dark'] as const).flatMap((theme): CaptureCase[] => [
       {
         section: 'home',

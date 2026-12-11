@@ -1555,6 +1555,7 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
       section: 'hide-ui',
       theme,
       route: '/p/webapp/home',
+      evidence: true,
       excludeViewports: STATE_ONLY,
       mask: [AVATAR],
       setup: themed(pressOnLoad('^Hide UI$')),
