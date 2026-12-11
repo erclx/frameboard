@@ -13,6 +13,7 @@ import {
 import { useShallow } from 'zustand/react/shallow'
 
 import { useCharacterKeysOn } from '@/client/actions/character-keys'
+import { modHeld } from '@/client/actions/keys'
 import { findAction, isEnabled } from '@/client/actions/registry'
 import { cn } from '@/client/lib/cn'
 import { TAB_ID } from '@/client/live/socket'
@@ -1133,7 +1134,7 @@ export function Canvas({
               }}
               // The click follows the gestures' pointerup, so it picks inside the frame just selected.
               onClick={(event) => {
-                if (event.metaKey) pickInside(event.nativeEvent)
+                if (modHeld(event)) pickInside(event.nativeEvent)
               }}
               onMouseDownCapture={(event) => {
                 if (event.detail <= 1) {

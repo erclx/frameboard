@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isCharacterKey, keyLabel, keyParts } from './keys'
+import { isCharacterKey, keyLabel, keyParts, modHeld } from './keys'
 
 describe('isCharacterKey', () => {
   it.each(['v', 'BracketRight', 'BracketLeft', 'Shift+?', 'Shift+Digit1'])(
@@ -86,5 +86,29 @@ describe('keyParts', () => {
   it('prints a shifted symbol without its Shift', () => {
     expect(keyParts('Shift+?', true)).toEqual(['?'])
     expect(keyLabel('Shift+?', false)).toBe('?')
+  })
+})
+
+describe('modHeld', () => {
+  const press = (keys: { metaKey?: boolean; ctrlKey?: boolean }) => ({
+    metaKey: false,
+    ctrlKey: false,
+    ...keys,
+  })
+
+  it('reads Cmd as the modifier on a Mac', () => {
+    expect(modHeld(press({ metaKey: true }), true)).toBe(true)
+  })
+
+  it('leaves Ctrl to the right-click on a Mac', () => {
+    expect(modHeld(press({ ctrlKey: true }), true)).toBe(false)
+  })
+
+  it('reads Ctrl as the modifier elsewhere', () => {
+    expect(modHeld(press({ ctrlKey: true }), false)).toBe(true)
+  })
+
+  it('reads the Windows key as no modifier elsewhere', () => {
+    expect(modHeld(press({ metaKey: true }), false)).toBe(false)
   })
 })

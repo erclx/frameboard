@@ -22,6 +22,7 @@ import type {
 } from '@/shared/records/list'
 
 import { Canvas } from './canvas'
+import { pickElementRead } from './element/pick'
 import { useWaitingOnFirstLoad } from './frame-loading'
 import { modeStore } from './mode'
 import { closeNote, notesUi } from './notes/tool'
@@ -38,6 +39,7 @@ import { canvasView } from './view'
 import { PAN_EASE_MS } from './wheel'
 
 vi.mock('./frame-loading', { spy: true })
+vi.mock('./element/pick', { spy: true })
 
 function frame(
   name: string,
@@ -199,6 +201,48 @@ describe('Canvas', () => {
     )
 
     expect(container.querySelector('[data-hit-layer]')).not.toBeNull()
+  })
+
+  describe('deep select', () => {
+    /** A click on the hit layer over the frame's middle, as the browser sends it after a release. */
+    function clickWith(container: HTMLElement, init: MouseEventInit) {
+      const hit = container.querySelector('[data-hit-layer]')
+      hit?.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          view: window,
+          clientX: 400,
+          clientY: 300,
+          ...init,
+        }),
+      )
+    }
+
+    const deepPage = () =>
+      page('studio/deep', [
+        frame('a', { x: -100, y: -100, width: 200, height: 200 }),
+      ])
+
+    beforeEach(() => {
+      vi.mocked(pickElementRead).mockClear()
+    })
+
+    it('picks inside the frame on a Ctrl-click off a Mac', () => {
+      const { container } = renderCanvas(deepPage())
+
+      clickWith(container, { ctrlKey: true })
+
+      expect(pickElementRead).toHaveBeenCalledOnce()
+    })
+
+    it('picks nothing inside on a Windows-key click off a Mac', () => {
+      const { container } = renderCanvas(deepPage())
+
+      clickWith(container, { metaKey: true })
+
+      expect(pickElementRead).not.toHaveBeenCalled()
+    })
   })
 
   describe('in Play', () => {
