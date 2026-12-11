@@ -28,7 +28,7 @@ Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which d
 Owns the drop of one element or several over another frame, which moves them into it through `POST /api/frames/move` with a `to`, in both frames' turns and as one undo step across both files. A claim on either frame or a lock on the target refuses it, with neither file written.
 
 - A placed element lands where the drag drew it, joining the gap instead in a flex or grid container, and one in the flow lands at the gap
-- The server's `edit/move.ts` writes the look the old frame's own sheets and inheritance gave the element as its style, wherever the new frame would draw it otherwise
+- The server's `edit/move.ts` writes the look the old frame's own sheets and inheritance gave the element as its style, and undoes what only the new frame's rules would add
 - A rule inside a media, container, or supports query is left out, and so is a theme rule's other side, so a class drawn apart in dark keeps its light value
 
 ### `src/frame-bridge/preview-move.ts`

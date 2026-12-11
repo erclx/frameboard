@@ -22,11 +22,14 @@ function cross(
   target: ReturnType<typeof page>,
   items: readonly CrossingItem[],
   gap = { parent: target.body, before: null as number | null },
+  shared = '',
 ) {
   return moveAcross(source.html, target.html, items, gap, {
     source: frame('a', source.html),
     target: (html) => frame('b', html),
-    sheets: [],
+    sheets: shared
+      ? [{ css: shared, origin: 'token', path: '/board/tokens.css', offset: 0 }]
+      : [],
   })
 }
 
@@ -197,6 +200,74 @@ describe('moveAcross', () => {
       expect(bodyOf(moved)).toBe(
         '<div class="card" style="background: red">a</div>',
       )
+    })
+
+    it('undoes a property only a rule of the new frame sets on it', () => {
+      const moved = cross(
+        page('<div class="card">a</div>', '.card { background: red }'),
+        page('', '.card { padding: 24px }'),
+        [{ index: 4 }],
+      )
+
+      expect(bodyOf(moved)).toBe(
+        '<div class="card" style="background: red; padding: revert">a</div>',
+      )
+    })
+
+    it('undoes what only the new frame would have it inherit', () => {
+      const moved = cross(
+        page('<p>a</p>'),
+        page('', 'body { font-family: Georgia }'),
+        [{ index: 3 }],
+      )
+
+      expect(bodyOf(moved)).toBe('<p style="font-family: initial">a</p>')
+    })
+
+    it('takes the sheet both frames share over the browser where a new rule beat it', () => {
+      const moved = cross(
+        page('<p>a</p>'),
+        page('', 'p { color: red }'),
+        [{ index: 3 }],
+        undefined,
+        'p { color: navy }',
+      )
+
+      expect(bodyOf(moved)).toBe('<p style="color: navy">a</p>')
+    })
+
+    it('keeps a shorthand a longhand of the new frame would split', () => {
+      const moved = cross(
+        page('<div class="card">a</div>', '.card { padding: 4px }'),
+        page('', '.card { padding: 4px; padding-left: 24px }'),
+        [{ index: 4 }],
+      )
+
+      expect(bodyOf(moved)).toBe(
+        '<div class="card" style="padding: 4px">a</div>',
+      )
+    })
+
+    it('keeps a longhand over the shorthand the new frame sets', () => {
+      const moved = cross(
+        page('<div class="card">a</div>', '.card { padding-left: 4px }'),
+        page('', '.card { padding: 24px }'),
+        [{ index: 4 }],
+      )
+
+      expect(bodyOf(moved)).toBe(
+        '<div class="card" style="padding: revert; padding-left: 4px">a</div>',
+      )
+    })
+
+    it('leaves a heading the size the browser gives it, past what its frame inherits', () => {
+      const moved = cross(
+        page('<h1>a</h1>', 'body { font-size: 18px; color: navy }'),
+        page(''),
+        [{ index: 4 }],
+      )
+
+      expect(bodyOf(moved)).toBe('<h1 style="color: navy">a</h1>')
     })
 
     it('keeps its own style over the rule it beat', () => {

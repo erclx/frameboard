@@ -88,13 +88,14 @@ export function moveAcross(
   const indexes = outermost(source, [...named.keys()])
   const { elements } = parseFrame(source)
   const before = plainLook(frames.source)
+  const shared = frames.sheets
   const landings: Landing[] = []
   for (const index of indexes) {
     const read = unlockedMarkup(source, index)
     if (!read.ok) return read
     const spot = named.get(index)?.at
     const pin = (html: string, landed: number) =>
-      pinned(html, landed, before, index, frames.target(html))
+      pinned(html, landed, before, index, frames.target(html), shared)
     const inFlow: Landing = {
       markup: read.markup,
       placement: gap,
@@ -267,27 +268,58 @@ function plainLook(
   return { frame, properties, cascade }
 }
 
-/** A value the element draws by rule or from an ancestor, and the property that states it, null for one its own style states. */
+/** The type a browser's own sheet gives each tag, which beats anything the tag would inherit. */
+const BROWSER_TYPE: Readonly<Record<string, RegExp>> = {
+  color: /^(?:a|mark)$/,
+  'font-size': /^(?:h[1-6]|small|big|sub|sup|code|kbd|pre|samp|tt)$/,
+  'font-style': /^(?:i|em|cite|var|dfn|address)$/,
+  'font-weight': /^(?:h[1-6]|b|strong|th)$/,
+  'list-style-type': /^(?:ul|ol)$/,
+  'text-align': /^(?:th|center)$/,
+  'white-space': /^pre$/,
+}
+
+/** The form controls, which a browser gives a type of their own throughout. */
+const CONTROLS = /^(?:button|input|select|textarea)$/
+
+/**
+ * What a frame's sheets give an element for one property: its own by a rule, or
+ * one it inherits, `none` where nothing states it, and `unread` where
+ * something does that no one value stands for.
+ */
+type Drawn =
+  | { readonly from: 'own' | 'above'; readonly value: string }
+  | { readonly from: 'none' | 'unread'; readonly value: null }
+
+const NONE: Drawn = { from: 'none', value: null }
+const UNREAD: Drawn = { from: 'unread', value: null }
+
 function drawn(
   { cascade }: PlainLook,
   element: StyledElement,
   property: string,
   inherits: boolean,
-): StyleDeclaration | null {
-  const own = cascade.specified(element, FILED_UNDER[property] ?? property)
-  const stated = (found: NonNullable<typeof own>): StyleDeclaration | null => {
+): Drawn {
+  const filed = FILED_UNDER[property] ?? property
+  const read = (
+    found: NonNullable<ReturnType<Cascade['specified']>>,
+    from: 'own' | 'above',
+  ): Drawn => {
     const name = found.shorthand
-      ? Object.keys(FILED_UNDER).find(
-          (shorthand) => FILED_UNDER[shorthand] === FILED_UNDER[property],
-        )
-      : property
-    // A shorthand's value belongs to it alone, never to a longhand it set.
+      ? Object.keys(FILED_UNDER).find((each) => FILED_UNDER[each] === filed)
+      : filed
+    // A value belongs to the name it was stated under, never to a longhand or a shorthand of it.
     return name === property
-      ? { property, value: found.value.replace(/\s+/g, ' ').trim() }
-      : null
+      ? { from, value: found.value.replace(/\s+/g, ' ').trim() }
+      : UNREAD
   }
-  if (own && own.element === element) return own.rule ? stated(own) : null
-  if (!inherits) return null
+  const own = cascade.specified(element, filed)
+  if (own?.element === element) return own.rule ? read(own, 'own') : UNREAD
+  if (cascade.declares(element, filed)) return UNREAD
+  const typed =
+    CONTROLS.test(element.name) ||
+    BROWSER_TYPE[property]?.test(element.name) === true
+  if (!inherits || typed) return NONE
   for (
     let above = element.parent;
     above && 'attribs' in above;
@@ -295,18 +327,29 @@ function drawn(
   ) {
     const found = cascade.specified(above, property)
     if (found && found.element === above && !found.userAgent) {
-      return RELATIVE.test(found.value) ? null : stated(found)
+      return RELATIVE.test(found.value) ? UNREAD : read(found, 'above')
     }
   }
-  return null
+  return NONE
+}
+
+/** Whether a `shorthand` sets `property`, read off their names. */
+function isLonghandOf(property: string, shorthand: string): boolean {
+  return (
+    property.startsWith(`${shorthand}-`) &&
+    !property.endsWith('radius') &&
+    !/^(?:flex-(?:direction|flow|wrap)|overflow-(?:anchor|wrap))$/.test(
+      property,
+    )
+  )
 }
 
 const VAR_NAME = /var\(\s*(--[\w-]+)/g
 
 /**
- * The element landed at `index` of `html` with what its old frame's own sheets
- * gave it and everything inside it written as its own style, wherever the new
- * frame's sheets would draw it otherwise.
+ * The element landed at `index` of `html`, and everything inside it, with what
+ * its old frame drew written as its own style wherever the new frame's sheets
+ * would draw it otherwise, a rule of theirs the old one never had included.
  */
 function pinned(
   html: string,
@@ -314,8 +357,13 @@ function pinned(
   before: PlainLook,
   from: number,
   target: FrameSource,
+  shared: readonly Sheet[],
 ): Placed {
   const after = plainLook(target, before.properties)
+  const whole = plainLook(
+    { ...before.frame, sheets: [...shared, ...before.frame.sheets] },
+    after.properties,
+  )
   const root = before.frame.elements[from]
   const size = root ? 1 + countUnder(root) : 0
   const worded = root !== undefined && showsInherited(root)
@@ -329,29 +377,46 @@ function pinned(
     const style = was.attribs.style ?? ''
     for (const [, name] of style.matchAll(VAR_NAME)) if (name) named.add(name)
     const own = inlineNames(style)
-    const declarations: StyleDeclaration[] = []
-    for (const property of before.properties) {
+    const kept = new Map<string, string>()
+    for (const property of after.properties) {
       if (property.startsWith('--') || clashes(property, own)) continue
       // An empty box's border still draws in the color it inherits.
       const inherits =
         offset === 0 &&
         INHERITED.has(property) &&
         (worded || property === 'color')
-      const value = drawn(before, was, property, inherits)
-      if (!value || checkDeclaration(value)) continue
-      if (drawn(after, is, property, inherits)?.value === value.value) continue
-      declarations.push(value)
-      for (const [, name] of value.value.matchAll(VAR_NAME)) {
-        if (name) named.add(name)
+      const old = drawn(before, was, property, inherits)
+      const now = drawn(after, is, property, inherits)
+      if (old.value !== null) {
+        if (now.value !== old.value) kept.set(property, old.value)
+        continue
       }
+      // Only the new frame's rule reaches it, so what it overrides comes back.
+      if (old.from !== 'none' || now.value === null) continue
+      const [shorthand] = [...before.properties].flatMap((each) => {
+        const value = isLonghandOf(property, each)
+          ? drawn(before, was, each, false).value
+          : null
+        return value === null ? [] : [[each, value] as const]
+      })
+      if (shorthand) {
+        kept.set(...shorthand)
+        continue
+      }
+      const under = drawn(whole, was, property, inherits)
+      if (under.from === 'unread') continue
+      kept.set(
+        property,
+        under.value ?? (now.from === 'own' ? 'revert' : 'initial'),
+      )
     }
-    // A shorthand goes ahead of the longhands it would reset.
-    pins.push(
-      declarations.toSorted(
-        (a, b) =>
-          Number(b.property in FILED_UNDER) - Number(a.property in FILED_UNDER),
-      ),
-    )
+    const declarations = [...kept]
+      .map(([property, value]) => ({ property, value }))
+      .filter((each) => !checkDeclaration(each))
+    for (const { value } of declarations) {
+      for (const [, name] of value.matchAll(VAR_NAME)) if (name) named.add(name)
+    }
+    pins.push(shorthandsFirst(declarations))
   }
   const is = target.elements[index]
   if (root && is) pins[0]?.push(...variables(before, root, after, is, named))
@@ -379,15 +444,22 @@ function variables(
   const found: StyleDeclaration[] = []
   // Grows as it goes, since one value may name another.
   for (const name of named) {
-    const value = drawn(before, was, name, true)
-    if (!value || checkDeclaration(value)) continue
-    if (drawn(after, is, name, true)?.value === value.value) continue
-    found.push(value)
-    for (const [, inner] of value.value.matchAll(VAR_NAME)) {
+    const { value } = drawn(before, was, name, true)
+    if (value === null || drawn(after, is, name, true).value === value) continue
+    if (checkDeclaration({ property: name, value })) continue
+    found.push({ property: name, value })
+    for (const [, inner] of value.matchAll(VAR_NAME)) {
       if (inner) named.add(inner)
     }
   }
   return found
+}
+
+/** The declarations with each shorthand ahead of the longhands it would reset, its name being the shorter. */
+function shorthandsFirst(declarations: StyleDeclaration[]): StyleDeclaration[] {
+  const rank = ({ property }: StyleDeclaration) =>
+    property in FILED_UNDER || property === 'inset' ? 0 : property.length
+  return declarations.toSorted((a, b) => rank(a) - rank(b))
 }
 
 /** The property names a style attribute states. */
@@ -404,7 +476,7 @@ function clashes(property: string, own: readonly string[]): boolean {
     (name) =>
       name === property ||
       name.startsWith(`${property}-`) ||
-      (property.startsWith(`${name}-`) && !property.endsWith('radius')),
+      isLonghandOf(property, name),
   )
 }
 
