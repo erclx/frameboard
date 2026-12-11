@@ -124,6 +124,35 @@ async function paddedHero(page: Page): Promise<void> {
 }
 
 /**
+ * Serves hero with its headline 1472px wide, a four-digit size for W, and
+ * puts the file back once the page closes.
+ */
+async function wideHeadline(page: Page): Promise<void> {
+  const path = join(SERVED_BOARD, 'webapp/home/hero.html')
+  const original = readFileSync(path, 'utf8')
+  writeFileSync(
+    path,
+    original.replace(
+      '<h1 data-name="Headline">',
+      '<h1 data-name="Headline" style="width: 1472px">',
+    ),
+  )
+  page.once('close', () => writeFileSync(path, original))
+}
+
+/** Opens the inspector at its 200px minimum, as the 1280 viewport's remembered layout. */
+async function narrowInspector(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'react-resizable-panels:frameboard.board.panels',
+      JSON.stringify({
+        'left,canvas,right': { layout: [18.75, 65.625, 15.625] },
+      }),
+    )
+  })
+}
+
+/**
  * Serves hero with a wrapping row under its headline, and puts the file back
  * once the page closes.
  */
@@ -780,6 +809,28 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
           elementInFrame('webapp/home/hero', '[data-name="Container"]', true),
           readyWhen(
             'body:has([aria-label="Wrap"][aria-pressed="true"]):has([aria-label^="Width mode"]:not([disabled]))',
+          ),
+        ),
+      ),
+    },
+    {
+      section: 'element-size-narrow',
+      writes: 'board',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      // The inspector at its 200px minimum, W reading 1472 whole beside a chevron-only trigger.
+      setup: themed(
+        both(
+          wideHeadline,
+          narrowInspector,
+          noAgentChanges,
+          asWriter,
+          headlineOnHero,
+          readyWhen(
+            `body:has(${STYLES_READ}):has([aria-label="Width mode: Fixed"]:not([disabled]))`,
           ),
         ),
       ),
