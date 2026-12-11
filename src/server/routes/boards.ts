@@ -14,7 +14,7 @@ import { type Access, requireWriter } from '../access/guard'
 import { findLiveServer } from '../address'
 import { isCode } from '../board/json-record'
 import { openFolderTarget, strayEntries } from '../board/root'
-import { forgetBoard, readRecentBoards } from '../servers/recent'
+import { forgetBoard, isScratchRoot, readRecentBoards } from '../servers/recent'
 import { type FindLive, listServers } from '../servers/registry'
 import { type CliEntry, type SpawnBoard, spawnBoard } from '../servers/spawn'
 import { answerRefusal, parseBody } from './envelope'
@@ -116,10 +116,13 @@ export function boardsRoutes(
       listServers({ env, find }),
     ])
     const live = new Set([root, ...running.map((entry) => entry.root)])
+    // A running scratch copy stays off the rail, and the palette still lists it.
     const roots = [
       ...new Set([
         ...recent.map((entry) => entry.root),
-        ...running.map((entry) => entry.root),
+        ...running
+          .map((entry) => entry.root)
+          .filter((each) => !isScratchRoot(each)),
       ]),
     ]
     if (!roots.includes(root)) roots.unshift(root)

@@ -198,6 +198,21 @@ describe('boards routes', () => {
       ])
     })
 
+    it('leaves out a running scratch copy, which the palette still lists', async () => {
+      const copy = folder('home', 'repos', 'app', '.canon', 'tmp', 'pr', 'b')
+      writeFileSync(join(copy, 'board.json'), '{ "version": 1 }\n')
+      await runningBoard(copy)
+      await runningBoard(compass)
+
+      const response = await post('/api/boards/list')
+
+      const { data } = await response.json()
+      expect(data.boards.map((board: { root: string }) => board.root)).toEqual([
+        own,
+        compass,
+      ])
+    })
+
     it('names a board by its own folder under a dot-named folder further up', async () => {
       const deep = folder('home', '.local', 'boards', 'Portfolio')
       const repo = folder('home', '.local', 'repos', 'site', '.frameboard')
