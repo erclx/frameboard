@@ -1444,6 +1444,74 @@ describe('placeFree', () => {
     ])
   })
 
+  it('sends back in flow the parent sizes and the nowrap the placement froze', async () => {
+    const deps = {
+      selection: createSelectionStore(),
+      live: createLiveStore(),
+    }
+    const placing = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 9, hash: ANSWERED, sized: [] },
+    })
+    await placeFree(
+      'studio/home',
+      { ...KEY, index: 9 },
+      {
+        left: 0,
+        top: 0,
+        line: 'nowrap',
+        parent: { width: 274.768, height: 161 },
+      },
+      { ...deps, send: placing.send },
+    )
+    const back = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 9, hash: HASH, sized: [] },
+    })
+
+    await placeFree('studio/home', { ...KEY, index: 9, hash: ANSWERED }, null, {
+      ...deps,
+      send: back.send,
+    })
+
+    expect(back.sent).toMatchObject([
+      {
+        spot: null,
+        release: {
+          parent: { width: '274.77px', height: '161px' },
+          line: 'nowrap',
+        },
+      },
+    ])
+  })
+
+  it('sends no release once the element is back in flow', async () => {
+    const deps = {
+      selection: createSelectionStore(),
+      live: createLiveStore(),
+    }
+    const placing = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 10, hash: ANSWERED, sized: [] },
+    })
+    await placeFree(
+      'studio/home',
+      { ...KEY, index: 10 },
+      { left: 0, top: 0, parent: { height: 40 } },
+      { ...deps, send: placing.send },
+    )
+    const back = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 10, hash: HASH, sized: [] },
+    })
+    const key = { ...KEY, index: 10, hash: ANSWERED }
+    await placeFree('studio/home', key, null, { ...deps, send: back.send })
+
+    await placeFree('studio/home', key, null, { ...deps, send: back.send })
+
+    expect(back.sent[1]).not.toHaveProperty('release')
+  })
+
   it('shows a refusal and keeps the element selected', async () => {
     const selection = createSelectionStore()
     selectElement(selection, 'studio/home', KEY)

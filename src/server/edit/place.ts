@@ -42,6 +42,25 @@ export interface PlaceFacts {
 /** A size a placement writes where no rule sets one, and back in flow may drop. */
 export type PlacedSize = 'width' | 'height'
 
+/** Back in flow, what a placement froze on the parent and set on text, each dropped only while the file still states it. */
+export interface Release {
+  /** The parent sizes the placement wrote, as written, such as `274.77px`. */
+  readonly parent?: { readonly width?: string; readonly height?: string }
+  /** The text's `white-space` the placement wrote. */
+  readonly line?: 'nowrap'
+}
+
+/** Whether `element`'s own style states `value` as the last `property`. */
+function states(
+  source: string,
+  element: Element,
+  property: string,
+  value: string,
+): boolean {
+  const style = rawAttribute(source, element, 'style') ?? ''
+  return declaredValues(style, property).at(-1)?.trim() === value
+}
+
 export type Placed =
   | {
       readonly ok: true
@@ -127,6 +146,7 @@ export function placeElement(
   spot: Spot | null,
   facts: readonly PlaceFacts[],
   drop: readonly PlacedSize[] = [],
+  release: Release = {},
 ): Placed {
   const tree = parseFrame(source)
   const at = new Map(tree.elements.map((element, i) => [element, i]))
@@ -162,6 +182,15 @@ export function placeElement(
       const size = spot.parent?.[axis]
       if (size !== undefined)
         parentDeclarations.push({ property: axis, value: px(size) })
+    }
+  }
+  if (!spot && !FRAME_ROOTS.has(parent.tagName)) {
+    // Back in flow, the parent hugs again on each axis the placement froze and nothing changed since.
+    for (const axis of ['width', 'height'] as const) {
+      const frozen = release.parent?.[axis]
+      if (frozen !== undefined && states(source, parent, axis, frozen)) {
+        parentDeclarations.push({ property: axis, value: '' })
+      }
     }
   }
   if (parentDeclarations.length > 0) {
@@ -204,6 +233,9 @@ export function placeElement(
         { property: 'left', value: '' },
         { property: 'top', value: '' },
         ...drop.map((axis) => ({ property: axis, value: '' })),
+        ...(release.line && states(source, element, 'white-space', release.line)
+          ? [{ property: 'white-space', value: '' }]
+          : []),
       ]
   const written = applyEdit(html, { index }, { kind: 'styles', declarations })
   if (!written.ok) return written

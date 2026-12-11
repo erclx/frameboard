@@ -220,6 +220,18 @@ const spotFields = {
     .nullable(),
   /** Back in flow, the sizes to drop, being ones a placement wrote that nothing changed since. */
   drop: z.array(placedSizeSchema).max(2).optional(),
+  /** Back in flow, what a placement froze on the parent and set on text, each dropped only while the file still states it. */
+  release: z
+    .object({
+      parent: z
+        .object({
+          width: z.string().max(32).optional(),
+          height: z.string().max(32).optional(),
+        })
+        .optional(),
+      line: z.literal('nowrap').optional(),
+    })
+    .optional(),
 }
 
 const placeSchema = z.union([
@@ -740,10 +752,11 @@ export function editRoutes(
       const result = placeFrameFileAll(
         frame.path,
         body.hash,
-        body.places.map(({ index, spot, drop }) => ({
+        body.places.map(({ index, spot, drop, release }) => ({
           index,
           spot,
           drop: spot ? [] : (drop ?? []),
+          release: spot ? {} : (release ?? {}),
         })),
         (html) => elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
         body.styles,
@@ -799,6 +812,7 @@ export function editRoutes(
       body.spot,
       facts,
       body.spot ? [] : (body.drop ?? []),
+      body.spot ? {} : (body.release ?? {}),
     )
     if (!result.ok) {
       return c.json(

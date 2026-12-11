@@ -33,6 +33,7 @@ import {
   type PlacedSize,
   placeElement,
   type PlaceFacts,
+  type Release,
   type Spot,
 } from './place'
 import { type Recolor, recolorElements } from './recolor'
@@ -591,11 +592,12 @@ export function placeFrameFile(
   spot: Spot | null,
   facts: readonly PlaceFacts[],
   drop: readonly PlacedSize[] = [],
+  release: Release = {},
 ): FrameFilePlace {
   const read = readSource(path)
   if (!read.ok) return read
   if (read.hash !== hash) return stale(path)
-  const placed = placeElement(read.source, index, spot, facts, drop)
+  const placed = placeElement(read.source, index, spot, facts, drop, release)
   if (!placed.ok) return placed
   if (!replaceFile(path, hash, placed.html)) return stale(path)
   return {
@@ -613,6 +615,8 @@ export interface ElementPlace {
   readonly spot: Spot | null
   /** Back in flow, the sizes to drop. */
   readonly drop?: readonly PlacedSize[]
+  /** Back in flow, what the placement froze on the parent and set on text. */
+  readonly release?: Release
 }
 
 export type FrameFilePlaceAll =
@@ -662,8 +666,15 @@ export function placeFrameFileAll(
   }
   const sized = new Map<ElementPlace, readonly PlacedSize[]>()
   for (const place of places.toSorted((a, b) => a.index - b.index)) {
-    const { index, spot, drop } = place
-    const placed = placeElement(html, index, spot, factsOf(html), drop ?? [])
+    const { index, spot, drop, release } = place
+    const placed = placeElement(
+      html,
+      index,
+      spot,
+      factsOf(html),
+      drop ?? [],
+      release,
+    )
     if (!placed.ok) return placed
     html = placed.html
     spans.push(...placed.spans)

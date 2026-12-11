@@ -321,6 +321,27 @@ describe('editRoutes place', () => {
       expect([answered.data.sized, read()]).toEqual([['width'], original])
     })
 
+    it('releases the parent it froze back in flow, leaving the frame as it was', async () => {
+      const original = read()
+      await place({
+        ...commandAt(),
+        spot: { left: 12, top: 8, parent: { width: 274.77, height: 161 } },
+      })
+
+      await place({
+        ...commandAt(),
+        spot: null,
+        release: { parent: { width: '274.77px', height: '161px' } },
+      })
+
+      expect(read()).toBe(
+        original.replace(
+          '<p data-name="Caption">',
+          '<p data-name="Caption" style="position: relative">',
+        ),
+      )
+    })
+
     it('refuses stale-address on the old hash, writing nothing', async () => {
       const sent = commandAt()
       agentWrites(read().replace('hero</h1>', 'Agent</h1>'))

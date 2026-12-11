@@ -940,6 +940,42 @@ export interface InlineSize {
  */
 const sizesWritten = new Map<string, Partial<InlineSize>>()
 
+/** Back in flow, what a placement froze on the parent and set on text, which the server drops while the file still states it. */
+interface Release {
+  parent?: { width?: string; height?: string }
+  line?: 'nowrap'
+}
+
+/**
+ * What each placement in this tab froze on its parent and set on its text, by
+ * frame and index, so back in flow lets a hugging parent hug again.
+ */
+const releasesWritten = new Map<string, Release>()
+
+/** The release a placement at `spot` leaves behind, null for none. */
+function releaseOf(spot: FreeSpot): Release | null {
+  const parent = Object.fromEntries(
+    (['width', 'height'] as const).flatMap((axis) => {
+      const size = spot.parent?.[axis]
+      return size === undefined
+        ? []
+        : [[axis, `${Math.round(size * 100) / 100}px`]]
+    }),
+  )
+  const release: Release = {
+    ...(Object.keys(parent).length > 0 ? { parent } : {}),
+    ...(spot.line === 'nowrap' ? { line: 'nowrap' as const } : {}),
+  }
+  return Object.keys(release).length > 0 ? release : null
+}
+
+/** Records what a placement at `spot` froze, or forgets it back in flow. */
+function rememberRelease(slot: string, spot: FreeSpot | null) {
+  const release = spot && releaseOf(spot)
+  if (release) releasesWritten.set(slot, release)
+  else releasesWritten.delete(slot)
+}
+
 function sizeSlot({ frame, index }: Pick<ElementKey, 'frame' | 'index'>) {
   return `${frame}\n${index}`
 }
@@ -990,6 +1026,7 @@ export async function placeFree(
         (axis) =>
           written[axis] !== undefined && inline?.[axis] === written[axis],
       )
+  const release = spot ? undefined : releasesWritten.get(sizeSlot(key))
   const holder = live.getState().claims[ref]
   if (holder) {
     notify({
@@ -1010,7 +1047,14 @@ export async function placeFree(
     try {
       const answer = await writeBoard<PlaceResult>(
         '/api/frames/place',
-        { ref, hash: from, index, spot, ...(drop.length > 0 ? { drop } : {}) },
+        {
+          ref,
+          hash: from,
+          index,
+          spot,
+          ...(drop.length > 0 ? { drop } : {}),
+          ...(release ? { release } : {}),
+        },
         'POST',
         send,
       )
@@ -1022,6 +1066,7 @@ export async function placeFree(
         hash: answer.hash,
       })
       const slot = sizeSlot({ frame: ref, index: answer.index })
+      rememberRelease(slot, spot)
       if (spot) {
         sizesWritten.set(
           slot,
@@ -1192,10 +1237,12 @@ export async function placeFreeAll(
               (axis) =>
                 written[axis] !== undefined && inline?.[axis] === written[axis],
             )
+        const release = spot ? undefined : releasesWritten.get(sizeSlot(at))
         return {
           index: rebased ? (before.at.get(at.index) ?? at.index) : at.index,
           spot,
           ...(drop.length > 0 ? { drop } : {}),
+          ...(release ? { release } : {}),
         }
       })
       const restyled = styles && {
@@ -1220,6 +1267,7 @@ export async function placeFreeAll(
       for (const [at, { index, spot }] of sent.entries()) {
         const slot = sizeSlot({ frame: ref, index })
         const sized = answer.placed?.[at]?.sized ?? []
+        rememberRelease(slot, spot)
         if (spot) {
           sizesWritten.set(
             slot,
