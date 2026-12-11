@@ -286,7 +286,7 @@ describe('CanvasMenu', () => {
       `Duplicate${MOD}D`,
       IS_MAC ? 'Wrap in section⌥⌘G' : 'Wrap in sectionCtrlAltG',
       'RenameF2',
-      'Fit height',
+      IS_MAC ? 'Fit height⌥⇧⌘R' : 'Fit heightCtrlAltShiftR',
       'Compare with before',
       'Add a noteN',
       IS_MAC ? 'Hide⇧⌘H' : 'HideCtrlShiftH',
