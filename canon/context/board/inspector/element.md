@@ -28,7 +28,7 @@ Owns an element's sections, from a kit's modifier chips, Position with rotation,
 Every row sits on the two field columns and trailing icon column of `layout-grid.tsx`, being Flow, Resizing, Alignment and Gap, and Padding.
 
 - A wrapping row reads as Horizontal with Wrap on, since `flowOf` names the direction alone, and a pick to Vertical drops the wrap
-- Wrap stays focusable off Horizontal, so its tooltip can say only a horizontal flow wraps
+- Wrap stays focusable off Horizontal to say why it is locked, unless a file wraps a column, which it turns off
 - Resize to fit hugs both axes through `fitDeclarations`, its button from the sections' own reads and its key `element.fit` from a fresh read of the frame
 - The key over a selected frame runs `frame.fitHeight`, which leaves the width, since a frame's width is its screen size
 

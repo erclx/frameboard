@@ -201,6 +201,23 @@ describe('LayoutSection flow', () => {
     expect(changes).toEqual([])
   })
 
+  it('turns off the wrap a file sets on a column', async () => {
+    const changes = renderSection(
+      layoutOf({ flow: 'vertical', direction: 'column', wrap: 'wrap' }),
+    )
+
+    const wrap = screen.getByRole('button', { name: 'Wrap' })
+    expect(wrap).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(wrap)
+
+    expect(changes).toEqual([
+      {
+        kind: 'styles',
+        declarations: [{ property: 'flex-wrap', value: 'nowrap' }],
+      },
+    ])
+  })
+
   it('drops the wrap when a wrapping row turns vertical', async () => {
     const changes = renderSection({ ...ROW, wrap: 'wrap' })
 

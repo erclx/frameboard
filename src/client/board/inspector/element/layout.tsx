@@ -196,7 +196,8 @@ export function LayoutSection({
   const rule = flow?.rule ?? null
   const flex = isFlex(layout.flow)
   const row = layout.flow === 'horizontal'
-  const wraps = layout.wrap !== 'nowrap'
+  // A file can wrap a column, which the toggle turns off and never on.
+  const wraps = flex && layout.wrap !== 'nowrap'
   const pick = (to: Flow) => {
     const declarations = flowDeclarations(layout, to)
     if (declarations.length === 0) return
@@ -262,8 +263,8 @@ export function LayoutSection({
             <TrailingButton
               label="Wrap"
               icon={CornerDownLeft}
-              pressed={row && wraps}
-              locked={row ? null : 'only a horizontal flow wraps'}
+              pressed={wraps}
+              locked={row || wraps ? null : 'only a horizontal flow wraps'}
               disabled={disabled}
               onPress={() =>
                 void write({
