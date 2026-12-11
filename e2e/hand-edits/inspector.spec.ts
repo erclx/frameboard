@@ -119,6 +119,57 @@ test.describe('editing a selected element by hand', () => {
     await expect.poll(read).toBe(original)
   })
 
+  test('a four-digit width reads whole in a narrow inspector', async ({
+    page,
+  }) => {
+    const inspector = page.getByRole('complementary', { name: 'Inspector' })
+    const widthOf = async () => {
+      const box = await inspector.boundingBox()
+      return box ? Math.round(box.width) : -1
+    }
+    /** Drags the inspector's edge sideways by `dx`, so a positive one narrows it. */
+    const dragEdge = async (dx: number) => {
+      const edge = await page
+        .getByRole('separator', { name: 'Resize the inspector' })
+        .boundingBox()
+      if (!edge) throw new Error('The inspector has no edge to drag')
+      const x = edge.x + edge.width / 2
+      const y = edge.y + edge.height / 2
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + dx, y, { steps: 8 })
+      await page.mouse.up()
+    }
+    const field = page.getByRole('textbox', { name: 'Width', exact: true })
+    await field.fill('1472')
+    await field.press('Tab')
+    await expect
+      .poll(read)
+      .toMatch(/data-name="Headline" style="[^"]*width: 1472px/)
+    await expect(field).toHaveValue(/1,?472/)
+
+    await expect.poll(widthOf, { timeout: 5_000 }).toBe(240)
+    for (const [dx, width] of [
+      [10, 230],
+      [30, 200],
+    ] as const) {
+      await dragEdge(dx)
+      await expect.poll(widthOf, { timeout: 5_000 }).toBe(width)
+      const fit = await field.evaluate((input) => ({
+        scroll: input.scrollWidth,
+        client: input.clientWidth,
+      }))
+      expect(fit.client, `the field at ${width}px`).toBeGreaterThan(0)
+      expect(fit.scroll, `the field at ${width}px`).toBeLessThanOrEqual(
+        fit.client,
+      )
+    }
+
+    // The trigger shows its chevron alone here and still opens the mode menu.
+    await page.getByRole('button', { name: 'Width mode: Fixed' }).click()
+    await expect(page.getByRole('menuitemradio', { name: 'Hug' })).toBeVisible()
+  })
+
   test('a rotate and a flip land in the headline’s span, and undo restores the bytes', async ({
     page,
   }) => {

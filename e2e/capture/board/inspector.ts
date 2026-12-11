@@ -779,7 +779,7 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
           asWriter,
           elementInFrame('webapp/home/hero', '[data-name="Container"]', true),
           readyWhen(
-            'body:has([aria-label="Wrap"][aria-pressed="true"]):has([aria-label="Width mode"]:not([disabled]))',
+            'body:has([aria-label="Wrap"][aria-pressed="true"]):has([aria-label^="Width mode"]:not([disabled]))',
           ),
         ),
       ),

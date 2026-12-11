@@ -527,7 +527,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: 'hug', height: 'fill' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Fill' }),
     )
@@ -543,7 +543,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: 'hug', height: 'fixed' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Height mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Height mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Fill' }),
     )
@@ -565,7 +565,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: 'fill', height: 'fill' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Hug' }),
     )
@@ -602,7 +602,7 @@ describe('LayoutSection size', () => {
   it('offers no Fill under a block parent', async () => {
     renderSection(layoutOf(), flowOf({ width: null, height: 'hug' }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
 
     const modes = await screen.findAllByRole('menuitemradio')
     expect(modes.map((mode) => mode.textContent)).toEqual([
@@ -615,7 +615,7 @@ describe('LayoutSection size', () => {
   it('checks Auto for a width the browser decides', async () => {
     renderSection(layoutOf(), flowOf({ width: null, height: 'hug' }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
 
     expect(
       await screen.findByRole('menuitemradio', { name: 'Auto' }),
@@ -625,7 +625,7 @@ describe('LayoutSection size', () => {
   it('lists no Auto row once a mode is set', async () => {
     renderSection(layoutOf(), flowOf({ width: 'fixed', height: 'hug' }))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
 
     const modes = await screen.findAllByRole('menuitemradio')
     expect(modes.map((mode) => mode.textContent)).toEqual(['Fixed', 'Hug'])
@@ -637,7 +637,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: null, height: 'hug' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Hug' }),
     )
@@ -656,7 +656,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: 'fixed', height: 'hug' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Hug' }),
     )
@@ -678,7 +678,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: 'hug', height: 'hug' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Height mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Height mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Fill' }),
     )
@@ -700,7 +700,7 @@ describe('LayoutSection size', () => {
       flowOf({ width: null, height: 'hug' }),
     )
 
-    await userEvent.click(screen.getByRole('button', { name: 'Width mode' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Width mode/ }))
     await userEvent.click(
       await screen.findByRole('menuitemradio', { name: 'Hug' }),
     )
@@ -804,7 +804,7 @@ describe('LayoutSection at a panel width', () => {
       renderAt(width, { width: value })
 
       const field = screen.getByRole('textbox', { name: 'Width' })
-      const mode = screen.getByRole('button', { name: 'Width mode' })
+      const mode = screen.getByRole('button', { name: /^Width mode/ })
       const textEnd =
         field.getBoundingClientRect().right -
         parseFloat(getComputedStyle(field).paddingRight)
