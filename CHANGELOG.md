@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.67.0](https://github.com/erclx/frameboard/compare/v0.66.0...v0.67.0) (2026-12-11)
+
+
+### Features
+
+* **canvas:** add Remove container, Alt copies, and Ctrl deep select ([#580](https://github.com/erclx/frameboard/issues/580)) ([ac79826](https://github.com/erclx/frameboard/commit/ac798263c12bc33352ab7ab8dce99305c493dbcb))
+* **inspector:** lay out the inspector the way Figma does ([#579](https://github.com/erclx/frameboard/issues/579)) ([1c01d14](https://github.com/erclx/frameboard/commit/1c01d14de43857db78f03e14d67b35d132b96491))
+
+
+### Bug Fixes
+
+* **canvas:** outline a pick its busy frame answers past the reply wait ([#576](https://github.com/erclx/frameboard/issues/576)) ([f55d686](https://github.com/erclx/frameboard/commit/f55d686f7f2ee1fcd653d43c8a99b2f097243457))
+* **home:** rove folder keys, drop scratch boards, and hold the shell ([#581](https://github.com/erclx/frameboard/issues/581)) ([171cfa0](https://github.com/erclx/frameboard/commit/171cfa0c9e17f08f5ef9df5280fd92748092edc7))
+
 ## [0.66.0](https://github.com/erclx/frameboard/compare/v0.65.0...v0.66.0) (2026-12-10)
 
 
