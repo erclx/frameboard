@@ -143,7 +143,7 @@ describe('recent boards', () => {
     const kept = [
       join(sep, 'home', 'me', 'boards', 'site'),
       join(temp, 'my-board'),
-      join(sep, 'home', 'me', 'app', 'test', 'fixtures', 'boards', 'basic'),
+      join(sep, 'home', 'me', 'app', '.canon', 'board'),
     ]
     const scratch = [
       join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'pr', 'review-ui', 'b'),
@@ -165,14 +165,27 @@ describe('recent boards', () => {
         'boards',
         'basic',
       ),
+      join(
+        sep,
+        'home',
+        'me',
+        '.claude',
+        'jobs',
+        'j1',
+        'tmp',
+        'test',
+        'fixtures',
+        'boards',
+        'basic',
+      ),
     ]
 
     it.each(scratch)('reads %s as a scratch copy', (root) => {
-      expect(isScratchRoot(root, temp)).toBe(true)
+      expect(isScratchRoot(root)).toBe(true)
     })
 
     it.each(kept)('keeps %s', (root) => {
-      expect(isScratchRoot(root, temp)).toBe(false)
+      expect(isScratchRoot(root)).toBe(false)
     })
 
     function seed(roots: string[], extra: object = {}) {

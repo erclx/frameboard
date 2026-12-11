@@ -1,6 +1,4 @@
-import { realpathSync } from 'node:fs'
 import { mkdir, realpath } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
 import { z } from 'zod'
@@ -77,16 +75,14 @@ export async function forgetBoard(
 }
 
 /**
- * Whether a root is a review, capture, or drive copy, read off folder names
- * rather than the temp prefix alone, so a person's own board in /tmp stays.
+ * Whether a root is a review, capture, drive, or dev copy, read off folder
+ * names, so a person's own board stays wherever it lives, `/tmp` included.
  */
-export function isScratchRoot(root: string, temp: string = tmpdir()): boolean {
+export function isScratchRoot(root: string): boolean {
   const path = segments(root).join('/')
-  if (/(^|\/)(\.canon\/tmp|\.claude\/worktrees)\//.test(path)) return true
-  const underTemp = [temp, realOrSelf(temp)].some((folder) =>
-    `${path}/`.startsWith(`${segments(folder).join('/')}/`),
+  return /(^|\/)(\.canon\/tmp|\.claude\/worktrees|test\/fixtures\/boards)\//.test(
+    path,
   )
-  return underTemp && /(^|\/)test\/fixtures\/boards\//.test(path)
 }
 
 async function change(
@@ -112,14 +108,6 @@ async function change(
 /** A path's folder names, whichever separator it was written with. */
 function segments(path: string): string[] {
   return path.split(/[\\/]+/).filter(Boolean)
-}
-
-function realOrSelf(path: string): string {
-  try {
-    return realpathSync.native(path)
-  } catch {
-    return path
-  }
 }
 
 async function readFile(path: string): Promise<RecentFile> {
