@@ -9,6 +9,7 @@ import {
   asWriter,
   AVATAR,
   both,
+  captionOnHero,
   focusOnLoad,
   headlineOnHero,
   hoverOnLoad,
@@ -277,6 +278,23 @@ export function menusCases(theme: 'light' | 'dark'): CaptureCase[] {
         both(
           asWriter,
           headlineOnHero,
+          menuOn({ element: true }),
+          readyWhen('[data-slot="context-menu-content"]'),
+        ),
+      ),
+    },
+    {
+      // The Element menu on the Caption, which holds its command, so Remove container shows.
+      section: 'menu-element-container',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          asWriter,
+          captionOnHero,
           menuOn({ element: true }),
           readyWhen('[data-slot="context-menu-content"]'),
         ),
