@@ -576,13 +576,22 @@ export function Canvas({
           at.y >= box.y &&
           at.y <= box.y + box.height,
       )
-      if (picks && body) pointing.move(at, modHeld(event))
+      resting = picks && body ? { at, deep: modHeld(event) } : null
+      if (resting) pointing.move(resting.at, resting.deep)
       else pointing.clear()
     }
+    // A click changes the held depth under a resting pointer, so the hover picks again.
+    let resting: { at: { x: number; y: number }; deep: boolean } | null = null
+    const stopRepick = selectionStore.subscribe((state, prior) => {
+      if (resting && state.element !== prior.element) {
+        pointing.move(resting.at, resting.deep)
+      }
+    })
     const track = (event: PointerEvent) => {
       // A held button in Play pans, so no frame reads as enterable until release.
       if (event.buttons !== 0 && modeStore.getState().mode === 'play') {
         hover(null)
+        resting = null
         pointing.clear()
         viewport.style.cursor = ''
         return
@@ -614,6 +623,7 @@ export function Canvas({
     }
     const leave = () => {
       hover(null)
+      resting = null
       pointing.clear()
       viewport.style.cursor = ''
     }
@@ -669,6 +679,7 @@ export function Canvas({
       viewport.removeEventListener('pointerdown', press, { capture: true })
       viewport.removeEventListener('pointermove', track)
       viewport.removeEventListener('pointerleave', leave)
+      stopRepick()
       pointing.clear()
       controlsRef.current = null
       clearTimeout(timer)

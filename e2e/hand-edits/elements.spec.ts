@@ -484,6 +484,8 @@ test.describe('selecting an element inside a frame', () => {
     await page.mouse.click(right.x, right.y)
     await page.mouse.dblclick(right.x, right.y)
     await expect(layers('Right')).toHaveAttribute('aria-current', 'true')
+    // The pointer still rests on Right, which the step selected, so nothing else stays marked.
+    await expect(mark).toHaveCount(0)
     // The tint sits on the row's list item, around its name button.
     const tint = () =>
       layers('Left').evaluate(
