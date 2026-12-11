@@ -1,5 +1,5 @@
-// Pristine cases split freely across a drift run's jobs, and the home bundle and every
-// writer stay on the last job in full-run order, since only those carry state.
+// Pristine cases restore what they write, so they split freely across a drift run's jobs.
+// The home bundle and every writer stay on the last job in full-run order.
 
 export interface ShardCase {
   section: string
