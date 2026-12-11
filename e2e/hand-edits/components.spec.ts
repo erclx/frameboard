@@ -141,13 +141,16 @@ test.describe('a drawn component copy', () => {
 
     await page.mouse.click(center.x, center.y)
     const clicked = await size()
-    // A double-click steps into Actions, then the copy, then the slot's text, which opens for typing.
-    await expect(async () => {
-      await page.mouse.dblclick(center.x, center.y)
-      await expect(copy).toHaveAttribute('data-frameboard-editing', {
-        timeout: 1000,
-      })
-    }).toPass({ timeout: 10_000 })
+    // A double-click steps into Actions, then the copy, then opens the slot's text for typing.
+    const row = (name: string) =>
+      page.getByRole('button', { name, exact: true })
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(row('Actions')).toHaveAttribute('aria-current', 'true')
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(row('Save changes')).toHaveAttribute('aria-current', 'true')
+    await expect(copy).not.toHaveAttribute('data-frameboard-editing')
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(copy).toHaveAttribute('data-frameboard-editing')
     await expect(page.getByRole('region', { name: 'Properties' })).toBeVisible()
     const entered = await size()
 
