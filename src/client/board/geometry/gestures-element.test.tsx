@@ -81,6 +81,43 @@ describe('attachGestures', () => {
       },
     )
 
+    describe('dragged with Alt held', () => {
+      it('sends one copy to the drop and moves nothing', () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.drag([200, 175], [200, 260], { altKey: true })
+
+        expect([canvas.copies, canvas.moves, canvas.writes]).toEqual([
+          [{ page: PAGE, key: ELEMENT, at: { x: 200, y: 260 } }],
+          [],
+          [],
+        ])
+      })
+
+      it('makes no frame and no copy released over bare canvas', () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.drag([200, 175], [350, 355], { altKey: true })
+
+        expect([canvas.copies, canvas.extracts, canvas.moves]).toEqual([
+          [],
+          [],
+          [],
+        ])
+      })
+
+      it('draws no frame ghost while Alt is held over bare canvas', () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(350, 355, { altKey: true })
+        const ghost = carriedStore.getState().ghost
+        canvas.pointer.up(350, 355, { altKey: true })
+
+        expect(ghost).toBeNull()
+      })
+    })
+
     it('marks the element carried while the drag runs and clears it on release', () => {
       const canvas = setupWithElement()
 
@@ -841,6 +878,35 @@ describe('attachGestures', () => {
           canvas.moves,
           canvas.writes,
         ]).toEqual([[{ left: 65, top: 10 }], [], []])
+      })
+
+      it('puts the original back and sends one copy at the offsets on an Alt release', () => {
+        const canvas = setupPlaced()
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.drag([200, 175], [225, 155], { altKey: true })
+
+        expect(canvas.placedMoves[0]).toMatchObject({
+          commits: [],
+          cancelled: true,
+        })
+        expect(canvas.copies).toEqual([
+          { page: PAGE, key: ELEMENT, offsets: { left: 65, top: 10 } },
+        ])
+        expect(heldOutline()).toBeNull()
+      })
+
+      it('puts the original back and copies nothing released with Alt over bare canvas', () => {
+        const canvas = setupPlaced()
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.drag([200, 175], [350, 355], { altKey: true })
+
+        expect([
+          canvas.placedMoves[0]?.cancelled,
+          canvas.copies,
+          canvas.extracts,
+        ]).toEqual([true, [], []])
       })
 
       it('keeps Esc from the key registry, so the selection stays on the element', async () => {

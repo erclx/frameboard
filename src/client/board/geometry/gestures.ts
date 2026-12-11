@@ -2,6 +2,7 @@ import { drag } from 'd3-drag'
 import { pointer, select as d3Select } from 'd3-selection'
 import { zoomTransform } from 'd3-zoom'
 
+import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import { type Structure, structure } from '@/client/live/structure'
 import type {
@@ -49,7 +50,13 @@ import { type ModeStore, modeStore } from '../mode'
 import { cornerOf, refreshCorners, subscribeCorners } from '../pin-corner'
 import { type DropGhost, overFrame } from '../place/asset-drop'
 import { carriedStore } from '../place/tool'
-import { elementGhost, extractElement, moveElement } from '../place/write'
+import {
+  copyElement,
+  copyPlaced,
+  elementGhost,
+  extractElement,
+  moveElement,
+} from '../place/write'
 import { endPreview } from '../preview/store'
 import {
   clear,
@@ -137,6 +144,10 @@ export interface GestureStores {
   moveElement: typeof moveElement
   /** Moves the selected element into a frame of its own at a box, a drag of it released over bare canvas. */
   extractElement: typeof extractElement
+  /** Lands a copy of the selected element in the flow under a canvas point, an Alt drag of it released there. */
+  copyElement: typeof copyElement
+  /** Lands a copy of the selected placed element at offsets, an Alt drag of it released there. */
+  copyPlaced: typeof copyPlaced
   /** How the selected element takes a corner resize, null when it takes none. */
   resizeOf: typeof shownResize
   /** Starts a corner drag of the selected element, null when its frame is held. */
@@ -179,6 +190,8 @@ const STORES: GestureStores = {
   splitAt,
   moveElement,
   extractElement,
+  copyElement,
+  copyPlaced,
   resizeOf: shownResize,
   resizeElement: startElementResize,
   placedOffsets,
@@ -986,11 +999,12 @@ export function attachGestures(
         gesture.move.preview(gesture.to)
         shiftElementOutline(ox, oy)
         shiftElementPins(target.viewport, gesture.key, ox, oy)
-        showGhost(frameMadeAt(event, gesture))
+        // An Alt release makes a copy, never a frame, so it draws none.
+        showGhost(event.altKey ? null : frameMadeAt(event, gesture))
         return
       }
       case 'carry': {
-        showGhost(frameMadeAt(event, gesture))
+        showGhost(event.altKey ? null : frameMadeAt(event, gesture))
         return
       }
       case 'group': {
@@ -1081,6 +1095,14 @@ export function attachGestures(
       })
     }
   }
+
+  // An element's copy lands in its own frame, where the indices it names hold.
+  const refuseCopy = () =>
+    toast.add({
+      title: 'Nothing duplicated',
+      description: 'A copy lands in its own frame, so nothing was written.',
+      type: 'warning',
+    })
 
   // An Alt release sends one duplicate write and no box write, so originals stay put.
   const dropCopies = (boxes: Record<string, Box>) => {
@@ -1228,6 +1250,16 @@ export function attachGestures(
       } else {
         gesture.edit.cancel()
       }
+    } else if (gesture.kind === 'placed' && event.altKey) {
+      const { from: start, to, move, key } = gesture
+      const made = frameMadeAt(event, gesture)
+      showGhost(null)
+      // The original goes back, so the copy alone lands at the drop.
+      move.cancel()
+      if (made) refuseCopy()
+      else if (to && (to.left !== start.left || to.top !== start.top)) {
+        void stores.copyPlaced(target.page, key, to)
+      }
     } else if (gesture.kind === 'placed') {
       const { from: start, to, move, key } = gesture
       const made = frameMadeAt(event, gesture)
@@ -1269,7 +1301,18 @@ export function attachGestures(
       const made = frameMadeAt(event, gesture)
       carriedStore.setState({ carried: null })
       showGhost(null)
-      if (made) {
+      if (event.altKey) {
+        if (made) refuseCopy()
+        else {
+          void stores.copyElement(
+            target.layer,
+            target.page,
+            withDrawn(target.frames()),
+            point,
+            key,
+          )
+        }
+      } else if (made) {
         void stores.extractElement(target.page, key, made.box)
       } else {
         void stores.moveElement(

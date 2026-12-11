@@ -512,6 +512,41 @@ test.describe('selecting an element inside a frame', () => {
     await expect.poll(read).toBe(placed)
   })
 
+  test('an Alt drag of the headline lands one copy in the flow and keeps the original, and one undo takes it back', async ({
+    page,
+  }) => {
+    const path = join(board.root, `${HERO}.html`)
+    const read = () => readFileSync(path, 'utf8')
+    const original = read()
+    const headlines = () => read().match(/data-name="Headline"/g)?.length ?? 0
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+
+    await cmdClick(page, 'h1')
+    const headline = await settledBox(page, 'h1')
+    const caption = await settledBox(page, 'p')
+    const from = {
+      x: headline.x + headline.width / 2,
+      y: headline.y + headline.height / 2,
+    }
+    await page.mouse.move(from.x, from.y)
+    await page.keyboard.down('Alt')
+    await page.mouse.down()
+    // Past the caption's middle, so the gap is after it.
+    await page.mouse.move(from.x, caption.y + caption.height - 2, { steps: 6 })
+    await page.mouse.up()
+    await page.keyboard.up('Alt')
+
+    await expect.poll(headlines).toBe(2)
+    expect(read().indexOf('data-name="Headline"')).toBe(
+      original.indexOf('data-name="Headline"'),
+    )
+
+    await undo(page)
+
+    await expect.poll(read).toBe(original)
+  })
+
   test('Shift+A wraps two selected elements in one flow container, and one undo takes it back', async ({
     page,
   }) => {
