@@ -7,7 +7,7 @@ import {
   SendToBack,
   Trash2,
 } from 'lucide-react'
-import { useEffect } from 'react'
+import { type RefObject, useEffect } from 'react'
 
 import {
   type Action,
@@ -100,6 +100,8 @@ export interface ElementContext {
   ) => void
   /** Hugs the elements' content on both axes, which `fitElements` does on the board. */
   fit: (page: string, keys: readonly ElementKey[]) => void
+  /** Opens a selected text for typing, which the canvas's in-place edit does on the board. */
+  openText: (key: ElementKey) => void
   /** Puts a container's children in its place and drops it, which `unwrapElement` does on the board. */
   unwrap: (page: string, key: ElementKey) => void
   /** Hides, shows, locks, or unlocks the elements, which `flagElements` does on the board. */
@@ -187,6 +189,23 @@ export function elementActions(context: ElementContext): Action[] {
     run: walk.run,
   })
   const escape = go(fromElement(up))
+  /** The selected element's row, for a key that reads what the element holds. */
+  const selectedRow = () => {
+    const state = current()
+    if (!state || state.at === null) return null
+    const { at, tree } = state
+    const row = tree.elements.find((element) => element.index === at)
+    return row ? { ...state, at, row } : null
+  }
+  // A copy stays closed to hand edits, so Enter steps into it no further than the copy.
+  const intoChild = go((tree, at) => {
+    const row = tree.find((element) => element.index === at)
+    return row && isComponentName(row.tag) ? undefined : down(tree, at)
+  })
+  const typedText = () => {
+    const selected = selectedRow()
+    return selected?.row.textOnly && context.writable() ? selected : null
+  }
   const elementSelected = () => {
     const { page, element } = selection.getState()
     return (
@@ -481,7 +500,35 @@ export function elementActions(context: ElementContext): Action[] {
       group: 'selection',
       palette: false,
       keys: ['Enter'],
-      ...onBoard(go(down)),
+      ...onBoard(intoChild),
+    },
+    {
+      id: 'element.type',
+      label: 'Edit text',
+      group: 'selection',
+      palette: false,
+      keys: ['Enter'],
+      ...onBoard({
+        enabled: () => typedText() !== null,
+        run: () => {
+          const typed = typedText()
+          if (typed) {
+            context.openText({
+              frame: typed.frame,
+              index: typed.at,
+              hash: typed.tree.hash,
+            })
+          }
+        },
+      }),
+    },
+    {
+      id: 'element.parent',
+      label: 'Select parent',
+      group: 'selection',
+      palette: false,
+      keys: ['Shift+Enter'],
+      ...onBoard(escape),
     },
     {
       id: 'element.up',
@@ -606,8 +653,15 @@ export function elementActions(context: ElementContext): Action[] {
   ]
 }
 
-/** Registers the element keys for the page a canvas shows, rereading them as the selection, mode, notes, or trees change. */
-export function useElementActions(page: string): void {
+/**
+ * Registers the element keys for the page a canvas shows, rereading them as
+ * the selection, mode, notes, or trees change. `openText` holds the canvas's
+ * in-place text edit, which Enter on a selected text opens.
+ */
+export function useElementActions(
+  page: string,
+  openText?: RefObject<((key: ElementKey) => void) | null>,
+): void {
   useEffect(() => {
     const unregister = registerActions(
       elementActions({
@@ -626,6 +680,7 @@ export function useElementActions(page: string): void {
         fit: (at, keys) => void fitElements(at, keys),
         unwrap: (at, key) => void unwrapElement(at, key),
         flag: (at, keys, flag, on) => void flagElements(at, keys, flag, on),
+        openText: (key) => openText?.current?.(key),
       }),
     )
     // Fetched on selection and on each reload, since the keys walk this tree.
@@ -651,7 +706,7 @@ export function useElementActions(page: string): void {
       for (const stop of unsubscribe) stop()
       unregister()
     }
-  }, [page])
+  }, [page, openText])
 }
 
 /** The id an element's align or distribute takes beside the frames' `arrange.<name>`. */

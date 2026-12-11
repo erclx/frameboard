@@ -64,7 +64,7 @@ const SECTIONS: readonly Section[] = [
     rows: [
       { label: 'Into an element', gestures: [`${MOD} click`] },
       { label: 'One level down', actions: ['element.down'] },
-      { label: 'One level up', actions: ['element.up'] },
+      { label: 'One level up', actions: ['element.up', 'element.parent'] },
       { label: 'Next sibling', actions: ['element.next'] },
       { label: 'Add to selection', gestures: [`${SHIFT} click`] },
     ],

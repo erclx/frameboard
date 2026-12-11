@@ -290,8 +290,10 @@ export function Canvas({
       publishFolds(markFolded(layer, folds, zoomTransform(viewport).k))
     }
   }, [folds])
+  // Set once the in-place edit below is defined, for Enter on a selected text.
+  const openTextRef = useRef<((key: ElementKey) => void) | null>(null)
   // Ahead of the geometry keys, so Esc goes up from an element before it clears.
-  useElementActions(page.ref)
+  useElementActions(page.ref, openTextRef)
   useComponentActions()
   useGeometryActions(page.ref, frames)
   useMenuActions(
@@ -814,6 +816,10 @@ export function Canvas({
     editing.current = { key, edit }
     return edit.opened
   }
+
+  useLayoutEffect(() => {
+    openTextRef.current = (key) => void editText(key, false)
+  })
 
   // Edits the text or turns the model selected before the double-click, else picks inside the frame.
   const doubleClick = (event: MouseEvent) => {

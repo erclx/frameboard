@@ -75,6 +75,19 @@ const TREE: ElementTree = {
   ],
 }
 
+// <fb-card 6><h1 7/></fb-card>, a copy holding a part of its own.
+const COPY_TREE: ElementTree = {
+  ref: HERO,
+  hash: HASH,
+  elements: TREE.elements
+    .slice(0, 2)
+    .map((element) =>
+      element.index === 6
+        ? { ...element, tag: 'fb-card', name: 'fb-card' }
+        : element,
+    ),
+}
+
 function setup({
   noteOpen = false,
   tree = TREE as ElementTree | null,
@@ -96,6 +109,8 @@ function setup({
   const flags: unknown[][] = []
   /** Each container removal asked for, with the key it names. */
   const unwraps: unknown[][] = []
+  /** Each text opened for typing, by its key. */
+  const opened: unknown[] = []
   /** Each group edit a nudge run started, with what it previewed and wrote. */
   const edits: {
     previews: (readonly MemberEdit[])[]
@@ -117,6 +132,7 @@ function setup({
     fit: (...args) => void fits.push(args),
     unwrap: (...args) => void unwraps.push(args),
     flag: (...args) => void flags.push(args),
+    openText: (key) => void opened.push(key),
     editGroup: () => {
       if (held) return null
       const edit = {
@@ -157,6 +173,7 @@ function setup({
     fits,
     unwraps,
     flags,
+    opened,
   }
 }
 
@@ -175,14 +192,26 @@ function focusedButton(): void {
 }
 
 describe('elementActions', () => {
-  it('binds Enter, Esc, Tab, and Shift+Tab', () => {
+  it('binds Enter, Shift+Enter, Esc, Tab, and Shift+Tab', () => {
     const { action } = setup()
 
     expect(
-      ['element.down', 'element.up', 'element.next', 'element.previous'].map(
-        (id) => action(id).keys,
-      ),
-    ).toEqual([['Enter'], ['Escape'], ['Tab'], ['Shift+Tab']])
+      [
+        'element.down',
+        'element.type',
+        'element.parent',
+        'element.up',
+        'element.next',
+        'element.previous',
+      ].map((id) => action(id).keys),
+    ).toEqual([
+      ['Enter'],
+      ['Enter'],
+      ['Shift+Enter'],
+      ['Escape'],
+      ['Tab'],
+      ['Shift+Tab'],
+    ])
   })
 
   describe('Enter', () => {
@@ -285,6 +314,74 @@ describe('elementActions', () => {
       select(selection, PAGE, [HERO])
 
       expect(action('element.down').enabled?.()).toBe(false)
+    })
+    it('stands aside at a component copy, whose parts stay closed', () => {
+      const { action, at } = setup({ tree: COPY_TREE })
+      at(6)
+
+      expect(action('element.down').enabled?.()).toBe(false)
+    })
+
+    it('opens the selected text for typing', () => {
+      const { action, at, opened } = setup()
+      at(7)
+
+      action('element.type').run()
+
+      expect(opened).toEqual([{ frame: HERO, index: 7, hash: HASH }])
+    })
+
+    it('opens no element holding more than text', () => {
+      const { action, at } = setup()
+      at(9)
+
+      expect(action('element.type').enabled?.()).toBe(false)
+    })
+
+    it('opens no text while the tab may not write', () => {
+      const { action, at } = setup({ writable: false })
+      at(7)
+
+      expect(action('element.type').enabled?.()).toBe(false)
+    })
+
+    it('opens no text while a panel button holds focus, so Enter presses it', () => {
+      const { action, at } = setup({ boardFocused: focusOnBoard })
+      at(7)
+
+      focusedButton()
+
+      expect(action('element.type').enabled?.()).toBe(false)
+    })
+  })
+
+  describe('Shift+Enter', () => {
+    it('goes up to the parent element', () => {
+      const { selection, action, at } = setup()
+      at(8)
+
+      action('element.parent').run()
+
+      expect(selection.getState().element?.index).toBe(6)
+    })
+
+    it('goes from a child of body to the frame', () => {
+      const { selection, action, at } = setup()
+      at(6)
+
+      action('element.parent').run()
+
+      expect(selection.getState()).toMatchObject({
+        frames: [HERO],
+        element: null,
+      })
+    })
+
+    it('stands aside at a frame, so the frame stays selected', () => {
+      const { selection, action } = setup()
+      select(selection, PAGE, [HERO])
+
+      expect(action('element.parent').enabled?.()).toBe(false)
     })
   })
 
