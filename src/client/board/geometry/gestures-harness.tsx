@@ -14,6 +14,7 @@ import type { GroupMember, MemberEdit } from '../element/group'
 import type { PlacedOffsets } from '../element/resize'
 import { createModeStore } from '../mode'
 import type { CrossingElement } from '../place/cross'
+import type { CopiedElement } from '../place/write'
 import { SectionBoxes } from '../sections/box'
 import { type ElementKey, selectionStore } from '../selection'
 import type { Box, Point } from './box'
@@ -156,6 +157,11 @@ export function setup(
     elements: readonly CrossingElement[]
   }[] = []
   const extracts: { page: string; key: ElementKey; box: Box }[] = []
+  /** Each batch of copies an Alt-drag of several sent. */
+  const groupCopies: {
+    page: string
+    elements: readonly CopiedElement[]
+  }[] = []
   /** Each Alt-drag copy sent, at a canvas point for one in the flow or at offsets for a placed one. */
   const copies: {
     page: string
@@ -381,6 +387,10 @@ export function setup(
         copies.push({ page, key, offsets })
         return null
       },
+      copyGroup: async (page, elements) => {
+        groupCopies.push({ page, elements })
+        return null
+      },
       extractElement: async (page, key, box) => {
         extracts.push({ page, key, box })
         return lands ? `${PAGE}/own` : null
@@ -472,6 +482,7 @@ export function setup(
     crossings,
     extracts,
     copies,
+    groupCopies,
     resizes,
     placedMoves,
     groupEdits,

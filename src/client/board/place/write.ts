@@ -669,6 +669,56 @@ export async function copyPlaced(
   )
 }
 
+/** One of several elements an Alt drag copies, and where its copy sits when it is out of the flow. */
+export interface CopiedElement {
+  key: ElementKey
+  at?: { left: number; top: number }
+}
+
+/**
+ * Lands one copy of each element of a frame as one write and one undo step,
+ * selecting every copy and keeping every original put. The server refuses
+ * them all for a locked element or a part of a component copy.
+ */
+export async function copyGroup(
+  page: string,
+  elements: readonly CopiedElement[],
+  {
+    selection = selectionStore,
+    live = liveStore,
+    send = fetch,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+  }: Omit<CopyDeps, 'tree'> = {},
+): Promise<ElementKey[] | null> {
+  const [first] = elements
+  if (!first) return null
+  const { frame, hash } = first.key
+  const keysOf = ({ indexes = [], hash }: InsertResult) =>
+    indexes.map((index) => ({ frame, index, hash }))
+  const answer = await writeShifting<InsertResult>(
+    frame,
+    hash,
+    NOT_COPIED,
+    (from) => ({
+      url: '/api/frames/insert',
+      body: {
+        ref: frame,
+        hash: from,
+        element: {
+          kind: 'copies',
+          items: elements.map(({ key: { index }, at }) => ({
+            index,
+            ...(at ? { at } : {}),
+          })),
+        },
+      },
+    }),
+    (copied) => selectElements(selection, page, keysOf(copied)),
+    { live, send, notify },
+  )
+  return answer && keysOf(answer)
+}
+
 /**
  * The frame a release makes of an element drawn at `box`, named as the server
  * names it, with no name while the tree held is of other bytes.

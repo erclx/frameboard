@@ -45,6 +45,7 @@ import { POSE_BAR_ROOM } from './device/poses'
 import { showsDeviceBar } from './device/turn'
 import { useElementActions } from './element/actions'
 import { BindingLinks } from './element/binding-links'
+import { DragPictures } from './element/drag-picture'
 import { ElementGhosts, ElementOverlay } from './element/overlay'
 import { pickAtDepth, pickBelow } from './element/pick'
 import { followReports } from './element/report'
@@ -1069,6 +1070,7 @@ export function Canvas({
               toBoard={toBoard}
             />
             <DropGhost />
+            <DragPictures frames={frames} />
             <ChangeGlow frames={frames} container={layer} />
             <WaitingCards page={page.ref} frames={frames} />
           </>

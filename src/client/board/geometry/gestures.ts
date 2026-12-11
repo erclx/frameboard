@@ -55,9 +55,10 @@ import { frameUnder } from '../notes/pick'
 import { cornerOf, refreshCorners, subscribeCorners } from '../pin-corner'
 import { type DropGhost, overFrame } from '../place/asset-drop'
 import { crossElements } from '../place/cross'
-import { carriedStore } from '../place/tool'
+import { carriedStore, type DragCopy } from '../place/tool'
 import {
   copyElement,
+  copyGroup,
   copyPlaced,
   elementGhost,
   extractElement,
@@ -156,6 +157,8 @@ export interface GestureStores {
   copyElement: typeof copyElement
   /** Lands a copy of the selected placed element at offsets, an Alt drag of it released there. */
   copyPlaced: typeof copyPlaced
+  /** Lands a copy of each of several selected elements, an Alt drag of them released in their frame. */
+  copyGroup: typeof copyGroup
   /** How the selected element takes a corner resize, null when it takes none. */
   resizeOf: typeof shownResize
   /** Starts a corner drag of the selected element, null when its frame is held. */
@@ -214,6 +217,7 @@ const STORES: GestureStores = {
   extractElement,
   copyElement,
   copyPlaced,
+  copyGroup,
   resizeOf: shownResize,
   resizeElement: startElementResize,
   placedOffsets,
@@ -317,6 +321,8 @@ type Gesture =
       from: PlacedOffsets
       move: PlacedMove
       to: PlacedOffsets | null
+      /** Whether Alt is down, so the drag draws a copy and the element holds. */
+      copying: boolean
     }
   /** A drag carrying the selected element, dropped into the gap under release, or over bare canvas into a frame of its own. */
   | { kind: 'carry'; key: ElementKey; box: Box | null }
@@ -332,6 +338,8 @@ type Gesture =
       edit: GroupEdit
       edits: readonly MemberEdit[]
       moved: boolean
+      /** Whether Alt is down, so the drag draws copies and the members hold. */
+      copying: boolean
     }
   /** A corner drag of several selected elements' box, scaling each, written as one step on release. */
   | {
@@ -436,12 +444,28 @@ export function attachGestures(
     if (out) target.layer.dataset.draggedOut = ''
     else delete target.layer.dataset.draggedOut
   }
+  const showCopies = (copies: readonly DragCopy[]) => {
+    const { copies: shown } = carriedStore.getState()
+    if (copies.length > 0 || shown.length > 0) carriedStore.setState({ copies })
+  }
+  // Drawn until the copies land, unless a later drag draws its own.
+  const showCopiesUntil = (landed: Promise<unknown>) => {
+    const { copies } = carriedStore.getState()
+    void landed.finally(() => {
+      if (carriedStore.getState().copies === copies) showCopies([])
+    })
+  }
   const shiftElementOutline = (dx: number, dy: number) => {
     for (const outline of target.layer.querySelectorAll<HTMLElement>(
       '[data-element-selection]',
     )) {
       outline.style.transform =
         dx === 0 && dy === 0 ? '' : `translate(${dx}px, ${dy}px)`
+    }
+  }
+  const carry = (key: ElementKey | null) => {
+    if (carriedStore.getState().carried !== key) {
+      carriedStore.setState({ carried: key })
     }
   }
   // `translate` composes with the pin's own centering and zoom `transform`.
@@ -935,6 +959,7 @@ export function attachGestures(
               edit,
               edits: [],
               moved: false,
+              copying: false,
             }
           : { kind: 'none' }
         return
@@ -954,6 +979,7 @@ export function attachGestures(
             from: gesture.placed,
             move,
             to: null,
+            copying: false,
           }
         : { kind: 'none' }
       return
@@ -1144,30 +1170,68 @@ export function attachGestures(
           left: gesture.from.left + ox,
           top: gesture.from.top + oy,
         }
+        const { key, box } = gesture
+        if (event.altKey) {
+          if (!gesture.copying) {
+            gesture.move.preview(gesture.from)
+            shiftElementOutline(0, 0)
+            shiftElementPins(target.viewport, key, 0, 0)
+          }
+          gesture.copying = true
+          // An Alt release makes a copy, never a frame, so it draws none.
+          showGhost(null)
+          showCopies(box ? [{ key, box: shiftBox(box, ox, oy) }] : [])
+          return
+        }
+        gesture.copying = false
+        showCopies([])
         gesture.move.preview(gesture.to)
         shiftElementOutline(ox, oy)
-        shiftElementPins(target.viewport, gesture.key, ox, oy)
-        // An Alt release makes a copy, never a frame, so it draws none.
-        showGhost(event.altKey ? null : frameMadeAt(event, gesture))
+        shiftElementPins(target.viewport, key, ox, oy)
+        showGhost(frameMadeAt(event, gesture))
         return
       }
       case 'carry': {
-        showGhost(event.altKey ? null : frameMadeAt(event, gesture))
+        const { key, box } = gesture
+        if (event.altKey) {
+          showGhost(null)
+          showCopies(box ? [{ key, box: shiftBox(box, dx, dy) }] : [])
+          // A copy lands in its own frame, so no gap of another takes it.
+          carry(overOther(point, key.frame) ? null : key)
+          return
+        }
+        showCopies([])
+        carry(key)
+        showGhost(frameMadeAt(event, gesture))
         return
       }
       case 'group': {
+        const ox = Math.round(dx)
+        const oy = Math.round(dy)
         gesture.edits = moveMembers(gesture.members, dx, dy)
-        gesture.moved = Math.round(dx) !== 0 || Math.round(dy) !== 0
+        gesture.moved = ox !== 0 || oy !== 0
+        if (event.altKey) {
+          if (!gesture.copying) {
+            gesture.edit.preview([])
+            shiftPins([], 0, 0)
+          }
+          gesture.copying = true
+          const { boxes, keys } = gesture
+          showCopies(
+            keys.flatMap((key) => {
+              const box = boxes.get(key.index)
+              return box ? [{ key, box: shiftBox(box, ox, oy) }] : []
+            }),
+          )
+          return
+        }
+        gesture.copying = false
+        showCopies([])
         gesture.edit.preview(gesture.edits)
         const [first] = selectedElements(selection.getState())
         if (first) {
           for (const { index } of gesture.edits) {
-            shiftElementPins(
-              target.viewport,
-              { ...first, index },
-              Math.round(dx),
-              Math.round(dy),
-            )
+            shiftElementPins(target.viewport, { ...first, index }, ox, oy)
           }
         }
         return
@@ -1245,12 +1309,14 @@ export function attachGestures(
   }
 
   // An element's copy lands in its own frame, where the indices it names hold.
-  const refuseCopy = () =>
+  const refuseCopy = () => {
+    showCopies([])
     toast.add({
       title: 'Nothing duplicated',
       description: 'A copy lands in its own frame, so nothing was written.',
       type: 'warning',
     })
+  }
 
   // An Alt release sends one duplicate write and no box write, so originals stay put.
   const dropCopies = (boxes: Record<string, Box>) => {
@@ -1354,9 +1420,7 @@ export function attachGestures(
     const moved = edits.flatMap(({ index }) => {
       const key = keys.find((each) => each.index === index)
       const box = boxes.get(index)
-      return key && box
-        ? [{ key, box: { ...box, x: box.x + dx, y: box.y + dy } }]
-        : []
+      return key && box ? [{ key, box: shiftBox(box, dx, dy) }] : []
     })
     void stores
       .crossElements(
@@ -1369,6 +1433,28 @@ export function attachGestures(
       .then((landed) => {
         if (!landed) edit.cancel()
       })
+  }
+
+  const dropGroupCopies = ({ keys, members }: GroupDrag, point: Point) => {
+    const [first] = keys
+    const under = frameUnder(withDrawn(target.frames()), point)
+    if (!first || under?.ref !== first.frame) {
+      refuseCopy()
+      return
+    }
+    const dx = Math.round(point.x - from.x)
+    const dy = Math.round(point.y - from.y)
+    showCopiesUntil(
+      stores.copyGroup(
+        target.page,
+        members.map(({ index, placed }) => ({
+          key: { ...first, index },
+          ...(placed
+            ? { at: { left: placed.left + dx, top: placed.top + dy } }
+            : {}),
+        })),
+      ),
+    )
   }
 
   const finish = (event: MouseEvent) => {
@@ -1413,9 +1499,12 @@ export function attachGestures(
       gesture = { kind: 'none' }
       return
     }
+    // A drag that lost the key's own release draws what the release reads.
+    if ('copying' in gesture && gesture.copying !== event.altKey) update(event)
     if (root) drawRest(root)
     shiftElementOutline(0, 0)
     shiftPins([], 0, 0)
+    if (!event.altKey) showCopies([])
     const point = dragPoint(event)
     if (gesture.kind === 'inner-marquee') {
       const { base, frame, boxes } = gesture
@@ -1446,6 +1535,11 @@ export function attachGestures(
       } else {
         resize.cancel()
       }
+    } else if (gesture.kind === 'group' && event.altKey) {
+      // The originals go back, so the copies alone land at the drop.
+      gesture.edit.cancel()
+      if (gesture.moved) dropGroupCopies(gesture, point)
+      else showCopies([])
     } else if (gesture.kind === 'group' || gesture.kind === 'group-resize') {
       if (gesture.moved && gesture.edits.length > 0) {
         if (gesture.kind === 'group' && crosses(gesture, point)) {
@@ -1460,10 +1554,10 @@ export function attachGestures(
       showGhost(null)
       // The original goes back, so the copy alone lands at the drop.
       move.cancel()
-      if (made) refuseCopy()
+      if (made || overOther(point, key.frame)) refuseCopy()
       else if (to && (to.left !== start.left || to.top !== start.top)) {
-        void stores.copyPlaced(target.page, key, to)
-      }
+        showCopiesUntil(stores.copyPlaced(target.page, key, to))
+      } else showCopies([])
     } else if (gesture.kind === 'placed') {
       const { from: start, to, move, key } = gesture
       const made = frameMadeAt(event, gesture)
@@ -1492,11 +1586,11 @@ export function attachGestures(
         if (made) {
           void stores.extractElement(target.page, key, made.box).then(left)
         } else if (gesture.box && overOther(point, key.frame)) {
-          const box = {
-            ...gesture.box,
-            x: gesture.box.x + to.left - start.left,
-            y: gesture.box.y + to.top - start.top,
-          }
+          const box = shiftBox(
+            gesture.box,
+            to.left - start.left,
+            to.top - start.top,
+          )
           void stores
             .crossElements(
               target.layer,
@@ -1522,12 +1616,14 @@ export function attachGestures(
       if (event.altKey) {
         if (made) refuseCopy()
         else {
-          void stores.copyElement(
-            target.layer,
-            target.page,
-            withDrawn(target.frames()),
-            point,
-            key,
+          showCopiesUntil(
+            stores.copyElement(
+              target.layer,
+              target.page,
+              withDrawn(target.frames()),
+              point,
+              key,
+            ),
           )
         }
       } else if (made) {
@@ -1615,6 +1711,7 @@ export function attachGestures(
     // With no drag there is nothing to put back, though a corner press is a `resize`.
     if (!moved) return
     const root = overlay()
+    showCopies([])
     if (gesture.kind === 'placed') {
       gesture.move.cancel()
       shiftElementOutline(0, 0)
@@ -1660,6 +1757,8 @@ export function attachGestures(
   // A drag follows Ctrl, Shift, and Alt at once, rather than waiting for the next move.
   const onKey = (event: KeyboardEvent) => {
     if (!MODIFIERS.has(event.key) || !moved || !last) return
+    // Alt let go focuses the browser's own menu on Windows and Linux.
+    if (event.key === 'Alt') event.preventDefault()
     const held = (key: string, flag: boolean) =>
       event.key === key ? event.type === 'keydown' : flag
     update(
@@ -1750,6 +1849,7 @@ export function attachGestures(
       markCarrying(false)
       holdHover(false)
       showGhost(null)
+      showCopies([])
       selectionOfHit.on('.drag', null)
       hit.removeEventListener('contextmenu', noMenu)
       removeEventListener('keydown', onEscape, true)
@@ -1802,6 +1902,10 @@ function topmost(
       )
     }) ?? null
   )
+}
+
+function shiftBox(box: Box, dx: number, dy: number): Box {
+  return { ...box, x: box.x + dx, y: box.y + dy }
 }
 
 function roundBox(box: Box): Box {

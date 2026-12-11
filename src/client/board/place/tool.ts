@@ -15,6 +15,7 @@ import { liveStore } from '@/client/live/store'
 import type { Gap } from '@/shared/frame-bridge/gap'
 
 import type { PlaceableFile } from '../assets/drag'
+import type { Box } from '../geometry/box'
 import { modeStore, type Tool } from '../mode'
 import type { BoardPoint } from '../notes/pick'
 import type { ElementKey } from '../selection'
@@ -100,7 +101,15 @@ export const carriedStore = createStore<{
   ghost: DropGhost | null
   /** The free element out over bare canvas, whose overflow ghost gives way to that one. */
   out: ElementKey | null
-}>()(() => ({ carried: null, ghost: null, out: null }))
+  /** The copies an Alt release lands, drawn where the drag holds them. */
+  copies: readonly DragCopy[]
+}>()(() => ({ carried: null, ghost: null, out: null, copies: [] }))
+
+/** A copy an Alt drag would land, by the element it copies, at a canvas box. */
+export interface DragCopy {
+  key: ElementKey
+  box: Box
+}
 
 /**
  * A Rectangle, Ellipse, Image, or Frame drag as it ended, where it started, the top
