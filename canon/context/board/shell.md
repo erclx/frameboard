@@ -13,7 +13,7 @@ The rest of the app sits in its own entries:
 
 - A frame's linked widths, device body, and scroll rail in `canon/context/board/frame-views.md`
 - Playback in `canon/context/board/playback.md`, the placement tools in `canon/context/board/placing.md`, and the left panel with find in `canon/context/board/left-panel.md`
-- The home view in `canon/context/board/home.md`, commands in `canon/context/board/commands.md`, agent work in `canon/context/board/agent-work.md`, and the server in `canon/context/board/server.md`
+- The home view in `canon/context/board/home.md`, commands in `canon/context/board/commands.md`, agent work in `canon/context/board/agent-work.md`, and the server in `canon/context/server/board.md`
 
 ## Layout
 

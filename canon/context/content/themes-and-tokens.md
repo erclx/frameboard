@@ -13,7 +13,7 @@ Owns how a frame gets its look from outside itself, being the token stylesheets 
 
 ### `src/server/look/`
 
-Owns the head spliced into a served frame, the Theme dialog's token table, and the static color and flow reads the inspector shows, served through the face, sheet, and token routes in `src/server/routes/`, which `canon/context/board/server.md` owns. `starter.ts` writes a project `tokens.css`, refusing `tokens-exist` where a sheet reaches it.
+Owns the head spliced into a served frame, the Theme dialog's token table, and the static color and flow reads the inspector shows, served through the face, sheet, and token routes in `src/server/routes/`, which `canon/context/server/board.md` owns. `starter.ts` writes a project `tokens.css`, refusing `tokens-exist` where a sheet reaches it.
 
 - One `<style data-frameboard>` goes first in `head`, importing the faces, the project's font sheet, the board sheet, the project sheet, then the frame's kit sheets, so its own stylesheet still wins
 - It lands after a stated `head` start tag, else `html`, else the doctype, else byte 0 past a BOM, in the response alone, and the file on disk never changes

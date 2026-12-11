@@ -9,7 +9,7 @@ description: Folder watcher, socket hub, claims record, write access, and the HT
 
 Owns the server half of the board, being the folder watcher and socket hub, the claims record, who may write, and the HTTP routes.
 
-The browser app is in `canon/context/board/shell.md`, undo's history in `canon/context/board/commands.md`, the live findings in `canon/context/agent/checks.md`, and the phone link and the clipboard copy in `canon/context/board/phone-clipboard.md`.
+The browser app is in `canon/context/board/shell.md`, undo's history in `canon/context/board/commands.md`, the live findings in `canon/context/agent/checks.md`, and the phone link and the clipboard copy in `canon/context/server/sharing.md`.
 
 ## Layout
 
@@ -19,17 +19,17 @@ Owns the loopback server around the folders below. `app.ts` is the Hono app, `st
 
 ### `src/server/live/`
 
-Owns the folder's watcher, the socket hub, the decision to open a tab, and the last writing tab's selection, forgotten once its socket closes. `feed.ts` alone sends tabs a scan or a rename, as a patch or a whole board. A reload carries a frame's hash only when its own file was the batch's sole cause, so a tab keeps a page showing those bytes.
+Owns the folder's watcher, the socket hub, the decision to open a tab, and the last writing tab's selection. `feed.ts` alone sends tabs a scan or a rename, and a reload carries a frame's hash only when its own file was the batch's sole cause.
 
 - `.html` or `.swap` reloads its frame, a page file its page, non-kit media its linking frames, the rest and font records the project, `layout.json` a `kit` change, `notes.json` and licenses nothing
 - Writes gather into batches closing 50 ms after the last event or 250 ms after the first, and a watch resolves only past its first 100 ms, since `fs.watch` on macOS drops writes then
-- `hug.ts` measures a hugging frame under the layout lock with no undo step, before the board goes out for its own reload and after it for an asset or sheet, and logs a failed measure to stderr
-- A start answers hellos from what `remembered.ts` keyed in `.run/checks.json`, one changed asset moving its whole project, and `start-checks.ts` rechecks what moved in slices of the scan turn
-- A frame placed mid-measure is measured in that rescan, one a waiting batch saw placed by the batch naming its `layout.json`, and a size whose file changed since its scan is dropped
+- `hug.ts` measures a hugging frame under the layout lock with no undo step, and logs a failed measure to stderr
+- A start answers hellos from what `remembered.ts` keyed in `.run/checks.json`, and `start-checks.ts` rechecks what moved
+- A frame placed mid-measure is measured in that rescan, and a size whose file changed since its scan is dropped
 
 ### `src/server/claims/`
 
-Owns the claims record, its expiry, and the gate on hand writes, apart from `notes/` and `board/` since the three change together. `land.ts` runs at start and ahead of each batch's scan, writing a reserved frame's layout entry at the claim's box and device once its file exists and dropping the box.
+Owns the claims record, its expiry, and the gate on hand writes. `land.ts` runs at start and ahead of each batch's scan, writing a reserved frame's layout entry at the claim's box and device once its file exists and dropping the box.
 
 - `.run/claims.json` is `{ version: 1, claims }`, each naming its `frame` ref, `session`, `agent`, `tag`, `claimedAt`, and `expiresAt`, and a reservation adds its `box` and `set`
 - A renewal keeps `claimedAt`, `box`, and `set`, moves `expiresAt` for every live claim in the set, and stamps `drawingAt` on a reserved frame
@@ -48,7 +48,7 @@ Owns who may write, apart from the route modules.
 
 ### `src/server/routes/access.ts`
 
-Owns the routes that hand a tab the key, among them `POST /api/access/edit`, which `serve --edit-button` mounts and the button `editButton` on the `access` message draws in a reading tab posts. View-only guards against web pages and frames, whose `Origin` the rule refuses, and never against a program that can read `.run/`.
+Owns the routes that hand a tab the key, among them `POST /api/access/edit`, which `serve --edit-button` mounts for the button a reading tab draws. View-only guards against web pages and frames, never against a program that can read `.run/`.
 
 - Under the flag, off by default, any program reaching the port can send the headers the grant reads and hold the key, since no check on a request keeps a program out
 - A key holder writes, sends notes to a listening session, starts one under `FRAMEBOARD_DISPATCH`, generates images, opens the phone link, and opens or stops every other running board
@@ -68,9 +68,9 @@ Owns the HTTP route modules `app.ts` mounts, one per surface, being the frame an
 
 ### `src/server/models/`
 
-Owns the model viewer script a frame loads to show a `<model-viewer>`. `viewer.ts` copies the pinned `@google/model-viewer` build into a project's `assets/` the first time a model is placed there, since a frame loads nothing over the network.
+Owns the model viewer script. `viewer.ts` copies the pinned `@google/model-viewer` build into a project's `assets/` when its first model is placed, since a frame loads nothing over the network.
 
-- A built run reads the copy `scripts/copy-viewer.ts` put in `dist/viewer/`, and a source run reads the package, so `docs` prints whichever path the install holds
+- A built run reads the copy `scripts/copy-viewer.ts` put in `dist/viewer/`, and a source run reads the package
 - The copy never overwrites a file already holding its name, and removing a frame's last model leaves both the file and the head's script tag
 
 ## Gotchas

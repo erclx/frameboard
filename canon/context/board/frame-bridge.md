@@ -7,7 +7,7 @@ description: The script inside each frame that answers the board over postMessag
 
 ## Overview
 
-Owns how the board reads and edits a frame without touching its document, being the script the frame route injects into every frame and the channel the board posts through. The contract both sides parse lives in `src/shared/frame-bridge/`, and the frame route that injects the script is in `canon/context/board/server.md`.
+Owns how the board reads and edits a frame without touching its document, being the script the frame route injects into every frame and the channel the board posts through. The contract both sides parse lives in `src/shared/frame-bridge/`, and the frame route that injects the script is in `canon/context/server/board.md`.
 
 ## Layout
 

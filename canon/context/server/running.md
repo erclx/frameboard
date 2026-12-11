@@ -7,7 +7,7 @@ description: The machine-wide records of running and recent boards, the servers 
 
 ## Overview
 
-Owns what one board knows of the other boards served on the machine, and how a writing tab opens, starts, or stops one. Write access and the address file are in `canon/context/board/server.md`, and the palette is in `canon/context/board/commands.md`.
+Owns what one board knows of the other boards served on the machine, and how a writing tab opens, starts, or stops one. Write access and the address file are in `canon/context/server/board.md`, and the palette is in `canon/context/board/commands.md`.
 
 ## Layout
 
