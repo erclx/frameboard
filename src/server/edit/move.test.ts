@@ -165,6 +165,16 @@ describe('moveAcross', () => {
       )
     })
 
+    it('writes no type an empty box inherited, only the color its border draws in', () => {
+      const moved = cross(
+        page('<div></div>', 'body { color: navy; font-size: 18px }'),
+        page(''),
+        [{ index: 4 }],
+      )
+
+      expect(bodyOf(moved)).toBe('<div style="color: navy"></div>')
+    })
+
     it('writes nothing the new frame draws alike', () => {
       const css = '.card { background: red } body { color: navy }'
 

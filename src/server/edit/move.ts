@@ -3,6 +3,7 @@ import postcss from 'postcss'
 
 import { buildCascade, type Cascade } from '@/server/checks/cascade'
 import type { FrameSource, Sheet } from '@/server/checks/frame-source'
+import { isComponentName } from '@/shared/components'
 
 import { parseFrame } from './address'
 import {
@@ -317,6 +318,7 @@ function pinned(
   const after = plainLook(target, before.properties)
   const root = before.frame.elements[from]
   const size = root ? 1 + countUnder(root) : 0
+  const worded = root !== undefined && showsInherited(root)
   let written = html
   const named = new Set<string>()
   const pins: StyleDeclaration[][] = []
@@ -330,7 +332,11 @@ function pinned(
     const declarations: StyleDeclaration[] = []
     for (const property of before.properties) {
       if (property.startsWith('--') || clashes(property, own)) continue
-      const inherits = offset === 0 && INHERITED.has(property)
+      // An empty box's border still draws in the color it inherits.
+      const inherits =
+        offset === 0 &&
+        INHERITED.has(property) &&
+        (worded || property === 'color')
       const value = drawn(before, was, property, inherits)
       if (!value || checkDeclaration(value)) continue
       if (drawn(after, is, property, inherits)?.value === value.value) continue
@@ -399,6 +405,19 @@ function clashes(property: string, own: readonly string[]): boolean {
       name === property ||
       name.startsWith(`${property}-`) ||
       (property.startsWith(`${name}-`) && !property.endsWith('radius')),
+  )
+}
+
+/** Whether what an element inherits shows, which an empty box or a picture gives no sign of. */
+function showsInherited(element: StyledElement): boolean {
+  return (
+    element.name === 'svg' ||
+    isComponentName(element.name) ||
+    element.children.some((child) =>
+      'attribs' in child
+        ? showsInherited(child)
+        : child.type === 'text' && child.data.trim() !== '',
+    )
   )
 }
 
