@@ -1,5 +1,6 @@
 import { afterEach } from 'vitest'
 
+import type { FrameRecord } from '@/shared/records/list'
 import { frameOf } from '@/test/board'
 import { BRIDGE } from '@/test/frame-bridge'
 
@@ -13,6 +14,12 @@ export const ANSWERED = 'd'.repeat(64)
 export const HERO = frameOf('hero', {
   box: { x: 100, y: 50, width: 400, height: 300 },
 })
+/** A second frame beside the first, and the hash it renders at. */
+export const ABOUT = frameOf('about', {
+  box: { x: 600, y: 50, width: 400, height: 300 },
+  order: 1,
+})
+export const ABOUT_HASH = 'e'.repeat(64)
 
 // Indices: html 0, head 1, the injected style is skipped, body 2, main 3, then its divs 4 and 5.
 export const COLUMN =
@@ -32,23 +39,40 @@ afterEach(() => {
 export async function mount(body: string): Promise<HTMLDivElement> {
   layer = document.createElement('div')
   layer.style.cssText = 'position:absolute;left:0;top:0'
+  document.body.append(layer)
+  await mountIn(layer, HERO, body, HASH)
+  return layer
+}
+
+/** Adds a second live frame showing `body` beside the first, resolved once it has loaded. */
+export async function mountBeside(
+  container: HTMLDivElement,
+  body: string,
+): Promise<void> {
+  await mountIn(container, ABOUT, body, ABOUT_HASH)
+}
+
+async function mountIn(
+  container: HTMLDivElement,
+  { ref, box, modifiedAt }: FrameRecord,
+  body: string,
+  hash: string,
+): Promise<void> {
   const frame = document.createElement('div')
-  frame.dataset.frame = HERO.ref
-  frame.style.cssText = `position:absolute;left:${HERO.box.x}px;top:${HERO.box.y}px;width:${HERO.box.width}px;height:${HERO.box.height}px`
+  frame.dataset.frame = ref
+  frame.style.cssText = `position:absolute;left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px`
   const iframe = document.createElement('iframe')
   iframe.style.cssText = 'display:block;width:100%;height:100%;border:0'
   const loaded = new Promise((resolve) =>
     iframe.addEventListener('load', resolve, { once: true }),
   )
-  iframe.srcdoc = `<!doctype html><html><head><style data-frameboard data-hash="${HASH}">body{margin:0}</style>${BRIDGE}</head><body>${body}</body></html>`
+  iframe.srcdoc = `<!doctype html><html><head><style data-frameboard data-hash="${hash}">body{margin:0}</style>${BRIDGE}</head><body>${body}</body></html>`
   frame.append(iframe)
-  layer.append(frame)
-  document.body.append(layer)
+  container.append(frame)
   await loaded
   // Its reply follows the hash the bridge announced as it started.
   await request(iframe, 'element-box', { index: 0, hash: '' })
-  iframe.dataset.renderedAt = HERO.modifiedAt
-  return layer
+  iframe.dataset.renderedAt = modifiedAt
 }
 
 /** An empty canvas layer holding no frame, taken out after the test. */

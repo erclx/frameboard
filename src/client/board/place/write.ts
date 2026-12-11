@@ -53,6 +53,7 @@ import {
   naturalSize,
   placedSize,
 } from './asset-size'
+import { crossInto } from './cross'
 import type { FlowGuess } from './flow-guess'
 import { type FrameGap, gapUnder, moveGapUnder } from './gap'
 import { placesFree } from './tool'
@@ -492,9 +493,9 @@ function pageFrames(
 }
 
 /**
- * Moves the selected element to the gap under a point in its own frame, in the
- * frame's turn, sending nothing where the move would change nothing or the
- * frame is held.
+ * Moves the selected element to the gap under a point, in its own frame or
+ * into the other one there, sending nothing where the move would change
+ * nothing or a frame is held.
  */
 export async function moveElement(
   container: ParentNode,
@@ -511,6 +512,15 @@ export async function moveElement(
 ): Promise<ElementKey | null> {
   const under = await moveGapUnder(container, frames, at, key)
   if (!under) return null
+  if (under.frame.ref !== key.frame) {
+    const crossed = await crossInto(under, page, [{ key, box: null }], {
+      selection,
+      live,
+      send,
+      notify,
+    })
+    return crossed?.[0] ?? null
+  }
   return writeAtGap(
     under,
     'Nothing moved',

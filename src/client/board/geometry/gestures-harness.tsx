@@ -13,6 +13,7 @@ import { BRIDGE } from '@/test/frame-bridge'
 import type { GroupMember, MemberEdit } from '../element/group'
 import type { PlacedOffsets } from '../element/resize'
 import { createModeStore } from '../mode'
+import type { CrossingElement } from '../place/cross'
 import { SectionBoxes } from '../sections/box'
 import { type ElementKey, selectionStore } from '../selection'
 import type { Box, Point } from './box'
@@ -149,6 +150,11 @@ export function setup(
   const opened: string[] = []
   const splits: number[] = []
   const moves: { page: string; at: Point; key: ElementKey }[] = []
+  const crossings: {
+    page: string
+    at: Point
+    elements: readonly CrossingElement[]
+  }[] = []
   const extracts: { page: string; key: ElementKey; box: Box }[] = []
   /** Each Alt-drag copy sent, at a canvas point for one in the flow or at offsets for a placed one. */
   const copies: {
@@ -363,6 +369,10 @@ export function setup(
         moves.push({ page, at, key })
         return null
       },
+      crossElements: async (_layer, page, _frames, at, elements) => {
+        crossings.push({ page, at, elements })
+        return lands ? elements.map(({ key }) => key) : null
+      },
       copyElement: async (_layer, page, _frames, at, key) => {
         copies.push({ page, key, at })
         return null
@@ -459,6 +469,7 @@ export function setup(
     opened,
     splits,
     moves,
+    crossings,
     extracts,
     copies,
     resizes,

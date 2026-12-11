@@ -51,8 +51,10 @@ import { openFindings } from '../findings/open'
 import { holdHover } from '../hover'
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
+import { frameUnder } from '../notes/pick'
 import { cornerOf, refreshCorners, subscribeCorners } from '../pin-corner'
 import { type DropGhost, overFrame } from '../place/asset-drop'
+import { crossElements } from '../place/cross'
 import { carriedStore } from '../place/tool'
 import {
   copyElement,
@@ -146,6 +148,8 @@ export interface GestureStores {
   splitAt: (clientX: number) => void
   /** Moves the selected element into the gap under a canvas point, a drag of it released there. */
   moveElement: typeof moveElement
+  /** Moves elements out of the flow into the other frame under a canvas point, a drag of them released there. */
+  crossElements: typeof crossElements
   /** Moves the selected element into a frame of its own at a box, a drag of it released over bare canvas. */
   extractElement: typeof extractElement
   /** Lands a copy of the selected element in the flow under a canvas point, an Alt drag of it released there. */
@@ -206,6 +210,7 @@ const STORES: GestureStores = {
   openFindings,
   splitAt,
   moveElement,
+  crossElements,
   extractElement,
   copyElement,
   copyPlaced,
@@ -314,7 +319,10 @@ type Gesture =
   /** A drag of several selected elements, each free one moved as far, written as one step on release. */
   | {
       kind: 'group'
+      keys: readonly ElementKey[]
       members: readonly GroupMember[]
+      /** Where each member drew on the canvas at the press, by its index. */
+      boxes: ReadonlyMap<number, Box>
       edit: GroupEdit
       edits: readonly MemberEdit[]
       moved: boolean
@@ -496,6 +504,11 @@ export function attachGestures(
     const x = box.x + point.x - from.x
     const y = box.y + point.y - from.y
     return elementGhost(key, { ...box, x, y }, all)
+  }
+  /** Whether a point is over a frame other than the one `ref` names, which a release there moves an element into. */
+  const overOther = (point: Point, ref: string) => {
+    const under = frameUnder(withDrawn(target.frames()), point)
+    return under !== null && under.ref !== ref
   }
   const sectionNamed = (name: string | undefined) =>
     target.sections?.().find((section) => section.name === name)
@@ -896,7 +909,20 @@ export function attachGestures(
           ? stores.editGroup(target.page, keys)
           : null
         gesture = edit
-          ? { kind: 'group', members, edit, edits: [], moved: false }
+          ? {
+              kind: 'group',
+              keys,
+              members,
+              boxes: new Map(
+                selectedElementBoxes(target.layer).map(({ index, box }) => [
+                  index,
+                  box,
+                ]),
+              ),
+              edit,
+              edits: [],
+              moved: false,
+            }
           : { kind: 'none' }
         return
       }
@@ -1295,6 +1321,38 @@ export function attachGestures(
     }, REVEAL_DELAY_MS)
   }
 
+  type GroupDrag = Extract<Gesture, { kind: 'group' }>
+
+  const crosses = ({ keys }: GroupDrag, point: Point) =>
+    keys[0] !== undefined && overOther(point, keys[0].frame)
+
+  // The members the drag moved go alone, so one in the flow or locked stays in its frame.
+  const crossGroup = (
+    { keys, boxes, edits, edit }: GroupDrag,
+    point: Point,
+  ) => {
+    const dx = Math.round(point.x - from.x)
+    const dy = Math.round(point.y - from.y)
+    const moved = edits.flatMap(({ index }) => {
+      const key = keys.find((each) => each.index === index)
+      const box = boxes.get(index)
+      return key && box
+        ? [{ key, box: { ...box, x: box.x + dx, y: box.y + dy } }]
+        : []
+    })
+    void stores
+      .crossElements(
+        target.layer,
+        target.page,
+        withDrawn(target.frames()),
+        point,
+        moved,
+      )
+      .then((landed) => {
+        if (!landed) edit.cancel()
+      })
+  }
+
   const finish = (event: MouseEvent) => {
     const root = overlay()
     if (!moved) {
@@ -1372,7 +1430,9 @@ export function attachGestures(
       }
     } else if (gesture.kind === 'group' || gesture.kind === 'group-resize') {
       if (gesture.moved && gesture.edits.length > 0) {
-        void gesture.edit.commit(gesture.edits)
+        if (gesture.kind === 'group' && crosses(gesture, point)) {
+          crossGroup(gesture, point)
+        } else void gesture.edit.commit(gesture.edits)
       } else {
         gesture.edit.cancel()
       }
@@ -1407,13 +1467,27 @@ export function attachGestures(
         const letGo = () => {
           if (heldOutline()?.key === key) holdOutline(null)
         }
+        const left = (landed: unknown) => {
+          if (!landed) move.cancel()
+          letGo()
+        }
         if (made) {
+          void stores.extractElement(target.page, key, made.box).then(left)
+        } else if (gesture.box && overOther(point, key.frame)) {
+          const box = {
+            ...gesture.box,
+            x: gesture.box.x + to.left - start.left,
+            y: gesture.box.y + to.top - start.top,
+          }
           void stores
-            .extractElement(target.page, key, made.box)
-            .then((landed) => {
-              if (!landed) move.cancel()
-              letGo()
-            })
+            .crossElements(
+              target.layer,
+              target.page,
+              withDrawn(target.frames()),
+              point,
+              [{ key, box }],
+            )
+            .then(left)
         } else {
           void move.commit(to).then((landed) => {
             if (!landed) letGo()

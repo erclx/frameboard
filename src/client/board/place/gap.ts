@@ -58,8 +58,9 @@ export function gapUnder(
 }
 
 /**
- * The gap a carried element could move to under a point, null where the move
- * would change nothing, could not land, or leaves its frame.
+ * The gap a carried element could move to under a point, in its own frame or
+ * the other one there, null where the move would change nothing or could not
+ * land.
  */
 export function moveGapUnder(
   container: ParentNode,
@@ -68,9 +69,8 @@ export function moveGapUnder(
   { frame: ref, index }: { frame: string; index: number },
 ): Promise<FrameGap | null> {
   const frame = frameUnder(frames, at)
-  return frame?.ref === ref
-    ? askGap(container, frame, at, index)
-    : Promise.resolve(null)
+  if (!frame) return Promise.resolve(null)
+  return askGap(container, frame, at, frame.ref === ref ? index : undefined)
 }
 
 /**

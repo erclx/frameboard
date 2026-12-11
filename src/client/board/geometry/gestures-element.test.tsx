@@ -718,6 +718,70 @@ describe('attachGestures', () => {
         })
       })
 
+      it('moves every free member into another frame released over it, in one request', async () => {
+        selectElements(selectionStore, PAGE, [FIRST, SECOND])
+        const canvas = setup(undefined, {
+          outlines: OUTLINES,
+          group: { box: GROUP, scales: false, members: FREE },
+        })
+
+        canvas.pointer.drag([130, 120], [430, 130])
+        await answered()
+
+        expect(canvas.crossings).toEqual([
+          {
+            page: PAGE,
+            at: { x: 430, y: 130 },
+            elements: [
+              {
+                key: FIRST,
+                box: { x: 410, y: 120, width: 50, height: 30 },
+              },
+              {
+                key: SECOND,
+                box: { x: 410, y: 210, width: 50, height: 30 },
+              },
+            ],
+          },
+        ])
+        expect(canvas.groupEdits[0]).toMatchObject({
+          commits: [],
+          cancelled: false,
+        })
+      })
+
+      it('leaves a locked member where it is on a move into another frame', () => {
+        selectElements(selectionStore, PAGE, [FIRST, SECOND])
+        const canvas = setup(undefined, {
+          outlines: OUTLINES,
+          group: {
+            box: GROUP,
+            scales: false,
+            members: FREE.map((member, at) => ({ ...member, locked: at > 0 })),
+          },
+        })
+
+        canvas.pointer.drag([130, 120], [430, 130])
+
+        expect(canvas.crossings[0]?.elements.map(({ key }) => key)).toEqual([
+          FIRST,
+        ])
+      })
+
+      it('puts every member back when the other frame refuses them', async () => {
+        selectElements(selectionStore, PAGE, [FIRST, SECOND])
+        const canvas = setup(undefined, {
+          outlines: OUTLINES,
+          lands: false,
+          group: { box: GROUP, scales: false, members: FREE },
+        })
+
+        canvas.pointer.drag([130, 120], [430, 130])
+        await answered()
+
+        expect(canvas.groupEdits[0]?.cancelled).toBe(true)
+      })
+
       it('moves nothing in a frame another session holds', () => {
         selectElements(selectionStore, PAGE, [FIRST, SECOND])
         const canvas = setup(undefined, {
@@ -972,6 +1036,45 @@ describe('attachGestures', () => {
         act(() => selectElement(selectionStore, PAGE, ELEMENT))
 
         canvas.pointer.drag([200, 175], [350, 355])
+        await answered()
+
+        expect([canvas.placedMoves[0]?.cancelled, heldOutline()]).toEqual([
+          true,
+          null,
+        ])
+      })
+
+      it('moves into another frame it is released over, where the drag drew it', async () => {
+        const canvas = setupPlaced()
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.drag([200, 175], [450, 205])
+
+        expect(canvas.crossings).toEqual([
+          {
+            page: PAGE,
+            at: { x: 450, y: 205 },
+            elements: [
+              {
+                key: ELEMENT,
+                box: { x: 400, y: 180, width: 100, height: 50 },
+              },
+            ],
+          },
+        ])
+        expect(canvas.placedMoves[0]?.commits).toEqual([])
+        await answered()
+        expect([canvas.placedMoves[0]?.cancelled, heldOutline()]).toEqual([
+          false,
+          null,
+        ])
+      })
+
+      it('goes back where it was when the other frame refuses it', async () => {
+        const canvas = setupPlaced(undefined, false)
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.drag([200, 175], [450, 205])
         await answered()
 
         expect([canvas.placedMoves[0]?.cancelled, heldOutline()]).toEqual([
