@@ -75,8 +75,7 @@ export function SizeRow({
           label={label}
           prefix={axis === 'width' ? 'W' : 'H'}
           inset="pl-[20px] @min-[84px]:pl-[22px]"
-          // Clears the mode trigger, so a four-digit size still shows whole. Under a 92px field
-          // the trigger shows its chevron alone, and the reserve shrinks with it.
+          // Clears the mode trigger, a chevron alone under 92px, so four digits show whole.
           inputClassName="pr-4 @min-[92px]:pr-[41px]"
           value={value}
           min={0}
