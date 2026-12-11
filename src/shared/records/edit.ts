@@ -44,11 +44,23 @@ export const extractResultSchema = z.object({
 
 export type ExtractResult = z.infer<typeof extractResultSchema>
 
-/** What `POST /api/frames/move` returns: the frame it wrote, the moved element's new index, and the hash the next write is made from. */
+/**
+ * What `POST /api/frames/move` returns: the frame the element left, the hash
+ * the next write there is made from, and the element's new index, which counts
+ * in `to`'s frame when the move crossed into one.
+ */
 export const moveResultSchema = z.object({
   ref: z.string(),
   index: z.int().min(0),
   hash,
+  /** The other frame a move landed in, the hash the next write there is made from, and each element's index, in file order. */
+  to: z
+    .object({
+      ref: z.string(),
+      hash,
+      indexes: z.array(z.int().min(0)),
+    })
+    .optional(),
 })
 
 export type MoveResult = z.infer<typeof moveResultSchema>

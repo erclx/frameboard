@@ -29,6 +29,7 @@ import {
   type Placement,
   removeElement,
 } from './insert'
+import type { Crossed } from './move'
 import { type PartChange, writePartRule } from './part-rule'
 import {
   type Placed,
@@ -580,6 +581,64 @@ export function moveFrameFile(
     index: moved.index,
     span: moved.span,
     remap: carried(index, moved.index, subtreeSize(read.source, index)),
+  }
+}
+
+/** A frame file and the hash its indices were read at. */
+export interface FrameFileAt {
+  readonly path: string
+  readonly hash: string
+}
+
+type CrossedHalf<Side extends 'source' | 'target'> = Omit<
+  Extract<Crossed, { ok: true }>[Side],
+  'html'
+> & { readonly hash: string }
+
+export type FrameFileCross =
+  | {
+      readonly ok: true
+      readonly source: CrossedHalf<'source'>
+      readonly target: CrossedHalf<'target'>
+    }
+  | EditRefused
+
+/**
+ * Moves elements from one frame file into another, refusing either moved hash
+ * as stale. The target is written first and put back on any failure before
+ * the source's write, so neither file keeps half a move.
+ */
+export function moveFrameFileAcross(
+  from: FrameFileAt,
+  to: FrameFileAt,
+  move: (source: string, target: string) => Crossed,
+): FrameFileCross {
+  const source = readSource(from.path)
+  if (!source.ok) return source
+  if (source.hash !== from.hash) return stale(from.path)
+  const target = readSource(to.path)
+  if (!target.ok) return target
+  if (target.hash !== to.hash) return stale(to.path)
+  const moved = move(source.source, target.source)
+  if (!moved.ok) return moved
+  const { html: left, ...taken } = moved.source
+  const { html: landed, ...added } = moved.target
+  const hash = contentHash(landed)
+  if (!replaceFile(to.path, to.hash, landed)) return stale(to.path)
+  const putBack = () => replaceFile(to.path, hash, target.source)
+  try {
+    if (!replaceFile(from.path, from.hash, left)) {
+      putBack()
+      return stale(from.path)
+    }
+  } catch (error) {
+    putBack()
+    throw error
+  }
+  return {
+    ok: true,
+    source: { ...taken, hash: contentHash(left) },
+    target: { ...added, hash },
   }
 }
 

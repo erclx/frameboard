@@ -1002,7 +1002,7 @@ function frameHolding(
 }
 
 /** Whether `element` is a model viewer or holds one at any depth. */
-function holdsModel(element: Element): boolean {
+export function holdsModel(element: Element): boolean {
   return element.tagName === VIEWER_TAG || children(element).some(holdsModel)
 }
 
