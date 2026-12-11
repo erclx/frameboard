@@ -25,14 +25,14 @@ Owns the board screen and canvas, with `mode.ts` holding Edit, Play, the tool, H
 - A page switch keeps the page left behind under a hidden React `Activity` until the new canvas calls `onLive`, so a quick return reveals its frames loaded
 - `screen.tsx` holds one page at most and appends a new canvas after the held one, since moving an iframe's node reloads it
 - The loading shell and the board both read `panels.ts` and `mode.ts`, since a width or Hide UI read differently jumps the page on arrival. Its menus stay shut, since the swap remounts the chrome.
-- A double-click in the label strip opens `LabelRename` in the notes layer, since the hit layer would take the caret's click, and it skips a `[data-label-control]`
+- A label strip double-click opens `LabelRename` in the notes layer, since the hit layer would take the caret's click, and it skips a `[data-label-control]`
 
 ### `src/client/board/sections/`
 
 Owns a page's sections on the canvas, apart from `left-panel/section.tsx`, the panel's heading. A frame label that would cross a toned section's edge folds into its ribbon with the findings badge, which the zoom handler publishes per section through `folds.ts`.
 
 - `box.tsx` draws each section under every frame as a faint plate, its name in the top left, or a tone's ribbon on top of its edge outside the box, and Edit dims a muted one's frames
-- The name, or a toned section's whole ribbon, is the box's one handle, and the rest of the plate is bare canvas to a press, so a marquee across a section stays free
+- The name, or a toned section's ribbon, is the box's one handle, and the rest of the plate is bare canvas to a press, so a marquee across a section stays free
 - `actions.ts` registers Wrap in section on `$mod+Alt+KeyG`, rename on F2, delete on Delete, the arrow nudges, and the Section tool
 - A wrap pads each selected frame's drawn extent, device body and linked widths included, by 40, with 200 on top. Delete keeps every frame.
 - The Section tool, Shift+S, draws a section at a dragged box or at 800 by 600 on a click, then selects it and returns to Move
@@ -45,7 +45,7 @@ Owns what floats over the canvas, being the toolbar, the Play banner, the Hide U
 - The Hide UI pill renders the header's own `ProjectTitle` after the way home, and a narrow window trades its Show UI for one sheet button per panel
 - A primary drag on the canvas pans under the Hand tool, or under any tool while Space is held outside a field, a button, a menu, or a dialog
 - `toolbar-stage.ts` picks one of five stages from the column's width, never the window's, and below 601 px Undo, Redo, Zoom to fit, and the theme toggle fold into `more-menu.tsx`
-- The stages hold widths measured against the bundled Geist faces, which the clip test in `toolbar.test.tsx` catches
+- The stages hold widths measured on the bundled Geist faces, so a new control or a face swap means re-measuring, which the clip test in `toolbar.test.tsx` catches
 
 ### `src/client/`
 
@@ -68,14 +68,14 @@ Owns what a tab shows about its write access, mirroring `src/server/access/`.
 - The View only pill takes the Reconnecting pill's slot once the server answers that the tab reads, below the pills in a narrow window, and Play hides it on the board
 - The inspector opens on one View only line in the same state, read through `view-only.ts`, so neither shows before the first answer
 - Where the server offers it, both hold an Edit button in place of the command, and `edit-access.tsx` confirms once, posts the grant, and reloads the tab
-- `expired-link.ts` reads the redeem route's `link=expired` flag, strips it once access is answered, and raises a toast that stays until dismissed
+- `expired-link.ts` reads the redeem route's `link=expired` flag, strips it once access is answered, and raises a toast that stays until dismissed in a reading tab, with that button if offered
 
 ### Other folders
 
 The favicon files sit beside the app.
 
 - `src/client/public/` owns the files served at the site root, being the favicon set rendered from `icon.svg`
-- `src/client/title/` owns the tab title, `(3) landing-v2 · Frameboard`, counting every unseen agent change and agent note reply on the board, whichever project is open
+- `src/client/title/` owns the tab title, `(3) landing-v2 · Frameboard`, counting each unseen agent change and note reply on the board, whichever project is open
 
 ## Gotchas
 

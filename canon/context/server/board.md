@@ -19,12 +19,12 @@ Owns the loopback server around the folders below. `app.ts` is the Hono app, `st
 
 ### `src/server/live/`
 
-Owns the folder's watcher, the socket hub, the decision to open a tab, and the last writing tab's selection. `feed.ts` alone sends tabs a scan or a rename, and a reload carries a frame's hash only when its own file was the batch's sole cause.
+Owns the folder's watcher, the socket hub, the decision to open a tab, and the last writing tab's selection, forgotten once its socket closes. `feed.ts` alone sends tabs a scan or a rename, and a reload carries a frame's hash only when its own file was the batch's sole cause.
 
 - `.html` or `.swap` reloads its frame, a page file its page, non-kit media its linking frames, the rest and font records the project, `layout.json` a `kit` change, `notes.json` and licenses nothing
 - Writes gather into batches closing 50 ms after the last event or 250 ms after the first, and a watch resolves only past its first 100 ms, since `fs.watch` on macOS drops writes then
-- `hug.ts` measures a hugging frame under the layout lock with no undo step, and logs a failed measure to stderr
-- A start answers hellos from what `remembered.ts` keyed in `.run/checks.json`, and `start-checks.ts` rechecks what moved
+- `hug.ts` measures a hugging frame under the layout lock with no undo step, before the board's own reload and after it for an asset or sheet, and logs a failed measure to stderr
+- A start answers hellos from what `remembered.ts` keyed in `.run/checks.json`, one changed asset moving its whole project, and `start-checks.ts` rechecks what moved in slices of the scan turn
 - A frame placed mid-measure is measured in that rescan, and a size whose file changed since its scan is dropped
 
 ### `src/server/claims/`
@@ -48,13 +48,13 @@ Owns who may write, apart from the route modules.
 
 ### `src/server/routes/access.ts`
 
-Owns the routes that hand a tab the key, among them `POST /api/access/edit`, which `serve --edit-button` mounts for the button a reading tab draws. View-only guards against web pages and frames, never against a program that can read `.run/`.
+Owns the routes that hand a tab the key, among them `POST /api/access/edit`, which `serve --edit-button` mounts for a reading tab's button. View-only guards against web pages and frames, never against a program that can read `.run/`.
 
 - Under the flag, off by default, any program reaching the port can send the headers the grant reads and hold the key, since no check on a request keeps a program out
 - A key holder writes, sends notes to a listening session, starts one under `FRAMEBOARD_DISPATCH`, generates images, opens the phone link, and opens or stops every other running board
 - The key outlives the flag and every restart, so taking the flag off revokes nothing. Deleting `.run/board-key.json` and restarting does.
-- The grant takes JSON from an `Origin` equal to the address asked, since a kit page's form carries the board's `Origin` and a page on `[::1]` sends one reading `localhost`
-- The client's HTML answers `frame-ancestors 'none'` under the flag alone, so no page lures the press that grants, and a kit page always answers `form-action 'none'`
+- The grant takes JSON from an `Origin` equal to the address, since a kit page's form carries the board's `Origin` and a page on `[::1]` sends one reading `localhost`
+- The client's HTML answers `frame-ancestors 'none'` under the flag, so no page lures the press that grants, and a kit page always answers `form-action 'none'`
 
 ### `src/server/routes/`
 
@@ -62,7 +62,7 @@ Owns the HTTP route modules `app.ts` mounts, one per surface, being the frame an
 
 - A non-frame file answers a single byte `Range` with a streamed 206, so a `<video>` seeks, while a frame is served whole since its head is spliced in memory
 - A non-frame file carries a weak `ETag` under `no-cache`, while a frame, a `?at=` version, a 206, and a 416 stay `no-store`, since an asset edit reloads the frames it reaches
-- A file's `frames` count comes from the cache in `src/server/board/asset-usage.ts` over the link check's `frameLoads`, which a watcher batch under the project drops
+- A file's `frames` count is cached in `src/server/board/asset-usage.ts` over the link check's `frameLoads`, which a watcher batch under the project drops
 - A kit remove records the folder's take-out and every cleared `kit` key as one step, so one undo brings back the kit and the frames naming it
 - Kit files sit under `/frameboard/`, since `/kits` shadows Vite's module folder, each page and SVG under the preview policy, and `GET /api/access/open` answers only under `--open-route`
 
@@ -75,7 +75,7 @@ Owns the model viewer script. `viewer.ts` copies the pinned `@google/model-viewe
 
 ## Gotchas
 
-- A cookie write needs the board's own `Origin`, since cookies and SameSite ignore the port
+- A cookie write needs the board's own `Origin`, since cookies and SameSite ignore the port and another `127.0.0.1` port would otherwise write
 - The frame route answers 404 for board records, dot-named paths, and paths leaving the project by realpath, and routes refuse a foreign `Host` and the socket a foreign `Origin`, against DNS rebinding
 - `serve` reads `FRAMEBOARD_DISPATCH` once at start, never from a board file, so a clone cannot make Send run anything, and runs it in `cmd.exe` on Windows, which expands `%VAR%` before parsing
 - `live/project-folders.ts` finds a project renamed on disk by its folder's device, inode, and birth time, so a copy then delete, or a disk keeping no birth time, reads as one gone and another come

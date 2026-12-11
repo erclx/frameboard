@@ -9,7 +9,7 @@ description: Local dev workflow, scripts, and husky hooks
 
 Owns how the project runs on a developer machine, being the toolchain, the scripts that verify a change, and the git hooks that run them. CI calls the same scripts, covered in `canon/context/development/ci.md`, and the test folders and the test lock are in `canon/context/development/testing.md`.
 
-The capture scripts are in `canon/context/development/capture-scripts.md`, and the `web/` folder in `canon/context/development/web.md`. Setup is Bun, then `bun add -g @erclx/canon` for the hooks, `bun install`, and `bunx playwright install chromium`.
+Capture scripts are in `canon/context/development/capture-scripts.md`, and `web/` in `canon/context/development/web.md`. Setup is Bun, then `bun add -g @erclx/canon` for the hooks, `bun install`, and `bunx playwright install chromium`.
 
 ## Layout
 
@@ -58,14 +58,14 @@ Owns what `check:changed` proves on a push and what it leaves to CI.
 - A test is tied to a change when it changed or sits beside a changed file under its name, and the change is measured from the merge base with `origin/main`
 - Imports are not followed, since a shared module's chain reaches most of the suite, and past 40 tied files the run is left to CI
 - A change under `web/` adds its typecheck, lint, format, and tied tests, its build left to CI's Landing Page Gate, and one under `desktop/` adds its typecheck and tied tests
-- A pass is kept in the git directory under the tree and merge base it read, so a push on that content skips and `--force` reruns it
+- A pass is kept in the git directory under the tree, merge base, and canon version it read, so a push on that content skips and `--force` reruns it
 
 ### `scripts/`
 
-Owns the shell scripts and the verify runner, and every `.sh` file but `.claude/hooks/`.
+Owns the shell scripts, the verify runner, and every `.sh` file but `.claude/hooks/`.
 
 - `dev.ts` starts the board from source on the port `vite.config.ts` proxies to, then Vite, and `preview.ts` runs the built CLI's `serve --open-route`, then `open --no-open`
-- `worktree-port.sh` hashes a worktree's name into an offset from 1 to 50, 0 on the main checkout, and yields to `WORKTREE_PORT_OFFSET`
+- `worktree-port.sh` hashes a worktree's name into an offset from 1 to 50, 0 on the main checkout, skips one landing a base on a fetch-blocked port, and yields to `WORKTREE_PORT_OFFSET`
 - `evidence-capture.sh` backs `screenshot` with a throwaway copy of `basic` at pinned file times, so a run leaves the fixture alone
 - `scripts/lib/drive-pages/` holds one module per page `scripts/lib/drive-seed.ts` lays, keyed by file name and laid in name order, so a new page is a new file
 
@@ -88,6 +88,6 @@ Test support and design references sit outside the folders above.
 
 - `canon sync` writes `canon/config/config.json` in a shape oxfmt rejects, so run `bun run format` before the commit
 - `vitest.config.ts` clears `server.strictPort`, so parallel unit runs hop off a taken 63315 while `dev`, `preview`, and the e2e servers fail on one
-- `src/test/setup.ts` hands the frame port the test page's own, and `vitest.config.ts` strips the dev proxy, so a test frame gets vitest's 404 rather than a board
+- `src/test/setup.ts` gives the frame port the test page's own, and `vitest.config.ts` strips the dev proxy, so a test frame gets vitest's 404 rather than a board
 - `web/` has no Preflight, so a rule outside `@layer base` beats every utility, and `[hidden]` hides only through `global.css`
 - Playwright never reuses a running server, and a `preview` on any port makes the e2e `serve` report `reused` and exit, so stop the preview before running specs
