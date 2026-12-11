@@ -11,7 +11,7 @@ What you do to a frame as a whole, from placing it to the menus it carries.
 
 In the board you move and resize frames, and you add, rename, reorder, delete, and search pages.
 
-- Drag a frame by its label to move it. A drag on an unselected frame's body moves the element there, and on a selected frame it moves the frame.
+- Drag a frame by its label to move it. On an unselected frame a body drag moves the element under it, and on a selected one a drag from an element moves the frame and one from its empty body marquees.
 - Esc mid-drag cancels a move, a resize, a section drag, a carried element, or a marquee
 - Alt-drag a frame to drop a copy, and hold Space to pan with any tool
 - Sections group the frames sitting in them. Shift+S draws one, Cmd+Alt+G wraps the selection in one, and dragging a section's name, or the ribbon a toned one carries, moves it with its frames.
