@@ -1153,6 +1153,49 @@ describe('InspectorPanel with an element selected', () => {
     })
   })
 
+  describe('the crumb’s element name', () => {
+    afterEach(() => {
+      trees.store.setState({ byRef: {} })
+    })
+
+    it('holds the Layers name while the frame’s tree re-reads after a write', async () => {
+      const tree = {
+        ref: HERO.ref,
+        hash: HASH,
+        elements: [
+          {
+            index: 3,
+            parent: null,
+            tag: 'h1',
+            name: 'Headline',
+            textOnly: true,
+            layout: 'block' as const,
+            round: false,
+            placed: false,
+          },
+        ],
+      }
+      const version = Number.MAX_SAFE_INTEGER
+      trees.store.setState({
+        byRef: { [HERO.ref]: { status: 'ready', version, tree } },
+      })
+      await mountFrame('<h1>Hello</h1>')
+
+      renderWith(3)
+      const crumb = await screen.findByRole('region', { name: 'Frame' })
+      expect(crumb).toHaveTextContent('Headline')
+
+      act(() => {
+        trees.store.setState({
+          byRef: { [HERO.ref]: { status: 'loading', version } },
+        })
+      })
+
+      expect(crumb).toHaveTextContent('Headline')
+      expect(crumb).not.toHaveTextContent('element')
+    })
+  })
+
   it('leaves the text area out for an element holding text and elements', async () => {
     await mountFrame('<p>Hello <b>there</b></p>')
 

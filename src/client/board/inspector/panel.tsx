@@ -13,7 +13,7 @@ import { useLive } from '@/client/live/store'
 import { useFrameTheme } from '@/client/theme/store'
 import { isComponentName } from '@/shared/components'
 import { lastStepBeside } from '@/shared/present-steps'
-import type { UsedColor } from '@/shared/records/elements'
+import type { ElementTree, UsedColor } from '@/shared/records/elements'
 import type { FrameRecord } from '@/shared/records/list'
 import type { TokenRow } from '@/shared/records/tokens'
 
@@ -28,7 +28,7 @@ import { PropertiesSection } from '../components/properties'
 import { useLiveMedia } from '../element/media'
 import { useLiveModel, type WriteStaged, writeStaged } from '../element/model'
 import { resizingStore } from '../element/resize'
-import { type TreeEntry, useElementTree, useShownTree } from '../element/tree'
+import { useShownTree } from '../element/tree'
 import { usePendingFrames } from '../geometry/write'
 import { useMode } from '../mode'
 import { flowOffInPlace, type FreeSpot, placeFree } from '../place/write'
@@ -396,7 +396,8 @@ function ElementExport({
   frame: FrameRecord
   element: ElementKey
 }) {
-  const tree = useElementTree(element.frame)
+  // The last tree stays up through a write's reload, so the file name keeps the Layers name.
+  const { tree } = useShownTree(element.frame)
   return (
     <ExportSection
       key={`export:${element.frame}\n${element.index}`}
@@ -607,10 +608,9 @@ function ElementCrumb({
   frame: FrameRecord
   element: ElementKey
 }) {
-  const tree = useElementTree(element.frame)
-  // The last tree stays up through a write's reload, so the button holds its place.
-  const shown = useShownTree(element.frame).tree
-  const row = shown?.elements.find(({ index }) => index === element.index)
+  // The last tree stays up through a write's reload, so the name and button hold their place.
+  const { tree } = useShownTree(element.frame)
+  const row = tree?.elements.find(({ index }) => index === element.index)
   return (
     <FrameCrumb
       page={page}
@@ -624,11 +624,8 @@ function ElementCrumb({
 }
 
 /** The name an element's Layers row shows, or `element` until the frame's tree holds it. */
-function layerName(tree: TreeEntry | null, index: number): string {
-  const held =
-    tree?.status === 'ready'
-      ? tree.tree.elements.find((element) => element.index === index)
-      : undefined
+function layerName(tree: ElementTree | null, index: number): string {
+  const held = tree?.elements.find((element) => element.index === index)
   return held?.name ?? 'element'
 }
 
