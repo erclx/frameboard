@@ -225,6 +225,8 @@ describe('ElementOverlay', () => {
       const mark = hovered(drawn)
       expect(mark?.style.top).toBe('70px')
       expect(getComputedStyle(mark as HTMLElement).outlineWidth).toBe('1px')
+      // Outside the element's edge, so it reads on a fill in the same blue.
+      expect(getComputedStyle(mark as HTMLElement).outlineOffset).toBe('0px')
       expect(drawn.querySelector('[data-element-corner]')).toBeNull()
       expect(drawn.querySelector('[data-chip]')).toBeNull()
     })
@@ -283,8 +285,11 @@ describe('ElementOverlay', () => {
       )
 
       await waitFor(() => expect(hovered(drawn)?.style.width).toBe('600px'))
-      // The frame ends 370 px into the element, so the 230 px past it are cut.
-      expect(hovered(drawn)?.style.clipPath).toBe('inset(0px 230px 0px 0px)')
+      // The 230 px past the frame are cut, each side easing out for the line.
+      const line = 'calc(1px / var(--zoom, 1))'
+      expect(hovered(drawn)?.style.clipPath).toBe(
+        `inset(calc(0px - ${line}) calc(230px - ${line}) calc(0px - ${line}) calc(0px - ${line}))`,
+      )
     })
   })
 

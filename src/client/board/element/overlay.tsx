@@ -261,10 +261,12 @@ export function ElementOverlay({ frames, container }: ElementOverlayProps) {
 /** The hovered element's line, thinner than a selection's and with nothing on it. */
 const HOVER_OUTLINE = `${screen(1)} solid var(--primary)`
 
+/** A clip edge `cut` pixels into the element, eased out by the line's width so the line outside its edge still shows. */
+const past = (cut: number) => `calc(${cut}px - ${screen(1)})`
+
 /**
- * The element a click would select, outlined in a 1 px line inside its own box
- * and cut at its frame's edge, so it never crosses the claim outline drawn
- * outside that edge. A selected element keeps its own outline alone.
+ * The element a click would select, in a 1 px line just outside its box, cut
+ * 1 px past its frame's edge, short of the claim outline 3 px out.
  */
 function HoverOutline({ frames, container }: ElementOverlayProps) {
   const hovered = useHovered()
@@ -306,8 +308,8 @@ function HoverOutline({ frames, container }: ElementOverlayProps) {
         width: box.width,
         height: box.height,
         outline: HOVER_OUTLINE,
-        outlineOffset: `calc(0px - ${screen(1)})`,
-        clipPath: `inset(${cut.top}px ${cut.right}px ${cut.bottom}px ${cut.left}px)`,
+        outlineOffset: 0,
+        clipPath: `inset(${past(cut.top)} ${past(cut.right)} ${past(cut.bottom)} ${past(cut.left)})`,
         // Under a selection's outline, which a hover beside it never covers.
         zIndex: OVERLAY_Z - 1,
       }}
