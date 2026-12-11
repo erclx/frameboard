@@ -26,8 +26,10 @@ Check that the text reads `Create account today` and carries `font-size: 28px`.
 
 1. Pick the rectangle tool and drag a box inside the frame.
 2. Set Corner radius to 12, then pick `primary` from Fill token.
+3. Press Flip horizontal in Position twice.
+4. Press Create component at the end of the breadcrumb row, then Escape.
 
-Check that the box carries `border-radius: 12px` and `background: var(--primary)`.
+Check that the box carries `border-radius: 12px` and `background: var(--primary)`. Check that the first flip mirrors the box and the second puts it back, and that the name dialog opened and closed with no component made.
 
 ## 4. Auto layout
 
