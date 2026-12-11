@@ -2,7 +2,7 @@ import { type Context, Hono } from 'hono'
 import { setCookie } from 'hono/cookie'
 import { z } from 'zod'
 
-import { isTheme } from '@/shared/theme'
+import { isThemeChoice } from '@/shared/theme'
 
 import { type Access, isWriter } from '../access/guard'
 import { MAX_TICKET_MINUTES, type Tickets } from '../access/tickets'
@@ -42,7 +42,7 @@ export function accessRoutes(
       const carried = new URLSearchParams()
       if (c.req.query('landing') === 'home') carried.set('landing', 'home')
       const theme = c.req.query('theme')
-      if (isTheme(theme)) carried.set('theme', theme)
+      if (isThemeChoice(theme)) carried.set('theme', theme)
       return c.redirect(carried.size > 0 ? `/?${carried}` : '/', 303)
     }
     return c.redirect('/?link=expired', 303)

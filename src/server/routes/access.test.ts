@@ -80,7 +80,17 @@ describe('accessRoutes', () => {
       expect(response.headers.get('location')).toBe('/?landing=home&theme=dark')
     })
 
-    it('carries no theme but light or dark on', async () => {
+    it('carries a switch that follows the system on as system', async () => {
+      const { routes, tickets } = setup()
+
+      const response = await routes.request(
+        `${BASE}/api/access/redeem?ticket=${tickets.mint().ticket}&theme=system`,
+      )
+
+      expect(response.headers.get('location')).toBe('/?theme=system')
+    })
+
+    it('carries no theme but light, dark, or system on', async () => {
       const { routes, tickets } = setup()
 
       const response = await routes.request(

@@ -53,7 +53,7 @@ const PORTFOLIO: RecentBoard = {
 }
 
 const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
-const SWITCH = `${LINK}&landing=home&theme=light`
+const SWITCH = `${LINK}&landing=home&theme=system`
 /** The kit's tooltip popup. */
 const TOOLTIP = '[data-slot="tooltip-content"]'
 

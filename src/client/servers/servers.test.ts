@@ -16,8 +16,8 @@ const COMPASS: RunningBoard = {
 }
 
 const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
-/** The link a switch to another board follows, landing on its home in this tab's theme. */
-const SWITCH = `${LINK}&landing=home&theme=light`
+/** The link a switch to another board follows, landing on its home under this tab's theme choice. */
+const SWITCH = `${LINK}&landing=home&theme=system`
 
 /** A server answering every request with `body`, recording each path and body sent. */
 function answering(body: unknown, status = 200) {

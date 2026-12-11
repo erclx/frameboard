@@ -34,7 +34,7 @@ Holds the tab's calls to its own server, which lists the other boards, opens or 
 
 - Enter opens a board in this tab, and Cmd or Ctrl with Enter or a click opens a new one, so the tab that lands can edit
 - An open or a start adds `landing=home` to the link, which the redeem route carries on so the board lands on home rather than its setup guide, and a folder Open folder opens sends none
-- The link carries the tab's theme as `theme`, which the redeem route passes on when light or dark, and `theme/store.ts` takes once over the stored choice and drops from the address
+- The link carries the tab's theme choice as `theme`, `system` included, which the redeem route passes on, and `theme/store.ts` takes once over the stored choice and drops from the address
 - The palette's two nested lists are a store here, so the project menu's Stop a board opens the palette on the Stop list
 - A stop or an open that the target refuses, such as one stopped since the list was read, raises a toast and opens no tab
 
