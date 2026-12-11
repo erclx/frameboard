@@ -8,7 +8,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
-import { liveLayer } from '../support/canvas'
+import { liveCanvas, liveLayer } from '../support/canvas'
 
 const BOARD = '/p/webapp/home'
 
@@ -99,6 +99,30 @@ test.describe('the board shell', () => {
     await page.mouse.dblclick(...(await edgeCenter(page)))
 
     await expect.poll(() => widthOf(page), { timeout: 5_000 }).toBe(240)
+  })
+
+  test('keeps each frame where it was on screen as Hide UI hides and shows the panels', async ({
+    page,
+  }) => {
+    await page.goto(BOARD)
+    const frame = liveCanvas(page).locator('[data-frame]').first()
+    await expect(frame).toBeVisible()
+    // Off 100 %, so a pan counted in board pixels would miss.
+    await page.keyboard.press('ControlOrMeta+Equal')
+    await expect(frame).toBeVisible()
+    const box = async () => {
+      const { x, y } = (await frame.boundingBox()) ?? { x: NaN, y: NaN }
+      return { x: Math.round(x), y: Math.round(y) }
+    }
+    const shown = await box()
+
+    await page.keyboard.press('ControlOrMeta+Backslash')
+    await expect(leftPanel(page)).toHaveCount(0)
+    expect(await box()).toEqual(shown)
+
+    await page.keyboard.press('ControlOrMeta+Backslash')
+    await expect(leftPanel(page)).toBeVisible()
+    expect(await box()).toEqual(shown)
   })
 
   test('opens with its UI hidden on a window under 1024 wide', async ({

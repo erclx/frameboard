@@ -602,9 +602,14 @@ export function Canvas({
           ),
         )
       },
-      panBy: (dx, dy) => {
+      panBy: (dx, dy, { hand = true } = {}) => {
         const k = zoomTransform(viewport).k
-        zoomer.translateBy(selection, -dx / k, -dy / k)
+        travelling = !hand
+        try {
+          zoomer.translateBy(selection, -dx / k, -dy / k)
+        } finally {
+          travelling = false
+        }
       },
       centerOn: (box, scale) =>
         moveToRef.current?.(

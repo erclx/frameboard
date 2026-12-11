@@ -50,7 +50,7 @@ import { usePageActions } from './left-panel/page-actions'
 import { LeftPanel } from './left-panel/panel'
 import { useThemeActions } from './left-panel/theme/actions'
 import { ThemeTab } from './left-panel/theme/tab'
-import { followWidth, modeStore, useMode } from './mode'
+import { followWidth, type ModeState, modeStore, useMode } from './mode'
 import { LAYOUT_ID, PANEL, panelStorage } from './panels'
 import { PresentOverlay } from './present/overlay'
 import { usePresent } from './present/store'
@@ -58,6 +58,7 @@ import { usePreviewActions } from './preview/actions'
 import { useSectionActions } from './sections/actions'
 import { useStructureActions } from './structure/actions'
 import { useFrameTool } from './structure/tool'
+import { canvasView } from './view'
 
 const NO_FRAMES: readonly FrameRecord[] = []
 const NO_SECTIONS: readonly SectionRecord[] = []
@@ -109,7 +110,8 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
   const claims = useLive(useShallow((state) => under(state.claims, project)))
   const focus = useLive((state) => state.focus)
   const clearFocus = useCallback(() => liveStore.setState({ focus: null }), [])
-  const hidden = useMode((state) => state.hideUi || state.narrow)
+  const hidden = useMode(panelsHidden)
+  const holdFrames = useFramesHeld()
   // Presenting draws over the canvas, which an open sheet would leave inert.
   const presenting = usePresent((state) => state.page !== null)
   const openSheet = useMode((state) => state.sheet)
@@ -224,7 +226,11 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
           </>
         )}
         <ResizablePanel id="canvas">
-          <main inert={sheet !== null} className="relative size-full min-w-0">
+          <main
+            ref={holdFrames}
+            inert={sheet !== null}
+            className="relative size-full min-w-0"
+          >
             {current ? (
               <>
                 {mounted.keys.map((key) => {
@@ -291,6 +297,39 @@ export function BoardScreen({ project, page }: BoardScreenProps) {
       ) : null}
     </>
   )
+}
+
+function panelsHidden(state: ModeState): boolean {
+  return state.hideUi || state.narrow
+}
+
+/**
+ * Pans the canvas by however far its left edge moved as the panels hide or
+ * show, read just before the change and again once the panel group lays the
+ * canvas out, ahead of that paint, so every frame keeps its place on screen
+ * with no animation.
+ */
+function useFramesHeld(): (element: HTMLElement | null) => () => void {
+  return useCallback((element: HTMLElement | null) => {
+    if (!element) return () => {}
+    let before: number | null = null
+    const stop = modeStore.subscribe((state, previous) => {
+      if (panelsHidden(state) === panelsHidden(previous)) return
+      before = element.getBoundingClientRect().left
+    })
+    // The group sizes a returning panel after the commit, so the edge settles in a later layout.
+    const resized = new ResizeObserver(() => {
+      if (before === null) return
+      const moved = element.getBoundingClientRect().left - before
+      before = null
+      if (moved !== 0) canvasView.panBy(moved, 0, { hand: false })
+    })
+    resized.observe(element)
+    return () => {
+      stop()
+      resized.disconnect()
+    }
+  }, [])
 }
 
 function Missing({ message }: { message: string }) {
