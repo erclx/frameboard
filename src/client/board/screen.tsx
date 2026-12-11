@@ -305,9 +305,7 @@ function panelsHidden(state: ModeState): boolean {
 
 /**
  * Pans the canvas by however far its left edge moved as the panels hide or
- * show, read just before the change and again once the panel group lays the
- * canvas out, ahead of that paint, so every frame keeps its place on screen
- * with no animation.
+ * show, ahead of the paint, so every frame keeps its place with no animation.
  */
 function useFramesHeld(): (element: HTMLElement | null) => () => void {
   return useCallback((element: HTMLElement | null) => {

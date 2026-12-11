@@ -70,10 +70,8 @@ export async function forgetBoard(
 }
 
 /**
- * Whether a root is a throwaway copy a review, capture, or drive served:
- * one under a `.canon/tmp/` or `.claude/worktrees/` folder, or a copy of the
- * test fixture under the OS temp folder. Folder names decide, so a board a
- * person keeps in the temp folder stays.
+ * Whether a root is a review, capture, or drive copy, read off folder names
+ * rather than the temp prefix alone, so a person's own board in /tmp stays.
  */
 export function isScratchRoot(root: string, temp: string = tmpdir()): boolean {
   const path = segments(root).join('/')

@@ -38,8 +38,7 @@ export function accessRoutes(
     const ticket = c.req.query('ticket')
     if (ticket !== undefined && tickets.redeem(ticket)) {
       setKeyCookie(c, access)
-      // A switch from another board lands on home, never on the setup guide,
-      // in the theme the board it left showed.
+      // A switch lands on home, never the setup guide, in the theme it left.
       const carried = new URLSearchParams()
       if (c.req.query('landing') === 'home') carried.set('landing', 'home')
       const theme = c.req.query('theme')
