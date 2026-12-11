@@ -1,21 +1,16 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { createLiveStore } from '@/client/live/store'
 import type { Gap } from '@/shared/frame-bridge/gap'
 import type { Claim } from '@/shared/records/claims'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
 import { boardOf, frameOf, pageOf } from '@/test/board'
-import { BRIDGE } from '@/test/frame-bridge'
 
-import { request } from '../bridge/channel'
 import { writeElement } from '../inspector/element/write'
-import { elementRowKey, leftTabStore } from '../left-panel/tab-store'
 import { createModeStore } from '../mode'
 import { createSelectionStore, selectElement } from '../selection'
 import type { FrameGap } from './gap'
 import {
-  copyElement,
-  copyPlaced,
   deleteElement,
   elementGhost,
   extractElement,
@@ -31,65 +26,17 @@ import {
   placeFree,
   placeInFrame,
   renderedChildren,
-  unwrapElement,
-  wrapSelection,
 } from './write'
-
-const HASH = 'c'.repeat(64)
-const ANSWERED = 'd'.repeat(64)
-const HERO = frameOf('hero', {
-  box: { x: 100, y: 50, width: 400, height: 300 },
-})
-
-// Indices: html 0, head 1, the injected style is skipped, body 2, main 3, then its divs 4 and 5.
-const COLUMN =
-  '<main><div style="height:40px"></div><div style="height:40px"></div></main>'
-const ROW =
-  '<main style="display:flex"><div style="width:100px;height:40px"></div><div style="width:100px;height:40px"></div></main>'
-
-let layer: HTMLDivElement | undefined
-
-afterEach(() => {
-  layer?.remove()
-  layer = undefined
-  leftTabStore.setState({ open: {} })
-})
-
-/** A canvas layer holding one live frame showing `body`, resolved once it has loaded. */
-async function mount(body: string): Promise<HTMLDivElement> {
-  layer = document.createElement('div')
-  layer.style.cssText = 'position:absolute;left:0;top:0'
-  const frame = document.createElement('div')
-  frame.dataset.frame = HERO.ref
-  frame.style.cssText = `position:absolute;left:${HERO.box.x}px;top:${HERO.box.y}px;width:${HERO.box.width}px;height:${HERO.box.height}px`
-  const iframe = document.createElement('iframe')
-  iframe.style.cssText = 'display:block;width:100%;height:100%;border:0'
-  const loaded = new Promise((resolve) =>
-    iframe.addEventListener('load', resolve, { once: true }),
-  )
-  iframe.srcdoc = `<!doctype html><html><head><style data-frameboard data-hash="${HASH}">body{margin:0}</style>${BRIDGE}</head><body>${body}</body></html>`
-  frame.append(iframe)
-  layer.append(frame)
-  document.body.append(layer)
-  await loaded
-  // Its reply follows the hash the bridge announced as it started.
-  await request(iframe, 'element-box', { index: 0, hash: '' })
-  iframe.dataset.renderedAt = HERO.modifiedAt
-  return layer
-}
-
-/** A server answering every request with `status` and `body`, keeping each request's body. */
-function server(status: number, body: unknown) {
-  const sent: unknown[] = []
-  const send: typeof fetch = async (_url, init) => {
-    sent.push(JSON.parse(String(init?.body)))
-    return new Response(JSON.stringify(body), {
-      status,
-      headers: { 'content-type': 'application/json' },
-    })
-  }
-  return { sent, send }
-}
+import {
+  ANSWERED,
+  bareLayer,
+  COLUMN,
+  HASH,
+  HERO,
+  mount,
+  ROW,
+  server,
+} from './write-harness'
 
 describe('placeElement', () => {
   it('sends the gap under the point from the rendered hash, then selects the new element and returns to Move', async () => {
@@ -867,196 +814,6 @@ describe('elementGhost', () => {
   })
 })
 
-describe('copying an element on an Alt drag', () => {
-  const FIRST_DIV = { frame: HERO.ref, index: 4, hash: HASH }
-
-  function row(
-    index: number,
-    parent: number | null,
-    extra: Partial<TreeElement> = {},
-  ): TreeElement {
-    return {
-      index,
-      parent,
-      tag: 'div',
-      name: 'div',
-      textOnly: false,
-      layout: 'block',
-      round: false,
-      placed: false,
-      ...extra,
-    }
-  }
-
-  /** The column's main at 3 holding divs 4 and 5 under body at 2, the first changed by `first`. */
-  const treeOf =
-    (first: Partial<TreeElement> = {}, holder: Partial<TreeElement> = {}) =>
-    async (ref: string, hash: string): Promise<ElementTree> => ({
-      ref,
-      hash,
-      elements: [
-        row(3, null, { tag: 'main', ...holder }),
-        row(4, 3, first),
-        row(5, 3),
-      ],
-    })
-
-  describe('in the flow', () => {
-    it('sends a copy to the gap under the point and selects it, keeping the original', async () => {
-      const container = await mount(COLUMN)
-      const selection = createSelectionStore()
-      const { sent, send } = server(200, {
-        ok: true,
-        data: { ref: HERO.ref, index: 6, hash: ANSWERED },
-      })
-
-      const copied = await copyElement(
-        container,
-        'studio/home',
-        [HERO],
-        { x: HERO.box.x + 50, y: HERO.box.y + 70 },
-        FIRST_DIV,
-        { selection, live: createLiveStore(), send, tree: treeOf() },
-      )
-
-      expect(sent).toEqual([
-        {
-          ref: HERO.ref,
-          hash: HASH,
-          parent: 3,
-          before: null,
-          element: { kind: 'copy', index: 4 },
-        },
-      ])
-      expect(copied).toEqual({ frame: HERO.ref, index: 6, hash: ANSWERED })
-      expect(selection.getState().element).toEqual(copied)
-    })
-
-    it('lands the copy right after the original released at its own place', async () => {
-      const container = await mount(COLUMN)
-      const { sent, send } = server(200, {
-        ok: true,
-        data: { ref: HERO.ref, index: 5, hash: ANSWERED },
-      })
-
-      await copyElement(
-        container,
-        'studio/home',
-        [HERO],
-        { x: HERO.box.x + 50, y: HERO.box.y + 30 },
-        FIRST_DIV,
-        {
-          selection: createSelectionStore(),
-          live: createLiveStore(),
-          send,
-          tree: treeOf(),
-        },
-      )
-
-      expect(sent).toMatchObject([{ parent: 3, before: 5 }])
-    })
-
-    it('refuses a release outside its own frame, sending nothing', async () => {
-      const container = await mount(COLUMN)
-      const { sent, send } = server(200, {})
-      const told: string[] = []
-
-      const copied = await copyElement(
-        container,
-        'studio/home',
-        [HERO],
-        { x: 10, y: 10 },
-        FIRST_DIV,
-        {
-          selection: createSelectionStore(),
-          live: createLiveStore(),
-          send,
-          tree: treeOf(),
-          notify: ({ title }) => told.push(title),
-        },
-      )
-
-      expect([copied, sent, told]).toEqual([null, [], ['Nothing duplicated']])
-    })
-  })
-
-  describe('placed', () => {
-    it('sends a copy at the offsets the drag released at, in the original’s parent', async () => {
-      const { sent, send } = server(200, {
-        ok: true,
-        data: { ref: HERO.ref, index: 6, hash: ANSWERED },
-      })
-
-      await copyPlaced(
-        'studio/home',
-        FIRST_DIV,
-        { left: 65, top: 10 },
-        {
-          selection: createSelectionStore(),
-          live: createLiveStore(),
-          send,
-          tree: treeOf({ placed: true }),
-        },
-      )
-
-      expect(sent).toEqual([
-        {
-          ref: HERO.ref,
-          hash: HASH,
-          parent: 3,
-          before: null,
-          element: { kind: 'copy', index: 4 },
-          at: { left: 65, top: 10 },
-        },
-      ])
-    })
-
-    it('copies a child of body into body', async () => {
-      const { sent, send } = server(200, {
-        ok: true,
-        data: { ref: HERO.ref, index: 6, hash: ANSWERED },
-      })
-
-      await copyPlaced(
-        'studio/home',
-        { ...FIRST_DIV, index: 3 },
-        { left: 0, top: 0 },
-        {
-          selection: createSelectionStore(),
-          live: createLiveStore(),
-          send,
-          tree: treeOf(),
-        },
-      )
-
-      expect(sent).toMatchObject([{ parent: 2 }])
-    })
-  })
-
-  it.each([
-    ['a locked element', { locked: true }, {}],
-    ['a part of a component copy', {}, { tag: 'x-card' }],
-  ])('refuses %s, sending nothing', async (_case, first, holder) => {
-    const { sent, send } = server(200, {})
-    const told: string[] = []
-
-    const copied = await copyPlaced(
-      'studio/home',
-      FIRST_DIV,
-      { left: 0, top: 0 },
-      {
-        selection: createSelectionStore(),
-        live: createLiveStore(),
-        send,
-        tree: treeOf(first, holder),
-        notify: ({ title }) => told.push(title),
-      },
-    )
-
-    expect([copied, sent, told]).toEqual([null, [], ['Nothing duplicated']])
-  })
-})
-
 describe('moveElementTo', () => {
   const FIRST_DIV = { frame: HERO.ref, index: 4, hash: HASH }
   const SECOND_HASH = 'e'.repeat(64)
@@ -1736,261 +1493,6 @@ describe('placeFree', () => {
   })
 })
 
-describe('wrapSelection', () => {
-  const FIRST = { frame: HERO.ref, index: 4, hash: HASH }
-  const SECOND = { frame: HERO.ref, index: 5, hash: HASH }
-  const ROW_FLOW = {
-    flow: { direction: 'row', gap: 16 },
-    spot: { left: 10, top: 20 },
-  } as const
-
-  it('sends the elements with their flow and selects the container where it landed', async () => {
-    const selection = createSelectionStore()
-    selectElement(selection, 'studio/home', FIRST)
-    const { sent, send } = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 4, members: [5, 6], hash: ANSWERED },
-    })
-
-    const wrapped = await wrapSelection(
-      'studio/home',
-      [FIRST, SECOND],
-      ROW_FLOW,
-      {
-        selection,
-        live: createLiveStore(),
-        send,
-      },
-    )
-
-    expect(wrapped).toBe(true)
-    expect(sent).toEqual([
-      {
-        ref: HERO.ref,
-        hash: HASH,
-        indexes: [4, 5],
-        flow: { direction: 'row', gap: 16 },
-        spot: { left: 10, top: 20 },
-      },
-    ])
-    expect(selection.getState().element).toEqual({
-      frame: HERO.ref,
-      index: 4,
-      hash: ANSWERED,
-    })
-  })
-
-  it('opens the Layers row of the container it selects', async () => {
-    const selection = createSelectionStore()
-    selectElement(selection, 'studio/home', FIRST)
-    const { send } = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 4, members: [5, 6], hash: ANSWERED },
-    })
-
-    await wrapSelection('studio/home', [FIRST, SECOND], ROW_FLOW, {
-      selection,
-      live: createLiveStore(),
-      send,
-    })
-
-    expect(leftTabStore.getState().open['studio/home']).toContain(
-      elementRowKey(HERO.ref, 4),
-    )
-  })
-
-  it('sends an edit queued behind it to the member where it landed', async () => {
-    const answers = [
-      { ref: HERO.ref, index: 4, members: [5, 6], hash: ANSWERED },
-      { ref: HERO.ref, index: 6, hash: 'e'.repeat(64) },
-    ]
-    const sent: unknown[] = []
-    const send: typeof fetch = async (_url, init) => {
-      sent.push(JSON.parse(String(init?.body)))
-      return Response.json({ ok: true, data: answers[sent.length - 1] })
-    }
-    const deps = {
-      selection: createSelectionStore(),
-      live: createLiveStore(),
-      send,
-    }
-
-    const wrapping = wrapSelection(
-      'studio/home',
-      [FIRST, SECOND],
-      ROW_FLOW,
-      deps,
-    )
-    const editing = writeElement(
-      'studio/home',
-      SECOND,
-      { kind: 'style', property: 'opacity', value: '0.5' },
-      { ...deps, catchUp: async () => {} },
-    )
-    await Promise.all([wrapping, editing])
-
-    expect(sent[1]).toMatchObject({ index: 6, hash: ANSWERED })
-  })
-
-  it('holds an edit queued behind it until Layers reads the wrapped tree', async () => {
-    const answers = [
-      { ref: HERO.ref, index: 4, members: [5, 6], hash: ANSWERED },
-      { ref: HERO.ref, index: 6, hash: 'e'.repeat(64) },
-    ]
-    const sent: unknown[] = []
-    const send: typeof fetch = async (_url, init) => {
-      sent.push(JSON.parse(String(init?.body)))
-      return Response.json({ ok: true, data: answers[sent.length - 1] })
-    }
-    const deps = {
-      selection: createSelectionStore(),
-      live: createLiveStore(),
-      send,
-    }
-    let caughtUp = () => {}
-    const reading = new Promise<void>((resolve) => {
-      caughtUp = resolve
-    })
-    let asked = () => {}
-    const reached = new Promise<void>((resolve) => {
-      asked = resolve
-    })
-
-    const wrapping = wrapSelection('studio/home', [FIRST, SECOND], ROW_FLOW, {
-      ...deps,
-      catchUp: () => {
-        asked()
-        return reading
-      },
-    })
-    const editing = writeElement(
-      'studio/home',
-      SECOND,
-      { kind: 'style', property: 'opacity', value: '0.5' },
-      { ...deps, catchUp: async () => {} },
-    )
-    await reached
-    // A window for the queued edit to send in, were the turn already free.
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    const sentWhileReading = sent.length
-    caughtUp()
-    await Promise.all([wrapping, editing])
-
-    expect(sentWhileReading).toBe(1)
-    expect(sent).toHaveLength(2)
-  })
-
-  it('tells why and answers false when the server refuses it', async () => {
-    const told: string[] = []
-    const { send } = server(409, {
-      ok: false,
-      error: {
-        code: 'invalid-address',
-        message:
-          'a wrap takes stated sibling elements of one parent, each named once',
-      },
-    })
-
-    const wrapped = await wrapSelection(
-      'studio/home',
-      [FIRST, SECOND],
-      ROW_FLOW,
-      {
-        selection: createSelectionStore(),
-        live: createLiveStore(),
-        send,
-        notify: ({ description }) => told.push(description),
-      },
-    )
-
-    expect(wrapped).toBe(false)
-    expect(told).toEqual([
-      'A wrap takes stated sibling elements of one parent, each named once.',
-    ])
-  })
-})
-
-describe('unwrapElement', () => {
-  const CONTAINER = { frame: HERO.ref, index: 4, hash: HASH }
-
-  it('sends the container and selects its former children where they landed', async () => {
-    const selection = createSelectionStore()
-    selectElement(selection, 'studio/home', CONTAINER)
-    const { sent, send } = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, children: [4, 5], hash: ANSWERED },
-    })
-
-    const unwrapped = await unwrapElement('studio/home', CONTAINER, {
-      selection,
-      live: createLiveStore(),
-      send,
-      catchUp: async () => {},
-    })
-
-    expect(unwrapped).toBe(true)
-    expect(sent).toEqual([{ ref: HERO.ref, hash: HASH, index: 4 }])
-    expect(selection.getState().elements).toEqual([
-      { frame: HERO.ref, index: 4, hash: ANSWERED },
-      { frame: HERO.ref, index: 5, hash: ANSWERED },
-    ])
-  })
-
-  it('sends nothing for a frame an agent holds and says who holds it', async () => {
-    const told: string[] = []
-    const live = createLiveStore()
-    live.setState({
-      claims: {
-        [HERO.ref]: {
-          frame: HERO.ref,
-          session: 's-1',
-          agent: 'claude',
-          tag: 'claude · s-1',
-          claimedAt: '2026-10-19T10:00:00.000Z',
-          expiresAt: '2999-01-01T00:00:00.000Z',
-        } satisfies Claim,
-      },
-    })
-    const { sent, send } = server(200, {})
-
-    const unwrapped = await unwrapElement('studio/home', CONTAINER, {
-      selection: createSelectionStore(),
-      live,
-      send,
-      notify: ({ description }) => told.push(description),
-    })
-
-    expect([unwrapped, sent]).toEqual([false, []])
-    expect(told).toEqual([
-      'claude · s-1 is editing hero, so nothing was written.',
-    ])
-  })
-
-  it('tells why and answers false when the server refuses it', async () => {
-    const told: string[] = []
-    const { send } = server(409, {
-      ok: false,
-      error: {
-        code: 'invalid-container',
-        message:
-          'a component copy stays closed to hand edits, so nothing was written',
-      },
-    })
-
-    const unwrapped = await unwrapElement('studio/home', CONTAINER, {
-      selection: createSelectionStore(),
-      live: createLiveStore(),
-      send,
-      notify: ({ description }) => told.push(description),
-    })
-
-    expect(unwrapped).toBe(false)
-    expect(told).toEqual([
-      'A component copy stays closed to hand edits, so nothing was written.',
-    ])
-  })
-})
-
 describe('fileFrameName', () => {
   it.each([
     ['showcase.mp4', 'showcase'],
@@ -2261,8 +1763,7 @@ describe('placeInFrame', () => {
   })
 
   it('answers null with nothing sent for a frame with no live page', async () => {
-    layer = document.createElement('div')
-    document.body.append(layer)
+    const layer = bareLayer()
     const { sent, send } = server(200, { ok: true, data: LANDED })
 
     const placed = await placeInFrame(HERO.ref, PHOTO, {
