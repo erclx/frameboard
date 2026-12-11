@@ -47,3 +47,15 @@ export function pictureUrl(
   })
   return `/api/frames/png?${query}`
 }
+
+/**
+ * A picture's ref that drops its request once it leaves the page, since a
+ * write landing behind it has the server refuse the bytes it named.
+ */
+export function droppedOnLeave(image: HTMLImageElement): () => void {
+  return () =>
+    // After the commit, since React detaches a ref it attaches again too.
+    queueMicrotask(() => {
+      if (!image.isConnected) image.removeAttribute('src')
+    })
+}

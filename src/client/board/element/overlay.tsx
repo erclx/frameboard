@@ -26,7 +26,12 @@ import { hasBox, useGhosts, useMeasures } from './measures'
 import { useLiveMedia } from './media'
 import { MediaBar } from './media-bar'
 import { ModelHandles } from './model-handles/handles'
-import { drawsOverflow, paintedIndexes, pictureUrl } from './overflow'
+import {
+  drawsOverflow,
+  droppedOnLeave,
+  paintedIndexes,
+  pictureUrl,
+} from './overflow'
 import { editingTextStore, newTextStore } from './text-in-place'
 import { TurnSurface } from './turn-surface'
 
@@ -237,6 +242,7 @@ function Ghost({
         // Keyed by its address, so the one that loads stays and the last one goes.
         <img
           key={src}
+          ref={droppedOnLeave}
           src={src}
           alt=""
           draggable={false}

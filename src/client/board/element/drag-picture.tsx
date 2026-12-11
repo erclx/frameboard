@@ -8,7 +8,7 @@ import type { FrameRecord } from '@/shared/records/list'
 import { OUTLINE } from '../geometry/draw'
 import { OVERLAY_Z } from '../geometry/overlay'
 import { carriedStore, type DragCopy } from '../place/tool'
-import { pictureUrl } from './overflow'
+import { droppedOnLeave, pictureUrl } from './overflow'
 
 /** The copies an Alt drag would land, each following the pointer while its original holds. */
 export function DragPictures({ frames }: { frames: readonly FrameRecord[] }) {
@@ -51,6 +51,7 @@ function DragPicture({ element, box, frame }: DragPictureProps) {
       }}
     >
       <img
+        ref={droppedOnLeave}
         src={picture}
         alt=""
         draggable={false}

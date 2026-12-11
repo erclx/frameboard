@@ -1089,6 +1089,22 @@ describe('ElementOverlay', () => {
         )
       })
 
+      it('drops a picture still on its way once the ghost leaves its frame alone', async () => {
+        act(() => select(selectionStore, 'studio/home', [HERO.ref]))
+        const container = await mountFrame(PAST)
+        const { container: drawn, rerender } = render(
+          <ElementGhosts frames={[HERO]} container={container} />,
+        )
+        await waitFor(() => expect(pictures(drawn)).toHaveLength(1))
+        const [picture] = pictures(drawn)
+
+        rerender(
+          <ElementGhosts frames={[HERO, BESIDE]} container={container} />,
+        )
+
+        await waitFor(() => expect(picture?.hasAttribute('src')).toBe(false))
+      })
+
       it('still paints a frame that shows its overflow', async () => {
         expect(pictures(await drawBeside(OPEN))).toHaveLength(1)
       })
