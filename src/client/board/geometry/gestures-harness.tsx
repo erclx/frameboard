@@ -151,6 +151,8 @@ export function setup(
   const opened: string[] = []
   const splits: number[] = []
   const moves: { page: string; at: Point; key: ElementKey }[] = []
+  /** Each point a carry previewed its element at, null where it put it back. */
+  const reorders: (Point | null)[] = []
   const crossings: {
     page: string
     at: Point
@@ -375,6 +377,9 @@ export function setup(
         moves.push({ page, at, key })
         return null
       },
+      previewMove: (_layer, _frames, at) => {
+        reorders.push(at)
+      },
       crossElements: async (_layer, page, _frames, at, elements) => {
         crossings.push({ page, at, elements })
         return lands ? elements.map(({ key }) => key) : null
@@ -480,6 +485,7 @@ export function setup(
     splits,
     moves,
     crossings,
+    reorders,
     extracts,
     copies,
     groupCopies,

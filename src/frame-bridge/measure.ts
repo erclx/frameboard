@@ -22,6 +22,7 @@ import type { FrameBox } from '@/shared/frame-bridge/messages'
 import { drawnRect, drawsBox } from './drawn-box'
 import type { Handlers } from './handler'
 import { readLayout } from './live-element'
+import { onPreviewMove } from './preview-move'
 
 /** The document's own wrappers, which a corner drag never sizes. */
 const ROOTS = new Set(['html', 'body'])
@@ -293,8 +294,9 @@ function pinCorners(indexes: readonly number[]): PinCorner[] {
 }
 
 /**
- * Calls `read` on every resize of `targets` or the page, on a scroll, and on
- * a style change when `styles` asks, answering how to stop.
+ * Calls `read` on every resize of `targets` or the page, on a scroll, on a
+ * previewed reorder, and on a style change when `styles` asks, answering how
+ * to stop.
  */
 function watch(
   targets: readonly Element[],
@@ -316,7 +318,9 @@ function watch(
   }
   addEventListener('scroll', read, true)
   addEventListener('resize', read)
+  const stopMoves = onPreviewMove(read)
   return () => {
+    stopMoves()
     resizes.disconnect()
     mutations.disconnect()
     removeEventListener('scroll', read, true)

@@ -309,6 +309,47 @@ describe('attachGestures', () => {
       expect(carriedStore.getState().carried).toBeNull()
     })
 
+    describe('previewing the order a drop leaves', () => {
+      it('previews it under the pointer as the drag goes', () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.drag([200, 175], [200, 260])
+
+        expect(canvas.reorders[0]).toEqual({ x: 200, y: 260 })
+      })
+
+      it('puts it back once the drop moves nothing', async () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.drag([200, 175], [200, 260])
+        await answered()
+
+        expect(canvas.reorders.at(-1)).toBeNull()
+      })
+
+      it('puts it back when Esc cancels the drag', () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(200, 260)
+        pressEscape()
+
+        expect(canvas.reorders).toEqual([{ x: 200, y: 260 }, null])
+        canvas.pointer.up(200, 260)
+      })
+
+      it('puts it back while Alt makes the drag a copy', () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(200, 260)
+        canvas.pointer.move(200, 261, { altKey: true })
+
+        expect(canvas.reorders).toEqual([{ x: 200, y: 260 }, null])
+        canvas.pointer.up(200, 261, { altKey: true })
+      })
+    })
+
     it('clears the carried mark and moves nothing when Esc cancels the carry', () => {
       const canvas = setupWithElement()
 

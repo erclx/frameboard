@@ -55,6 +55,7 @@ import { frameUnder } from '../notes/pick'
 import { cornerOf, refreshCorners, subscribeCorners } from '../pin-corner'
 import { type DropGhost, overFrame } from '../place/asset-drop'
 import { crossElements } from '../place/cross'
+import { previewMove } from '../place/gap'
 import { carriedStore, type DragCopy } from '../place/tool'
 import {
   copyElement,
@@ -153,6 +154,8 @@ export interface GestureStores {
   crossElements: typeof crossElements
   /** Moves the selected element into a frame of its own at a box, a drag of it released over bare canvas. */
   extractElement: typeof extractElement
+  /** Shows a carried element at the gap under a canvas point among its siblings, or puts it back on null. */
+  previewMove: typeof previewMove
   /** Lands a copy of the selected element in the flow under a canvas point, an Alt drag of it released there. */
   copyElement: typeof copyElement
   /** Lands a copy of the selected placed element at offsets, an Alt drag of it released there. */
@@ -215,6 +218,7 @@ const STORES: GestureStores = {
   moveElement,
   crossElements,
   extractElement,
+  previewMove,
   copyElement,
   copyPlaced,
   copyGroup,
@@ -468,6 +472,8 @@ export function attachGestures(
       carriedStore.setState({ carried: key })
     }
   }
+  const reorder = (at: Point | null, key: ElementKey) =>
+    stores.previewMove(target.layer, withDrawn(target.frames()), at, key)
   // `translate` composes with the pin's own centering and zoom `transform`.
   const shiftPins = (refs: readonly string[], dx: number, dy: number) => {
     const pins =
@@ -1198,10 +1204,12 @@ export function attachGestures(
           showCopies(box ? [{ key, box: shiftBox(box, dx, dy) }] : [])
           // A copy lands in its own frame, so no gap of another takes it.
           carry(overOther(point, key.frame) ? null : key)
+          reorder(null, key)
           return
         }
         showCopies([])
         carry(key)
+        reorder(point, key)
         showGhost(frameMadeAt(event, gesture))
         return
       }
@@ -1613,7 +1621,12 @@ export function attachGestures(
       const made = frameMadeAt(event, gesture)
       carriedStore.setState({ carried: null })
       showGhost(null)
+      // The reload a landed move brings shows the order the preview does.
+      const putBack = (landed: unknown) => {
+        if (!landed) reorder(null, key)
+      }
       if (event.altKey) {
+        reorder(null, key)
         if (made) refuseCopy()
         else {
           showCopiesUntil(
@@ -1627,15 +1640,18 @@ export function attachGestures(
           )
         }
       } else if (made) {
+        reorder(null, key)
         void stores.extractElement(target.page, key, made.box)
       } else {
-        void stores.moveElement(
-          target.layer,
-          target.page,
-          withDrawn(target.frames()),
-          point,
-          key,
-        )
+        void stores
+          .moveElement(
+            target.layer,
+            target.page,
+            withDrawn(target.frames()),
+            point,
+            key,
+          )
+          .then(putBack)
       }
     } else if (gesture.kind === 'section-move') {
       writeSection(gesture.section, gesture.boxes)
@@ -1726,6 +1742,7 @@ export function attachGestures(
       placeSection(gesture.section.name, gesture.section.box)
     } else if (gesture.kind === 'carry') {
       carriedStore.setState({ carried: null })
+      reorder(null, gesture.key)
       showGhost(null)
     } else if (gesture.kind === 'marquee' || gesture.kind === 'inner-marquee') {
       if (root) drawRest(root)

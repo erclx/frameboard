@@ -9,6 +9,7 @@ import type { Gap, GapLine, ShownGap } from '@/shared/frame-bridge/gap'
 import type { FramePoint, PickedElement } from '@/shared/frame-bridge/messages'
 
 import type { Handlers } from './handler'
+import { endPreviewMove, inFileOrder, previewMove } from './preview-move'
 
 /** The page's root and wrapper elements, a point on which picks no element. */
 const FRAME_LEVEL = new Set(['html', 'body'])
@@ -336,8 +337,23 @@ export const gapHandlers: Handlers = {
     const gap =
       carried === undefined
         ? gapAt(at, nests === true ? 'whole' : 'none')
-        : moveGapAt(at, carried)
+        : inFileOrder(() => moveGapAt(at, carried))
     return hash && gap ? { hash, gap } : null
+  },
+  'preview-move': ({ index, hash, at }) => {
+    const element =
+      renderedHash(document) === hash ? elementAt(document, index) : null
+    const gap = at && element ? inFileOrder(() => moveGapAt(at, index)) : null
+    const parent = gap?.flow ? elementAt(document, gap.parent) : null
+    if (!gap || !element || !parent || parent !== element.parentElement) {
+      endPreviewMove()
+      return false
+    }
+    previewMove(
+      element,
+      gap.before === null ? null : elementAt(document, gap.before),
+    )
+    return true
   },
   paint: ({ fill }) => paintOf(fill),
 }
