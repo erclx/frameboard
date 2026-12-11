@@ -796,10 +796,12 @@ describe('LayoutSection at a panel width', () => {
   })
 
   it.each([
-    { value: 1440, width: 240, where: 'default' },
-    { value: 390, width: 200, where: 'narrowest' },
+    { value: 1440, width: 240 },
+    { value: 390, width: 200 },
+    { value: 1472, width: 230 },
+    { value: 1472, width: 200 },
   ])(
-    'shows a size of $value px whole beside its mode at the $where width',
+    'shows a size of $value px whole beside its mode at a $width px panel',
     ({ value, width }) => {
       renderAt(width, { width: value })
 
