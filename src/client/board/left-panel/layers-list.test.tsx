@@ -13,6 +13,7 @@ import { frameOf } from '@/test/board'
 import type { NestOption, OutdentOption } from '../chrome/reorder'
 import { trees } from '../element/tree'
 import type { Box } from '../geometry/box'
+import { hoverElement, hoverStore } from '../hover'
 import { modeStore } from '../mode'
 import { enteredStore, leaveFrame } from '../play/entered'
 import { clear, selectElement, selectionStore } from '../selection'
@@ -308,6 +309,88 @@ describe("an element row's eye and lock", () => {
       'aria-pressed',
       'false',
     )
+  })
+})
+
+describe("an element row's hover", () => {
+  const hash = 'a'.repeat(64)
+  const headline = { frame: HERO.ref, index: 6, hash }
+
+  afterEach(() => {
+    act(() => hoverElement(null))
+    act(() => trees.store.setState({ byRef: {} }))
+  })
+
+  /** Opens hero's rows, a headline over a footer, answering the row for each. */
+  async function open() {
+    holdTree([elementOf(6, 'Headline'), elementOf(7, 'Footer')], hash)
+    renderList()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show the elements of hero' }),
+    )
+    const [row, other] = within(
+      screen.getByRole('list', { name: 'Elements of hero' }),
+    ).getAllByRole('listitem')
+    if (!row || !other) throw new Error('expected two rows')
+    return { row, other }
+  }
+
+  it('marks its element while the pointer rests on it', async () => {
+    const { row } = await open()
+
+    await userEvent.hover(row)
+
+    expect(hoverStore.getState().element).toEqual(headline)
+  })
+
+  it('lets the mark go when the pointer leaves', async () => {
+    const { row } = await open()
+    await userEvent.hover(row)
+
+    await userEvent.unhover(row)
+
+    expect(hoverStore.getState().element).toBeNull()
+  })
+
+  it('marks nothing while a button is held, as a drag passing over it', async () => {
+    const { row, other } = await open()
+
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', target: other },
+      { target: row },
+    ])
+
+    expect(hoverStore.getState().element).toBeNull()
+  })
+
+  it('lets the mark go on a press, which may start a drag', async () => {
+    const { row } = await open()
+    await userEvent.hover(row)
+
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: row })
+
+    expect(hoverStore.getState().element).toBeNull()
+  })
+
+  it('tints the row of an element hovered elsewhere', async () => {
+    const { row, other } = await open()
+    const resting = getComputedStyle(row).backgroundColor
+
+    act(() => hoverElement(headline))
+
+    expect(getComputedStyle(row).backgroundColor).not.toBe(resting)
+    expect(getComputedStyle(other).backgroundColor).toBe(resting)
+  })
+
+  it('keeps the selected tint on a hovered row', async () => {
+    const { row } = await open()
+    act(() => selectElement(selectionStore, 'studio/home', headline))
+    const selected = getComputedStyle(row).backgroundColor
+
+    act(() => hoverElement(headline))
+
+    expect(getComputedStyle(row).backgroundColor).toBe(selected)
+    act(() => clear(selectionStore))
   })
 })
 

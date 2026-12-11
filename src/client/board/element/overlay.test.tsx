@@ -13,6 +13,7 @@ import { BRIDGE } from '@/test/frame-bridge'
 import CLIP from '../../../../test/fixtures/boards/basic/marketing/assets/clip.webm?url'
 import { request } from '../bridge/channel'
 import { dropPending, holdBoxes } from '../geometry/write'
+import { hoverElement } from '../hover'
 import { modeStore } from '../mode'
 import { carriedStore } from '../place/tool'
 import { endPreview, setPreview } from '../preview/store'
@@ -199,6 +200,97 @@ describe('ElementOverlay', () => {
 
     await waitFor(() => expect(outline(drawn)?.style.left).toBe('130px'))
     expect(outline(drawn)?.style.top).toBe('70px')
+  })
+
+  describe('marking a hovered element', () => {
+    const headline = { frame: HERO.ref, index: 3, hash: HASH }
+
+    afterEach(() => {
+      act(() => hoverElement(null))
+    })
+
+    function hovered(container: HTMLElement): HTMLElement | null {
+      return container.querySelector<HTMLElement>('[data-element-hover]')
+    }
+
+    it('outlines it at its box in a 1 px line, with no marks or size', async () => {
+      const container = await mountFrame()
+      act(() => hoverElement(headline))
+
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+
+      await waitFor(() => expect(hovered(drawn)?.style.left).toBe('130px'))
+      const mark = hovered(drawn)
+      expect(mark?.style.top).toBe('70px')
+      expect(getComputedStyle(mark as HTMLElement).outlineWidth).toBe('1px')
+      // Outside the element's edge, so it reads on a fill in the same blue.
+      expect(getComputedStyle(mark as HTMLElement).outlineOffset).toBe('0px')
+      expect(drawn.querySelector('[data-element-corner]')).toBeNull()
+      expect(drawn.querySelector('[data-chip]')).toBeNull()
+    })
+
+    it('lets the outline go once nothing is hovered', async () => {
+      const container = await mountFrame()
+      act(() => hoverElement(headline))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      await waitFor(() => expect(hovered(drawn)).not.toBeNull())
+
+      act(() => hoverElement(null))
+
+      expect(hovered(drawn)).toBeNull()
+    })
+
+    it('draws nothing for an element the page gives no box', async () => {
+      const container = await mountFrame(
+        SOURCE.replace('width:248px', 'width:248px;display:none'),
+      )
+      act(() => hoverElement(headline))
+
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+
+      // The page answers in order, so a later reply means the outline's read has landed.
+      const iframe = container.querySelector('iframe')
+      if (!iframe) throw new Error('expected the frame')
+      await act(() => request(iframe, 'element-box', { index: 0, hash: '' }))
+      expect(hovered(drawn)).toBeNull()
+    })
+
+    it('leaves the selected element to its own outline', async () => {
+      const container = await mountFrame()
+      act(() => selectElement(selectionStore, 'studio/home', headline))
+      act(() => hoverElement(headline))
+
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+
+      await waitFor(() => expect(outline(drawn)).not.toBeNull())
+      expect(hovered(drawn)).toBeNull()
+    })
+
+    it("clips the outline at the frame's edge, inside the claim outline", async () => {
+      const container = await mountFrame(
+        SOURCE.replace('width:248px', 'width:600px'),
+      )
+      act(() => hoverElement(headline))
+
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+
+      await waitFor(() => expect(hovered(drawn)?.style.width).toBe('600px'))
+      // The 230 px past the frame are cut, each side easing out for the line.
+      const line = 'calc(1px / var(--zoom, 1))'
+      expect(hovered(drawn)?.style.clipPath).toBe(
+        `inset(calc(0px - ${line}) calc(230px - ${line}) calc(0px - ${line}) calc(0px - ${line}))`,
+      )
+    })
   })
 
   describe('corner marks and the size chip', () => {

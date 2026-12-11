@@ -11,7 +11,7 @@ How you pick what to edit on the board, and how an undo treats an agent's later 
 
 On the board, Cmd-click, or Ctrl-click on Windows and Linux, selects the element under the pointer, and a double-click steps one level in from what is selected. Once one is selected, a plain click on another element of that frame selects it, and a click on the frame's bare background or label goes back to the frame.
 
-- Enter, Shift+Enter, Esc, and Tab walk the tree, and the layers panel lists each frame's elements, leaving out scripts, styles, and other tags that draw nothing.
+- Enter, Shift+Enter, Esc, and Tab walk the tree. The layers panel lists each frame's elements, leaving out tags that draw nothing, and pointing at a row outlines its element.
 - The eye on an element's row, or Cmd+Shift+H, hides it in the page itself, and the lock, or Cmd+Shift+L, sends your clicks and drags to what sits behind it. A locked element still selects from its row.
 - With one frame selected and focus on the board, Tab and Shift+Tab step through the frames left to right, then top to bottom.
 - Cmd+Shift+Right and Cmd+Shift+Left, or Ctrl+Shift on Linux, step the same way. On a frame label's button, such as Compare, Tab moves focus as usual.

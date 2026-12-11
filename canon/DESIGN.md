@@ -23,7 +23,7 @@ The chrome is a quiet grey workbench that steps back so the frames carry the col
 | line       | `--border`           | dividers, panel edges, pill and popover outlines                                    |
 | quiet text | `--muted-foreground` | labels, captions, chevrons, field key letters                                       |
 | faint      | `--faint`            | inactive marks and decoration, never text to be read                                |
-| selected   | `--primary`          | selection outline and handles, focus                                                |
+| selected   | `--primary`          | selection outline and handles, the element a click would select, focus              |
 | fill       | `--primary-fill`     | white text on blue, the active tool, darker on hover, and a picked section's ribbon |
 | agent      | `--claim`            | an agent's dashed outline and session tag                                           |
 | note       | `--note`             | note pins and anything flagged for a look                                           |

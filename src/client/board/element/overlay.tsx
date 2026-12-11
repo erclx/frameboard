@@ -5,19 +5,21 @@ import { useStore } from 'zustand'
 import { cn } from '@/client/lib/cn'
 import { useLive } from '@/client/live/store'
 import { useFrameTheme } from '@/client/theme/store'
+import type { MemberMeasure } from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
 import type { FrameRecord } from '@/shared/records/list'
 
-import { subscribe } from '../bridge/channel'
-import { followFrame } from '../bridge/shown'
+import { follow, subscribe } from '../bridge/channel'
+import { followFrame, shownHashOf } from '../bridge/shown'
 import type { Box } from '../geometry/box'
 import { OUTLINE, screen, sizeLabel } from '../geometry/draw'
 import { CHIP, OVERLAY_Z } from '../geometry/overlay'
 import { usePendingBox } from '../geometry/write'
+import { useHovered } from '../hover'
 import { useMode } from '../mode'
 import { carriedStore } from '../place/tool'
 import { usePreview } from '../preview/store'
-import { type ElementKey, useSelection } from '../selection'
+import { type ElementKey, selectedElements, useSelection } from '../selection'
 import { groupBounds, type GroupMember, scalesAsGroup } from './group'
 import { heldStore, holdOutline } from './held'
 import { hasBox, useGhosts, useMeasures } from './measures'
@@ -236,14 +238,122 @@ export function ElementOverlay({ frames, container }: ElementOverlayProps) {
   const element = useSelection((state) => state.element ?? null)
   const members = useSelection((state) => state.elements)
   const several = (members?.length ?? 0) > 1 ? members : undefined
-  if (several) {
-    return (
-      <GroupOutline elements={several} frames={frames} container={container} />
-    )
+  return (
+    <>
+      <HoverOutline frames={frames} container={container} />
+      {several ? (
+        <GroupOutline
+          elements={several}
+          frames={frames}
+          container={container}
+        />
+      ) : (
+        <ElementOutline
+          element={element}
+          frames={frames}
+          container={container}
+        />
+      )}
+    </>
+  )
+}
+
+/** The hovered element's line, thinner than a selection's and with nothing on it. */
+const HOVER_OUTLINE = `${screen(1)} solid var(--primary)`
+
+/** A clip edge `cut` pixels into the element, eased out by the line's width so the line outside its edge still shows. */
+const past = (cut: number) => `calc(${cut}px - ${screen(1)})`
+
+/**
+ * The element a click would select, in a 1 px line just outside its box, cut
+ * 1 px past its frame's edge, short of the claim outline 3 px out.
+ */
+function HoverOutline({ frames, container }: ElementOverlayProps) {
+  const hovered = useHovered()
+  const selected = useSelection((state) =>
+    hovered === null
+      ? false
+      : selectedElements(state).some((key) => sameKey(key, hovered)),
+  )
+  const editing = useMode((state) => state.mode === 'edit')
+  const key = editing && !selected ? hovered : null
+  const frame = frames.find((candidate) => candidate.ref === key?.frame)
+  const pending = usePendingBox(frame?.ref ?? '')
+  const measure = useHoverMeasure(container, frame ? key : null)
+  const shown = pending ?? frame?.box
+  const page = shown && pageBox(shown, frame?.device, frame?.turn)
+  if (!page || !measure || !hasBox(measure)) return null
+  const box = {
+    ...measure.box,
+    x: page.x + measure.box.x,
+    y: page.y + measure.box.y,
+  }
+  const cut = {
+    top: Math.max(0, page.y - box.y),
+    right: Math.max(0, box.x + box.width - (page.x + page.width)),
+    bottom: Math.max(0, box.y + box.height - (page.y + page.height)),
+    left: Math.max(0, page.x - box.x),
+  }
+  if (cut.left + cut.right >= box.width || cut.top + cut.bottom >= box.height) {
+    return null
   }
   return (
-    <ElementOutline element={element} frames={frames} container={container} />
+    <div
+      data-element-hover
+      aria-hidden
+      className="pointer-events-none absolute"
+      style={{
+        left: box.x,
+        top: box.y,
+        width: box.width,
+        height: box.height,
+        outline: HOVER_OUTLINE,
+        outlineOffset: 0,
+        clipPath: `inset(${past(cut.top)} ${past(cut.right)} ${past(cut.bottom)} ${past(cut.left)})`,
+        // Under a selection's outline, which a hover beside it never covers.
+        zIndex: OVERLAY_Z - 1,
+      }}
+    />
   )
+}
+
+/**
+ * Follows one element's measure for as long as it is hovered, apart from the
+ * selection's, which `useMeasures` holds one of at a time.
+ */
+function useHoverMeasure(
+  container: HTMLElement | null,
+  key: ElementKey | null,
+): MemberMeasure | null {
+  const [held, setHeld] = useState<{
+    key: ElementKey
+    measure: MemberMeasure | null
+  } | null>(null)
+  const frame = key?.frame
+  const index = key?.index
+  const hash = key?.hash
+  useEffect(() => {
+    if (!container || frame === undefined || index === undefined) return
+    if (hash === undefined) return
+    const at = { frame, index, hash }
+    const stop = followFrame(
+      container,
+      frame,
+      (iframe) => {
+        if (shownHashOf(iframe) !== hash) return null
+        return follow(iframe, 'measure', { hash, indexes: [index] }, (read) =>
+          setHeld({ key: at, measure: read?.[0] ?? null }),
+        )
+      },
+      () => setHeld(null),
+    )
+    return () => {
+      stop()
+      setHeld(null)
+    }
+  }, [container, frame, index, hash])
+  // A read for the element hovered before draws nothing for this one.
+  return held && key && sameKey(held.key, key) ? held.measure : null
 }
 
 interface GroupOutlineProps extends ElementOverlayProps {
