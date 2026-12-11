@@ -3,13 +3,14 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 import {
   copyFixtureBoard,
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { frameLabel } from '../support/canvas'
 
 const CLI = resolve('dist/cli.js')
 const run = promisify(execFile)
@@ -74,7 +75,9 @@ test.describe('a frame an agent claims', () => {
     const mobile = page.locator('[data-frame="studio/home/mobile"]')
     await expect(mobile.locator('iframe')).toBeVisible()
     // The inspector's fields light once the server grants this tab writes.
-    const hero = await center(page.locator('[data-frame="studio/home/hero"]'))
+    const hero = await frameLabel(
+      page.locator('[data-frame="studio/home/hero"]'),
+    )
     await page.mouse.click(hero.x, hero.y)
     await expect(
       page.getByRole('textbox', { name: 'X position' }),
@@ -89,7 +92,7 @@ test.describe('a frame an agent claims', () => {
       }
     })
 
-    const from = await center(mobile)
+    const from = await frameLabel(mobile)
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()
     await page.mouse.move(from.x + 120, from.y + 60, { steps: 8 })
@@ -270,9 +273,3 @@ test.describe('an element edit on a claimed frame', () => {
     )
   })
 })
-
-async function center(locator: Locator): Promise<{ x: number; y: number }> {
-  const box = await locator.boundingBox()
-  if (!box) throw new Error('The element has no box on screen')
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-}

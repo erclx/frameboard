@@ -13,7 +13,6 @@ import {
 import { useShallow } from 'zustand/react/shallow'
 
 import { useCharacterKeysOn } from '@/client/actions/character-keys'
-import { modHeld } from '@/client/actions/keys'
 import { findAction, isEnabled } from '@/client/actions/registry'
 import { cn } from '@/client/lib/cn'
 import { TAB_ID } from '@/client/live/socket'
@@ -46,7 +45,7 @@ import { showsDeviceBar } from './device/turn'
 import { useElementActions } from './element/actions'
 import { BindingLinks } from './element/binding-links'
 import { ElementGhosts, ElementOverlay } from './element/overlay'
-import { pickBelow, pickElementRead } from './element/pick'
+import { pickBelow } from './element/pick'
 import { followReports } from './element/report'
 import {
   editTextInPlace,
@@ -202,6 +201,7 @@ export function Canvas({
   const cursorAtRef = useRef<
     ReturnType<typeof attachGestures>['cursorAt'] | null
   >(null)
+  const dropPicksRef = useRef<(() => void) | null>(null)
   // The markers read the live frames, so they render again once the layer exists.
   const [layer, setLayer] = useState<HTMLDivElement | null>(null)
   const moveToRef = useRef<((view: View) => void) | null>(null)
@@ -704,7 +704,7 @@ export function Canvas({
     for (const type of ['mousedown', 'click', 'dblclick'] as const) {
       viewport.addEventListener(type, keepFollowing, { capture: true })
     }
-    const { detach, cursorAt } = attachGestures(hit, {
+    const { detach, cursorAt, dropPicks } = attachGestures(hit, {
       viewport,
       layer,
       page: page.ref,
@@ -713,6 +713,7 @@ export function Canvas({
       pageFrames: () => pageFramesRef.current,
     })
     cursorAtRef.current = cursorAt
+    dropPicksRef.current = dropPicks
     // Cleared, since an inline cursor would beat a newly armed tool's class.
     const stopMode = modeStore.subscribe(() => {
       viewport.style.cursor = ''
@@ -726,6 +727,7 @@ export function Canvas({
       stopMode()
       detach()
       cursorAtRef.current = null
+      dropPicksRef.current = null
       viewport.style.cursor = ''
     }
   }, [page.ref, playing])
@@ -834,6 +836,8 @@ export function Canvas({
     )
       return
     const held = pressedOn.current
+    // Its own clicks' picks yield to the step, so they never land after it.
+    dropPicksRef.current?.()
     const [x, y] = zoomTransform(viewport).invert(pointer(event, viewport))
     // A step waiting on its frame's tree yields to any click made after it.
     const turn = ++picks.current
@@ -856,31 +860,6 @@ export function Canvas({
         if (!opened) selectElement(selectionStore, page.ref, below)
       },
     )
-  }
-
-  /** Selects the deepest element under `event`, as a Ctrl-click does. */
-  const pickInside = (event: MouseEvent) => {
-    const viewport = viewportRef.current
-    // Only the Move tool selects, so every other tool picks nothing.
-    if (
-      noting ||
-      hand ||
-      framing ||
-      sectioning ||
-      placing ||
-      !viewport ||
-      !layer
-    )
-      return
-    const [x, y] = zoomTransform(viewport).invert(pointer(event, viewport))
-    // A pick waiting on its frame's tree yields to any click made after it.
-    const turn = ++picks.current
-    const drawn = withDrawn(frames)
-    void pickElementRead(layer, drawn, { x, y }, readTree).then((element) => {
-      if (element && turn === picks.current) {
-        selectElement(selectionStore, page.ref, element)
-      }
-    })
   }
 
   // Off the label's controls, which click on release and would click twice.
@@ -1148,10 +1127,6 @@ export function Canvas({
                   if (pick) notesUi.setState({ open: { kind: 'new', pick } })
                   else closeNote()
                 })
-              }}
-              // The click follows the gestures' pointerup, so it picks inside the frame just selected.
-              onClick={(event) => {
-                if (modHeld(event)) pickInside(event.nativeEvent)
               }}
               onMouseDownCapture={(event) => {
                 if (event.detail <= 1) {

@@ -474,7 +474,7 @@ describe('attachGestures', () => {
       ])
     })
 
-    it('leaves a press on a frame over its name to the frame', () => {
+    it('leaves a press on a frame over its name to the frame', async () => {
       const under = {
         ...FLOW,
         box: { x: 390, y: 90, width: 300, height: 300 },
@@ -484,7 +484,7 @@ describe('attachGestures', () => {
 
       canvas.pointer.click(410, 105)
 
-      expect(selectedRefs()).toEqual([RIGHT.ref])
+      await vi.waitFor(() => expect(selectedRefs()).toEqual([RIGHT.ref]))
     })
 
     it('marquees on its empty plate, as on bare canvas', () => {
@@ -561,7 +561,7 @@ describe('attachGestures', () => {
       const canvas = setup()
       detach = canvas.detach
 
-      canvas.pointer.drag([150, 150], [190, 210], { altKey: true })
+      canvas.pointer.drag([150, 95], [190, 155], { altKey: true })
 
       expect([canvas.duplicates, canvas.writes]).toEqual([
         [{ refs: [LEFT.ref], offset: { x: 40, y: 60 } }],
@@ -573,7 +573,7 @@ describe('attachGestures', () => {
       const canvas = setup()
       detach = canvas.detach
 
-      canvas.pointer.drag([150, 150], [190, 210], { altKey: true })
+      canvas.pointer.drag([150, 95], [190, 155], { altKey: true })
 
       const left = canvas.part(`[data-frame="${LEFT.ref}"]`)
       expect([left.style.left, left.style.top]).toEqual(['100px', '100px'])
@@ -583,9 +583,9 @@ describe('attachGestures', () => {
       const canvas = setup()
       detach = canvas.detach
 
-      canvas.pointer.down(150, 150, { altKey: true })
-      canvas.pointer.move(190, 210, { altKey: true })
-      canvas.pointer.up(190, 210)
+      canvas.pointer.down(150, 95, { altKey: true })
+      canvas.pointer.move(190, 155, { altKey: true })
+      canvas.pointer.up(190, 155)
 
       expect([canvas.duplicates.length, canvas.writes.length]).toEqual([0, 1])
     })
@@ -594,20 +594,20 @@ describe('attachGestures', () => {
       const canvas = setup()
       detach = canvas.detach
 
-      canvas.pointer.drag([150, 450], [190, 510], { altKey: true })
+      canvas.pointer.drag([150, 395], [190, 455], { altKey: true })
 
       expect([canvas.duplicates, canvas.writes]).toEqual([[], []])
     })
   })
 
   describe('selecting', () => {
-    it('selects the frame a click lands on', () => {
+    it('selects the frame a click on its bare body lands on', async () => {
       const canvas = setup()
       detach = canvas.detach
 
       canvas.pointer.click(150, 150)
 
-      expect(selectedRefs()).toEqual([LEFT.ref])
+      await vi.waitFor(() => expect(selectedRefs()).toEqual([LEFT.ref]))
     })
 
     it('selects a frame through its label strip', () => {
@@ -622,7 +622,7 @@ describe('attachGestures', () => {
     it('adds a frame on Shift-click and takes it out on another', () => {
       const canvas = setup()
       detach = canvas.detach
-      canvas.pointer.click(150, 150)
+      canvas.pointer.click(150, 95)
 
       canvas.pointer.click(450, 150, { shiftKey: true })
       const both = selectedRefs()
@@ -632,14 +632,14 @@ describe('attachGestures', () => {
       expect(selectedRefs()).toEqual([RIGHT.ref])
     })
 
-    it('narrows several selected frames to the one clicked', () => {
+    it('narrows several selected frames to the one clicked', async () => {
       const canvas = setup()
       detach = canvas.detach
       select(selectionStore, PAGE, [LEFT.ref, RIGHT.ref])
 
       canvas.pointer.click(150, 150)
 
-      expect(selectedRefs()).toEqual([LEFT.ref])
+      await vi.waitFor(() => expect(selectedRefs()).toEqual([LEFT.ref]))
     })
 
     it('clears on a click over empty canvas', () => {
@@ -740,7 +740,7 @@ describe('attachGestures', () => {
       return { centered, stop }
     }
 
-    it('centers a frame partly out of view once the double-click window passes', () => {
+    it('centers a frame partly out of view once the double-click window passes', async () => {
       const canvas = setup()
       const view = watchView()
       detach = () => {
@@ -749,6 +749,7 @@ describe('attachGestures', () => {
       }
 
       canvas.pointer.click(450, 150)
+      await vi.waitFor(() => expect(selectedRefs()).toEqual([RIGHT.ref]))
       const before = [...view.centered]
       vi.advanceTimersByTime(REVEAL_DELAY_MS)
 

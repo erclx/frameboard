@@ -10,7 +10,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
-import { liveCanvas } from '../support/canvas'
+import { frameLabel, liveCanvas } from '../support/canvas'
 import { undo } from '../support/history'
 
 const MOBILE = '[data-frame="studio/home/mobile"]'
@@ -31,7 +31,7 @@ async function center(locator: Locator): Promise<{ x: number; y: number }> {
 async function openAsWriter(page: Page, server: BoardServer): Promise<void> {
   await page.goto(await server.ticketUrl())
   await page.goto(`${server.url}/p/studio/home`)
-  const hero = await center(page.locator('[data-frame="studio/home/hero"]'))
+  const hero = await frameLabel(page.locator('[data-frame="studio/home/hero"]'))
   await page.mouse.click(hero.x, hero.y)
   await expect(page.getByRole('textbox', { name: 'X position' })).toBeEnabled()
 }
@@ -72,7 +72,7 @@ test.describe('frame geometry by hand', () => {
     const handle = await center(page.locator('[data-handle="ne"]'))
     await page.mouse.move(handle.x, handle.y)
     await expect(liveCanvas(page)).toHaveCSS('cursor', 'nesw-resize')
-    const from = await center(mobile)
+    const from = await frameLabel(mobile)
 
     await drag(page, from, { x: from.x + 120, y: from.y + 60 })
     const during = layout().frames.mobile
@@ -150,7 +150,7 @@ test.describe('frame geometry by hand', () => {
     server = await serveBoard(board.root)
     await openAsWriter(page, server)
     const mobile = page.locator(MOBILE)
-    const at = await center(mobile)
+    const at = await frameLabel(mobile)
     await page.mouse.click(at.x, at.y)
 
     await page.getByRole('radio', { name: 'Scroll' }).click()
@@ -229,14 +229,16 @@ test.describe('frame geometry by hand', () => {
     const mobile = page.locator(MOBILE)
     await expect(mobile).toBeVisible()
     const before = await mobile.boundingBox()
-    const from = await center(mobile)
+    const from = await frameLabel(mobile)
 
     await drag(page, from, { x: from.x + 120, y: from.y + 60 })
     await page.mouse.up()
 
     await expect(mobile).toHaveAttribute('data-selected', 'true')
     // A later landing write bounds the wait, since a wrong move would arrive first.
-    const hero = await center(page.locator('[data-frame="studio/home/hero"]'))
+    const hero = await frameLabel(
+      page.locator('[data-frame="studio/home/hero"]'),
+    )
     await page.mouse.click(hero.x, hero.y)
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => layout().frames.hero?.x).toBe(1)
@@ -252,7 +254,7 @@ test.describe('frame geometry by hand', () => {
     await openAsWriter(page, server)
     const mobile = page.locator(MOBILE)
     const bytes = readFileSync(join(board.root, 'studio/home/mobile.html'))
-    const at = await center(mobile)
+    const at = await frameLabel(mobile)
     await page.mouse.click(at.x, at.y)
     await page.getByRole('switch', { name: 'Show device' }).click()
     await page.getByRole('button', { name: 'Phone device' }).click()
@@ -274,7 +276,7 @@ test.describe('frame geometry by hand', () => {
     ).toBeAttached()
 
     await page.reload()
-    const reloaded = await center(mobile)
+    const reloaded = await frameLabel(mobile)
     await page.mouse.click(reloaded.x, reloaded.y)
 
     await expect(poses.getByRole('button', { name: 'Open' })).toHaveAttribute(
@@ -336,7 +338,7 @@ test.describe('frame geometry by hand', () => {
     await openAsWriter(page, server)
     const mobile = page.locator(MOBILE)
     const before = await mobile.boundingBox()
-    const from = await center(mobile)
+    const from = await frameLabel(mobile)
     await drag(page, from, { x: from.x + 120, y: from.y + 60 })
     await page.mouse.up()
     await expect.poll(() => layout().frames.mobile?.x).not.toBe(1520)
@@ -363,7 +365,7 @@ test.describe('frame geometry by hand', () => {
   }) => {
     server = await serveBoard(board.root)
     await openAsWriter(page, server)
-    const from = await center(page.locator(MOBILE))
+    const from = await frameLabel(page.locator(MOBILE))
     await drag(page, from, { x: from.x + 120, y: from.y + 60 })
     await page.mouse.up()
     await expect.poll(() => layout().frames.mobile?.x).not.toBe(1520)

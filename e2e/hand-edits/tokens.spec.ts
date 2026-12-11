@@ -9,6 +9,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { frameLabel } from '../support/canvas'
 import { undo } from '../support/history'
 
 const HERO = '[data-frame="webapp/home/hero"] iframe'
@@ -113,7 +114,10 @@ test.describe('replacing a raw color with a token from Selection colors', () => 
     await expect(headline).toBeVisible()
     // A click before the canvas fits lands beside the frame.
     await expect(async () => {
-      await headline.click()
+      const label = await frameLabel(
+        page.locator('[data-frame="webapp/home/hero"]'),
+      )
+      await page.mouse.click(label.x, label.y)
       await expect(
         page.getByRole('button', { name: 'Rename frame hero' }),
       ).toBeVisible({ timeout: 1000 })
