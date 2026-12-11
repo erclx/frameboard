@@ -9,7 +9,7 @@ description: The Text, Shape, and Image tools, where a new element lands in a fr
 
 Owns dropping a new element into a frame, being the placement tools, the cues that show where it lands, a file placed from the project's assets, and an element dragged out of its frame.
 
-Moving and resizing an element once placed is in `canon/context/board/hand-actions.md`, and the Position row that moves it in or out of the flow in `canon/context/board/inspector/element.md`.
+Moving and resizing an element once placed is in `canon/context/board/canvas/hand-actions.md`, and the Position row that moves it in or out of the flow in `canon/context/board/panels/inspector/element.md`.
 
 ## Layout
 

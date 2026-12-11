@@ -130,6 +130,7 @@ Frameboard runs on macOS, Linux, and Windows, with Node 22 or later or with Bun.
 
 ## Links
 
+- [All the docs](docs/index.md), from the board by hand to the commands your agent runs
 - [How it works](docs/how-it-works.md) for the board folder, tokens, and themes
 - [Contributing guide](CONTRIBUTING.md) for setup, tests, and the commit rules
 - [Security policy](SECURITY.md) for reporting a vulnerability privately

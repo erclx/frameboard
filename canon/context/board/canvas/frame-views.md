@@ -7,7 +7,7 @@ description: How one frame draws on the canvas past its own box, being its linke
 
 ## Overview
 
-Owns what the canvas draws around one frame beyond the frame itself, being the views at each linked width, the device body with its bar, and the rail of a scroll frame. The canvas, its modes, and the chrome around it sit in `canon/context/board/shell.md`.
+Owns what the canvas draws around one frame beyond the frame itself, being the views at each linked width, the device body with its bar, and the rail of a scroll frame. The canvas, its modes, and the chrome around it sit in `canon/context/board/canvas/shell.md`.
 
 ## Layout
 

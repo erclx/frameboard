@@ -7,7 +7,7 @@ description: Notes, claimed frames, agent change marks, and the live store that 
 
 ## Overview
 
-Owns how an agent's work shows on the board and how the developer hands work back, being notes, claimed frames, change marks, and the socket and store that carry them. The records behind them are in `canon/context/content/model.md` and `canon/context/board/server.md`.
+Owns how an agent's work shows on the board and how the developer hands work back, being notes, claimed frames, change marks, and the socket and store that carry them. The records behind them are in `canon/context/content/model.md` and `canon/context/server/board.md`.
 
 ## Layout
 
