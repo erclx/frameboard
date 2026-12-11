@@ -217,7 +217,7 @@ test.describe('selecting an element inside a frame', () => {
     await expect.poll(order).toEqual(['Headline', 'Caption'])
   })
 
-  test('a container’s last Layers row dragged left past its indent lands after the container, and undo puts it back', async ({
+  test('a container’s last Layers row dragged left of its icon lands after the container, and undo puts it back', async ({
     page,
   }) => {
     const path = join(board.root, `${HERO}.html`)
@@ -238,9 +238,9 @@ test.describe('selecting an element inside a frame', () => {
     const box = await body.boundingBox()
     if (!box) throw new Error('The Body row has no box on screen')
 
-    // Past the bottom edge and left of the row's own indent, so it lands one level out.
+    // In the row's lower half, left of its icon though right of its indent, so it lands one level out.
     await body.dragTo(body, {
-      targetPosition: { x: 4, y: box.height - 2 },
+      targetPosition: { x: 44, y: box.height - 2 },
     })
 
     await expect.poll(read).toMatch(/<\/div><p data-name="Body">/)

@@ -28,7 +28,7 @@ export interface NestOption {
 export interface OutdentOption {
   /** Whether the dragged row's data may land one level out here. */
   accepts: (source: Record<string | symbol, unknown>) => boolean
-  /** How far right of the row's left edge its content starts, which the pointer must sit left of. */
+  /** How far right of the row's left edge its icon starts, which the pointer must sit left of. */
   inset: number
   /** Told whether a drag sits where a drop lands one level out. */
   onOver: (over: boolean) => void

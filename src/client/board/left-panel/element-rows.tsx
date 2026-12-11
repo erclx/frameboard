@@ -31,6 +31,8 @@ import { addsOne, spanTo } from './row-pick'
 /** How far each level of nesting moves a row in, past the frame row's own 8 px. */
 const INDENT = 14
 const FRAME_INSET = 8
+/** The chevron slot and the gap ahead of a row's icon, past its indent. */
+const ICON_LEAD = 16
 
 /** The reorder list a frame's children of one parent share, so a row drops only beside its siblings. */
 function siblingList(frame: string, parent: number | null): string {
@@ -308,7 +310,7 @@ function ElementRow({
                 landsAfter(elements, moved.index, outdentTo)
               )
             },
-            inset,
+            inset: inset + ICON_LEAD,
             onOver: setOutdentOver,
             data: { afterIndex: outdentTo },
           },
