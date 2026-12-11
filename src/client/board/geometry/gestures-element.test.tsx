@@ -1355,6 +1355,41 @@ describe('attachGestures', () => {
         })
       })
 
+      describe('once an Alt release sends its copy', () => {
+        const COPY = { ...ELEMENT, index: 9, hash: 'b'.repeat(64) }
+
+        async function release(copied: ElementKey | null, measured: boolean) {
+          const shown = { measured }
+          const canvas = setup(undefined, {
+            elementBox: ELEMENT_BOX,
+            placed: PLACED,
+            copied,
+            measured: () => shown.measured,
+          })
+          detach = canvas.detach
+          act(() => selectElement(selectionStore, PAGE, ELEMENT))
+          canvas.pointer.drag([200, 175], [225, 155], { altKey: true })
+          await answered()
+          return shown
+        }
+        const drawn = () => carriedStore.getState().copies.length
+
+        it('keeps drawing it until the frame shows the copy', async () => {
+          const shown = await release(COPY, false)
+          const before = drawn()
+          shown.measured = true
+
+          expect(before).toBe(1)
+          await expect.poll(drawn).toBe(0)
+        })
+
+        it('stops drawing it at once when the copy is refused', async () => {
+          await release(null, false)
+
+          expect(drawn()).toBe(0)
+        })
+      })
+
       it('draws no copy once Esc cancels the drag', () => {
         const canvas = setupPlaced()
         act(() => selectElement(selectionStore, PAGE, ELEMENT))

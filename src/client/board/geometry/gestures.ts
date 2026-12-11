@@ -118,6 +118,9 @@ export const CLICK_DISTANCE = 3
  */
 export const REVEAL_DELAY_MS = 500
 
+/** How long a landed copy's picture waits at most on its frame to draw the copy, past a slow reload. */
+const COPY_WAIT_MS = 3000
+
 /** What the gestures act on, read fresh at each press. */
 export interface GestureTarget {
   /** The element `d3-zoom` holds, whose transform maps the screen to the canvas. */
@@ -452,11 +455,25 @@ export function attachGestures(
     const { copies: shown } = carriedStore.getState()
     if (copies.length > 0 || shown.length > 0) carriedStore.setState({ copies })
   }
-  // Drawn until the copies land, unless a later drag draws its own.
-  const showCopiesUntil = (landed: Promise<unknown>) => {
+  // Drawn until the frame shows the copies, unless a later drag draws its own.
+  const showCopiesUntil = (
+    landed: Promise<ElementKey | readonly ElementKey[] | null>,
+  ) => {
     const { copies } = carriedStore.getState()
-    void landed.finally(() => {
-      if (carriedStore.getState().copies === copies) showCopies([])
+    const held = () => carriedStore.getState().copies === copies
+    void landed.then((copied) => {
+      const key = copied && 'index' in copied ? copied : copied?.[0]
+      const until = performance.now() + COPY_WAIT_MS
+      const wait = () => {
+        if (!held()) return
+        const waits =
+          key !== undefined &&
+          performance.now() < until &&
+          !stores.measured(key)
+        if (waits) requestAnimationFrame(wait)
+        else showCopies([])
+      }
+      wait()
     })
   }
   const shiftElementOutline = (dx: number, dy: number) => {

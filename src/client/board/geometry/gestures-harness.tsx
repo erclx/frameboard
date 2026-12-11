@@ -80,6 +80,7 @@ export function setup(
     inner = [],
     outlines = [],
     group,
+    copied = null,
     live,
     sections = [],
     lands = true,
@@ -135,6 +136,8 @@ export function setup(
       members: GroupMember[]
       held?: boolean
     }
+    /** The key a placed Alt-drag copy lands at, null for one refused. */
+    copied?: ElementKey | null
     /**
      * A body LEFT renders live in an iframe filling its box, whose pin is
      * anchored to the element at file index 3, the first in the body.
@@ -390,7 +393,7 @@ export function setup(
       },
       copyPlaced: async (page, key, offsets) => {
         copies.push({ page, key, offsets })
-        return null
+        return copied
       },
       copyGroup: async (page, elements) => {
         groupCopies.push({ page, elements })
