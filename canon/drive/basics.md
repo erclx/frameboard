@@ -46,7 +46,7 @@ Check that one container holds both, with `display: flex`, `gap: 16px`, both cen
 2. Set the box's width to Fill.
 3. Switch the text to Absolute from Position, then back to In flow.
 
-Check that the Wrap toggle wrote `flex-wrap: wrap` under Horizontal and stands disabled under Vertical. Check that the box carries `align-self: stretch`, and that the text ends back in the flow.
+Check that the Wrap toggle wrote `flex-wrap: wrap` under Horizontal and stands disabled under Vertical. Check that the box carries `align-self: stretch`, that the text ends back in the flow, and that the container reads Hug again with no `width` or `height` the placement froze.
 
 ## 6. History
 
