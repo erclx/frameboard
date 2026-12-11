@@ -36,4 +36,4 @@ Branch on `code` in the error, not the exit code.
 
 ## See also
 
-- [How it works](how-it-works.md) for `serve`, `open`, and which tabs can edit
+- [How it works](../how-it-works.md) for `serve`, `open`, and which tabs can edit
