@@ -77,9 +77,9 @@ function stepsIn(pick: FramePick, tree: ElementTree | null): number[] | null {
 }
 
 /**
- * The stated element one level below `from` under a point, the frame's own
- * child when `from` is the frame or off the point, and `from` when nothing it
- * may step into lies deeper. Null where no tree read vouches for the pick.
+ * The stated element one level below `from`, or below its nearest ancestor,
+ * under a point: the frame's own child when neither lies there, and `from`
+ * when nothing deeper does. Null where no tree read vouches for the pick.
  */
 export async function pickBelow(
   container: ParentNode,
@@ -96,10 +96,25 @@ export async function pickBelow(
   const { ref } = pick.frame
   const place =
     from?.frame === ref && from.hash === tree.hash
-      ? steps.indexOf(from.index)
+      ? deepestHolding(steps, tree.elements, from.index)
       : -1
   const index = steps[place + 1] ?? steps[place]
   return index === undefined ? null : { frame: ref, index, hash: tree.hash }
+}
+
+/** Where in `steps` the element `index` or its nearest ancestor there sits, -1 for neither. */
+function deepestHolding(
+  steps: readonly number[],
+  elements: readonly TreeElement[],
+  index: number,
+): number {
+  const parents = new Map(elements.map((row) => [row.index, row.parent]))
+  for (let at = parents.has(index) ? index : null; at !== null;) {
+    const place = steps.indexOf(at)
+    if (place >= 0) return place
+    at = parents.get(at) ?? null
+  }
+  return -1
 }
 
 /** Which of a frame's elements a rectangle on the board touches. */

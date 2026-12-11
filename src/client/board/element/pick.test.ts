@@ -240,7 +240,7 @@ describe('pickBelow', () => {
     expect(below).toEqual(key(5))
   })
 
-  it("steps from the frame's own child for a selection off the point", async () => {
+  it('steps to the element under the point at the depth of a selection off it', async () => {
     const container = await mount(1)
 
     const below = await pickBelow(
@@ -248,6 +248,51 @@ describe('pickBelow', () => {
       [HERO],
       ON_HEADING,
       key(5),
+      async () => TREE,
+    )
+
+    expect(below).toEqual(key(4))
+  })
+
+  it("steps to a selected element's sibling under the point, never its parent", async () => {
+    // main 3 holding h1 4 and a box 5 beside it.
+    const container = await mount(
+      1,
+      SOURCE.replace(
+        '<h1>Hi <span>there</span></h1>',
+        '<h1>Hi</h1><div style="height:40px"></div>',
+      ),
+    )
+    const [main, heading] = TREE.elements
+    if (!main || !heading) throw new Error('The tree lost a row')
+    const tree: ElementTree = {
+      ...TREE,
+      elements: [
+        main,
+        { ...heading, textOnly: true },
+        { ...heading, index: 5, tag: 'div', name: 'div', textOnly: false },
+      ],
+    }
+
+    const below = await pickBelow(
+      container,
+      [HERO],
+      { x: HERO.box.x + 40, y: HERO.box.y + 20 + 40 + 20 },
+      key(4),
+      async () => tree,
+    )
+
+    expect(below).toEqual(key(5))
+  })
+
+  it("steps from the frame's own child for a selection in another frame", async () => {
+    const container = await mount(1)
+
+    const below = await pickBelow(
+      container,
+      [HERO],
+      ON_SPAN,
+      { ...key(4), frame: 'studio/home/about' },
       async () => TREE,
     )
 
