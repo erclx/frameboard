@@ -74,7 +74,7 @@ Check that each lands inside the frame's edges, as `img`, `model-viewer`, and `a
 1. Export the frame as a PNG from the Export tab.
 2. Present the page, step once, and press Escape.
 
-Check that one PNG downloads and the presentation opens on the frame.
+Check that the default export downloads two PNGs, one in each theme, and the presentation opens on the frame.
 
 ## Recording a run
 
