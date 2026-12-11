@@ -65,7 +65,7 @@ export function readLayout(
   const node = element instanceof HTMLElement ? element : null
   const px = (length: string) => hundredths(length) || 0
   return {
-    flow: flowOf(style.display, style.flexDirection, style.flexWrap),
+    flow: flowOf(style.display, style.flexDirection),
     inline: style.display.startsWith('inline-'),
     direction: style.flexDirection,
     wrap: style.flexWrap,
@@ -80,9 +80,7 @@ export function readLayout(
       bottom: px(style.paddingBottom),
       left: px(style.paddingLeft),
     },
-    parent: above
-      ? flowOf(above.display, above.flexDirection, above.flexWrap)
-      : 'block',
+    parent: above ? flowOf(above.display, above.flexDirection) : 'block',
     parentAlignItems: above?.alignItems ?? 'normal',
     ...drawnSize(element, node, style),
   }

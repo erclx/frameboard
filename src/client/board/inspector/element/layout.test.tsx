@@ -1,6 +1,6 @@
 import '../../../styles.css'
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -145,7 +145,18 @@ describe('LayoutSection flow', () => {
     ])
   })
 
-  it('writes the wrap on a row turning to Wrap', async () => {
+  it('offers four flows, Wrap standing apart as a toggle', () => {
+    renderSection(ROW)
+
+    const flows = within(screen.getByRole('group', { name: 'Flow' }))
+    expect(
+      flows
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Block', 'Vertical', 'Horizontal', 'Grid'])
+  })
+
+  it('writes the wrap alone when Wrap turns on under a row', async () => {
     const changes = renderSection(ROW)
 
     await userEvent.click(screen.getByRole('button', { name: 'Wrap' }))
@@ -154,6 +165,54 @@ describe('LayoutSection flow', () => {
       {
         kind: 'styles',
         declarations: [{ property: 'flex-wrap', value: 'wrap' }],
+      },
+    ])
+  })
+
+  it('reads a wrapping row as Horizontal with Wrap on, and turns the wrap off', async () => {
+    const changes = renderSection({ ...ROW, wrap: 'wrap' })
+
+    const wrap = screen.getByRole('button', { name: 'Wrap' })
+    expect(wrap).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Horizontal' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await userEvent.click(wrap)
+
+    expect(changes).toEqual([
+      {
+        kind: 'styles',
+        declarations: [{ property: 'flex-wrap', value: 'nowrap' }],
+      },
+    ])
+  })
+
+  it('holds Wrap disabled with its reason under Vertical, writing nothing', async () => {
+    const changes = renderSection(
+      layoutOf({ flow: 'vertical', direction: 'column' }),
+    )
+
+    const wrap = screen.getByRole('button', { name: 'Wrap' })
+    expect(wrap).toHaveAttribute('aria-disabled', 'true')
+    expect(wrap).toHaveAccessibleDescription(/horizontal/)
+    await userEvent.click(wrap)
+
+    expect(changes).toEqual([])
+  })
+
+  it('drops the wrap when a wrapping row turns vertical', async () => {
+    const changes = renderSection({ ...ROW, wrap: 'wrap' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Vertical' }))
+
+    expect(changes).toEqual([
+      {
+        kind: 'styles',
+        declarations: [
+          { property: 'flex-direction', value: 'column' },
+          { property: 'flex-wrap', value: 'nowrap' },
+        ],
       },
     ])
   })
@@ -639,6 +698,56 @@ describe('LayoutSection size', () => {
       },
     ])
   })
+})
+
+describe('LayoutSection at a panel width', () => {
+  /** Renders a row container's section as wide as the inspector's panel at `width`. */
+  function renderAt(width: number, size: Partial<LiveLayout> = {}) {
+    render(
+      <TooltipProvider>
+        <div style={{ width }} data-testid="panel">
+          <LayoutSection
+            layout={{ ...ROW, ...size }}
+            flow={flowOf({ width: 'fixed', height: 'fixed' })}
+            textOnly={false}
+            disabled={false}
+            write={async () => true}
+          />
+        </div>
+      </TooltipProvider>,
+    )
+  }
+
+  it.each([200, 240])('lines up the trailing buttons at %i px', (width) => {
+    renderAt(width)
+
+    const rights = ['Wrap', 'Padding per side'].map(
+      (name) =>
+        screen.getByRole('button', { name }).getBoundingClientRect().right,
+    )
+
+    expect(new Set(rights).size).toBe(1)
+    expect(screen.getByTestId('panel').scrollWidth).toBe(width)
+  })
+
+  it.each([
+    { value: 1440, width: 240, where: 'default' },
+    { value: 390, width: 200, where: 'narrowest' },
+  ])(
+    'shows a size of $value px whole beside its mode at the $where width',
+    ({ value, width }) => {
+      renderAt(width, { width: value })
+
+      const field = screen.getByRole('textbox', { name: 'Width' })
+      const mode = screen.getByRole('button', { name: 'Width mode' })
+      const textEnd =
+        field.getBoundingClientRect().right -
+        parseFloat(getComputedStyle(field).paddingRight)
+
+      expect(field.scrollWidth).toBe(field.clientWidth)
+      expect(mode.getBoundingClientRect().left).toBeGreaterThanOrEqual(textEnd)
+    },
+  )
 })
 
 describe('WrapButton', () => {

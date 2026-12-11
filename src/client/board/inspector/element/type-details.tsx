@@ -44,6 +44,8 @@ export interface Segment {
   value: string
   label: string
   icon: LucideIcon
+  /** What the tooltip says past the name, the name alone when absent. */
+  tip?: string
 }
 
 const DECORATIONS: readonly Segment[] = [
@@ -253,6 +255,8 @@ interface SegmentedProps {
   /** The value lit, matched against each option, which may match none. */
   current: string
   disabled: boolean
+  /** Whether the buttons share its container's whole width. */
+  fill?: boolean
   /** Called for an option other than the lit one. */
   onPick: (value: string) => void
 }
@@ -275,6 +279,7 @@ export function Segmented({
   options,
   current,
   disabled,
+  fill = false,
   onPick,
 }: SegmentedProps) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
@@ -297,10 +302,13 @@ export function Segmented({
           setFocused(null)
         }
       }}
-      className="flex w-max gap-0.5 rounded-md bg-input p-0.5"
+      className={cn(
+        'flex gap-0.5 rounded-md bg-input p-0.5',
+        fill ? 'w-full' : 'w-max',
+      )}
     >
-      {options.map(({ value, label, icon: Icon }, at) => (
-        <ActionTooltip key={value} label={label}>
+      {options.map(({ value, label, icon: Icon, tip }, at) => (
+        <ActionTooltip key={value} label={tip ?? label}>
           <button
             ref={(button) => {
               buttons.current[at] = button
@@ -316,7 +324,8 @@ export function Segmented({
               if (value !== current) onPick(value)
             }}
             className={cn(
-              'grid h-[22px] w-7 place-items-center rounded-[5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50',
+              'grid h-[22px] place-items-center rounded-[5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50',
+              fill ? 'min-w-0 flex-1' : 'w-7',
               value === current && 'bg-sidebar text-foreground',
             )}
           >

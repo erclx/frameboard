@@ -6,7 +6,7 @@ import type { StepAttributes } from '@/shared/present-steps'
 // from, each shape beside the schema the board parses a reply against.
 
 /** How a container lays out what it holds, as the Layout section names it. */
-export type Flow = 'block' | 'vertical' | 'horizontal' | 'wrap' | 'grid'
+export type Flow = 'block' | 'vertical' | 'horizontal' | 'grid'
 
 /** What the Layout section reads off the element and its parent, as the browser computed them. */
 export interface LiveLayout {
@@ -238,11 +238,10 @@ export interface PinCorner {
   top: number
 }
 
-/** A computed `display`, `flex-direction`, and `flex-wrap` as one flow. */
-export function flowOf(display: string, direction: string, wrap: string): Flow {
+/** A computed `display` and `flex-direction` as one flow. */
+export function flowOf(display: string, direction: string): Flow {
   if (display === 'grid' || display === 'inline-grid') return 'grid'
   if (display !== 'flex' && display !== 'inline-flex') return 'block'
-  if (wrap !== 'nowrap') return 'wrap'
   return direction.startsWith('column') ? 'vertical' : 'horizontal'
 }
 
@@ -291,7 +290,7 @@ const finite = z.number().finite()
 
 const index = z.number().int().nonnegative()
 
-const flowSchema = z.enum(['block', 'vertical', 'horizontal', 'wrap', 'grid'])
+const flowSchema = z.enum(['block', 'vertical', 'horizontal', 'grid'])
 
 const sidesSchema = z.object({
   top: finite,

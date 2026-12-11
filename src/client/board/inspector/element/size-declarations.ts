@@ -20,10 +20,7 @@ export function sizeDeclarations(
   to: SizeMode,
   px?: number,
 ): Declarations {
-  const flex =
-    layout.parent === 'vertical' ||
-    layout.parent === 'horizontal' ||
-    layout.parent === 'wrap'
+  const flex = layout.parent === 'vertical' || layout.parent === 'horizontal'
   const main = flex && (layout.parent === 'vertical') === (axis === 'height')
   const declarations: Declarations = []
   if (to === 'fixed') {

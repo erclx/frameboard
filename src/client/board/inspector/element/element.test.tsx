@@ -480,6 +480,22 @@ describe('InspectorPanel with an element selected', () => {
     )
   }
 
+  it('reads a wrapping row in the file as Horizontal with Wrap on', async () => {
+    await mountFrame(
+      '<div style="display:flex;flex-direction:row;flex-wrap:wrap"><i></i></div>',
+    )
+
+    renderWith(3)
+
+    expect(
+      await screen.findByRole('button', { name: 'Horizontal' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Wrap' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
   it('shows every Design section for an element holding text alone', async () => {
     await mountFrame('<h1>Hello</h1>')
 

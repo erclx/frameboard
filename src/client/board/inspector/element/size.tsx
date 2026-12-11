@@ -11,6 +11,7 @@ import type { ElementFlow, SizeMode } from '@/shared/records/elements'
 
 import { ChromeMenuContent, MENU_ROW } from '../../chrome/menu'
 import { NumberField } from '../number-field'
+import { LAYOUT_CAPTION, LAYOUT_GRID } from './layout-grid'
 import { type Axis, sizeDeclarations } from './size-declarations'
 import type { PreviewStyle, WriteElement } from './write'
 
@@ -45,10 +46,7 @@ export function SizeRow({
   write,
   preview,
 }: SizeRowProps) {
-  const flex =
-    layout.parent === 'vertical' ||
-    layout.parent === 'horizontal' ||
-    layout.parent === 'wrap'
+  const flex = layout.parent === 'vertical' || layout.parent === 'horizontal'
   const modes: readonly SizeMode[] = flex
     ? ['fixed', 'hug', 'fill']
     : ['fixed', 'hug']
@@ -63,12 +61,13 @@ export function SizeRow({
       return write({ kind: 'styles', declarations })
     }
     return (
-      <div key={axis} className="relative">
+      <div key={axis} className="@container relative">
         <NumberField
           label={label}
           prefix={axis === 'width' ? 'W' : 'H'}
+          inset="pl-[20px]"
           // Clears the mode trigger, so a four-digit size still shows whole.
-          inputClassName="pr-[44px]"
+          inputClassName="pr-[30px] @min-[84px]:pr-[41px]"
           value={value}
           min={0}
           format={WHOLE}
@@ -82,10 +81,13 @@ export function SizeRow({
           <DropdownMenuTrigger
             aria-label={`${label} mode`}
             disabled={disabled || size === null}
-            className="absolute inset-y-0 right-0 flex items-center gap-px rounded-r-md px-1 text-caption text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
+            className="absolute inset-y-0 right-0 flex items-center gap-px rounded-r-md px-0.5 text-caption text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
           >
             {mode ? MODE_NAMES[mode] : 'Auto'}
-            <ChevronDown aria-hidden className="size-2.5" />
+            <ChevronDown
+              aria-hidden
+              className="hidden size-2.5 @min-[84px]:block"
+            />
           </DropdownMenuTrigger>
           <ChromeMenuContent align="end" sideOffset={6} className="w-auto">
             <DropdownMenuRadioGroup
@@ -120,11 +122,13 @@ export function SizeRow({
       </div>
     )
   }
-  // W and H label their own fields, so the row takes no caption above it.
   return (
-    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-      {axisField('width')}
-      {axisField('height')}
-    </div>
+    <>
+      <p className={LAYOUT_CAPTION}>Resizing</p>
+      <div className={LAYOUT_GRID}>
+        {axisField('width')}
+        {axisField('height')}
+      </div>
+    </>
   )
 }
