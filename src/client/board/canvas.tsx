@@ -13,6 +13,7 @@ import {
 import { useShallow } from 'zustand/react/shallow'
 
 import { useCharacterKeysOn } from '@/client/actions/character-keys'
+import { modHeld } from '@/client/actions/keys'
 import { findAction, isEnabled } from '@/client/actions/registry'
 import { cn } from '@/client/lib/cn'
 import { TAB_ID } from '@/client/live/socket'
@@ -65,6 +66,7 @@ import { SelectionOverlay } from './geometry/overlay'
 import { followPending, withDrawn } from './geometry/write'
 import { GuideCard } from './guide/card'
 import { useShowsGuide } from './guide/state'
+import { trackHover } from './hover'
 import { writeElement, writeElements } from './inspector/element/write'
 import {
   foldRooms,
@@ -546,10 +548,42 @@ export function Canvas({
       hovered = ref
       markHovered(layer, ref)
     }
+    // What a click there would select, outlined on the canvas and tinted in Layers.
+    const pointing = trackHover((at, deep) =>
+      pickAtDepth(
+        layer,
+        withDrawn(framesRef.current),
+        at,
+        selectionStore.getState().element ?? null,
+        readTree,
+        { deep },
+      ),
+    )
+    const pointAt = (event: PointerEvent, at: { x: number; y: number }) => {
+      const { mode, tool, spacePan } = modeStore.getState()
+      const picks =
+        mode === 'edit' &&
+        tool === 'move' &&
+        !spacePan &&
+        event.buttons === 0 &&
+        event.pointerType !== 'touch'
+      // The label strip and the canvas pick no element, so they mark none.
+      const body = withDrawn(framesRef.current).some(
+        ({ box, hidden }) =>
+          !hidden &&
+          at.x >= box.x &&
+          at.x <= box.x + box.width &&
+          at.y >= box.y &&
+          at.y <= box.y + box.height,
+      )
+      if (picks && body) pointing.move(at, modHeld(event))
+      else pointing.clear()
+    }
     const track = (event: PointerEvent) => {
       // A held button in Play pans, so no frame reads as enterable until release.
       if (event.buttons !== 0 && modeStore.getState().mode === 'play') {
         hover(null)
+        pointing.clear()
         viewport.style.cursor = ''
         return
       }
@@ -561,6 +595,7 @@ export function Canvas({
       if (hoveredFrame && railReach(hoveredFrame, event)) return
       const transform = zoomTransform(viewport)
       const [x, y] = transform.invert(pointer(event, viewport))
+      pointAt(event, { x, y })
       // A label folded into a ribbon hovers its frame from there.
       hover(
         frameAt(withDrawn(framesRef.current), { x, y }, transform.k)?.ref ??
@@ -579,6 +614,7 @@ export function Canvas({
     }
     const leave = () => {
       hover(null)
+      pointing.clear()
       viewport.style.cursor = ''
     }
     viewport.addEventListener('pointermove', track)
@@ -633,6 +669,7 @@ export function Canvas({
       viewport.removeEventListener('pointerdown', press, { capture: true })
       viewport.removeEventListener('pointermove', track)
       viewport.removeEventListener('pointerleave', leave)
+      pointing.clear()
       controlsRef.current = null
       clearTimeout(timer)
       clearTimeout(zoomHold)

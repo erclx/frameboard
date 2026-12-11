@@ -8,6 +8,7 @@ import { bindKeys, registerActions } from '@/client/actions/registry'
 
 import type { GroupMember } from '../element/group'
 import { heldOutline, holdOutline } from '../element/held'
+import { hoverElement, hoverStore } from '../hover'
 import { carriedStore } from '../place/tool'
 import {
   clear,
@@ -800,6 +801,29 @@ describe('attachGestures', () => {
 
       expect(canvas.moves).toEqual([])
       expect(canvas.writes).toHaveLength(1)
+    })
+
+    it('holds the hover off while the drag runs and lets it back on release', () => {
+      const canvas = setupWithElement()
+
+      canvas.pointer.down(150, 95)
+      canvas.pointer.move(190, 125)
+      const during = hoverStore.getState().dragging
+      canvas.pointer.up(190, 125)
+
+      expect([during, hoverStore.getState().dragging]).toEqual([true, false])
+    })
+
+    it('lets the hover go as the drag starts', () => {
+      const canvas = setupWithElement()
+      hoverElement({ ...ELEMENT, index: 9 })
+
+      canvas.pointer.down(150, 95)
+      canvas.pointer.move(190, 125)
+      const during = hoverStore.getState().element
+      canvas.pointer.up(190, 125)
+
+      expect(during).toBeNull()
     })
 
     it('shifts the element outline with its frame while the frame drags', () => {

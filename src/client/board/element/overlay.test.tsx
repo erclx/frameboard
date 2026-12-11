@@ -13,7 +13,7 @@ import { BRIDGE } from '@/test/frame-bridge'
 import CLIP from '../../../../test/fixtures/boards/basic/marketing/assets/clip.webm?url'
 import { request } from '../bridge/channel'
 import { dropPending, holdBoxes } from '../geometry/write'
-import { hoverElement } from '../hover'
+import { holdHover, hoverElement } from '../hover'
 import { modeStore } from '../mode'
 import { carriedStore } from '../place/tool'
 import { endPreview, setPreview } from '../preview/store'
@@ -242,6 +242,21 @@ describe('ElementOverlay', () => {
       act(() => hoverElement(null))
 
       expect(hovered(drawn)).toBeNull()
+    })
+
+    it('draws nothing while a canvas drag runs', async () => {
+      const container = await mountFrame()
+      act(() => hoverElement(headline))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      await waitFor(() => expect(hovered(drawn)).not.toBeNull())
+
+      act(() => holdHover(true))
+      act(() => hoverElement(headline))
+
+      expect(hovered(drawn)).toBeNull()
+      act(() => holdHover(false))
     })
 
     it('draws nothing for an element the page gives no box', async () => {

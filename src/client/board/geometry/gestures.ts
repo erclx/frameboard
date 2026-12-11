@@ -48,6 +48,7 @@ import {
 } from '../element/resize'
 import { readTree, treeOf } from '../element/tree'
 import { openFindings } from '../findings/open'
+import { holdHover } from '../hover'
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import { cornerOf, refreshCorners, subscribeCorners } from '../pin-corner'
@@ -1618,6 +1619,7 @@ export function attachGestures(
           return
         }
         moved = true
+        holdHover(true)
         begin()
         markCarrying(CARRIES.has(gesture.kind))
       }
@@ -1628,6 +1630,7 @@ export function attachGestures(
       removeEventListener('keydown', onKey)
       removeEventListener('keyup', onKey)
       markCarrying(false)
+      holdHover(false)
       finish(event.sourceEvent)
       last = null
     })
@@ -1650,6 +1653,7 @@ export function attachGestures(
       stopCorners()
       clearTimeout(revealing)
       markCarrying(false)
+      holdHover(false)
       showGhost(null)
       selectionOfHit.on('.drag', null)
       hit.removeEventListener('contextmenu', noMenu)
