@@ -77,10 +77,9 @@ function stepsIn(pick: FramePick, tree: ElementTree | null): number[] | null {
 }
 
 /**
- * The stated element one level below `from` under a point, where a
- * double-click steps: the frame's own child when `from` is the frame or sits
- * off the point, and `from` itself when nothing it may step into lies deeper.
- * Null over the bare frame or where no tree read vouches for the pick.
+ * The stated element one level below `from` under a point, the frame's own
+ * child when `from` is the frame or off the point, and `from` when nothing it
+ * may step into lies deeper. Null where no tree read vouches for the pick.
  */
 export async function pickBelow(
   container: ParentNode,

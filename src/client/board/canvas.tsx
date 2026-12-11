@@ -820,12 +820,7 @@ export function Canvas({
     openTextRef.current = (key) => void editText(key, false)
   })
 
-  /**
-   * Steps one level below the selection held before the double-click, under
-   * the pointer, the frame's own child when the frame or nothing was. On the
-   * deepest element there, which a copy is, it edits the text or turns the
-   * model instead.
-   */
+  // One level below the held selection under the pointer, else edits the text or turns the model.
   const doubleClick = (event: MouseEvent) => {
     const viewport = viewportRef.current
     if (
