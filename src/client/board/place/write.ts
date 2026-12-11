@@ -15,7 +15,7 @@ import type {
   UnwrapResult,
   WrapResult,
 } from '@/shared/records/edit'
-import type { ElementTree } from '@/shared/records/elements'
+import type { ElementTree, TreeElement } from '@/shared/records/elements'
 import type { FrameRecord } from '@/shared/records/list'
 
 import { assetUrl } from '../assets/describe'
@@ -25,7 +25,7 @@ import { shownHashOf } from '../bridge/shown'
 import { reservedOn } from '../claims/reservations'
 import { WaitDropped, whenFree } from '../claims/waiting'
 import { catchUpTree, fetchTree, treeOf } from '../element/tree'
-import { afterGap, siblingGap } from '../element/walk'
+import { afterGap, gapAfter, partOfCopy, siblingGap } from '../element/walk'
 import { liveIframe } from '../frame-dom'
 import type { Box } from '../geometry/box'
 import { freeSpot } from '../inspector/element/styles'
@@ -33,7 +33,7 @@ import { inFrameTurn, type Landed, sentence } from '../inspector/element/write'
 import { reportRefusal } from '../left-panel/page-actions'
 import { elementRowKey, openRows } from '../left-panel/tab-store'
 import { type ModeStore, modeStore } from '../mode'
-import type { BoardPoint } from '../notes/pick'
+import { type BoardPoint, frameUnder } from '../notes/pick'
 import {
   awaitHash,
   type ElementKey,
@@ -526,6 +526,136 @@ export async function moveElement(
     }),
     (moved) => selectElement(selection, page, moved),
     { live, send, notify },
+  )
+}
+
+/** The deps an Alt drag's copy reads, with the frame's tree at the bytes it goes from. */
+type CopyDeps = Omit<PlaceDeps, 'mode' | 'size'> & {
+  /** The frame's tree at a hash, null when it no longer holds those bytes. */
+  tree?: (ref: string, hash: string) => Promise<ElementTree | null>
+}
+
+const NOT_COPIED = 'Nothing duplicated'
+
+/**
+ * The element's row and its frame's tree, or why no copy is made of it: a
+ * locked element takes no press, and a part of a component copy stays closed.
+ */
+async function copySource(
+  key: ElementKey,
+  tree: NonNullable<CopyDeps['tree']>,
+): Promise<{ held: ElementTree; row: TreeElement } | string> {
+  const held = await tree(key.frame, key.hash)
+  const row = held?.elements.find((element) => element.index === key.index)
+  if (!held || !row) {
+    return 'The frame changed since it was read, so nothing was written.'
+  }
+  if (row.locked) return 'The element is locked, so nothing was written.'
+  if (partOfCopy(held.elements, key.index)) {
+    return 'A component copy stays closed to hand edits, so nothing was written.'
+  }
+  return { held, row }
+}
+
+/** Sends one copy of `key` to a gap, `at` placing it there out of the flow, then selects it. */
+async function sendCopy(
+  page: string,
+  key: ElementKey,
+  gap: { parent: number; before: number | null },
+  at: { left: number; top: number } | undefined,
+  {
+    selection = selectionStore,
+    live = liveStore,
+    send = fetch,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+  }: CopyDeps,
+): Promise<ElementKey | null> {
+  const ref = key.frame
+  const answer = await writeShifting<InsertResult>(
+    ref,
+    key.hash,
+    NOT_COPIED,
+    (from) => ({
+      url: '/api/frames/insert',
+      body: {
+        ref: key.frame,
+        hash: from,
+        parent: gap.parent,
+        before: gap.before,
+        element: { kind: 'copy', index: key.index },
+        ...(at ? { at } : {}),
+      },
+    }),
+    ({ index, hash }) =>
+      selectElement(selection, page, { frame: ref, index, hash }),
+    { live, send, notify },
+  )
+  return answer && { frame: ref, index: answer.index, hash: answer.hash }
+}
+
+/**
+ * Lands one copy of an element in the flow at the gap under a point in its own
+ * frame, or right after it where that gap is its own place, keeping the
+ * original where it was. An Alt drag's release, refused outside its frame.
+ */
+export async function copyElement(
+  container: ParentNode,
+  page: string,
+  frames: readonly FrameRecord[],
+  at: BoardPoint,
+  key: ElementKey,
+  {
+    tree = treeAtHash,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+    ...deps
+  }: CopyDeps = {},
+): Promise<ElementKey | null> {
+  const refuse = (description: string) => {
+    notify({ title: NOT_COPIED, description })
+    return null
+  }
+  if (frameUnder(frames, at)?.ref !== key.frame) {
+    return refuse('A copy lands in its own frame, so nothing was written.')
+  }
+  const source = await copySource(key, tree)
+  if (typeof source === 'string') return refuse(source)
+  const under = await moveGapUnder(container, frames, at, key)
+  const gap =
+    under?.gap ?? gapAfter(source.held.elements, key.index, source.held.body)
+  if (!gap)
+    return refuse(
+      'The frame changed since it was read, so nothing was written.',
+    )
+  return sendCopy(page, key, gap, undefined, { ...deps, notify })
+}
+
+/**
+ * Lands one copy of a placed element at the offsets a drag released at, last
+ * in the original's parent so it stacks above, keeping the original put.
+ */
+export async function copyPlaced(
+  page: string,
+  key: ElementKey,
+  offsets: { left: number; top: number },
+  {
+    tree = treeAtHash,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+    ...deps
+  }: CopyDeps = {},
+): Promise<ElementKey | null> {
+  const source = await copySource(key, tree)
+  if (typeof source === 'string') {
+    notify({ title: NOT_COPIED, description: source })
+    return null
+  }
+  const { held, row } = source
+  const body = held.body ?? (held.elements[0]?.index ?? 0) - 1
+  return sendCopy(
+    page,
+    key,
+    { parent: row.parent ?? body, before: null },
+    offsets,
+    { ...deps, notify },
   )
 }
 

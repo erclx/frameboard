@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import type { TreeElement } from '@/shared/records/elements'
 
-import { afterGap, down, sibling, siblingGap, up } from './walk'
+import {
+  afterGap,
+  down,
+  gapAfter,
+  partOfCopy,
+  sibling,
+  siblingGap,
+  up,
+} from './walk'
 
 function element(
   index: number,
@@ -183,5 +191,32 @@ describe('afterGap', () => {
 
   it('answers nothing for a place it already holds', () => {
     expect(afterGap(TREE, 10, 6)).toBeUndefined()
+  })
+})
+
+describe('gapAfter', () => {
+  it('goes before the next sibling', () => {
+    expect(gapAfter(TREE, 7)).toEqual({ parent: 6, before: 8 })
+  })
+
+  it("goes to the parent's end after the last child", () => {
+    expect(gapAfter(TREE, 9)).toEqual({ parent: 6, before: null })
+  })
+
+  it('answers nothing for an element the tree does not hold', () => {
+    expect(gapAfter(TREE, 99)).toBeUndefined()
+  })
+})
+
+describe('partOfCopy', () => {
+  // <x-card 6><div 7><b 8/></div></x-card>
+  const COPY = [element(6, null, 'x-card'), element(7, 6), element(8, 7, 'b')]
+
+  it.each([7, 8])('reads %i, inside a copy, as part of it', (at) => {
+    expect(partOfCopy(COPY, at)).toBe(true)
+  })
+
+  it('reads the copy itself as no part of one', () => {
+    expect(partOfCopy(COPY, 6)).toBe(false)
   })
 })
