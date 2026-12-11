@@ -19,6 +19,20 @@ import WebSocket from 'ws'
 import { cli } from '../../../test/support/cli'
 import { resolveCliEntry } from './serve'
 
+// A test holds `recordBoard` open here, keeping a started server between its
+// address file and the end of its start, the gap a spawner's poll can land in.
+const recording = vi.hoisted(() => ({ held: Promise.resolve() }))
+vi.mock('@/server/servers/recent', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/server/servers/recent')>()
+  return {
+    ...real,
+    recordBoard: async (...args: Parameters<typeof real.recordBoard>) => {
+      await recording.held
+      return real.recordBoard(...args)
+    },
+  }
+})
+
 const REDEEM_URL =
   /^http:\/\/127\.0\.0\.1:\d+\/api\/access\/redeem\?ticket=[0-9a-f]{32}$/
 
@@ -32,6 +46,7 @@ describe('serve', () => {
   })
 
   afterEach(async () => {
+    recording.held = Promise.resolve()
     for (const stop of stops) stop.abort()
     // Let each aborted server remove its address file and close.
     await new Promise((resolve) => setImmediate(resolve))
@@ -339,6 +354,25 @@ describe('serve', () => {
 
       expect(run.json().data).toMatchObject({ tokens: null })
     })
+  })
+
+  it('accepts the token in its address file before its start finishes', async () => {
+    let release = () => {}
+    recording.held = new Promise((resolve) => {
+      release = resolve
+    })
+    const started = serve('--no-open')
+    const addressFile = join(cwd, '.frameboard/.run/address.json')
+    await expect.poll(() => existsSync(addressFile)).toBe(true)
+    const { url, token } = JSON.parse(readFileSync(addressFile, 'utf8'))
+
+    const ticket = await fetch(`${url}/api/access/ticket`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    }).finally(release)
+    await started
+
+    expect(ticket.status).toBe(200)
   })
 
   it('removes its address file when stopped', async () => {
