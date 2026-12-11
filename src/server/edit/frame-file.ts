@@ -20,13 +20,16 @@ import {
   ensureViewerScript,
   type ExtractedElement,
   extractElement,
+  type InsertedAll,
   type InsertedSpan,
   insertElement,
   type MovedSpan,
   moveElement,
+  outermost,
   type Placement,
   removeElement,
 } from './insert'
+import type { Crossed } from './move'
 import { type PartChange, writePartRule } from './part-rule'
 import {
   type Placed,
@@ -358,6 +361,29 @@ export function insertFrameFile(
   }
 }
 
+export type FrameFileInsertAll =
+  | (Omit<Extract<InsertedAll, { ok: true }>, 'html' | 'remap'> & {
+      readonly hash: string
+      readonly remap: Remap
+    })
+  | EditRefused
+
+/** Writes the several elements `write` adds as one write, refusing a moved hash as `insertFrameFile` does. */
+export function insertFrameFileAll(
+  path: string,
+  hash: string,
+  write: (source: string) => InsertedAll,
+): FrameFileInsertAll {
+  const read = readSource(path)
+  if (!read.ok) return read
+  if (read.hash !== hash) return stale(path)
+  const written = write(read.source)
+  if (!written.ok) return written
+  const { html, ...inserted } = written
+  if (!replaceFile(path, hash, html)) return stale(path)
+  return { ...inserted, hash: contentHash(html) }
+}
+
 export type FrameFileRemove =
   | {
       readonly ok: true
@@ -497,20 +523,10 @@ export function removeFrameFileAll(
   const read = readSource(path)
   if (!read.ok) return read
   if (read.hash !== hash) return stale(path)
-  const { elements } = parseFrame(read.source)
-  const named = new Set<unknown>(indexes.map((index) => elements[index]))
-  const outermost = [...new Set(indexes)].filter((index) => {
-    let node: unknown = elements[index]?.parentNode
-    while (node && typeof node === 'object') {
-      if (named.has(node)) return false
-      node = 'parentNode' in node ? node.parentNode : null
-    }
-    return true
-  })
   let html = read.source
   const spans: InsertedSpan[] = []
   const remaps: Remap[] = []
-  for (const index of outermost.toSorted((a, b) => b - a)) {
+  for (const index of outermost(read.source, indexes).toReversed()) {
     const size = subtreeSize(html, index)
     const removed = removeElement(html, index)
     if (!removed.ok) return removed
@@ -565,6 +581,64 @@ export function moveFrameFile(
     index: moved.index,
     span: moved.span,
     remap: carried(index, moved.index, subtreeSize(read.source, index)),
+  }
+}
+
+/** A frame file and the hash its indices were read at. */
+export interface FrameFileAt {
+  readonly path: string
+  readonly hash: string
+}
+
+type CrossedHalf<Side extends 'source' | 'target'> = Omit<
+  Extract<Crossed, { ok: true }>[Side],
+  'html'
+> & { readonly hash: string }
+
+export type FrameFileCross =
+  | {
+      readonly ok: true
+      readonly source: CrossedHalf<'source'>
+      readonly target: CrossedHalf<'target'>
+    }
+  | EditRefused
+
+/**
+ * Moves elements from one frame file into another, refusing either moved hash
+ * as stale. The target is written first and put back on any failure before
+ * the source's write, so neither file keeps half a move.
+ */
+export function moveFrameFileAcross(
+  from: FrameFileAt,
+  to: FrameFileAt,
+  move: (source: string, target: string) => Crossed,
+): FrameFileCross {
+  const source = readSource(from.path)
+  if (!source.ok) return source
+  if (source.hash !== from.hash) return stale(from.path)
+  const target = readSource(to.path)
+  if (!target.ok) return target
+  if (target.hash !== to.hash) return stale(to.path)
+  const moved = move(source.source, target.source)
+  if (!moved.ok) return moved
+  const { html: left, ...taken } = moved.source
+  const { html: landed, ...added } = moved.target
+  const hash = contentHash(landed)
+  if (!replaceFile(to.path, to.hash, landed)) return stale(to.path)
+  const putBack = () => replaceFile(to.path, hash, target.source)
+  try {
+    if (!replaceFile(from.path, from.hash, left)) {
+      putBack()
+      return stale(from.path)
+    }
+  } catch (error) {
+    putBack()
+    throw error
+  }
+  return {
+    ok: true,
+    source: { ...taken, hash: contentHash(left) },
+    target: { ...added, hash },
   }
 }
 

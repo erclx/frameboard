@@ -5,6 +5,7 @@ import type { FrameRecord } from '@/shared/records/list'
 import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
 import { type BoardPoint, frameUnder } from '../notes/pick'
+import type { ElementKey } from '../selection'
 
 /** The gap under a board point, with the frame it is in and the hash of the bytes that frame shows. */
 export interface FrameGap {
@@ -58,8 +59,9 @@ export function gapUnder(
 }
 
 /**
- * The gap a carried element could move to under a point, null where the move
- * would change nothing, could not land, or leaves its frame.
+ * The gap a carried element could move to under a point, in its own frame or
+ * the other one there, null where the move would change nothing or could not
+ * land.
  */
 export function moveGapUnder(
   container: ParentNode,
@@ -68,9 +70,33 @@ export function moveGapUnder(
   { frame: ref, index }: { frame: string; index: number },
 ): Promise<FrameGap | null> {
   const frame = frameUnder(frames, at)
-  return frame?.ref === ref
-    ? askGap(container, frame, at, index)
-    : Promise.resolve(null)
+  if (!frame) return Promise.resolve(null)
+  return askGap(container, frame, at, frame.ref === ref ? index : undefined)
+}
+
+/**
+ * Shows a carried element at the gap under a point among its siblings in
+ * their own flow, writing nothing, or puts it back on a null point and over
+ * any other gap.
+ */
+export function previewMove(
+  container: ParentNode,
+  frames: readonly FrameRecord[],
+  at: BoardPoint | null,
+  { frame: ref, index, hash }: ElementKey,
+): void {
+  const frame = frames.find((each) => each.ref === ref)
+  const iframe = container.querySelector<HTMLIFrameElement>(
+    `[data-frame="${CSS.escape(ref)}"] iframe`,
+  )
+  if (!frame || !iframe) return
+  const page = pageBox(frame.box, frame.device, frame.turn)
+  const over = at && frameUnder(frames, at)?.ref === ref ? at : null
+  void request(iframe, 'preview-move', {
+    index,
+    hash,
+    at: over && { x: over.x - page.x, y: over.y - page.y },
+  })
 }
 
 /**

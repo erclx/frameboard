@@ -3,6 +3,7 @@ launch = "bun install --frozen-lockfile && bun run build && CANON_PREVIEW_ROOT=.
 data = "test/fixtures/boards/basic"
 personas = ["a developer in the browser"]
 access = "/api/access/open"
+scripts = ["canon/drive/basics.md"]
 
 [preview]
 writes = ["test/fixtures/boards/basic"]

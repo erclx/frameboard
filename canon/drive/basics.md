@@ -110,6 +110,27 @@ Check that the second board draws dark from its first paint, and that its addres
 
 Check that no row sits under a `.canon/tmp/` or `.claude/worktrees/` folder or is a test fixture copy in the temp folder, this drive's own copy included, and that the copy still lists in the palette's Running boards.
 
+## 14. Drags
+
+1. In a second phone frame, draw a rectangle, then hold Alt and drag it, letting go of Alt and pressing it again before the release.
+2. Drag the rectangle mostly sideways with Shift held.
+3. In `signup`, select the text in the container and drag it past the box, pressing Escape before the release, then drag it there again and release.
+
+Check that a copy followed the pointer while Alt was down and the rectangle held still, that the release left two rectangles, and that the Shift drag changed `left` alone. Check that the text and the box swapped places as the drag passed, that Escape swapped them back, and that the release wrote the new order.
+
+## 15. Several shapes
+
+1. Draw a third rectangle, click one, and Shift-click the other two. Click bare canvas, select the frame, and marquee the three from its empty body.
+2. Press Align left, then Distribute vertical spacing.
+3. Drag the group's south-east corner outward.
+4. Hold Alt and drag the three to the right inside the frame.
+5. Drag the three copies over `signup` and release, then press Ctrl+Z.
+6. Press Delete, then Ctrl+Z.
+
+Check that Shift-click and the marquee each selected three, that all three share a `left` with even gaps, and that the corner drag scaled all three. Check that the Alt drag left six rectangles with the copies selected.
+
+Check that the drop moved the three copies into `signup` looking as they did, with no outline or picture left behind, and that one undo moved all three back. Check that Delete took out what was selected and one undo returned it.
+
 ## Recording a run
 
 The drive log takes one `pass` entry naming the steps that passed, and one finding per step that failed.

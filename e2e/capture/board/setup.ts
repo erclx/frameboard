@@ -686,7 +686,9 @@ export function elementInFrame(
               frame.top +
               (low ? inner.bottom - 8 : inner.top + inner.height / 2) * k,
           }
-          hit.dispatchEvent(new MouseEvent('click', at))
+          // The gestures pick on a press and its release, never on the click after them.
+          hit.dispatchEvent(new MouseEvent('mousedown', at))
+          window.dispatchEvent(new MouseEvent('mouseup', at))
         }
         document.addEventListener('DOMContentLoaded', pick)
       },

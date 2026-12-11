@@ -2,11 +2,15 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import { Hono } from 'hono'
+import { type Context, Hono } from 'hono'
 import { z } from 'zod'
 
 import { resolveAsset } from '@/server/board/assets'
-import { layoutAt, withLayouts } from '@/server/board/frames'
+import {
+  layoutAt,
+  readFrame as readBoardFrame,
+  withLayouts,
+} from '@/server/board/frames'
 import { resolveFrameRef } from '@/server/board/refs'
 import {
   frameFrom,
@@ -26,7 +30,9 @@ import {
   editFrameFileAll,
   extractFrameFile,
   insertFrameFile,
+  insertFrameFileAll,
   moveFrameFile,
+  moveFrameFileAcross,
   placeFrameFile,
   placeFrameFileAll,
   type PlaceInserted,
@@ -41,11 +47,14 @@ import { mayShow } from '@/server/edit/hide'
 import {
   assetTag,
   centerInShape,
+  copyElements,
   copyMarkup,
   elementMarkup,
   type InsertKind,
+  type Placement,
   textFont,
 } from '@/server/edit/insert'
+import { type CrossingItem, moveAcross } from '@/server/edit/move'
 import { placeElement, standInFlow } from '@/server/edit/place'
 import type { History } from '@/server/history/stack'
 import { styleValue } from '@/server/look/colors'
@@ -54,6 +63,7 @@ import { ensureViewer } from '@/server/models/viewer'
 import { followEdit, notesPath } from '@/server/notes/store'
 import { FRAME_EXTENSION } from '@/shared/board-files'
 import { isComponentName } from '@/shared/components'
+import { FrameboardError } from '@/shared/errors'
 import { VIEWER_TAG } from '@/shared/model-viewer'
 import { elementFrameName, nextFreeName } from '@/shared/names'
 import {
@@ -135,7 +145,7 @@ const editSchema = z.union([
   }),
 ])
 
-const insertSchema = z.object({
+const insertOneSchema = z.object({
   ref: z.string().min(1).max(1024),
   hash: z.string().regex(/^[0-9a-f]{64}$/),
   parent: z.int().min(0),
@@ -174,6 +184,27 @@ const insertSchema = z.object({
     .optional(),
 })
 
+/** Copies of the frame's own elements at these indices in the bytes `hash` names, each landing in its original's parent. */
+const insertCopiesSchema = z.object({
+  ref: z.string().min(1).max(1024),
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
+  element: z.object({
+    kind: z.literal('copies'),
+    items: z
+      .array(
+        z.object({
+          index: z.int().min(0),
+          /** Where the copy lands out of the flow, else it lands in the flow right after its original. */
+          at: z.object({ left: offset, top: offset }).optional(),
+        }),
+      )
+      .min(1)
+      .max(BATCH),
+  }),
+})
+
+const insertSchema = z.union([insertOneSchema, insertCopiesSchema])
+
 const removeSchema = z.union([
   z.object({
     ref: z.string().min(1).max(1024),
@@ -195,13 +226,43 @@ const extractSchema = z.object({
   box: z.object({ x: z.int(), y: z.int(), width: side, height: side }),
 })
 
-const moveSchema = z.object({
+/** Where a moved element sits out of the flow, against the box it counts from in its new frame. */
+const landingSpot = z.object({
+  left: offset,
+  top: offset,
+  /** Joins the flow at the gap instead when placing would move another element anchored above the parent. */
+  orFlow: z.boolean().optional(),
+})
+
+const moveFields = {
   ref: z.string().min(1).max(1024),
   hash: z.string().regex(/^[0-9a-f]{64}$/),
-  index: z.int().min(0),
+  /** The gap's container, and the child it goes before, in `to`'s frame when the move crosses into one. */
   parent: z.int().min(0),
   before: z.int().min(0).nullable(),
+}
+
+/** Another frame of the page a move lands in, at the bytes the gap was read from. */
+const otherFrame = z.object({
+  ref: z.string().min(1).max(1024),
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
 })
+
+const moveSchema = z.union([
+  z.object({
+    ...moveFields,
+    items: z
+      .array(z.object({ index: z.int().min(0), at: landingSpot.optional() }))
+      .min(1)
+      .max(BATCH),
+    to: otherFrame,
+  }),
+  z.object({
+    ...moveFields,
+    index: z.int().min(0),
+    to: otherFrame.extend({ at: landingSpot.optional() }).optional(),
+  }),
+])
 
 const spotFields = {
   spot: z
@@ -444,6 +505,48 @@ export function editRoutes(
     const tokens = sheets
       ? readTokenTable(root, sheets(frame.project)).tokens
       : []
+    if (!('parent' in body)) {
+      const result = insertFrameFileAll(frame.path, body.hash, (source) =>
+        copyElements(source, body.element.items, (html, index, at) =>
+          placeElement(
+            html,
+            index,
+            at,
+            elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
+          ),
+        ),
+      )
+      if (!result.ok) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: result.reason,
+              message: result.detail,
+              details: { ref },
+            },
+          },
+          409,
+        )
+      }
+      const journal = history.journal()
+      journal.insertedElements(frame.path, ref, result.spans)
+      for (const tag of result.tags) journal.element(frame.path, ref, tag)
+      history.record({
+        id: journal.id,
+        changes: journal.changes,
+        page: null,
+        frames: [ref],
+      })
+      await follow(frame, body.hash, result.hash, result.remap)
+      const data: InsertResult = {
+        ref,
+        index: result.indexes.at(-1) ?? 0,
+        indexes: [...result.indexes],
+        hash: result.hash,
+      }
+      return c.json({ ok: true, data })
+    }
     let element: InsertKind | null = null
     let copied: string | null = null
     if (body.element.kind === 'copy') {
@@ -737,6 +840,12 @@ export function editRoutes(
     const frame = await resolveFrameRef(root, body.ref, { cwd: root })
     const ref = `${frame.project}/${frame.page}/${frame.name}`
     await refuseClaimed(root, [ref], new Date())
+    if ('items' in body) return moveBetween(c, frame, body, body.items, body.to)
+    if (body.to) {
+      const { at, ...to } = body.to
+      const item = { index: body.index, ...(at ? { at } : {}) }
+      return moveBetween(c, frame, body, [item], to)
+    }
     const result = moveFrameFile(frame.path, body.hash, body.index, {
       parent: body.parent,
       before: body.before,
@@ -1020,6 +1129,79 @@ export function editRoutes(
     }
     return c.json({ ok: true, data })
   })
+
+  /** Moves elements of `frame` into another frame of its page as one step across both files. */
+  const moveBetween = async (
+    c: Context,
+    frame: Awaited<ReturnType<typeof resolveFrameRef>>,
+    { hash, parent, before }: { hash: string } & Placement,
+    items: readonly CrossingItem[],
+    to: { ref: string; hash: string },
+  ) => {
+    const pageRef = `${frame.project}/${frame.page}`
+    const ref = `${pageRef}/${frame.name}`
+    const other = await resolveFrameRef(root, to.ref, { cwd: root })
+    const own = `${other.project}/${other.page}/${other.name}`
+    const refused = (code: string, message: string) =>
+      c.json(
+        {
+          ok: false,
+          error: { code, message, details: { ref, to: own, parent } },
+        },
+        409,
+      )
+    if (!own.startsWith(`${pageRef}/`) || own === ref) {
+      return refused(
+        'invalid-container',
+        'an element moves to another frame of its own page, so nothing was written',
+      )
+    }
+    await refuseClaimed(root, [own], new Date())
+    const { locked } = await readBoardFrame(root, own, { cwd: root })
+    if (locked) {
+      throw new FrameboardError('frame-locked', `${own} is locked.`, {
+        ref: own,
+      })
+    }
+    const result = moveFrameFileAcross(
+      { path: frame.path, hash },
+      { path: other.path, hash: to.hash },
+      (source, target) =>
+        moveAcross(
+          source,
+          target,
+          items,
+          { parent, before },
+          {
+            source: frameFrom(frame, source),
+            target: (html) => frameFrom(other, html),
+            sheets: tokenSheets(other),
+          },
+        ),
+    )
+    if (!result.ok) return refused(result.reason, result.detail)
+    const { source, target } = result
+    if (target.scripted) await ensureViewer(join(root, frame.project))
+    const journal = history.journal()
+    journal.deletedElements(frame.path, ref, source.spans)
+    journal.insertedElements(other.path, own, target.spans)
+    for (const tag of target.tags) journal.element(other.path, own, tag)
+    history.record({
+      id: journal.id,
+      changes: journal.changes,
+      page: null,
+      frames: [ref, own],
+    })
+    await follow(frame, hash, source.hash, source.remap)
+    await follow(other, to.hash, target.hash, target.remap)
+    const data: MoveResult = {
+      ref,
+      index: target.indexes.at(-1) ?? 0,
+      hash: source.hash,
+      to: { ref: own, hash: target.hash, indexes: [...target.indexes] },
+    }
+    return c.json({ ok: true, data })
+  }
 
   /** The sheets the frame renders with ahead of its own, as the frame route imports them. */
   const tokenSheets = (frame: FrameTarget): Sheet[] =>

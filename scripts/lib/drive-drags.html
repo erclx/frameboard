@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>shapes</title>
+    <style>
+      .tag {
+        padding: var(--space);
+        border-radius: 8px;
+        background: var(--primary);
+        color: var(--surface);
+      }
+    </style>
+  </head>
+  <body
+    style="
+      margin: 0;
+      height: 600px;
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-text);
+      font-size: 18px;
+    "
+  >
+    <div
+      data-name="One"
+      style="
+        position: absolute;
+        left: 40px;
+        top: 40px;
+        width: 80px;
+        height: 50px;
+        background: var(--primary);
+      "
+    ></div>
+    <div
+      data-name="Two"
+      style="
+        position: absolute;
+        left: 40px;
+        top: 110px;
+        width: 80px;
+        height: 50px;
+        background: var(--accent);
+      "
+    ></div>
+    <div
+      data-name="Three"
+      style="
+        position: absolute;
+        left: 40px;
+        top: 180px;
+        width: 80px;
+        height: 50px;
+        background: var(--muted);
+      "
+    ></div>
+    <p
+      data-name="Tag"
+      class="tag"
+      style="position: absolute; left: 200px; top: 40px; margin: 0"
+    >
+      Styled by a rule
+    </p>
+    <section
+      data-name="Card"
+      style="
+        position: absolute;
+        left: 40px;
+        top: 280px;
+        width: 300px;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space);
+      "
+    >
+      <p data-name="First" style="margin: 0; background: var(--muted)">First</p>
+      <p
+        data-name="Second"
+        style="margin: 0; padding: 20px 0; background: var(--muted)"
+      >
+        Second
+      </p>
+      <p data-name="Third" style="margin: 0; background: var(--muted)">Third</p>
+    </section>
+  </body>
+</html>

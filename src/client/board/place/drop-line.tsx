@@ -112,7 +112,8 @@ export function DropLine({
         width: across ? shown.width : screen(2),
         height: across ? screen(2) : shown.height,
         translate: across ? '0 -50%' : '-50% 0',
-        zIndex: OVERLAY_Z,
+        // Under the selection, whose size chip sits on the line as a reorder slides it along.
+        zIndex: OVERLAY_Z - 1,
       }}
     />
   )

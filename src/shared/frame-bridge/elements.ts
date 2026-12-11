@@ -1,12 +1,26 @@
 import { LOCKED_ATTRIBUTE, UNRENDERED_TAGS } from '@/shared/element-marks'
 import { LOOK_MARKER, RENDERED_HASH } from '@/shared/theme'
 
+/** The elements of each document a preview reorders, in the order its file states them. */
+const orders = new WeakMap<Document, readonly Element[]>()
+
+/**
+ * Holds a document's elements in the order they stand in now, or lets them
+ * go, so a preview moving one leaves every file index naming what it did.
+ */
+export function holdOrder(document: Document, on: boolean): void {
+  if (on) orders.set(document, frameElements(document))
+  else orders.delete(document)
+}
+
 /**
  * A live frame's elements in `querySelectorAll('*')` order, skipping the ones
  * the frame route injected, so an index here is the edit address's index
  * into the file on disk.
  */
-export function frameElements(document: Document): Element[] {
+export function frameElements(document: Document): readonly Element[] {
+  const held = orders.get(document)
+  if (held) return held
   return [...document.querySelectorAll('*')].filter(
     (element) => !element.hasAttribute(LOOK_MARKER),
   )

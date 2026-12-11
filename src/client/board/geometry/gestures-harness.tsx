@@ -13,6 +13,8 @@ import { BRIDGE } from '@/test/frame-bridge'
 import type { GroupMember, MemberEdit } from '../element/group'
 import type { PlacedOffsets } from '../element/resize'
 import { createModeStore } from '../mode'
+import type { CrossingElement } from '../place/cross'
+import type { CopiedElement } from '../place/write'
 import { SectionBoxes } from '../sections/box'
 import { type ElementKey, selectionStore } from '../selection'
 import type { Box, Point } from './box'
@@ -78,6 +80,7 @@ export function setup(
     inner = [],
     outlines = [],
     group,
+    copied = null,
     live,
     sections = [],
     lands = true,
@@ -133,6 +136,8 @@ export function setup(
       members: GroupMember[]
       held?: boolean
     }
+    /** The key a placed Alt-drag copy lands at, null for one refused. */
+    copied?: ElementKey | null
     /**
      * A body LEFT renders live in an iframe filling its box, whose pin is
      * anchored to the element at file index 3, the first in the body.
@@ -149,7 +154,19 @@ export function setup(
   const opened: string[] = []
   const splits: number[] = []
   const moves: { page: string; at: Point; key: ElementKey }[] = []
+  /** Each point a carry previewed its element at, null where it put it back. */
+  const reorders: (Point | null)[] = []
+  const crossings: {
+    page: string
+    at: Point
+    elements: readonly CrossingElement[]
+  }[] = []
   const extracts: { page: string; key: ElementKey; box: Box }[] = []
+  /** Each batch of copies an Alt-drag of several sent. */
+  const groupCopies: {
+    page: string
+    elements: readonly CopiedElement[]
+  }[] = []
   /** Each Alt-drag copy sent, at a canvas point for one in the flow or at offsets for a placed one. */
   const copies: {
     page: string
@@ -363,12 +380,23 @@ export function setup(
         moves.push({ page, at, key })
         return null
       },
+      previewMove: (_layer, _frames, at) => {
+        reorders.push(at)
+      },
+      crossElements: async (_layer, page, _frames, at, elements) => {
+        crossings.push({ page, at, elements })
+        return lands ? elements.map(({ key }) => key) : null
+      },
       copyElement: async (_layer, page, _frames, at, key) => {
         copies.push({ page, key, at })
         return null
       },
       copyPlaced: async (page, key, offsets) => {
         copies.push({ page, key, offsets })
+        return copied
+      },
+      copyGroup: async (page, elements) => {
+        groupCopies.push({ page, elements })
         return null
       },
       extractElement: async (page, key, box) => {
@@ -459,8 +487,11 @@ export function setup(
     opened,
     splits,
     moves,
+    crossings,
+    reorders,
     extracts,
     copies,
+    groupCopies,
     resizes,
     placedMoves,
     groupEdits,

@@ -4,6 +4,7 @@ import type { TokenRow } from '@/shared/records/tokens'
 
 import {
   assetTag,
+  copyElements,
   copyMarkup,
   elementMarkup,
   ensureViewerScript,
@@ -16,6 +17,7 @@ import {
   restoreInserted,
   textFont,
 } from './insert'
+import { placeElement } from './place'
 
 const PAINT = { fill: 'var(--muted)', line: 'var(--border)' }
 const FONT = 'var(--font-text)'
@@ -842,5 +844,86 @@ describe('copyMarkup', () => {
       ok: false,
       reason: 'invalid-container',
     })
+  })
+})
+
+describe('copyElements', () => {
+  const FACTS = { position: 'absolute', width: true, height: true }
+  const place: Parameters<typeof copyElements>[2] = (html, index, at) =>
+    placeElement(
+      html,
+      index,
+      at,
+      Array.from({ length: 40 }, () => FACTS),
+    )
+  const PAIR =
+    '<body><i style="left: 1px">a</i><i style="left: 2px">b</i></body>'
+
+  it('lands each placed copy last in its parent at its own offsets', () => {
+    const copied = copyElements(
+      PAIR,
+      [
+        { index: FIRST, at: { left: 11, top: 5 } },
+        { index: FIRST + 1, at: { left: 12, top: 5 } },
+      ],
+      place,
+    )
+
+    expect(copied).toMatchObject({
+      ok: true,
+      html: PAIR.replace(
+        '</body>',
+        '<i style="left: 11px; position: absolute; top: 5px">a</i><i style="left: 12px; position: absolute; top: 5px">b</i></body>',
+      ),
+      indexes: [FIRST + 2, FIRST + 3],
+    })
+  })
+
+  it('lands a copy with no offsets right after its original', () => {
+    const copied = copyElements(
+      '<body><i>a</i><b>b</b><u>c</u></body>',
+      [{ index: FIRST }, { index: FIRST + 1 }],
+      place,
+    )
+
+    expect(copied).toMatchObject({
+      ok: true,
+      html: '<body><i>a</i><i>a</i><b>b</b><b>b</b><u>c</u></body>',
+      indexes: [FIRST + 1, FIRST + 3],
+    })
+  })
+
+  it('copies an element held by another named one with it alone', () => {
+    const copied = copyElements(
+      '<body><div><i>a</i></div></body>',
+      [{ index: FIRST + 1 }, { index: FIRST }],
+      place,
+    )
+
+    expect(copied).toMatchObject({
+      ok: true,
+      html: '<body><div><i>a</i></div><div><i>a</i></div></body>',
+    })
+  })
+
+  it.each([
+    [
+      'a locked element',
+      '<body><i>a</i><i data-locked="">b</i></body>',
+      [FIRST, FIRST + 1],
+    ],
+    [
+      'a part of a component copy',
+      '<body><i>a</i><x-card><b>b</b></x-card></body>',
+      [FIRST, FIRST + 2],
+    ],
+  ])('refuses the whole batch for %s', (_case, source, indexes) => {
+    const copied = copyElements(
+      source,
+      indexes.map((index) => ({ index })),
+      place,
+    )
+
+    expect(copied).toMatchObject({ ok: false, reason: 'invalid-container' })
   })
 })

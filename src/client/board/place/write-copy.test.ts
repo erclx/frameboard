@@ -4,7 +4,7 @@ import { createLiveStore } from '@/client/live/store'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
 
 import { createSelectionStore } from '../selection'
-import { copyElement, copyPlaced } from './write'
+import { copyElement, copyGroup, copyPlaced } from './write'
 import { ANSWERED, COLUMN, HASH, HERO, mount, server } from './write-harness'
 
 describe('copying an element on an Alt drag', () => {
@@ -194,5 +194,57 @@ describe('copying an element on an Alt drag', () => {
     )
 
     expect([copied, sent, told]).toEqual([null, [], ['Nothing duplicated']])
+  })
+
+  describe('several at once', () => {
+    const SECOND_DIV = { ...FIRST_DIV, index: 5 }
+
+    it('sends every copy in one request and selects them all', async () => {
+      const selection = createSelectionStore()
+      const { sent, send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, index: 7, indexes: [6, 7], hash: ANSWERED },
+      })
+
+      const copied = await copyGroup(
+        'studio/home',
+        [{ key: FIRST_DIV, at: { left: 10, top: 20 } }, { key: SECOND_DIV }],
+        { selection, live: createLiveStore(), send },
+      )
+
+      expect(sent).toEqual([
+        {
+          ref: HERO.ref,
+          hash: HASH,
+          element: {
+            kind: 'copies',
+            items: [{ index: 4, at: { left: 10, top: 20 } }, { index: 5 }],
+          },
+        },
+      ])
+      expect(copied).toEqual([
+        { frame: HERO.ref, index: 6, hash: ANSWERED },
+        { frame: HERO.ref, index: 7, hash: ANSWERED },
+      ])
+      expect(selection.getState().elements).toEqual(copied)
+    })
+
+    it('tells why the board refused them, copying none', async () => {
+      const told: string[] = []
+      const { send } = server(409, {
+        ok: false,
+        error: { code: 'invalid-container', message: 'The element is locked.' },
+      })
+
+      const copied = await copyGroup('studio/home', [{ key: FIRST_DIV }], {
+        selection: createSelectionStore(),
+        live: createLiveStore(),
+        send,
+        notify: ({ title, description }) => told.push(title, description),
+      })
+
+      expect(copied).toBeNull()
+      expect(told).toEqual(['Nothing duplicated', 'The element is locked.'])
+    })
   })
 })

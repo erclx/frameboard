@@ -140,20 +140,13 @@ export function elementsInFrame(
               clientX: frame.left + (inner.left + inner.width / 2) * k,
               clientY: frame.top + (inner.top + inner.height / 2) * k,
             }
-            if (picked === 0) {
-              hit.dispatchEvent(
-                // Deep select holds Cmd on a Mac and Ctrl elsewhere.
-                new MouseEvent('click', {
-                  ...at,
-                  ...(/Mac/.test(navigator.platform)
-                    ? { metaKey: true }
-                    : { ctrlKey: true }),
-                }),
-              )
-            } else {
-              hit.dispatchEvent(new MouseEvent('mousedown', at))
-              window.dispatchEvent(new MouseEvent('mouseup', at))
-            }
+            const deep = /Mac/.test(navigator.platform)
+              ? { metaKey: true }
+              : { ctrlKey: true }
+            // Deep select holds Cmd on a Mac and Ctrl elsewhere.
+            const press = picked === 0 ? { ...at, ...deep } : at
+            hit.dispatchEvent(new MouseEvent('mousedown', press))
+            window.dispatchEvent(new MouseEvent('mouseup', press))
             picked += 1
           }
           if (--left > 0) requestAnimationFrame(pick)
@@ -308,6 +301,78 @@ function ellipseHeld(ref: string): (page: Page) => Promise<void> {
       { owner: ref, frames: PRESS_FRAMES },
     )
   }
+}
+
+/**
+ * Drags the selected element in `ref` by a board offset and holds it there,
+ * with Alt down where `alt` says, never released, so nothing is written.
+ */
+function heldBy(
+  ref: string,
+  by: { x: number; y: number; alt?: boolean },
+): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.addInitScript(
+      ({ owner, offset, granted, frames }) => {
+        if (window !== window.top) return
+        let left = frames
+        const run = () => {
+          const outline = document.querySelector('[data-element-selection]')
+          const hit = document.querySelector('[data-hit-layer]')
+          const layer = document.querySelector<HTMLElement>('[data-layer]')
+          // A drag pressed before the server grants writes never starts.
+          if (!outline || !hit || !layer || !document.querySelector(granted)) {
+            if (--left > 0) requestAnimationFrame(run)
+            else console.error(`No selected element in ${owner} to drag`)
+            return
+          }
+          const k = Number(layer.style.getPropertyValue('--zoom') || 1)
+          const box = outline.getBoundingClientRect()
+          const at = (share: number) => ({
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            altKey: offset.alt ?? false,
+            clientX: box.left + box.width / 2 + offset.x * k * share,
+            clientY: box.top + box.height / 2 + offset.y * k * share,
+          })
+          hit.dispatchEvent(new MouseEvent('mousedown', at(0)))
+          for (const share of [0.5, 1]) {
+            hit.dispatchEvent(new MouseEvent('mousemove', at(share)))
+          }
+          // The drop line follows the pointer rather than the drag.
+          requestAnimationFrame(() =>
+            hit.dispatchEvent(new PointerEvent('pointermove', at(1))),
+          )
+        }
+        document.addEventListener('DOMContentLoaded', () =>
+          requestAnimationFrame(run),
+        )
+      },
+      {
+        owner: ref,
+        offset: by,
+        granted: `button[aria-label="Lock ${ref.split('/').at(-1)}"]:not([disabled])`,
+        frames: PRESS_FRAMES,
+      },
+    )
+  }
+}
+
+/** Serves the free frame with its text and shape in the column's flow, so its title has siblings to pass. */
+async function columnInFlow(page: Page): Promise<void> {
+  await page.route('**/frames/marketing/states/free.html*', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({
+      response,
+      body: (await response.text())
+        .replace(
+          'position: absolute; left: 24px; top: 120px; margin: 0',
+          'margin: 0',
+        )
+        .replace('position: absolute; left: 24px; top: 180px; width', 'width'),
+    })
+  })
 }
 
 /**
@@ -1188,6 +1253,58 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
           elementInFrame('marketing/states/free', '[data-name="Free shape"]'),
           heldOutOf('marketing/states/free'),
           readyWhen('[data-drop-ghost]'),
+        ),
+      ),
+    },
+    {
+      // A shape held with Alt down, the original under its outline and the copy's picture where it lands.
+      section: 'drag-copy',
+      theme,
+      route: '/p/marketing/states',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          asWriter,
+          elementInFrame('marketing/states/free', '[data-name="Free shape"]'),
+          heldBy('marketing/states/free', { x: 180, y: -40, alt: true }),
+          readyWhen('[data-drag-picture] img:not([hidden])'),
+        ),
+      ),
+    },
+    {
+      // A shape held over the frame beside its own, its ghost an outline with no picture.
+      section: 'drag-over-frame',
+      theme,
+      route: '/p/marketing/states',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          asWriter,
+          elementInFrame('marketing/states/free', '[data-name="Free shape"]'),
+          heldBy('marketing/states/free', { x: 600, y: 260 }),
+          readyWhen('[data-element-ghost]'),
+        ),
+      ),
+    },
+    {
+      // A title held past its first sibling in a column, the siblings slid up and the line at the drop.
+      section: 'drag-reorder',
+      theme,
+      route: '/p/marketing/states',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          asWriter,
+          columnInFlow,
+          elementInFrame('marketing/states/free', 'h1'),
+          heldBy('marketing/states/free', { x: 0, y: 90 }),
+          readyWhen('[data-drop-line]'),
         ),
       ),
     },

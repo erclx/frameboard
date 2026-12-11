@@ -18,6 +18,7 @@ import {
   extractFrameFile,
   insertFrameFile,
   moveFrameFile,
+  moveFrameFileAcross,
   removeFrameFile,
   swapFrameFile,
 } from './frame-file'
@@ -754,5 +755,69 @@ describe('swapFrameFile', () => {
 
     expect(result).toMatchObject({ ok: false, reason: 'stale-address' })
     expect(readFileSync(frame, 'utf8')).toBe(SOURCE)
+  })
+})
+
+describe('moveFrameFileAcross', () => {
+  let other: string
+
+  beforeEach(() => {
+    other = join(dir, 'about.html')
+    writeFileSync(frame, '<i>a</i>')
+    writeFileSync(other, '<b>b</b>')
+  })
+
+  const move = () =>
+    moveFrameFileAcross(
+      { path: frame, hash: contentHash('<i>a</i>') },
+      { path: other, hash: contentHash('<b>b</b>') },
+      () => ({
+        ok: true,
+        source: { html: 'left', spans: [], remap: () => null },
+        target: {
+          html: 'landed',
+          spans: [],
+          tags: [],
+          indexes: [],
+          scripted: false,
+          remap: (index) => index,
+        },
+      }),
+    )
+
+  it('should write both files and answer both hashes', () => {
+    const result = move()
+
+    expect(readFileSync(frame, 'utf8')).toBe('left')
+    expect(readFileSync(other, 'utf8')).toBe('landed')
+    expect(result).toMatchObject({
+      ok: true,
+      source: { hash: contentHash('left') },
+      target: { hash: contentHash('landed') },
+    })
+  })
+
+  it('should put the target back when a write lands on the source meanwhile', () => {
+    race.onRename = () => {
+      race.onRename = undefined
+      writeFileSync(frame, '<i>agent</i>')
+    }
+
+    const result = move()
+
+    expect(result).toMatchObject({ ok: false, reason: 'stale-address' })
+    expect(readFileSync(frame, 'utf8')).toBe('<i>agent</i>')
+    expect(readFileSync(other, 'utf8')).toBe('<b>b</b>')
+  })
+
+  it('should put the target back when the source cannot be written', () => {
+    race.onRename = (from) => {
+      if (from.includes('hero')) throw new Error('disk full')
+    }
+
+    expect(move).toThrow('disk full')
+
+    expect(readFileSync(frame, 'utf8')).toBe('<i>a</i>')
+    expect(readFileSync(other, 'utf8')).toBe('<b>b</b>')
   })
 })

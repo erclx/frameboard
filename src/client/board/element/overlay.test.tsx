@@ -1038,6 +1038,94 @@ describe('ElementOverlay', () => {
       expect(tinted()).toBe('rgba(0, 0, 0, 0)')
     })
 
+    it('keeps its last picture until the next one loads, untinted', async () => {
+      act(() => select(selectionStore, 'studio/home', [HERO.ref]))
+      const { container } = await drawPainted(HERO)
+      const [first] = pictures(container)
+      if (!first) throw new Error('no picture')
+      fireEvent.load(first)
+
+      act(() => liveStore.setState({ reloads: { [HERO.ref]: 1 } }))
+      const [last, next] = pictures(container)
+      const shown = [last, next].map(
+        (picture) => picture && getComputedStyle(picture).visibility,
+      )
+      const tint = getComputedStyle(
+        first.parentElement as Element,
+      ).backgroundColor
+      if (next) fireEvent.load(next)
+
+      expect(last).toBe(first)
+      expect(shown).toEqual(['visible', 'hidden'])
+      expect(tint).toBe('rgba(0, 0, 0, 0)')
+      expect(pictures(container)).toEqual([next])
+    })
+
+    describe('over another frame', () => {
+      const BESIDE = frameOf('beside', {
+        box: { x: 520, y: 50, width: 400, height: 300 },
+      })
+
+      async function drawBeside(frame: FrameRecord) {
+        act(() => select(selectionStore, 'studio/home', [HERO.ref]))
+        const container = await mountFrame(PAST)
+        const { container: drawn } = render(
+          <ElementGhosts frames={[frame, BESIDE]} container={container} />,
+        )
+        await waitFor(() =>
+          expect(drawn.querySelector('[data-element-ghost]')).not.toBeNull(),
+        )
+        return drawn
+      }
+
+      it('outlines the ghost alone, with no picture and no tint', async () => {
+        const drawn = await drawBeside(HERO)
+
+        const ghost = drawn.querySelector<HTMLElement>('[data-element-ghost]')
+        expect(pictures(drawn)).toEqual([])
+        expect(ghost?.style.outline).toContain('dashed')
+        expect(ghost && getComputedStyle(ghost).backgroundColor).toBe(
+          'rgba(0, 0, 0, 0)',
+        )
+      })
+
+      it('drops a picture still on its way once the ghost leaves its frame alone', async () => {
+        act(() => select(selectionStore, 'studio/home', [HERO.ref]))
+        const container = await mountFrame(PAST)
+        const { container: drawn, rerender } = render(
+          <ElementGhosts frames={[HERO]} container={container} />,
+        )
+        await waitFor(() => expect(pictures(drawn)).toHaveLength(1))
+        const [picture] = pictures(drawn)
+
+        rerender(
+          <ElementGhosts frames={[HERO, BESIDE]} container={container} />,
+        )
+
+        await waitFor(() => expect(picture?.hasAttribute('src')).toBe(false))
+      })
+
+      it('leaves a picture on its way alone as its whole ghost goes', async () => {
+        act(() => select(selectionStore, 'studio/home', [HERO.ref]))
+        const container = await mountFrame(PAST)
+        const { container: drawn } = render(
+          <ElementGhosts frames={[HERO]} container={container} />,
+        )
+        await waitFor(() => expect(pictures(drawn)).toHaveLength(1))
+        const [picture] = pictures(drawn)
+
+        act(() => clear(selectionStore))
+        await Promise.resolve()
+
+        expect(pictures(drawn)).toEqual([])
+        expect(picture?.hasAttribute('src')).toBe(true)
+      })
+
+      it('still paints a frame that shows its overflow', async () => {
+        expect(pictures(await drawBeside(OPEN))).toHaveLength(1)
+      })
+    })
+
     it('keeps the picture mounted as its frame is selected and left', async () => {
       const { container } = await drawPainted()
       const [before] = pictures(container)

@@ -270,6 +270,16 @@ export interface BridgeOps {
     value: ShownGap | null
     push: never
   }
+  /**
+   * Moves a carried element of a flex or grid container to the gap under a
+   * frame point among its siblings, writing nothing, or puts it back over any
+   * other gap or on a null point. Answers whether it moved.
+   */
+  'preview-move': {
+    args: ElementAddress & { at: FramePoint | null }
+    value: boolean
+    push: never
+  }
   /** Forgets the frame's previews once a write of what they show landed with no reload. */
   'keep-previews': { args: Record<string, never>; value: null; push: never }
   /** Previews one inline declaration on the element at an index, or puts the one it replaced back on a null value, checking no hash. */
@@ -460,6 +470,7 @@ const OPS: readonly string[] = [
   'pick-at',
   'pins',
   'pointer-move',
+  'preview-move',
   'preview-style',
   'restamp',
   'scroll',
@@ -688,6 +699,10 @@ const SCHEMAS: {
     push: z.array(modelStageSchema),
   },
   paint: { args: z.object({ fill: z.string() }), value: z.string().nullable() },
+  'preview-move': {
+    args: addressSchema.extend({ at: pointSchema.nullable() }),
+    value: z.boolean(),
+  },
   'preview-style': {
     args: z.object({
       index: indexSchema,

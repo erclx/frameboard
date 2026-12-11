@@ -23,6 +23,21 @@ Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which d
 - A placed Text opens as an empty `p`, read as text-only, under a bare caret, deleted left blank once the edit ends or the page leaves. A break is a newline, never a `<br>`, with `white-space: pre-line`
 - `asset-size.ts` caps a file at its container and, placed free, at the frame past the point, and `asset-drop.ts` swallows a system file dropped on the hit layer so it never opens in place of the board
 
+### `src/client/board/place/cross.ts`
+
+Owns the drop of one element or several over another frame, which moves them into it through `POST /api/frames/move` with a `to`, in both frames' turns and as one undo step across both files. A claim on either frame or a lock on the target refuses it, with neither file written.
+
+- A placed element lands where the drag drew it, joining the gap instead in a flex or grid container, and one in the flow lands at the gap
+- The server's `edit/move.ts` writes the look the old frame's own sheets and inheritance gave the element as its style, and undoes what only the new frame's rules would add
+- A rule inside a media, container, or supports query is left out, and so is a theme rule's other side, so a class drawn apart in dark keeps its light value
+
+### `src/frame-bridge/preview-move.ts`
+
+Owns the live reorder, moving a carried element among its siblings in the frame's own document while the drag is over its flex or grid parent. Nothing is written until the release, and Esc, Alt, or a refused drop puts it back.
+
+- Every gap is read with the page put back in file order for that one task, since a gap read off the preview would chase the pointer
+- `holdOrder` keeps each file index naming the same element while the preview has one out of place
+
 ### `src/client/board/place/write.ts`
 
 Owns what each landing writes. `placeInFrame` lands a file at the center of one named frame's part in view, whatever is stacked above it, and answers null for a frame with no live page.

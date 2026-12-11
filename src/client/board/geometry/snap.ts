@@ -1,4 +1,4 @@
-import type { Box } from './box'
+import type { Box, Point } from './box'
 
 /** How near, in screen pixels, an edge or center has to come before it snaps. */
 export const SNAP_DISTANCE = 6
@@ -172,4 +172,20 @@ function gapAcross(box: Box, targets: Box[], axis: 'x' | 'y'): Gap | null {
     best = { axis, at: middle, ...span }
   }
   return best
+}
+
+/** The share of one axis the other has to stay under for a move to lock straight, being tan 22.5°. */
+const STRAIGHT = Math.SQRT2 - 1
+
+/**
+ * A move locked to the nearest of horizontal, vertical, or 45 degrees, in
+ * whole pixels, which Shift held does to a drag.
+ */
+export function lockAxis(dx: number, dy: number): Point {
+  const across = Math.abs(dx)
+  const down = Math.abs(dy)
+  if (down <= across * STRAIGHT) return { x: Math.round(dx), y: 0 }
+  if (across <= down * STRAIGHT) return { x: 0, y: Math.round(dy) }
+  const reach = Math.round((across + down) / 2)
+  return { x: Math.sign(dx) * reach, y: Math.sign(dy) * reach }
 }

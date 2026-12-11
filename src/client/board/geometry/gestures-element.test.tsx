@@ -260,6 +260,18 @@ describe('attachGestures', () => {
         ])
       })
 
+      it('draws the copy under the pointer', () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(210, 260, { altKey: true })
+
+        expect(carriedStore.getState().copies).toEqual([
+          { key: ELEMENT, box: { x: 160, y: 235, width: 100, height: 50 } },
+        ])
+        canvas.pointer.up(210, 260)
+      })
+
       it('makes no frame and no copy released over bare canvas', () => {
         const canvas = setupWithElement()
 
@@ -295,6 +307,47 @@ describe('attachGestures', () => {
       canvas.pointer.up(200, 260)
 
       expect(carriedStore.getState().carried).toBeNull()
+    })
+
+    describe('previewing the order a drop leaves', () => {
+      it('previews it under the pointer as the drag goes', () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.drag([200, 175], [200, 260])
+
+        expect(canvas.reorders[0]).toEqual({ x: 200, y: 260 })
+      })
+
+      it('puts it back once the drop moves nothing', async () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.drag([200, 175], [200, 260])
+        await answered()
+
+        expect(canvas.reorders.at(-1)).toBeNull()
+      })
+
+      it('puts it back when Esc cancels the drag', () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(200, 260)
+        pressEscape()
+
+        expect(canvas.reorders).toEqual([{ x: 200, y: 260 }, null])
+        canvas.pointer.up(200, 260)
+      })
+
+      it('puts it back while Alt makes the drag a copy', () => {
+        const canvas = setupWithElement()
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(200, 260)
+        canvas.pointer.move(200, 261, { altKey: true })
+
+        expect(canvas.reorders).toEqual([{ x: 200, y: 260 }, null])
+        canvas.pointer.up(200, 261, { altKey: true })
+      })
     })
 
     it('clears the carried mark and moves nothing when Esc cancels the carry', () => {
@@ -686,6 +739,23 @@ describe('attachGestures', () => {
         expect(canvas.moves).toEqual([])
       })
 
+      it('moves the group along one axis while Shift is held', () => {
+        selectElements(selectionStore, PAGE, [FIRST, SECOND])
+        const canvas = setup(undefined, {
+          outlines: OUTLINES,
+          group: { box: GROUP, scales: false, members: FREE },
+        })
+
+        canvas.pointer.down(130, 120)
+        canvas.pointer.move(133, 160, { shiftKey: true })
+        canvas.pointer.up(133, 160, { shiftKey: true })
+
+        expect(canvas.groupEdits[0]?.commits[0]?.[0]?.declarations).toEqual([
+          { property: 'left', value: '10px' },
+          { property: 'top', value: '50px' },
+        ])
+      })
+
       it('moves the group on a drag from the bare space inside its box', async () => {
         selectElements(selectionStore, PAGE, [FIRST, SECOND])
         const canvas = setup(undefined, {
@@ -716,6 +786,127 @@ describe('attachGestures', () => {
           cancelled: true,
           commits: [],
         })
+      })
+
+      it('moves every free member into another frame released over it, in one request', async () => {
+        selectElements(selectionStore, PAGE, [FIRST, SECOND])
+        const canvas = setup(undefined, {
+          outlines: OUTLINES,
+          group: { box: GROUP, scales: false, members: FREE },
+        })
+
+        canvas.pointer.drag([130, 120], [430, 130])
+        await answered()
+
+        expect(canvas.crossings).toEqual([
+          {
+            page: PAGE,
+            at: { x: 430, y: 130 },
+            elements: [
+              {
+                key: FIRST,
+                box: { x: 410, y: 120, width: 50, height: 30 },
+              },
+              {
+                key: SECOND,
+                box: { x: 410, y: 210, width: 50, height: 30 },
+              },
+            ],
+          },
+        ])
+        expect(canvas.groupEdits[0]).toMatchObject({
+          commits: [],
+          cancelled: false,
+        })
+      })
+
+      it('leaves a locked member where it is on a move into another frame', () => {
+        selectElements(selectionStore, PAGE, [FIRST, SECOND])
+        const canvas = setup(undefined, {
+          outlines: OUTLINES,
+          group: {
+            box: GROUP,
+            scales: false,
+            members: FREE.map((member, at) => ({ ...member, locked: at > 0 })),
+          },
+        })
+
+        canvas.pointer.drag([130, 120], [430, 130])
+
+        expect(canvas.crossings[0]?.elements.map(({ key }) => key)).toEqual([
+          FIRST,
+        ])
+      })
+
+      describe('dragged with Alt held', () => {
+        const setupGroup = (members = FREE) => {
+          selectElements(selectionStore, PAGE, [FIRST, SECOND])
+          return setup(undefined, {
+            outlines: OUTLINES,
+            group: { box: GROUP, scales: false, members },
+          })
+        }
+
+        it('holds every member and draws a copy of each', () => {
+          const canvas = setupGroup()
+
+          canvas.pointer.down(130, 120)
+          canvas.pointer.move(150, 150, { altKey: true })
+
+          expect(canvas.groupEdits[0]?.previews).toEqual([[]])
+          expect(carriedStore.getState().copies).toEqual([
+            { key: FIRST, box: { x: 130, y: 140, width: 50, height: 30 } },
+            { key: SECOND, box: { x: 130, y: 230, width: 50, height: 30 } },
+          ])
+          canvas.pointer.up(150, 150)
+        })
+
+        it('sends one batch of copies at the drop, one in the flow with no spot', () => {
+          const canvas = setupGroup(
+            FREE.map((member, at) =>
+              at ? { ...member, placed: null } : member,
+            ),
+          )
+
+          canvas.pointer.drag([130, 120], [150, 150], { altKey: true })
+
+          expect(canvas.groupEdits[0]).toMatchObject({
+            commits: [],
+            cancelled: true,
+          })
+          expect(canvas.groupCopies).toEqual([
+            {
+              page: PAGE,
+              elements: [
+                { key: FIRST, at: { left: 30, top: 40 } },
+                { key: SECOND },
+              ],
+            },
+          ])
+        })
+
+        it('copies nothing released over another frame', () => {
+          const canvas = setupGroup()
+
+          canvas.pointer.drag([130, 120], [430, 130], { altKey: true })
+
+          expect([canvas.groupCopies, canvas.crossings]).toEqual([[], []])
+          expect(canvas.groupEdits[0]?.cancelled).toBe(true)
+        })
+      })
+
+      it('puts every member back when the other frame refuses them', async () => {
+        selectElements(selectionStore, PAGE, [FIRST, SECOND])
+        const canvas = setup(undefined, {
+          outlines: OUTLINES,
+          lands: false,
+          group: { box: GROUP, scales: false, members: FREE },
+        })
+
+        canvas.pointer.drag([130, 120], [430, 130])
+        await answered()
+
+        expect(canvas.groupEdits[0]?.cancelled).toBe(true)
       })
 
       it('moves nothing in a frame another session holds', () => {
@@ -980,6 +1171,45 @@ describe('attachGestures', () => {
         ])
       })
 
+      it('moves into another frame it is released over, where the drag drew it', async () => {
+        const canvas = setupPlaced()
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.drag([200, 175], [450, 205])
+
+        expect(canvas.crossings).toEqual([
+          {
+            page: PAGE,
+            at: { x: 450, y: 205 },
+            elements: [
+              {
+                key: ELEMENT,
+                box: { x: 400, y: 180, width: 100, height: 50 },
+              },
+            ],
+          },
+        ])
+        expect(canvas.placedMoves[0]?.commits).toEqual([])
+        await answered()
+        expect([canvas.placedMoves[0]?.cancelled, heldOutline()]).toEqual([
+          false,
+          null,
+        ])
+      })
+
+      it('goes back where it was when the other frame refuses it', async () => {
+        const canvas = setupPlaced(undefined, false)
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.drag([200, 175], [450, 205])
+        await answered()
+
+        expect([canvas.placedMoves[0]?.cancelled, heldOutline()]).toEqual([
+          true,
+          null,
+        ])
+      })
+
       it('holds nothing on a drag released where it started', () => {
         const canvas = setupPlaced()
         act(() => selectElement(selectionStore, PAGE, ELEMENT))
@@ -1061,6 +1291,17 @@ describe('attachGestures', () => {
         ]).toEqual([[{ left: 65, top: 10 }], [], []])
       })
 
+      it('moves along one axis while Shift is held', () => {
+        const canvas = setupPlaced()
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(240, 180, { shiftKey: true })
+        canvas.pointer.up(240, 180, { shiftKey: true })
+
+        expect(canvas.placedMoves[0]?.commits).toEqual([{ left: 80, top: 30 }])
+      })
+
       it('puts the original back and sends one copy at the offsets on an Alt release', () => {
         const canvas = setupPlaced()
         act(() => selectElement(selectionStore, PAGE, ELEMENT))
@@ -1075,6 +1316,105 @@ describe('attachGestures', () => {
           { page: PAGE, key: ELEMENT, offsets: { left: 65, top: 10 } },
         ])
         expect(heldOutline()).toBeNull()
+      })
+
+      it('holds the element and draws its copy while Alt is down', () => {
+        const canvas = setupPlaced()
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(215, 165)
+        canvas.pointer.move(225, 155, { altKey: true })
+
+        expect(canvas.placedMoves[0]?.previews.at(-1)).toEqual(PLACED)
+        expect(carriedStore.getState().copies).toEqual([
+          { key: ELEMENT, box: { x: 175, y: 130, width: 100, height: 50 } },
+        ])
+        canvas.pointer.up(225, 155)
+      })
+
+      it('moves the element again once Alt is let go, writing no copy', () => {
+        const canvas = setupPlaced()
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+        const key = (type: string) =>
+          dispatchEvent(new KeyboardEvent(type, { key: 'Alt' }))
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(225, 155)
+        key('keydown')
+        const copying = carriedStore.getState().copies.length
+        key('keyup')
+        const moving = carriedStore.getState().copies.length
+        canvas.pointer.up(225, 155)
+
+        expect([copying, moving]).toEqual([1, 0])
+        expect(canvas.copies).toEqual([])
+        expect(canvas.placedMoves[0]).toMatchObject({
+          commits: [{ left: 65, top: 10 }],
+          cancelled: false,
+        })
+      })
+
+      describe('once an Alt release sends its copy', () => {
+        const COPY = { ...ELEMENT, index: 9, hash: 'b'.repeat(64) }
+
+        async function release(copied: ElementKey | null, measured: boolean) {
+          const shown = { measured }
+          const canvas = setup(undefined, {
+            elementBox: ELEMENT_BOX,
+            placed: PLACED,
+            copied,
+            measured: () => shown.measured,
+          })
+          detach = canvas.detach
+          act(() => selectElement(selectionStore, PAGE, ELEMENT))
+          canvas.pointer.drag([200, 175], [225, 155], { altKey: true })
+          await answered()
+          return shown
+        }
+        const drawn = () => carriedStore.getState().copies.length
+
+        it('keeps drawing it until the frame shows the copy', async () => {
+          const shown = await release(COPY, false)
+          const before = drawn()
+          shown.measured = true
+
+          expect(before).toBe(1)
+          await expect.poll(drawn).toBe(0)
+        })
+
+        it('stops drawing it at once when the copy is refused', async () => {
+          await release(null, false)
+
+          expect(drawn()).toBe(0)
+        })
+      })
+
+      it('draws no copy once Esc cancels the drag', () => {
+        const canvas = setupPlaced()
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(225, 155, { altKey: true })
+        pressEscape()
+        canvas.pointer.up(225, 155, { altKey: true })
+
+        expect(carriedStore.getState().copies).toEqual([])
+        expect(canvas.copies).toEqual([])
+      })
+
+      it('copies nothing released with Alt over another frame', () => {
+        const canvas = setupPlaced()
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.drag([200, 175], [450, 205], { altKey: true })
+
+        expect([
+          canvas.placedMoves[0]?.cancelled,
+          canvas.copies,
+          canvas.crossings,
+          carriedStore.getState().copies,
+        ]).toEqual([true, [], [], []])
       })
 
       it('puts the original back and copies nothing released with Alt over bare canvas', () => {
