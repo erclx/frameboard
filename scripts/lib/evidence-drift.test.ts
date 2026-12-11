@@ -11,11 +11,15 @@ import {
   listImages,
   type MatchFiles,
   matchImages,
+  mergeFailures,
+  mergeImageTrees,
   parseDriftReport,
+  parseShardRecord,
   pullFromDrift,
   RASTER_TOLERANCE,
   readFailedCases,
   sortDrift,
+  unfinishedShardFailures,
 } from './evidence-drift.ts'
 
 function files(entries: Record<string, string>): Map<string, string> {
@@ -364,5 +368,104 @@ describe('parseDriftReport', () => {
 
   it('refuses a report with no failed case list, since a pull would read every unwritten image as gone', () => {
     expect(() => parseDriftReport('{"filter":""}')).toThrow(/failedCases/)
+  })
+})
+
+describe('mergeImageTrees', () => {
+  it('joins the trees each shard wrote into one', () => {
+    expect(
+      mergeImageTrees([
+        files({ 'home/1280--light.png': 'a/home' }),
+        files({}),
+        files({ 'rename/1280--dark.png': 'b/rename' }),
+      ]),
+    ).toEqual(
+      files({
+        'home/1280--light.png': 'a/home',
+        'rename/1280--dark.png': 'b/rename',
+      }),
+    )
+  })
+
+  it('refuses an image two shards both wrote, naming both files', () => {
+    expect(() =>
+      mergeImageTrees([
+        files({ 'home/1280--light.png': 'a/home' }),
+        files({ 'home/1280--light.png': 'b/home' }),
+      ]),
+    ).toThrow(/home\/1280--light\.png.*a\/home.*b\/home/)
+  })
+})
+
+describe('mergeFailures', () => {
+  it('keeps each failed case once, with the first message, sorted by label', () => {
+    expect(
+      mergeFailures(
+        [{ label: 'zoom/1280--light', message: 'first' }],
+        [
+          { label: 'zoom/1280--light', message: 'second' },
+          { label: 'home/1280--dark', message: 'other' },
+        ],
+      ),
+    ).toEqual([
+      { label: 'home/1280--dark', message: 'other' },
+      { label: 'zoom/1280--light', message: 'first' },
+    ])
+  })
+})
+
+describe('unfinishedShardFailures', () => {
+  it('fails every case of a shard that never finished', () => {
+    expect(
+      unfinishedShardFailures(
+        [
+          { section: 'home', theme: 'light' },
+          { section: 'rename', theme: 'dark' },
+        ],
+        '4/4',
+      ),
+    ).toEqual([
+      { label: 'home/1280--light', message: 'shard 4/4 did not finish' },
+      { label: 'rename/1280--dark', message: 'shard 4/4 did not finish' },
+    ])
+  })
+
+  it("sorts an unfinished shard's committed images failed, so an unfiltered pull removes none", () => {
+    const committed = files({
+      'home/1280--light.png': '1',
+      'menu/1280--light.png': '1',
+    })
+    const captured = files({ 'menu/1280--light.png': '1' })
+    const failedCases = unfinishedShardFailures(
+      [{ section: 'home', theme: 'light' }],
+      '1/4',
+    ).map(({ label }) => label)
+
+    const drift = sortDrift(committed, captured, captured, byName, {
+      failedCases,
+    })
+
+    expect(drift.failed).toEqual(['home/1280--light.png'])
+    expect(pullFromDrift(drift, captured).remove).toEqual([])
+  })
+})
+
+describe('parseShardRecord', () => {
+  it('reads the shard, whether it finished, and its failed cases', () => {
+    expect(
+      parseShardRecord(
+        '{"shard":"2/4","finished":true,"failures":[{"label":"a/1280--light","message":"m"}]}',
+      ),
+    ).toEqual({
+      shard: '2/4',
+      finished: true,
+      failures: [{ label: 'a/1280--light', message: 'm' }],
+    })
+  })
+
+  it('refuses a record missing a field', () => {
+    expect(() => parseShardRecord('{"shard":"2/4","failures":[]}')).toThrow(
+      /shard\.json/,
+    )
   })
 })

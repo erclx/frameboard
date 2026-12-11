@@ -1,7 +1,7 @@
 name: Evidence Drift
 
 # Started by hand only. It reports which evidence images are noise and which
-# are stale on one runner and gates nothing, so it has no push or pull request
+# are stale, on one runner or split across several, and gates nothing, so it has no push or pull request
 # trigger, commits nothing, and the ruleset never names it.
 on:
   workflow_dispatch:
@@ -11,19 +11,60 @@ on:
         required: false
         default: ''
         type: string
+      split:
+        description: auto splits a run past about 100 captures across parallel jobs, and never keeps it on one job.
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - never
 
 run-name: Evidence drift on ${{ github.ref_name }}${{ inputs.cases != '' && format(' for {0}', inputs.cases) || '' }}
 
 permissions:
   contents: read
 
+env:
+  SCREENSHOT_FILTER: ${{ inputs.cases }}
+
 jobs:
+  # Estimates the run count the filter selects and picks one job or a split.
+  plan:
+    name: 🧮 Plan Shards
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Plan Shards
+        id: plan
+        env:
+          SPLIT: ${{ inputs.split }}
+        run: |
+          plan="$(bun scripts/evidence-drift.ts --plan --split "$SPLIT")"
+          echo "$plan"
+          echo "shards=$(jq -r .shards <<<"$plan")" >>"$GITHUB_OUTPUT"
+          echo "matrix=$(jq -c .matrix <<<"$plan")" >>"$GITHUB_OUTPUT"
+
   drift:
     name: 🖼️ Evidence Drift
+    needs: plan
+    if: needs.plan.outputs.shards == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    env:
-      SCREENSHOT_FILTER: ${{ inputs.cases }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -57,6 +98,105 @@ jobs:
         run: bun run screenshot:drift
 
       # run-1/ and run-2/ each mirror the e2e/evidence/ layout.
+      - name: Upload Both Runs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evidence-drift
+          path: screenshots/drift/
+          retention-days: 7
+          if-no-files-found: warn
+
+  # Pristine cases split across the first shards, and the last runs every case
+  # that writes the board in full-run order, since only those carry state.
+  capture:
+    name: 📸 Capture Shard ${{ matrix.shard }}
+    needs: plan
+    if: needs.plan.outputs.shards != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      # One failed shard leaves the rest running, and the merge fails its cases.
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      CAPTURE_SHARD: ${{ matrix.shard }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      # A stalled apt mirror hangs rather than fails, so the system packages go
+      # through the script that kills and retries an attempt.
+      - name: Install Playwright System Packages
+        timeout-minutes: 10
+        run: bash scripts/install-playwright-deps.sh chromium
+
+      - name: Install Playwright Chromium
+        timeout-minutes: 5
+        run: bunx playwright install chromium
+
+      # Records the shard unfinished first, so a capture that dies reads as one.
+      - name: Capture Twice
+        run: bun scripts/evidence-drift.ts --capture-only
+
+      - name: Upload Shard
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evidence-shard-${{ matrix.index }}
+          path: screenshots/drift/
+          retention-days: 1
+          if-no-files-found: warn
+
+  # The only writer of the evidence-drift artifact on a split run, so
+  # evidence:pull reads one report and one pair of trees either way.
+  merge:
+    name: 🧩 Merge and Sort
+    needs: [plan, capture]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.shards != '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      # Each shard lands in shards/<artifact name>/. One that uploaded nothing is
+      # missing there, which the merge reads as unfinished.
+      - name: Download Shards
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: evidence-shard-*
+          path: shards/
+
+      # A shard with no artifact or an unfinished record fails each of its cases.
+      - name: Merge and Sort
+        env:
+          SHARDS: ${{ needs.plan.outputs.shards }}
+        run: bun scripts/evidence-drift.ts --merge --shards "$SHARDS" shards/*/
+
       - name: Upload Both Runs
         if: always()
         uses: actions/upload-artifact@v7

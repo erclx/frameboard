@@ -31,7 +31,7 @@ Other workflows own releases, labels, the landing page, the perf comparison, the
 - `release-please.yml` owns the release pull request and the npm publish, checking `NPM_TOKEN` first and refusing a tag whose `dist/cli.js --version` differs
 - `deploy.yml` publishes `web/dist` to the `frameboard` Pages project under the branch's name, skips with a notice until the Cloudflare secrets exist, and deletes a closed pull request's previews
 - `phase-label-gate.yml` fails a pull request carrying a phase label, board reference, or session link, and `pr-local-preview.yml` owns the evidence preview
-- `evidence-drift.yml` starts by hand alone and gates nothing, running `screenshot:drift` on a runner and reporting on its summary page, per `canon/context/development/capture-scripts.md`
+- `evidence-drift.yml` starts by hand alone and gates nothing, splitting `screenshot:drift` past 100 captures into four jobs and a merge, per `canon/context/development/capture-scripts.md`
 - `canon/config/config.json` records `verify.yml` and `deploy.yml` as customized, so a sync keeps the trigger and the `web/` build, and a push or dispatch run keys its group on `github.run_id`
 
 ### `.github/workflows/platforms.yml`

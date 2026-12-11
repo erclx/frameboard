@@ -240,3 +240,99 @@ export function pullFromDrift(
     : drift.stale.filter((image) => !first.has(image))
   return { copy, remove }
 }
+
+/** Each failed case once, whichever runs reported it, with the first message seen. */
+export function mergeFailures(...runs: readonly FailedCase[][]): FailedCase[] {
+  const byLabel = new Map<string, FailedCase>()
+  for (const failure of runs.flat()) {
+    if (!byLabel.has(failure.label)) byLabel.set(failure.label, failure)
+  }
+  return [...byLabel.values()].sort((a, b) => a.label.localeCompare(b.label))
+}
+
+/**
+ * The image trees of a split run's shards joined into one, refusing an image
+ * two shards both wrote, since one would silently replace the other.
+ */
+export function mergeImageTrees(
+  trees: readonly ImageFiles[],
+): Map<string, string> {
+  const merged = new Map<string, string>()
+  for (const tree of trees) {
+    for (const [image, file] of tree) {
+      const earlier = merged.get(image)
+      if (earlier !== undefined) {
+        throw new Error(
+          `Two shards wrote ${image}, as ${earlier} and ${file}, so a case ran on both`,
+        )
+      }
+      merged.set(image, file)
+    }
+  }
+  return merged
+}
+
+/** The width a board case writes its evidence at, which an unfinished shard's failures are labelled at. */
+const EVIDENCE_VIEWPORT = '1280'
+
+/**
+ * A failed case for each case a shard held, for a shard whose capture never
+ * finished, so its committed images sort failed rather than stale.
+ */
+export function unfinishedShardFailures(
+  cases: readonly { section: string; theme: string }[],
+  shard: string,
+): FailedCase[] {
+  return cases.map(({ section, theme }) => ({
+    label: `${section}/${EVIDENCE_VIEWPORT}--${theme}`,
+    message: `shard ${shard} did not finish`,
+  }))
+}
+
+/** The file a shard's capture writes beside its `run-1/` and `run-2/`. */
+export const SHARD_RECORD = 'shard.json'
+
+/** What a shard's capture records, written unfinished as it starts and rewritten once both passes end. */
+export interface ShardRecord {
+  /** The shard as `<index>/<total>`. */
+  shard: string
+  finished: boolean
+  /** Each case either pass reported failed. */
+  failures: FailedCase[]
+}
+
+function isFailedCase(value: unknown): value is FailedCase {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'label' in value &&
+    typeof value.label === 'string' &&
+    'message' in value &&
+    typeof value.message === 'string'
+  )
+}
+
+/** Reads a shard record back, refusing one missing a field. */
+export function parseShardRecord(text: string): ShardRecord {
+  const parsed: unknown = JSON.parse(text)
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !('shard' in parsed) ||
+    typeof parsed.shard !== 'string' ||
+    !('finished' in parsed) ||
+    typeof parsed.finished !== 'boolean' ||
+    !('failures' in parsed) ||
+    !Array.isArray(parsed.failures) ||
+    !parsed.failures.every(isFailedCase)
+  ) {
+    throw new Error(
+      `${SHARD_RECORD} lacks a shard string, a finished flag, or a failures list`,
+    )
+  }
+  return {
+    shard: parsed.shard,
+    finished: parsed.finished,
+    failures: parsed.failures,
+  }
+}

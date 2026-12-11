@@ -39,12 +39,24 @@ The capture scripts each carry a condition the table leaves out.
 - The run writes `report.json` beside them, naming its filter and failed cases, and the workflow itself commits nothing
 - Under a filter, a committed image neither run wrote is left out rather than read as stale
 
+A run estimated past 100 captures splits across four capture jobs and a merge job, and a full run took 23 minutes against about 48 on one job, missing the 20 planned because the tail alone captures for about 22.
+
+- A plan job counts each case the filter matches at 1280 through `scripts/lib/capture-shards.ts`, and `-f split=never` keeps a run on one job
+- Three jobs split the pristine cases in order, the first starting with the home cases, since a pristine case restores each file it writes
+- The last job runs the home bundle and every `writes` case in full-run order, since only those carry state, so it sets the wait
+
+Each capture job sets `CAPTURE_SHARD=<i>/<n>`, which `e2e/capture/board/cases.ts` reads, and a job a filter leaves empty captures nothing.
+
+- The merge job joins the shard trees, refusing an image two shards wrote, and alone uploads the `evidence-drift` artifact `evidence:pull` reads
+- A shard that never finished fails each of its cases, so its committed images sort failed and a pull deletes none of them
+- A filter term naming `1536` alone reads short in the estimate, which keeps the run on one job
+
 Committed baselines come from a run's images through `evidence:pull`, and a local `screenshot` is for looking rather than committing.
 
 - It downloads the artifact into `screenshots/drift-ci/<id>/`, copies each stale image from `run-1/`, and leaves noise and failed images as committed
 - An unfiltered pull deletes a committed image neither run wrote, since its case is gone
 - It refuses a run of any branch but the current one, since that run rendered the other branch's look
-- A filtered run reads the home bundle's `/` cases stale against a full run's images, since a case ahead of them in the full run moves the board's file times and so each card's edited line and order
+- The home bundle's `/` cases set the board's file times back to the copy's first, since a restored write still moves them and each card's edited line and order read them
 
 A case that throws is reported rather than ending a capture.
 
