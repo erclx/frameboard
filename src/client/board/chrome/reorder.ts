@@ -46,10 +46,9 @@ function inMiddle(row: HTMLElement, input: { clientY: number }): boolean {
 }
 
 /**
- * Makes one row draggable and a drop target, answering the edge a drag over
- * it lands on, top or bottom, else null. Rows of different lists never drop
- * on each other, but a `nest` takes drops on the row's middle from any list,
- * and an `outdent` drops past its bottom edge left of its content.
+ * Makes one row draggable and a drop target, answering the edge a drag lands
+ * on, else null. Rows of different lists never drop on each other, past a
+ * `nest` on the row's middle or an `outdent` left of its content at the bottom.
  */
 export function useReorderRow(
   element: RefObject<HTMLElement | null>,
@@ -136,10 +135,9 @@ export function useReorderRow(
 }
 
 /**
- * Calls `onMove` when a row drops on another of its list, never for a drop in
- * place, `onNest` when it drops on a row's middle that nests it, and
- * `onOutdent` when it drops one level out. A test in place of a list watches
- * every list it passes.
+ * Calls `onMove` for a row dropped on another of its list, never in place,
+ * `onNest` for one nested in a row, and `onOutdent` for one a level out. A
+ * test in place of a list watches every list it passes.
  */
 export function useReorderMonitor(
   list: string | ((list: string) => boolean),
