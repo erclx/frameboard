@@ -1,17 +1,11 @@
-/**
- * Which capture cases each parallel job of a drift run takes. Pristine cases
- * write nothing, so they split freely. Every case that writes the board, with
- * the home bundle ahead of them, stays on the last job in full-run order,
- * since only those carry state into the next case.
- */
+// Pristine cases split freely across a drift run's jobs, and the home bundle and every
+// writer stay on the last job in full-run order, since only those carry state.
 
-/** What a case needs here, the two parts of its harness label. */
 export interface ShardCase {
   section: string
   theme: string
 }
 
-/** The cases in full-run order, split into the part that splits and the part that stays together. */
 export interface ShardGroups<T extends ShardCase> {
   pristine: readonly T[]
   tail: readonly T[]
@@ -23,10 +17,8 @@ export const SPLIT_CUTOFF = 100
 /** Jobs a split run takes, the last of them the tail. */
 export const SPLIT_SHARDS = 4
 
-/** The width a case's estimate is labelled at, which every board case captures. */
 const ESTIMATE_VIEWPORT = '1280'
 
-/** The terms of a `SCREENSHOT_FILTER`, split as the harness splits them. */
 function filterTerms(filter: string): string[] {
   return filter
     .split(',')
@@ -34,17 +26,13 @@ function filterTerms(filter: string): string[] {
     .filter(Boolean)
 }
 
-/**
- * Whether a case matches a filter, read off its 1280 label alone. A term naming
- * another width reads short, which keeps a run on one job rather than losing a case.
- */
+/** Read off the 1280 label alone, so a term naming another width reads short. */
 function matches(captureCase: ShardCase, terms: readonly string[]): boolean {
   if (terms.length === 0) return true
   const label = `${captureCase.section}/${ESTIMATE_VIEWPORT}--${captureCase.theme}`
   return terms.some((term) => label.includes(term))
 }
 
-/** The runs a filter is estimated to select, one per matching case. */
 export function estimateRuns<T extends ShardCase>(
   groups: ShardGroups<T>,
   filter: string,
@@ -55,16 +43,11 @@ export function estimateRuns<T extends ShardCase>(
   ).length
 }
 
-/** One job at or under the cutoff, a full split above it. */
 export function shardCount(estimate: number): number {
   return estimate > SPLIT_CUTOFF ? SPLIT_SHARDS : 1
 }
 
-/**
- * Each shard's matching cases. The last shard takes the tail, and the others
- * take the pristine cases in order, in runs as even as the count allows, so
- * the first starts where a full run starts. One shard takes everything.
- */
+/** The last shard takes the tail, and the others take the pristine cases in even runs, in order. */
 export function splitShards<T extends ShardCase>(
   groups: ShardGroups<T>,
   filter: string,
@@ -88,13 +71,11 @@ export function splitShards<T extends ShardCase>(
   return shards
 }
 
-/** A shard named `<index>/<total>`, counted from 1. */
 export interface Shard {
   index: number
   total: number
 }
 
-/** Reads `CAPTURE_SHARD`, refusing a value that names no shard. */
 export function parseShard(value: string): Shard {
   const parts = /^(\d+)\/(\d+)$/.exec(value.trim())
   const index = Number(parts?.[1])

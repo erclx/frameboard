@@ -1,11 +1,6 @@
-// Captures twice on one head and sorts each evidence image into noise, stale,
-// equal, or failed, leaving both runs under `screenshots/drift/`. Exits 0 on
-// drift or a reported failed case, and 1 when a capture ends with no report.
-//
-// A split run takes three modes in turn. `--plan` prints the estimated run
-// count and the shard count, `--capture-only` captures one `CAPTURE_SHARD`
-// twice and records its failures, and `--merge` joins every shard's trees and
-// sorts them once.
+// Captures twice and sorts each evidence image into noise, stale, equal, or failed under
+// `screenshots/drift/`, exiting 1 only when a capture ends with no report. A split run
+// takes `--plan`, then `--capture-only` per `CAPTURE_SHARD`, then `--merge`.
 import { spawn } from 'node:child_process'
 import {
   appendFileSync,
