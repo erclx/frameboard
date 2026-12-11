@@ -502,8 +502,9 @@ function newTextOpen(ref: string): (page: Page) => Promise<void> {
 }
 
 /**
- * Opens the hero's headline by one double-click, presses at the start of its
- * text, and types there, holding the write so the shot shows the edit open.
+ * Opens the hero's headline by double-clicks, one level per press, presses
+ * at the start of its text, and types there, holding the write so the shot
+ * shows the edit open.
  */
 function textCaretHeld(ref: string): (page: Page) => Promise<void> {
   return async (page) => {
@@ -1213,7 +1214,7 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
         ]
       : []),
     {
-      // The hero's headline opened by one double-click, a line added with Enter.
+      // The hero's headline opened by double-clicks, one level per press, a line added with Enter.
       section: 'text-edit-lines',
       theme,
       route: '/p/webapp/home',
@@ -1229,7 +1230,7 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
       ),
     },
     {
-      // The hero's headline opened by one double-click, typed into at a caret a press placed at its start.
+      // The hero's headline opened by double-clicks, one level per press, typed into at a caret a press placed at its start.
       section: 'text-edit-caret',
       theme,
       route: '/p/webapp/home',
@@ -1245,7 +1246,7 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
       ),
     },
     {
-      // The words after the caption's command opened by one double-click, the command left shut.
+      // The words after the caption's command opened by double-clicks, one level per press, the command left shut.
       section: 'text-edit-run',
       theme,
       route: '/p/webapp/home',
