@@ -140,20 +140,13 @@ export function elementsInFrame(
               clientX: frame.left + (inner.left + inner.width / 2) * k,
               clientY: frame.top + (inner.top + inner.height / 2) * k,
             }
-            if (picked === 0) {
-              hit.dispatchEvent(
-                // Deep select holds Cmd on a Mac and Ctrl elsewhere.
-                new MouseEvent('click', {
-                  ...at,
-                  ...(/Mac/.test(navigator.platform)
-                    ? { metaKey: true }
-                    : { ctrlKey: true }),
-                }),
-              )
-            } else {
-              hit.dispatchEvent(new MouseEvent('mousedown', at))
-              window.dispatchEvent(new MouseEvent('mouseup', at))
-            }
+            const deep = /Mac/.test(navigator.platform)
+              ? { metaKey: true }
+              : { ctrlKey: true }
+            // Deep select holds Cmd on a Mac and Ctrl elsewhere.
+            const press = picked === 0 ? { ...at, ...deep } : at
+            hit.dispatchEvent(new MouseEvent('mousedown', press))
+            window.dispatchEvent(new MouseEvent('mouseup', press))
             picked += 1
           }
           if (--left > 0) requestAnimationFrame(pick)
