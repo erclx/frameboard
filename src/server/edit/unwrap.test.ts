@@ -1,37 +1,26 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { parseFrame } from './address'
 import { unwrapElement } from './unwrap'
+
+const FIXTURES = new URL('../../../test/fixtures/unwrap/', import.meta.url)
+const fixture = (name: string) => readFileSync(new URL(name, FIXTURES), 'utf8')
 
 const tags = (html: string) =>
   parseFrame(html).elements.map((element) => element.tagName)
 
 describe('unwrapElement', () => {
   // html 0, head 1, body 2, header 3, div 4, h1 5, p 6, footer 7
-  const SOURCE = [
-    '<body>',
-    '  <header></header>',
-    '  <div data-name="Card" style="display: flex; padding: 16px; background: red; border-radius: 8px">',
-    '    <h1>Title</h1>',
-    '    <p>Body</p>',
-    '  </div>',
-    '  <footer></footer>',
-    '</body>',
-  ].join('\n')
+  const SOURCE = fixture('card.html')
 
   it('puts the children in the container’s place in order, one level out', () => {
     const unwrapped = unwrapElement(SOURCE, 4)
 
     expect(unwrapped).toMatchObject({
       ok: true,
-      html: [
-        '<body>',
-        '  <header></header>',
-        '  <h1>Title</h1>',
-        '  <p>Body</p>',
-        '  <footer></footer>',
-        '</body>',
-      ].join('\n'),
+      html: fixture('card-unwrapped.html'),
     })
   })
 
@@ -76,7 +65,7 @@ describe('unwrapElement', () => {
   })
 
   it('leaves every byte outside the parent unchanged', () => {
-    const source = `<!doctype html><html><head><title>t</title></head>${SOURCE}</html>`
+    const source = `<!doctype html><html><head><title>t</title></head>${SOURCE.trimEnd()}</html>`
 
     const unwrapped = unwrapElement(source, 5)
 
