@@ -144,6 +144,45 @@ export function textFont(tokens: readonly TokenRow[]): string {
     : STARTER_FONTS.geist.stack
 }
 
+/** The wrappers a copy is never made of, since the document needs one each. */
+const DOCUMENT_ROOTS = new Set(['html', 'head', 'body'])
+
+/**
+ * An element's own bytes with everything it holds, which an Alt drag lands a
+ * copy of, refused for a part of a component copy, which stays closed to hand
+ * edits, while a whole copy may be copied.
+ */
+export function copyMarkup(
+  source: string,
+  index: number,
+): { readonly ok: true; readonly markup: string } | EditRefused {
+  const element = Number.isInteger(index)
+    ? parseFrame(source).elements[index]
+    : undefined
+  if (
+    !element?.sourceCodeLocation?.startTag ||
+    DOCUMENT_ROOTS.has(element.tagName)
+  ) {
+    return refuse(
+      'invalid-address',
+      `the frame holds no element ${index} a copy can be made of`,
+    )
+  }
+  for (
+    let parent = element.parentNode;
+    parent && hasTag(parent);
+    parent = parent.parentNode
+  ) {
+    if (isComponentName(parent.tagName)) {
+      return refuse(
+        'invalid-container',
+        'a component copy stays closed to hand edits, so nothing was written',
+      )
+    }
+  }
+  return { ok: true, markup: spanText(source, element, 'element') }
+}
+
 /** Every byte an insert of `element` writes, with its `data-name` and size. */
 export function elementMarkup(
   element: InsertKind,

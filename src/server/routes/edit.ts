@@ -41,6 +41,7 @@ import { mayShow } from '@/server/edit/hide'
 import {
   assetTag,
   centerInShape,
+  copyMarkup,
   elementMarkup,
   type InsertKind,
   textFont,
@@ -159,6 +160,8 @@ const insertSchema = z.object({
       height: side,
     }),
     z.object({ kind: z.literal('component'), name: z.string().min(1).max(64) }),
+    /** A copy of the frame's own element at this index in the bytes `hash` names, an Alt drag's drop. */
+    z.object({ kind: z.literal('copy'), index: z.int().min(0) }),
   ]),
   /** Where the element lands out of the flow, against the box it counts from, else it joins the flow at the gap. */
   at: z
@@ -441,8 +444,26 @@ export function editRoutes(
     const tokens = sheets
       ? readTokenTable(root, sheets(frame.project)).tokens
       : []
-    let element: InsertKind
-    if (body.element.kind === 'component') {
+    let element: InsertKind | null = null
+    let copied: string | null = null
+    if (body.element.kind === 'copy') {
+      // Read at the bytes the write goes from, since another version's bytes never land.
+      const read = copyMarkup(readFrame(frame).html, body.element.index)
+      if (!read.ok) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: read.reason,
+              message: read.detail,
+              details: { ref, index: body.element.index },
+            },
+          },
+          409,
+        )
+      }
+      copied = read.markup
+    } else if (body.element.kind === 'component') {
       const { name } = body.element
       if (
         !isComponentName(name) ||
@@ -483,7 +504,7 @@ export function editRoutes(
       }
       element = { ...body.element, tag: assetTag(asset.kind) }
     }
-    const viewer = element.kind === 'asset' && element.tag === VIEWER_TAG
+    const viewer = element?.kind === 'asset' && element.tag === VIEWER_TAG
     // Ahead of the frame's write, so the script its head links is never missing.
     if (viewer) await ensureViewer(join(root, frame.project))
     const { at } = body
@@ -493,7 +514,10 @@ export function editRoutes(
         frame.path,
         body.hash,
         { parent: body.parent, before: free ? null : body.before },
-        elementMarkup(element, shapePaint(tokens), textFont(tokens)),
+        copied ??
+          (element
+            ? elementMarkup(element, shapePaint(tokens), textFont(tokens))
+            : ''),
         place,
         viewer,
       )
@@ -502,7 +526,7 @@ export function editRoutes(
       insert((html, index) => {
         // A paragraph's own margin would push it off the point it was placed at.
         const bare =
-          element.kind === 'text'
+          element?.kind === 'text'
             ? applyEdit(
                 html,
                 { index },
@@ -525,7 +549,7 @@ export function editRoutes(
     const result =
       !placed ||
       (!placed.ok && placed.reason === 'reanchors-descendant' && at.orFlow)
-        ? insert(element.kind === 'text' ? centerInShape : undefined)
+        ? insert(element?.kind === 'text' ? centerInShape : undefined)
         : placed
     if (!result.ok) {
       return c.json(

@@ -711,6 +711,70 @@ describe('editRoutes', () => {
       )
     })
 
+    describe('a copy of the frame’s own element', () => {
+      const copyOfHeadline = () => ({
+        ref: HERO,
+        hash: hash(),
+        parent: BODY,
+        before: CAPTION,
+        element: { kind: 'copy', index: HEADLINE },
+      })
+
+      it('lands the headline’s bytes at the gap, keeping the original', async () => {
+        const original = read()
+
+        const response = await insert(copyOfHeadline())
+
+        expect(await response.json()).toEqual({
+          ok: true,
+          data: { ref: HERO, index: CAPTION, hash: hash() },
+        })
+        expect(read()).toBe(
+          original.replace(
+            '<p data-name="Caption">',
+            '<h1 data-name="Headline">hero</h1><p data-name="Caption">',
+          ),
+        )
+      })
+
+      it('places the copy at the offsets an Alt drag of a placed element released at', async () => {
+        await insert({
+          ...copyOfHeadline(),
+          before: null,
+          at: { left: 40, top: 12 },
+        })
+
+        expect(read()).toContain(
+          '<h1 data-name="Headline" style="position: absolute; left: 40px; top: 12px">hero</h1>',
+        )
+      })
+
+      it('records one step, which undo reverts byte for byte', async () => {
+        const original = read()
+        await insert(copyOfHeadline())
+
+        await history.undo()
+
+        expect(read()).toBe(original)
+      })
+
+      it('refuses a hash the file left and writes nothing', async () => {
+        const original = read()
+
+        const response = await insert({
+          ...copyOfHeadline(),
+          hash: 'f'.repeat(64),
+        })
+
+        expect(response.status).toBe(409)
+        expect(await response.json()).toMatchObject({
+          ok: false,
+          error: { code: 'stale-address' },
+        })
+        expect(read()).toBe(original)
+      })
+    })
+
     it('places text a new frame checks clean on default-font', async () => {
       writeFileSync(path(), skeleton('hero'))
 
