@@ -1,6 +1,11 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+import {
+  parseShard,
+  type ShardGroups,
+  splitShards,
+} from '../../../scripts/lib/capture-shards.ts'
 import type { CaptureCase } from '../types'
 import { accessCases } from './access'
 import { agentCases } from './agent'
@@ -110,9 +115,49 @@ function onWatchSettled(captureCase: CaptureCase): CaptureCase {
   }
 }
 
-export const BOARD_CASES: CaptureCase[] = [
-  ...CASES.filter(({ writes }) => writes === undefined).map(onPristineServer),
-  ...[...writingSections('board'), ...writingSections('assets')].flatMap(
-    (writing) => CASES.filter(({ section }) => section === writing),
+/** Every writing section's cases, board writers ahead of asset writers, each section's themes together. */
+const WRITERS: CaptureCase[] = [
+  ...writingSections('board'),
+  ...writingSections('assets'),
+].flatMap((writing) => CASES.filter(({ section }) => section === writing))
+
+/**
+ * The cases in full-run order, split where a drift run may split them. The
+ * home bundle ends the pristine cases, so it leads the tail into the writers.
+ */
+export const SHARD_GROUPS: ShardGroups<CaptureCase> = {
+  pristine: CASES.filter(
+    (captureCase) =>
+      captureCase.writes === undefined &&
+      !HOME_BUNDLE_CASES.includes(captureCase),
   ),
-].map(onWatchSettled)
+  tail: [
+    ...HOME_BUNDLE_CASES.filter(({ writes }) => writes === undefined),
+    ...WRITERS,
+  ],
+}
+
+/**
+ * The cases this run captures. `CAPTURE_SHARD` set to `<index>/<total>` takes
+ * one shard of the cases `SCREENSHOT_FILTER` matches, and unset takes them all.
+ */
+function selectedCases(): CaptureCase[] {
+  const shard = process.env.CAPTURE_SHARD?.trim()
+  if (!shard) return [...SHARD_GROUPS.pristine, ...SHARD_GROUPS.tail]
+  const { index, total } = parseShard(shard)
+  return (
+    splitShards(
+      SHARD_GROUPS,
+      process.env.SCREENSHOT_FILTER?.trim() ?? '',
+      total,
+    )[index - 1] ?? []
+  )
+}
+
+export const BOARD_CASES: CaptureCase[] = selectedCases()
+  .map((captureCase) =>
+    captureCase.writes === undefined
+      ? onPristineServer(captureCase)
+      : captureCase,
+  )
+  .map(onWatchSettled)
