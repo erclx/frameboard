@@ -25,25 +25,43 @@ import { serversDir } from '@/server/servers/registry'
 const APP = process.env.FRAMEBOARD_APP ?? ''
 const LOOPBACK = /^http:\/\/127\.0\.0\.1:\d+\//
 
-// Every folder the app or its servers read sits in one throwaway sandbox, so
-// no launch reads or writes the developer's recent boards, profile, or lock.
-const sandbox = mkdtempSync(join(tmpdir(), 'frameboard-desktop-'))
-const home = join(sandbox, 'home')
-const state = join(sandbox, 'state')
-const alpha = join(sandbox, 'boards', 'alpha')
-const beta = join(sandbox, 'boards', 'beta')
-const env = {
-  ...process.env,
-  HOME: home,
-  USERPROFILE: home,
-  XDG_STATE_HOME: state,
-  XDG_CONFIG_HOME: join(sandbox, 'config'),
-  LOCALAPPDATA: state,
-  APPDATA: join(sandbox, 'config'),
-} as Record<string, string>
-// The single-instance lock keys on this folder, so every launch passes the same one.
-const args = [`--user-data-dir=${join(sandbox, 'user-data')}`]
+interface Sandbox {
+  root: string
+  alpha: string
+  beta: string
+  env: Record<string, string>
+  args: string[]
+}
 
+// Every folder the app or its servers read sits in one throwaway sandbox per
+// drive, so no launch reads or writes the developer's recent boards, profile,
+// or lock, and a repeated drive starts from an empty one each time.
+function newSandbox(): Sandbox {
+  const root = mkdtempSync(join(tmpdir(), 'frameboard-desktop-'))
+  const home = join(root, 'home')
+  const state = join(root, 'state')
+  const sandbox = {
+    root,
+    alpha: join(root, 'boards', 'alpha'),
+    beta: join(root, 'boards', 'beta'),
+    env: {
+      ...process.env,
+      HOME: home,
+      USERPROFILE: home,
+      XDG_STATE_HOME: state,
+      XDG_CONFIG_HOME: join(root, 'config'),
+      LOCALAPPDATA: state,
+      APPDATA: join(root, 'config'),
+    } as Record<string, string>,
+    // The single-instance lock keys on this folder, so every launch passes the same one.
+    args: [`--user-data-dir=${join(root, 'user-data')}`],
+  }
+  for (const folder of [home, state, sandbox.alpha, sandbox.beta])
+    mkdirSync(folder, { recursive: true })
+  return sandbox
+}
+
+let box: Sandbox
 let app: ElectronApplication | undefined
 // Every server pid the run has read, so cleanup stops each whatever the registry holds by then.
 const seen = new Set<number>()
@@ -58,8 +76,8 @@ function running(): ElectronApplication {
 function launch(): Promise<ElectronApplication> {
   return _electron.launch({
     executablePath: APP,
-    args,
-    env,
+    args: box.args,
+    env: box.env,
     chromiumSandbox: true,
     timeout: 60_000,
   })
@@ -67,7 +85,7 @@ function launch(): Promise<ElectronApplication> {
 
 /** The pids of the servers this sandbox's registry records, being every one the app started. */
 function serverPids(): number[] {
-  const folder = serversDir(env)
+  const folder = serversDir(box.env)
   let names: string[]
   try {
     names = readdirSync(folder).filter((name) => name.endsWith('.json'))
@@ -96,6 +114,68 @@ function portOf(page: Page): string {
   return new URL(page.url()).port
 }
 
+/** The main process's record of the error boxes the app showed. */
+interface Refusals {
+  shown?: string[]
+  refused?: (message: string) => void
+}
+
+/**
+ * Answers the app's error box in the main process, so a refused open reaches
+ * `refusal` rather than a dialog nobody can close.
+ */
+async function answerErrors(target: ElectronApplication): Promise<void> {
+  await target.evaluate(({ dialog }) => {
+    const refusals = globalThis as Refusals
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      const { message } = args.at(-1) as { message: string }
+      refusals.shown = [...(refusals.shown ?? []), message]
+      refusals.refused?.(message)
+      return { response: 0, checkboxChecked: false }
+    }) as typeof dialog.showMessageBox
+  })
+}
+
+/** Forgets the error boxes shown so far, so `refusal` reads only later ones. */
+async function forgetRefusals(target: ElectronApplication): Promise<void> {
+  await target.evaluate(() => {
+    ;(globalThis as Refusals).shown = []
+  })
+}
+
+/**
+ * Rejects with the first error box shown since `forgetRefusals`, so a box
+ * shown before this watch settles in the main process still counts.
+ */
+function refusal(target: ElectronApplication): Promise<never> {
+  return target
+    .evaluate(
+      () =>
+        new Promise<string>((resolve) => {
+          const refusals = globalThis as Refusals
+          const first = refusals.shown?.[0]
+          if (first === undefined) refusals.refused = resolve
+          else resolve(first)
+        }),
+    )
+    .then((message) => {
+      throw new Error(`The app refused the open: ${message}`)
+    })
+}
+
+/**
+ * Settles with `work`, or fails at once with the refusal that beat it. The
+ * loser is left pending, so its later rejection is caught here.
+ */
+function unlessRefused<T>(
+  work: Promise<T>,
+  refused: Promise<never>,
+): Promise<T> {
+  work.catch(() => {})
+  refused.catch(() => {})
+  return Promise.race([work, refused])
+}
+
 /** Quits through the app's own path, killing its process when it has not closed in time. */
 async function quit(running: ElectronApplication): Promise<boolean> {
   const closed = new Promise<boolean>((resolve) => {
@@ -110,21 +190,34 @@ async function quit(running: ElectronApplication): Promise<boolean> {
 
 test.beforeAll(() => {
   if (!APP) throw new Error('Set FRAMEBOARD_APP to the packaged app binary.')
-  for (const folder of [home, state, alpha, beta])
-    mkdirSync(folder, { recursive: true })
 })
 
-// A run that fails mid-way still quits the app, and stops any server the quit
-// missed, so no `serve` outlives the job step.
-test.afterAll(async () => {
+test.beforeEach(() => {
+  box = newSandbox()
+  seen.clear()
+})
+
+// A drive that fails mid-way still quits the app, and stops any server the
+// quit missed, so no `serve` outlives the job step.
+test.afterEach(async () => {
   if (app) await quit(app)
+  app = undefined
   for (const pid of [...seen, ...serverPids()].filter(alive)) process.kill(pid)
-  rmSync(sandbox, { recursive: true, force: true })
+  // Windows can briefly hold a stopped server's files, which leaves a folder, not a failure.
+  try {
+    rmSync(box.root, { recursive: true, force: true })
+  } catch (error) {
+    test.info().annotations.push({
+      type: 'cleanup',
+      description: `Left ${box.root}: ${String(error)}`,
+    })
+  }
 })
 
 test('opens, reopens, switches through the rail, and stops its servers on quit', async () => {
   let window = await test.step('launch onto the start card', async () => {
     app = await launch()
+    await answerErrors(app)
     const first = await app.firstWindow()
     await expect(
       first.getByRole('button', { name: 'Open folder…' }),
@@ -138,9 +231,18 @@ test('opens, reopens, switches through the rail, and stops its servers on quit',
         canceled: false,
         filePaths: [folder],
       })
-    }, alpha)
+    }, box.alpha)
     await window.getByRole('button', { name: 'Open folder…' }).click()
-    await window.waitForURL(LOOPBACK, { timeout: 60_000 })
+    // The card reports a refused open on its status line rather than in a box.
+    const failed = window.locator('#status.failed')
+    await unlessRefused(
+      window.waitForURL(LOOPBACK, { timeout: 60_000 }),
+      failed.waitFor({ timeout: 60_000 }).then(async () => {
+        throw new Error(
+          `The start card refused the open: ${await failed.textContent()}`,
+        )
+      }),
+    )
     expect(serverPids()).toHaveLength(1)
   })
 
@@ -153,11 +255,12 @@ test('opens, reopens, switches through the rail, and stops its servers on quit',
     app = await launch()
     const relaunched = await app.firstWindow()
     await relaunched.waitForURL(LOOPBACK, { timeout: 60_000 })
+    await answerErrors(app)
     return relaunched
   })
 
   await test.step('a second launch hands off to the first and exits', async () => {
-    const second = spawn(APP, args, { env, stdio: 'ignore' })
+    const second = spawn(APP, box.args, { env: box.env, stdio: 'ignore' })
     const code = await new Promise<number | string | null>((resolve) => {
       second.once('exit', resolve)
       setTimeout(() => {
@@ -178,10 +281,15 @@ test('opens, reopens, switches through the rail, and stops its servers on quit',
         canceled: false,
         filePaths: [folder],
       })
-    }, beta)
+    }, box.beta)
     await window.locator('a[href="/"]').first().click()
     const rail = window.getByRole('navigation', { name: 'Boards' })
-    await rail.getByRole('button', { name: 'New board…' }).click()
+    // The click waits on the app loading beta, which a refused open never does.
+    await forgetRefusals(running())
+    await unlessRefused(
+      rail.getByRole('button', { name: 'New board…' }).click(),
+      refusal(running()),
+    )
     await expect
       .poll(() => portOf(window), { timeout: 60_000 })
       .not.toBe(alphaPort)

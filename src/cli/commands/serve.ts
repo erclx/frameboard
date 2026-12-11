@@ -125,7 +125,7 @@ export function registerServe(
       }
     }
 
-    // Set once the address is written, before any bearer can reach the route.
+    // Set before the address is written, since a bearer can reach the route from then on.
     let stop = () => {}
     const server = await startServer({
       clientDir: context.clientDir,
@@ -148,9 +148,6 @@ export function registerServe(
       port: server.port,
       tokens,
     })
-    await writeAddress(root, address)
-    await writeServerEntry(address, io.env)
-    await recordBoard(root, io.env)
     let stopping: Promise<void> | undefined
     stop = () => {
       stopping ??= Promise.all([
@@ -158,7 +155,11 @@ export function registerServe(
         removeServerEntry(address, io.env),
       ]).then(server.close, server.close)
     }
+    // A spawner asks for a ticket on reading the address, so the token works first.
     server.authorize(address.token)
+    await writeAddress(root, address)
+    await writeServerEntry(address, io.env)
+    await recordBoard(root, io.env)
     io.signal?.addEventListener('abort', stop, { once: true })
 
     const opened =

@@ -21,6 +21,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      windows_drive_repeat:
+        description: Build Windows alone and drive the packaged app this many times, to measure a drive flake
+        required: false
+        default: ''
 
 concurrency:
   group: desktop-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
@@ -68,9 +73,10 @@ jobs:
     strategy:
       fail-fast: false
       # macOS builds on a tag or a dispatch alone, since its runner queue held
-      # pull requests for hours. A pull request builds Linux and Windows.
+      # pull requests for hours. A pull request builds Linux and Windows, and a
+      # dispatch naming a repeat builds Windows alone.
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"Linux","os":"ubuntu-latest","target":"--linux"},{"name":"Windows","os":"windows-latest","target":"--win"}]' || '[{"name":"macOS","os":"macos-latest","target":"--mac"},{"name":"Linux","os":"ubuntu-latest","target":"--linux"},{"name":"Windows","os":"windows-latest","target":"--win"}]') }}
+        include: ${{ fromJSON(inputs.windows_drive_repeat && '[{"name":"Windows","os":"windows-latest","target":"--win"}]' || github.event_name == 'pull_request' && '[{"name":"Linux","os":"ubuntu-latest","target":"--linux"},{"name":"Windows","os":"windows-latest","target":"--win"}]' || '[{"name":"macOS","os":"macos-latest","target":"--mac"},{"name":"Linux","os":"ubuntu-latest","target":"--linux"},{"name":"Windows","os":"windows-latest","target":"--win"}]') }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
@@ -106,7 +112,7 @@ jobs:
 
       # The gate runs the suite on Linux, and this is its one run on Windows.
       - name: Run Unit Tests
-        if: matrix.name == 'Windows'
+        if: matrix.name == 'Windows' && !inputs.windows_drive_repeat
         run: bun run --cwd desktop test:run
 
       # The app bundles the built CLI and client as extra resources.
@@ -152,7 +158,7 @@ jobs:
       - name: Drive the App
         env:
           FRAMEBOARD_APP: ${{ github.workspace }}/desktop/dist/${{ matrix.name == 'Linux' && 'linux-unpacked/frameboard-desktop' || matrix.name == 'Windows' && 'win-unpacked/Frameboard.exe' || 'mac-arm64/Frameboard.app/Contents/MacOS/Frameboard' }}
-        run: ${{ matrix.name == 'Linux' && 'xvfb-run -a ' || '' }}bun run test:desktop
+        run: ${{ matrix.name == 'Linux' && 'xvfb-run -a ' || '' }}bun run test:desktop --repeat-each ${{ inputs.windows_drive_repeat || 1 }}
 
       - name: Upload the Drive Report
         if: failure()
@@ -162,8 +168,10 @@ jobs:
           retention-days: 7
           path: playwright-report/
 
-      # Kept on success too, since the artifacts are what a reviewer downloads to try the app.
+      # Kept on success too, since the artifacts are what a reviewer downloads
+      # to try the app. A repeat dispatch measures the drive and ships nothing.
       - name: Upload Artifacts
+        if: ${{ !inputs.windows_drive_repeat }}
         uses: actions/upload-artifact@v7
         with:
           name: frameboard-desktop-${{ matrix.name }}

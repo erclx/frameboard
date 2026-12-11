@@ -43,6 +43,7 @@ Owns who may write, apart from the route modules.
 
 - `key.ts` loads the board key from `.run/board-key.json`, `tickets.ts` mints single-use tickets valid for two minutes, or up to 60 by `open --ttl`, and `guard.ts` holds `isWriter` and `requireWriter`
 - A writer is the address file's token as a bearer, or the board's cookie carrying the key sent with the board's own `Origin`, and the live socket's upgrade asks the same rule
+- `serve` accepts its token before writing the address file, since a spawner asks for a ticket the moment it reads the address, and a later accept refused that ticket on Windows
 - A route that changes the board folder or drives an agent mounts `requireWriter`, and a GET that only reads takes no guard
 
 ### `src/server/routes/access.ts`
