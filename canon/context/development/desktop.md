@@ -53,8 +53,6 @@ Holds electron-builder's build resources, which never ship, rendered once from `
 
 `app.spec.ts` drives the packaged app named by `FRAMEBOARD_APP` through Playwright's Electron launch, opening a board, relaunching onto it, switching through the rail, and checking no `serve` outlives quit. `canon/drive/desktop.md` adds the checks only a person makes.
 
-An open the app refuses fails its step at once with the app's own message, read from the start card's status line or from the error box the spec answers.
-
 - Run it with `bun run test:desktop` after `bun run --cwd desktop dist`, pointing `FRAMEBOARD_APP` at the unpacked binary beside the installer, under `xvfb-run -a` on Linux
 - The desktop workflow runs it after Build the App, first setting `kernel.apparmor_restrict_unprivileged_userns=0` on Linux, since Ubuntu 24.04 blocks the sandbox otherwise
 - Playwright's Electron launch adds `--no-sandbox` on Linux unless `chromiumSandbox: true` is set, so the spec sets it to run as a user's copy does
