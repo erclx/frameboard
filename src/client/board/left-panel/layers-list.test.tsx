@@ -10,6 +10,7 @@ import type { TreeElement } from '@/shared/records/elements'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 import { frameOf } from '@/test/board'
 
+import type { NestOption, OutdentOption } from '../chrome/reorder'
 import { trees } from '../element/tree'
 import type { Box } from '../geometry/box'
 import { modeStore } from '../mode'
@@ -18,6 +19,25 @@ import { clear, selectElement, selectionStore } from '../selection'
 import { attachCanvas } from '../view'
 import { LayersList } from './layers-list'
 import { leftTabStore } from './tab-store'
+
+/** The drop options each row last handed the reorder hook, by its list and place. */
+const rowDrops = vi.hoisted(
+  () => new Map<string, { nest?: NestOption; outdent?: OutdentOption }>(),
+)
+
+vi.mock('../chrome/reorder', async (original) => {
+  const real = await original<typeof import('../chrome/reorder')>()
+  return {
+    ...real,
+    useReorderRow: (
+      ...args: Parameters<typeof real.useReorderRow>
+    ): ReturnType<typeof real.useReorderRow> => {
+      const [, { list, index, nest, outdent }] = args
+      rowDrops.set(`${list}#${index}`, { nest, outdent })
+      return real.useReorderRow(...args)
+    },
+  }
+})
 
 const HERO = frameOf('hero', {
   box: { x: 2000, y: 0, width: 390, height: 844 },
@@ -715,6 +735,84 @@ describe('the layers search', () => {
       screen.getByRole('button', { name: 'Select card' }).querySelector('mark')
         ?.textContent,
     ).toBe('ar')
+  })
+})
+
+describe('a layers row dragged from a frame whose name extends this one', () => {
+  const HERO2 = frameOf('hero2')
+  /** A Container holding a Rectangle, as each of hero and hero2 hold them. */
+  const NESTED: TreeElement[] = [
+    { ...elementOf(1, 'Container'), tag: 'div', textOnly: false },
+    { ...elementOf(2, 'Rectangle'), parent: 1, tag: 'div', textOnly: false },
+  ]
+  const hash = 'a'.repeat(64)
+  /** hero2's Rectangle row, as a drag from it carries. */
+  const fromHero2 = { list: 'elements\nstudio/home/hero2\n1', index: 0 }
+  /** hero's own Rectangle row, as a drag from it carries. */
+  const fromHero = { list: 'elements\nstudio/home/hero\n1', index: 0 }
+
+  beforeEach(() => {
+    act(() =>
+      trees.store.setState({
+        byRef: Object.fromEntries(
+          [HERO, HERO2].map((frame) => [
+            frame.ref,
+            {
+              status: 'ready',
+              version: 0,
+              tree: { ref: frame.ref, hash, elements: NESTED },
+            },
+          ]),
+        ),
+      }),
+    )
+    // A selected Rectangle opens hero's rows down to it.
+    act(() =>
+      selectElement(selectionStore, 'studio/home', {
+        frame: HERO.ref,
+        index: 2,
+        hash,
+      }),
+    )
+    render(
+      <TooltipProvider>
+        <LayersList frames={[HERO2, HERO]} />
+      </TooltipProvider>,
+    )
+  })
+
+  afterEach(() => {
+    act(() => {
+      trees.store.setState({ byRef: {} })
+      clear(selectionStore)
+    })
+    rowDrops.clear()
+  })
+
+  /** The drop options hero's row at this list and place hands the reorder hook. */
+  const heroRow = (parent: string, place: number) =>
+    rowDrops.get(`elements\nstudio/home/hero\n${parent}#${place}`)
+
+  it("nests no hero2 row in hero's container", () => {
+    expect(heroRow('', 0)?.nest?.accepts(fromHero2)).toBe(false)
+  })
+
+  it("nests hero's own row in its container", () => {
+    expect(
+      heroRow('', 0)?.nest?.accepts({
+        ...fromHero,
+        list: 'elements\nstudio/home/hero\n',
+        index: 1,
+      }),
+    ).toBe(true)
+  })
+
+  it("outdents no hero2 row past hero's last child", () => {
+    expect(heroRow('1', 0)?.outdent?.accepts(fromHero2)).toBe(false)
+  })
+
+  it("outdents hero's own last child past it", () => {
+    expect(heroRow('1', 0)?.outdent?.accepts(fromHero)).toBe(true)
   })
 })
 
