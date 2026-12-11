@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.69.0](https://github.com/erclx/frameboard/compare/v0.68.0...v0.69.0) (2026-12-11)
+
+
+### Features
+
+* **canvas:** pick a frame's child on a click and outline it on hover ([#590](https://github.com/erclx/frameboard/issues/590)) ([26561d3](https://github.com/erclx/frameboard/commit/26561d3199fb203049ff7c1fd454545807416a92))
+* **layers:** outline the element a Layers row points at ([#588](https://github.com/erclx/frameboard/issues/588)) ([86fecba](https://github.com/erclx/frameboard/commit/86fecba7555725bf3cd8eea48c1628d931abc2f0))
+
 ## [0.68.0](https://github.com/erclx/frameboard/compare/v0.67.0...v0.68.0) (2026-12-11)
 
 
