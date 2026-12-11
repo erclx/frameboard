@@ -103,7 +103,15 @@ export const carriedStore = createStore<{
   out: ElementKey | null
   /** The copies an Alt release lands, drawn where the drag holds them. */
   copies: readonly DragCopy[]
-}>()(() => ({ carried: null, ghost: null, out: null, copies: [] }))
+  /** Whether the release sent those copies, so a picture still on its way names bytes the write replaces. */
+  landing: boolean
+}>()(() => ({
+  carried: null,
+  ghost: null,
+  out: null,
+  copies: [],
+  landing: false,
+}))
 
 /** A copy an Alt drag would land, by the element it copies, at a canvas box. */
 export interface DragCopy {

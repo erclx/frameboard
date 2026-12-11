@@ -453,13 +453,16 @@ export function attachGestures(
   }
   const showCopies = (copies: readonly DragCopy[]) => {
     const { copies: shown } = carriedStore.getState()
-    if (copies.length > 0 || shown.length > 0) carriedStore.setState({ copies })
+    if (copies.length > 0 || shown.length > 0) {
+      carriedStore.setState({ copies, landing: false })
+    }
   }
   // Drawn until the frame shows the copies, unless a later drag draws its own.
   const showCopiesUntil = (
     landed: Promise<ElementKey | readonly ElementKey[] | null>,
   ) => {
     const { copies } = carriedStore.getState()
+    carriedStore.setState({ landing: true })
     const held = () => carriedStore.getState().copies === copies
     void landed.then((copied) => {
       const key = copied && 'index' in copied ? copied : copied?.[0]

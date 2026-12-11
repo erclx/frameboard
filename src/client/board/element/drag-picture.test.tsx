@@ -1,6 +1,6 @@
 import '../../styles.css'
 
-import { act, fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { liveStore } from '@/client/live/store'
@@ -14,7 +14,7 @@ const KEY = { frame: HERO.ref, index: 4, hash: 'c'.repeat(64) }
 
 afterEach(() => {
   act(() => {
-    carriedStore.setState({ copies: [] })
+    carriedStore.setState({ copies: [], landing: false })
     liveStore.setState({ reloads: {} })
   })
 })
@@ -64,6 +64,24 @@ describe('DragPictures', () => {
 
     const [now] = picture.querySelectorAll('img')
     expect([now?.src, now?.hidden]).toEqual([src, false])
+  })
+
+  it('drops a picture still on its way once the release sends the copy', async () => {
+    const { picture, image } = draw()
+
+    act(() => carriedStore.setState({ landing: true }))
+
+    expect(picture.querySelector('img')).toBeNull()
+    await waitFor(() => expect(image.hasAttribute('src')).toBe(false))
+  })
+
+  it('keeps a loaded picture once the release sends the copy', () => {
+    const { picture, image } = draw()
+    fireEvent.load(image)
+
+    act(() => carriedStore.setState({ landing: true }))
+
+    expect(picture.querySelector('img')).toBe(image)
   })
 
   it('draws nothing once the drag lets go', () => {

@@ -44,6 +44,7 @@ function DragPicture({ element, box, frame }: DragPictureProps) {
     pictureUrl(element, frame.box, theme, version),
   )
   const [loaded, setLoaded] = useState(false)
+  const landing = useStore(carriedStore, (state) => state.landing)
   return (
     <div
       data-drag-picture
@@ -58,16 +59,18 @@ function DragPicture({ element, box, frame }: DragPictureProps) {
         zIndex: OVERLAY_Z,
       }}
     >
-      <img
-        ref={droppedOnLeave}
-        src={picture}
-        alt=""
-        draggable={false}
-        className="block size-full max-w-none"
-        onLoad={() => setLoaded(true)}
-        // A picture the server cannot render leaves the outline, never a broken image.
-        hidden={!loaded}
-      />
+      {landing && !loaded ? null : (
+        <img
+          ref={droppedOnLeave}
+          src={picture}
+          alt=""
+          draggable={false}
+          className="block size-full max-w-none"
+          onLoad={() => setLoaded(true)}
+          // A picture the server cannot render leaves the outline, never a broken image.
+          hidden={!loaded}
+        />
+      )}
     </div>
   )
 }
