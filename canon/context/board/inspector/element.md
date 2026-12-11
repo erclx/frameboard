@@ -31,6 +31,7 @@ Every row sits on the two field columns and trailing icon column of `layout-grid
 - Wrap stays focusable off Horizontal to say why it is locked, unless a file wraps a column, which it turns off
 - Resize to fit hugs both axes through `fitDeclarations`, its button from the sections' own reads and its key `element.fit` from a fresh read of the frame
 - The key over a selected frame runs `frame.fitHeight`, which leaves the width, since a frame's width is its screen size
+- W and H show their mode trigger as a chevron alone under a 92px field, with the mode in its accessible name and tooltip, so a four-digit size reads whole in a narrow inspector
 
 ### `src/client/board/inspector/element/position.tsx`
 
@@ -43,4 +44,3 @@ Position ends on the Rotation row, after X and Y, and Appearance keeps opacity a
 - A place reads the parent's position from the static cascade, which misses a sheet a load cannot read, so a miss writes `relative` anyway and one undo restores it
 - An element its `rotate` turns or its transform tilts in 3D takes no corner resize and draws no marks, and a rotation or tilt preview lags the outline until the write reloads the frame
 - Hug under a block parent writes `width: fit-content`, and Fill as `flex: 1 1 0` can shrink a child below its content width under `overflow: hidden`
-- W and H show their mode trigger as a chevron alone under a 92px field, with the mode in its accessible name and tooltip, so a four-digit size reads whole in a narrow inspector
