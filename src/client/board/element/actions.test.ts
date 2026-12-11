@@ -94,6 +94,8 @@ function setup({
   const fits: unknown[][] = []
   /** Each flag turned on or off, with the keys it names. */
   const flags: unknown[][] = []
+  /** Each container removal asked for, with the key it names. */
+  const unwraps: unknown[][] = []
   /** Each group edit a nudge run started, with what it previewed and wrote. */
   const edits: {
     previews: (readonly MemberEdit[])[]
@@ -113,6 +115,7 @@ function setup({
     group: () => members,
     wrap: (...args) => void wraps.push(args),
     fit: (...args) => void fits.push(args),
+    unwrap: (...args) => void unwraps.push(args),
     flag: (...args) => void flags.push(args),
     editGroup: () => {
       if (held) return null
@@ -152,6 +155,7 @@ function setup({
     edits,
     wraps,
     fits,
+    unwraps,
     flags,
   }
 }
@@ -999,5 +1003,80 @@ describe('Resize to fit', () => {
     at(7)
 
     expect(action('element.fit').enabled?.()).toBe(false)
+  })
+})
+
+describe('removing a container', () => {
+  const MAIN = { frame: HERO, index: 6, hash: HASH }
+
+  /** The tree with the main and its children under a component copy at 5. */
+  const inCopy = (copyTag: string): ElementTree => ({
+    ...TREE,
+    elements: [
+      {
+        index: 5,
+        parent: null,
+        tag: copyTag,
+        name: copyTag,
+        textOnly: false,
+        layout: 'block',
+        round: false,
+        placed: false,
+      },
+      ...TREE.elements.map((row) =>
+        row.index === 6 ? { ...row, parent: 5 } : row,
+      ),
+    ],
+  })
+
+  it('removes the selected element holding children', () => {
+    const { action, at, unwraps } = setup()
+    at(6)
+
+    action('element.unwrap').run()
+
+    expect(unwraps).toEqual([[PAGE, MAIN]])
+  })
+
+  it('stands disabled on an element holding no child', () => {
+    const { action, at } = setup()
+    at(7)
+
+    expect(action('element.unwrap').enabled?.()).toBe(false)
+  })
+
+  it('stands disabled with several elements selected', () => {
+    const { selection, action } = setup()
+    selectElements(selection, PAGE, [MAIN, { ...MAIN, index: 9 }])
+
+    expect(action('element.unwrap').enabled?.()).toBe(false)
+  })
+
+  it('stands disabled on a component copy', () => {
+    const { action, at } = setup({ tree: inCopy('x-card') })
+    at(5)
+
+    expect(action('element.unwrap').enabled?.()).toBe(false)
+  })
+
+  it('stands disabled inside a component copy', () => {
+    const { action, at } = setup({ tree: inCopy('x-card') })
+    at(6)
+
+    expect(action('element.unwrap').enabled?.()).toBe(false)
+  })
+
+  it('stands disabled in a tab that cannot write', () => {
+    const { action, at } = setup({ writable: false })
+    at(6)
+
+    expect(action('element.unwrap').enabled?.()).toBe(false)
+  })
+
+  it('stands disabled while the tree reads other bytes', () => {
+    const { action, at } = setup({ tree: { ...TREE, hash: 'f'.repeat(64) } })
+    at(6)
+
+    expect(action('element.unwrap').enabled?.()).toBe(false)
   })
 })

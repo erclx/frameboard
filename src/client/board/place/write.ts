@@ -12,6 +12,7 @@ import type {
   MoveResult,
   PlaceResult,
   RemoveResult,
+  UnwrapResult,
   WrapResult,
 } from '@/shared/records/edit'
 import type { ElementTree } from '@/shared/records/elements'
@@ -1342,6 +1343,84 @@ export async function wrapSelection(
       if (!(error instanceof WaitDropped)) {
         notify({
           title: 'Nothing wrapped',
+          description:
+            error instanceof BoardWriteError
+              ? sentence(error.message)
+              : 'The board could not be reached, so nothing was written.',
+        })
+      }
+      return null
+    } finally {
+      done()
+    }
+  })
+  return landed !== null
+}
+
+/**
+ * Puts a container's children in its place and drops it, in the frame's turn,
+ * selecting the children where they landed. Every index after the container
+ * moves back one, so a queued edit goes from its own hash.
+ */
+export async function unwrapElement(
+  page: string,
+  key: ElementKey,
+  {
+    selection = selectionStore,
+    live = liveStore,
+    send = fetch,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+    catchUp = catchUpTree,
+  }: Omit<PlaceDeps, 'mode' | 'size'> & {
+    /** Brings the frame's element tree up to the bytes the write answered, `catchUpTree` by default. */
+    catchUp?: (ref: string, hash: string) => Promise<void>
+  } = {},
+): Promise<boolean> {
+  const ref = key.frame
+  const holder = live.getState().claims[ref]
+  if (holder) {
+    notify({
+      title: 'Container kept',
+      description: `${holder.tag} is editing ${ref.split('/').at(-1) ?? ref}, so nothing was written.`,
+    })
+    return false
+  }
+  const landed = await inFrameTurn(ref, async (prior): Promise<Landed> => {
+    const before = prior ? await prior : undefined
+    if (before === null) return null
+    const follows = before !== undefined && before.from.includes(key.hash)
+    const rebased = follows && (!before.shifted || before.at.has(key.index))
+    const from = rebased ? before.to : key.hash
+    const index = rebased ? (before.at.get(key.index) ?? key.index) : key.index
+    const done = awaitHash(ref)
+    rememberHash(ref, from)
+    try {
+      const answer = await writeBoard<UnwrapResult>(
+        '/api/frames/unwrap',
+        { ref, hash: from, index },
+        'POST',
+        send,
+      )
+      rememberHash(ref, answer.hash)
+      if (selection.getState().page === page) {
+        selectElements(
+          selection,
+          page,
+          answer.children.map((child) => ({
+            frame: ref,
+            index: child,
+            hash: answer.hash,
+          })),
+        )
+      }
+      done()
+      // The turn holds until Layers reads the shifted tree, or a failed read leaves it.
+      await catchUp(ref, answer.hash).catch(() => {})
+      return { from: [from], to: answer.hash, at: new Map(), shifted: true }
+    } catch (error) {
+      if (!(error instanceof WaitDropped)) {
+        notify({
+          title: 'Container kept',
           description:
             error instanceof BoardWriteError
               ? sentence(error.message)

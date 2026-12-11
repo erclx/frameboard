@@ -778,6 +778,45 @@ describe('the wrap row', () => {
     expect(runs.count).toBe(1)
   })
 
+  it('lists Remove container after Create component and runs it', async () => {
+    const runs = { count: 0 }
+    unregisters.push(
+      registerActions(
+        ['component.create', 'element.unwrap'].map((id) => ({
+          id,
+          label: id,
+          group: 'selection' as const,
+          palette: false,
+          enabled: () => true,
+          run: () => {
+            if (id === 'element.unwrap') runs.count += 1
+          },
+        })),
+      ),
+    )
+    render(<Board page={PAGE} />)
+    selectElement(selectionStore, PAGE.ref, {
+      frame: A.ref,
+      index: 2,
+      hash: 'h',
+    })
+    outline()
+
+    rightClick(centerOf(A.ref))
+
+    const menu = await screen.findByRole('menu')
+    const rows = within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent ?? '')
+    expect(rows.findIndex((text) => text.startsWith('Remove container'))).toBe(
+      rows.findIndex((text) => text.startsWith('Create component')) + 1,
+    )
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: /Remove container/ }),
+    )
+    expect(runs.count).toBe(1)
+  })
+
   it('leaves Use auto layout out of one selected element menu', async () => {
     standIn()
     render(<Board page={PAGE} />)
