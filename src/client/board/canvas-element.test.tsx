@@ -119,7 +119,16 @@ describe('double-clicking an element in a frame', () => {
     })
   })
 
-  it('opens an unselected text for typing on one double-click', async () => {
+  /** A double-click at the point, as a mouse sends its two presses. */
+  function doubleClick(
+    hit: HTMLElement,
+    at: { clientX: number; clientY: number },
+  ) {
+    click(hit, at, 1)
+    click(hit, at, 2)
+  }
+
+  it("selects the frame's own child under an unselected text, opening nothing", async () => {
     const { drawn, hit, heading } = await renderCard()
     const scale = drawn.width / CARD.box.width
     const at = {
@@ -127,8 +136,41 @@ describe('double-clicking an element in a frame', () => {
       clientY: drawn.top + 50 * scale,
     }
 
-    click(hit, at, 1)
-    click(hit, at, 2)
+    doubleClick(hit, at)
+
+    await expect.poll(() => selectionStore.getState().element?.index).toBe(3)
+    expect(heading.hasAttribute(EDITING)).toBe(false)
+  })
+
+  it('selects the text one level inside a selected container, opening nothing', async () => {
+    const { drawn, hit, heading } = await renderCard()
+    const scale = drawn.width / CARD.box.width
+    const at = {
+      clientX: drawn.left + 60 * scale,
+      clientY: drawn.top + 50 * scale,
+    }
+    doubleClick(hit, at)
+    await expect.poll(() => selectionStore.getState().element?.index).toBe(3)
+
+    doubleClick(hit, at)
+
+    await expect.poll(() => selectionStore.getState().element?.index).toBe(4)
+    expect(heading.hasAttribute(EDITING)).toBe(false)
+  })
+
+  it('opens a selected text for typing on a double-click', async () => {
+    const { drawn, hit, heading } = await renderCard()
+    const scale = drawn.width / CARD.box.width
+    const at = {
+      clientX: drawn.left + 60 * scale,
+      clientY: drawn.top + 50 * scale,
+    }
+    doubleClick(hit, at)
+    await expect.poll(() => selectionStore.getState().element?.index).toBe(3)
+    doubleClick(hit, at)
+    await expect.poll(() => selectionStore.getState().element?.index).toBe(4)
+
+    doubleClick(hit, at)
 
     await expect.poll(() => heading.hasAttribute(EDITING)).toBe(true)
     expect(selectionStore.getState().element?.index).toBe(4)
@@ -164,7 +206,7 @@ describe('double-clicking an element in a frame', () => {
     return event
   }
 
-  /** Opens the heading for typing by a double-click, once its outline draws. */
+  /** Opens the heading for typing by double-clicks, once its outline draws. */
   async function openHeading() {
     const card = await renderCard()
     const scale = card.drawn.width / CARD.box.width
@@ -172,8 +214,12 @@ describe('double-clicking an element in a frame', () => {
       clientX: card.drawn.left + x * scale,
       clientY: card.drawn.top + y * scale,
     })
-    click(card.hit, on(60, 50), 1)
-    click(card.hit, on(60, 50), 2)
+    // The card, then the heading, then the heading's text, one level per double-click.
+    doubleClick(card.hit, on(60, 50))
+    await expect.poll(() => selectionStore.getState().element?.index).toBe(3)
+    doubleClick(card.hit, on(60, 50))
+    await expect.poll(() => selectionStore.getState().element?.index).toBe(4)
+    doubleClick(card.hit, on(60, 50))
     await expect.poll(() => card.heading.hasAttribute(EDITING)).toBe(true)
     await expect
       .poll(() => document.querySelector('[data-element-selection]'))

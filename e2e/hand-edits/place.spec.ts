@@ -449,7 +449,7 @@ test.describe('placing text and shapes into a frame', () => {
     expect(layout()).toEqual(placed)
   })
 
-  test('a placed Text opens for typing, and one double-click on a text element edits it the same way', async ({
+  test('a placed Text opens for typing, and a double-click on a selected text element edits it the same way', async ({
     page,
   }) => {
     await page.goto(await server.ticketUrl())
@@ -480,7 +480,9 @@ test.describe('placing text and shapes into a frame', () => {
     await expect
       .poll(() => shownHash(page))
       .toBe(createHash('sha256').update(read()).digest('hex'))
-    // One double-click with nothing selected opens the text.
+    // The first double-click selects the text, and the next opens it.
+    await page.mouse.dblclick(headline.x, headline.y)
+    await expect(page.locator('[data-element-selection]')).toBeVisible()
     await page.mouse.dblclick(headline.x, headline.y)
     await expect(hero(page).locator('h1')).toBeFocused()
     await page.keyboard.type('Wel')
@@ -535,6 +537,9 @@ test.describe('placing text and shapes into a frame', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
     const headline = await centerOf(page, 'h1')
+    // The first double-click selects the text, and the next opens it.
+    await page.mouse.dblclick(headline.x, headline.y)
+    await expect(page.locator('[data-element-selection]')).toBeVisible()
     await page.mouse.dblclick(headline.x, headline.y)
     await expect(hero(page).locator('h1')).toBeFocused()
 
@@ -595,11 +600,15 @@ test.describe('placing text and shapes into a frame', () => {
     const code = await hero(page).locator('li code').boundingBox()
     if (!code) throw new Error('The code has no box on screen')
 
-    // Past the code's right edge, on the run after it.
-    await page.mouse.dblclick(
-      code.x + code.width + 24,
-      code.y + code.height / 2,
-    )
+    // Past the code's right edge, on the run after it, stepping to the list, its item, then typing.
+    const run = { x: code.x + code.width + 24, y: code.y + code.height / 2 }
+    const row = (name: string) =>
+      page.getByRole('button', { name, exact: true })
+    await page.mouse.dblclick(run.x, run.y)
+    await expect(row('ul')).toHaveAttribute('aria-current', 'true')
+    await page.mouse.dblclick(run.x, run.y)
+    await expect(row('li')).toHaveAttribute('aria-current', 'true')
+    await page.mouse.dblclick(run.x, run.y)
     await expect(hero(page).locator('li')).toBeFocused()
     await page.keyboard.type(' same key')
     await page.keyboard.press('Escape')

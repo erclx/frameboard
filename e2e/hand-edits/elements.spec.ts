@@ -333,6 +333,41 @@ test.describe('selecting an element inside a frame', () => {
     await expect.poll(order).toEqual(['Headline', 'Caption'])
   })
 
+  test('a double-click steps one level per press and types only into text already selected, Shift+Enter climbs back, and Enter types', async ({
+    page,
+  }) => {
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    const command = page
+      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .locator('code')
+    const box = await settledBox(page, 'code')
+    const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const selected = async () => (await selection()).element?.name ?? null
+
+    await page.mouse.dblclick(center.x, center.y)
+    await expect.poll(selected).toBe('Caption')
+    await page.mouse.dblclick(center.x, center.y)
+    await expect.poll(selected).toBe('Command')
+    await expect(command).not.toBeFocused()
+    await page.mouse.dblclick(center.x, center.y)
+    await expect(command).toBeFocused()
+
+    await page.keyboard.press('Escape')
+    await expect(command).not.toBeFocused()
+    await expect.poll(selected).toBe('Command')
+    await page.keyboard.press('Shift+Enter')
+    await expect.poll(selected).toBe('Caption')
+    await page.keyboard.press('Shift+Enter')
+    await expect.poll(selected).toBeNull()
+    expect((await selection()).frames).toEqual([HERO])
+
+    await cmdClick(page, 'code')
+    await expect.poll(selected).toBe('Command')
+    await page.keyboard.press('Enter')
+    await expect(command).toBeFocused()
+  })
+
   test('a click on the sibling of a double-clicked rectangle selects that sibling, outline and inspector both', async ({
     page,
   }) => {

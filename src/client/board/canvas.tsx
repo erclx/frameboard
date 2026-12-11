@@ -46,13 +46,12 @@ import { showsDeviceBar } from './device/turn'
 import { useElementActions } from './element/actions'
 import { BindingLinks } from './element/binding-links'
 import { ElementGhosts, ElementOverlay } from './element/overlay'
-import { pickElementRead } from './element/pick'
+import { pickBelow, pickElementRead } from './element/pick'
 import { followReports } from './element/report'
 import {
   editTextInPlace,
   editTextWhenShown,
   framePoint,
-  overElement,
   pressInEdit,
   type TextEditing,
   type WriteText,
@@ -821,36 +820,51 @@ export function Canvas({
     openTextRef.current = (key) => void editText(key, false)
   })
 
-  // Edits the text or turns the model selected before the double-click, else picks inside the frame.
+  /**
+   * Steps one level below the selection held before the double-click, under
+   * the pointer, the frame's own child when the frame or nothing was. On the
+   * deepest element there, which a copy is, it edits the text or turns the
+   * model instead.
+   */
   const doubleClick = (event: MouseEvent) => {
     const viewport = viewportRef.current
-    const held = pressedOn.current
     if (
-      viewport &&
-      layer &&
-      held &&
-      !(noting || hand || framing || sectioning || placing)
-    ) {
-      const [x, y] = zoomTransform(viewport).invert(pointer(event, viewport))
-      const drawn = withDrawn(frames)
-      const at = framePoint(drawn, held.frame, { x, y }) ?? undefined
-      void overElement(layer, drawn, held, { x, y })
-        .then(
-          async (over) =>
-            over &&
-            ((await editText(held, false, at)) ||
-              (await turnInPlace(layer, held))),
-        )
-        .then((opened) => {
-          if (!opened) pickInside(event, true)
-        })
+      noting ||
+      hand ||
+      framing ||
+      sectioning ||
+      placing ||
+      !viewport ||
+      !layer
+    )
       return
-    }
-    pickInside(event, true)
+    const held = pressedOn.current
+    const [x, y] = zoomTransform(viewport).invert(pointer(event, viewport))
+    // A step waiting on its frame's tree yields to any click made after it.
+    const turn = ++picks.current
+    const drawn = withDrawn(frames)
+    void pickBelow(layer, drawn, { x, y }, held, readTree).then(
+      async (below) => {
+        if (!below || turn !== picks.current) return
+        const stays =
+          held !== null &&
+          below.frame === held.frame &&
+          below.index === held.index
+        if (!stays) {
+          selectElement(selectionStore, page.ref, below)
+          return
+        }
+        const at = framePoint(drawn, below.frame, { x, y }) ?? undefined
+        const opened =
+          (await editText(below, false, at)) ||
+          (await turnInPlace(layer, below))
+        if (!opened) selectElement(selectionStore, page.ref, below)
+      },
+    )
   }
 
-  /** Selects the element under `event`, and opens it for typing when `edit` and it holds only text. */
-  const pickInside = (event: MouseEvent, edit = false) => {
+  /** Selects the deepest element under `event`, as a Ctrl-click does. */
+  const pickInside = (event: MouseEvent) => {
     const viewport = viewportRef.current
     // Only the Move tool selects, so every other tool picks nothing.
     if (
@@ -868,12 +882,9 @@ export function Canvas({
     const turn = ++picks.current
     const drawn = withDrawn(frames)
     void pickElementRead(layer, drawn, { x, y }, readTree).then((element) => {
-      if (!element || turn !== picks.current) return
-      // Opening an edit selects the element first, text or not.
-      if (edit) {
-        const at = framePoint(drawn, element.frame, { x, y }) ?? undefined
-        void editText(element, false, at)
-      } else selectElement(selectionStore, page.ref, element)
+      if (element && turn === picks.current) {
+        selectElement(selectionStore, page.ref, element)
+      }
     })
   }
 
