@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.68.0](https://github.com/erclx/frameboard/compare/v0.67.0...v0.68.0) (2026-12-11)
+
+
+### Features
+
+* **canvas:** step a double-click one level down and fix a Layers drop ([#585](https://github.com/erclx/frameboard/issues/585)) ([9a16710](https://github.com/erclx/frameboard/commit/9a16710042f8a1e76fc51bc93bc30e1002367479))
+
+
+### Bug Fixes
+
+* **inspector:** fit four-digit sizes and hold the crumb name when narrow ([#582](https://github.com/erclx/frameboard/issues/582)) ([152a9d5](https://github.com/erclx/frameboard/commit/152a9d54d83f037bd2a34f43fb3083cac5fb9971))
+* **server:** accept a new board's token before writing its address ([#584](https://github.com/erclx/frameboard/issues/584)) ([00c6956](https://github.com/erclx/frameboard/commit/00c6956dc0f08f02d328c80e901d2bacfb9eef06))
+
 ## [0.67.0](https://github.com/erclx/frameboard/compare/v0.66.0...v0.67.0) (2026-12-11)
 
 
