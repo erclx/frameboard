@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.70.0](https://github.com/erclx/frameboard/compare/v0.69.0...v0.70.0) (2026-12-11)
+
+
+### Features
+
+* **canvas:** drag shapes into another frame and preview copies live ([#591](https://github.com/erclx/frameboard/issues/591)) ([6641196](https://github.com/erclx/frameboard/commit/66411961ddd2821759ec2beb588c4c2ba213dd9c))
+
 ## [0.69.0](https://github.com/erclx/frameboard/compare/v0.68.0...v0.69.0) (2026-12-11)
 
 
