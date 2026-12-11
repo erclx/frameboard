@@ -190,6 +190,16 @@ describe('recent boards', () => {
       )
     }
 
+    it('records no scratch root a review, drive, or dev copy serves', async () => {
+      const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'pr', 'b')
+      seed([], { scratchPruned: true })
+
+      await recordBoard(copy, env)
+      await recordBoard(board('a'), env)
+
+      expect(await roots()).toEqual([join(boards, 'a')])
+    })
+
     it('drops a scratch root and keeps a project root on the first write', async () => {
       const project = join(sep, 'home', 'me', 'boards', 'site')
       const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'b')
@@ -198,17 +208,6 @@ describe('recent boards', () => {
       await recordBoard(board('a'), env)
 
       expect(await roots()).toEqual([join(boards, 'a'), project])
-    })
-
-    it('prunes once, leaving a scratch row recorded after it', async () => {
-      const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'b')
-      seed([])
-      await recordBoard(board('a'), env)
-      await recordBoard(copy, env)
-
-      await recordBoard(board('b'), env)
-
-      expect(await roots()).toContain(copy)
     })
 
     it('skips a file already marked pruned', async () => {

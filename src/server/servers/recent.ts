@@ -42,17 +42,24 @@ export async function readRecentBoards(
   return (await readFile(recentPath(env))).boards
 }
 
-/** Puts a served root at the top, matched by realpath so a board never lists twice. */
+/**
+ * Puts a served root at the top, matched by realpath so a board never lists
+ * twice. A scratch copy is never listed, though it still lists as running.
+ */
 export async function recordBoard(
   root: string,
   env: NodeJS.ProcessEnv = process.env,
   now: Date = new Date(),
 ): Promise<void> {
   const real = await realOf(root)
-  await change(env, (boards) => [
-    { root: real, openedAt: now.toISOString() },
-    ...boards.filter((entry) => entry.root !== real),
-  ])
+  await change(env, (boards) =>
+    isScratchRoot(real)
+      ? boards
+      : [
+          { root: real, openedAt: now.toISOString() },
+          ...boards.filter((entry) => entry.root !== real),
+        ],
+  )
 }
 
 /** Drops a root from the record, leaving its folder alone. True when it was listed. */
