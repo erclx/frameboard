@@ -43,3 +43,4 @@ Position ends on the Rotation row, after X and Y, and Appearance keeps opacity a
 - A place reads the parent's position from the static cascade, which misses a sheet a load cannot read, so a miss writes `relative` anyway and one undo restores it
 - An element its `rotate` turns or its transform tilts in 3D takes no corner resize and draws no marks, and a rotation or tilt preview lags the outline until the write reloads the frame
 - Hug under a block parent writes `width: fit-content`, and Fill as `flex: 1 1 0` can shrink a child below its content width under `overflow: hidden`
+- W and H show their mode trigger as a chevron alone under a 92px field, with the mode in its accessible name and tooltip, so a four-digit size reads whole in a narrow inspector
