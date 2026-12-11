@@ -124,6 +124,23 @@ async function paddedHero(page: Page): Promise<void> {
 }
 
 /**
+ * Serves hero with a wrapping row under its headline, and puts the file back
+ * once the page closes.
+ */
+async function rowOnHero(page: Page): Promise<void> {
+  const path = join(SERVED_BOARD, 'webapp/home/hero.html')
+  const original = readFileSync(path, 'utf8')
+  writeFileSync(
+    path,
+    original.replace(
+      '<p data-name="Caption">',
+      '<div data-name="Container" style="display: flex; flex-wrap: wrap; gap: 16px; padding: 8px 24px 24px"><span>One</span><span>Two</span></div><p data-name="Caption">',
+    ),
+  )
+  page.once('close', () => writeFileSync(path, original))
+}
+
+/**
  * Serves hero on Sketch with two of the kit's buttons under its headline, the
  * first primary, and puts the file back once the page closes.
  */
@@ -743,6 +760,27 @@ export function inspectorCases(theme: 'light' | 'dark'): CaptureCase[] {
           headlineOnHero,
           // The section draws only for an element, and filled once the tilt is read.
           readyWhen(`body:has(#inspector-tilt):has(${STYLES_READ})`),
+        ),
+      ),
+    },
+    {
+      section: 'element-layout',
+      writes: 'board',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      // A wrapping row, its Wrap toggle on and its padding open per side.
+      setup: themed(
+        both(
+          rowOnHero,
+          noAgentChanges,
+          asWriter,
+          elementInFrame('webapp/home/hero', '[data-name="Container"]', true),
+          readyWhen(
+            'body:has([aria-label="Wrap"][aria-pressed="true"]):has([aria-label="Width mode"]:not([disabled]))',
+          ),
         ),
       ),
     },

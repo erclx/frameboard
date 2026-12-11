@@ -72,7 +72,7 @@ export function SizeRow({
         <NumberField
           label={label}
           prefix={axis === 'width' ? 'W' : 'H'}
-          inset="pl-[20px]"
+          inset="pl-[20px] @min-[84px]:pl-[22px]"
           // Clears the mode trigger, so a four-digit size still shows whole.
           inputClassName="pr-[30px] @min-[84px]:pr-[41px]"
           value={value}

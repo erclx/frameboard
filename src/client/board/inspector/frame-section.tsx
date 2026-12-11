@@ -257,7 +257,7 @@ export function FrameCrumb({
         /
       </span>
       <span className="min-w-0 truncate font-semibold">{element}</span>
-      {action ? <span className="-mr-1.5 ml-auto flex">{action}</span> : null}
+      {action ? <span className="ml-auto flex">{action}</span> : null}
     </section>
   )
 }
