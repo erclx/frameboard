@@ -1158,26 +1158,27 @@ describe('InspectorPanel with an element selected', () => {
       trees.store.setState({ byRef: {} })
     })
 
+    const version = Number.MAX_SAFE_INTEGER
+    const headlineTree = {
+      ref: HERO.ref,
+      hash: HASH,
+      elements: [
+        {
+          index: 3,
+          parent: null,
+          tag: 'h1',
+          name: 'Headline',
+          textOnly: true,
+          layout: 'block' as const,
+          round: false,
+          placed: false,
+        },
+      ],
+    }
+
     it('holds the Layers name while the frame’s tree re-reads after a write', async () => {
-      const tree = {
-        ref: HERO.ref,
-        hash: HASH,
-        elements: [
-          {
-            index: 3,
-            parent: null,
-            tag: 'h1',
-            name: 'Headline',
-            textOnly: true,
-            layout: 'block' as const,
-            round: false,
-            placed: false,
-          },
-        ],
-      }
-      const version = Number.MAX_SAFE_INTEGER
       trees.store.setState({
-        byRef: { [HERO.ref]: { status: 'ready', version, tree } },
+        byRef: { [HERO.ref]: { status: 'ready', version, tree: headlineTree } },
       })
       await mountFrame('<h1>Hello</h1>')
 
@@ -1193,6 +1194,31 @@ describe('InspectorPanel with an element selected', () => {
 
       expect(crumb).toHaveTextContent('Headline')
       expect(crumb).not.toHaveTextContent('element')
+    })
+
+    it('names no element while the tree re-reads after a write selects another', async () => {
+      trees.store.setState({
+        byRef: { [HERO.ref]: { status: 'ready', version, tree: headlineTree } },
+      })
+      await mountFrame('<h1>Hello</h1>')
+      renderWith(3)
+      const crumb = await screen.findByRole('region', { name: 'Frame' })
+      expect(crumb).toHaveTextContent('Headline')
+
+      // A wrap selects its new container at the index the headline held.
+      act(() => {
+        trees.store.setState({
+          byRef: { [HERO.ref]: { status: 'loading', version } },
+        })
+        selectElement(selectionStore, 'studio/home', {
+          frame: HERO.ref,
+          index: 3,
+          hash: 'd'.repeat(64),
+        })
+      })
+
+      expect(crumb).toHaveTextContent('element')
+      expect(crumb).not.toHaveTextContent('Headline')
     })
   })
 
