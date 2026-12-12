@@ -6,9 +6,8 @@ import type { Handlers } from './handler'
 
 /**
  * Hides a scroll or hugging frame's own scrollbar, which takes layout width in
- * desktop Chrome on Linux and Windows, so the board lays it out at the size
- * capture, the checks, and the hug measure do, their headless browser drawing
- * none.
+ * desktop Chrome on Linux and Windows, so the board lays it out at the size the
+ * headless capture, checks, and hug measure read, which draw none.
  */
 const HIDDEN_SCROLLBAR = 'html { scrollbar-width: none }'
 

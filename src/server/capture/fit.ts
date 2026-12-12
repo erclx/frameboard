@@ -172,10 +172,9 @@ export async function fitFrame(
 }
 
 /**
- * The flow's `fit-content` width, widened to the furthest right edge of every
- * child it can see. The reach is read at the width it would settle on, so a
- * child anchored by `right`, a percentage, or the viewport follows the width
- * rather than pushing it out, and once more after widening.
+ * The flow's `fit-content` width, widened to every visible child's right edge
+ * read at the width it would settle on, so a child anchored by `right`, a
+ * percentage, or the viewport follows the width rather than pushing it out.
  */
 async function readHugWidth(page: Page, height: number): Promise<number> {
   await page.setViewportSize({ width: HUG_MAX_WIDTH, height })
