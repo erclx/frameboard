@@ -305,14 +305,14 @@ describe('frames', () => {
       ).rejects.toMatchObject({ code: 'name-taken', exitCode: 4 })
     })
 
-    it('duplicate in its own page sits 80 past the source on top', async () => {
+    it('duplicate in its own page slides past the frame beside the source, on top', async () => {
       const root = open()
 
       const copy = await duplicateFrame(root, 'webapp/home/hero', { cwd: root })
 
       expect(copy).toMatchObject({
         name: 'hero-2',
-        box: { x: 1520, y: 0, width: 1440, height: 900 },
+        box: { x: 1990, y: 0, width: 1440, height: 900 },
         order: 2,
       })
       expect(file('webapp/home/hero-2.html')).toBe(
@@ -320,7 +320,7 @@ describe('frames', () => {
       )
     })
 
-    it('duplicate into another project keeps the box and takes -2 on a collision', async () => {
+    it('duplicate into another project slides off the frame in its box and takes -2 on a collision', async () => {
       const root = open()
       writeFileSync(join(root, 'marketing/launch/Hero.html'), '<p>taken</p>')
 
@@ -331,8 +331,42 @@ describe('frames', () => {
 
       expect(copy).toMatchObject({
         ref: 'marketing/launch/hero-2',
-        box: { x: 0, y: 0, width: 1440, height: 900 },
+        // Past landing and the unplaced Hero, which lists at the next slot.
+        box: { x: 3040, y: 0, width: 1440, height: 900 },
       })
+    })
+
+    it('duplicate twice in a row lands the second clear of the first', async () => {
+      const root = open()
+
+      await duplicateFrame(root, 'webapp/home/hero', { cwd: root })
+      const second = await duplicateFrame(root, 'webapp/home/hero', {
+        cwd: root,
+      })
+
+      expect(second).toMatchObject({ name: 'hero-3', box: { x: 3510, y: 0 } })
+    })
+
+    it('duplicate counts a hidden frame in its box as taken', async () => {
+      const root = open()
+
+      const copy = await duplicateFrame(root, 'webapp/home/hero', {
+        cwd: root,
+        to: 'webapp/settings',
+      })
+
+      expect(copy.box).toMatchObject({ x: 914, y: 0 })
+    })
+
+    it('duplicate lands an offset copy where asked, over a frame or not', async () => {
+      const root = open()
+
+      const copy = await duplicateFrame(root, 'webapp/home/hero', {
+        cwd: root,
+        offset: { x: 1520, y: 0 },
+      })
+
+      expect(copy.box).toMatchObject({ x: 1520, y: 0 })
     })
 
     it('duplicate fails name-taken under an explicit --name', async () => {
@@ -1064,6 +1098,7 @@ describe('frames', () => {
       it('duplicate stands a laptop copy 80 clear of its source, base to body', async () => {
         const root = open()
         await setFrameDevice(root, 'webapp/home/hero', true, { cwd: root })
+        await moveFrame(root, 'webapp/home/about', { cwd: root, x: 9000 })
 
         const copy = await duplicateFrame(root, 'webapp/home/hero', {
           cwd: root,
