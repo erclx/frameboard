@@ -9,6 +9,8 @@ description: Selection, hide and lock, arranging and snapping, copying a frame a
 
 Owns what the developer does to frames by hand outside the inspector, being selection, hide and lock, arranging, copying, the right-click menus, and the key or drag behind each. The history undo and redo read is in `canon/context/board/commands.md`.
 
+A gesture change reads `canon/figma/index.md` first, the record of Figma's documented behavior beside Frameboard's.
+
 ## Layout
 
 ### `src/client/board/element/`
