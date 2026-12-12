@@ -323,7 +323,7 @@ export function elementActions(context: ElementContext): Action[] {
         const found = ready()
         if (!found) return
         const edits = arrangeMembers(found.members, arranged)
-        // A press is never silent: a refused write already toasts, so only these two cases are left to name.
+        // An enabled press is never silent: a refused write already toasts, so only these two cases are left to name.
         if (edits.length === 0) {
           unmoved('These shapes already line up.')
           return

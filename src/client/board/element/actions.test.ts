@@ -1010,6 +1010,23 @@ describe('arranging elements', () => {
     add.mockRestore()
   })
 
+  it('leaves a refused write to the one toast its write raises', async () => {
+    const add = vi.spyOn(toast, 'add')
+    const { selection, action, edits } = setup({
+      members: FREE,
+      write: async () => false,
+    })
+    both(selection)
+
+    action('element.alignTop').run()
+
+    await vi.waitFor(() => expect(edits[0]?.commits).toHaveLength(1))
+    // A macrotask drains every microtask the settled write could still queue a toast on.
+    await new Promise((settle) => setTimeout(settle, 0))
+    expect(add).not.toHaveBeenCalled()
+    add.mockRestore()
+  })
+
   it('stands disabled with one element left beside a hidden one', () => {
     const { selection, action } = setup({ members: FREE.slice(0, 1) })
     both(selection)
