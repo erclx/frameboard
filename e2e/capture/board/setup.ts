@@ -847,6 +847,43 @@ export function actWhen(
   }
 }
 
+/**
+ * Once `ready` matches, presses `$mod` with the key `code` names on the board's
+ * window, as a shortcut held on the canvas reaches the registry.
+ */
+export function modKeyWhen(
+  ready: string,
+  code: string,
+): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.addInitScript(
+      ({ ready, code, frames }) => {
+        if (window !== window.top) return
+        let left = frames
+        const press = () => {
+          if (!document.querySelector(ready)) {
+            if (--left > 0) requestAnimationFrame(press)
+            else console.error(`${ready} never drew to press ${code} over`)
+            return
+          }
+          const mac = /Mac/.test(navigator.platform)
+          window.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key: code.replace(/^Key/, '').toLowerCase(),
+              code,
+              metaKey: mac,
+              ctrlKey: !mac,
+              bubbles: true,
+            }),
+          )
+        }
+        document.addEventListener('DOMContentLoaded', press)
+      },
+      { ready, code, frames: ROW_FRAMES },
+    )
+  }
+}
+
 /** The unlocked about row's lock button enables once the server grants writes, so it marks a tab that may write. */
 export const WRITES_GRANTED = 'button[aria-label="Lock about"]:not([disabled])'
 

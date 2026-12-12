@@ -16,7 +16,9 @@ import {
   both,
   chooseOnLoad,
   focusOnLoad,
+  headlineOnHero,
   LIVE_BOARD,
+  modKeyWhen,
   noAgentChanges,
   noTokens,
   openOverlayOnLoad,
@@ -31,6 +33,12 @@ import {
   webappKits,
   WRITES_GRANTED,
 } from './setup'
+
+/** A selected element in a tab the server lets write, which the element keys need. */
+const ELEMENT_WRITABLE = `body:has(${WRITES_GRANTED}) [data-element-selection]`
+
+/** The success toast an element copy raises once the server holds it. */
+const ELEMENT_HELD = '[data-slot="toast"]:not([data-starting-style])'
 
 /** The window a published copy opens in on a phone. */
 const PHONE = { width: 360, height: 732 }
@@ -1776,6 +1784,41 @@ export function chromeCases(theme: 'light' | 'dark'): CaptureCase[] {
         both(
           openOverlayOnLoad('commands', 'edit theme'),
           readyWhen('[role="listbox"] [role="option"]'),
+        ),
+      ),
+    },
+    {
+      // The palette's element rows over a copied headline, Paste elements among them.
+      section: 'palette-element',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          asWriter,
+          headlineOnHero,
+          modKeyWhen(ELEMENT_WRITABLE, 'KeyC'),
+          openOverlayOnLoad('commands', 'element', ELEMENT_HELD),
+          readyWhen('[role="listbox"] [role="option"]'),
+        ),
+      ),
+    },
+    {
+      // The toast an element copy raises, naming it and where it pastes.
+      section: 'toast-element-copy',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          asWriter,
+          headlineOnHero,
+          modKeyWhen(ELEMENT_WRITABLE, 'KeyC'),
+          readyWhen(ELEMENT_HELD),
         ),
       ),
     },
