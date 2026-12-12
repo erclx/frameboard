@@ -653,20 +653,23 @@ export async function fitHeight(
 ): Promise<FrameRecord> {
   return updatePlacement(root, ref, options, (placement) => {
     if (placement.scroll) throw fitScrollError(ref)
-    return fittedPlacement(placement, height, options.widths)
+    return fittedPlacement(placement, { height, widths: options.widths })
   })
 }
 
-/** A placement hugging its measured height, each listed linked width taking its own. */
+/** A placement hugging its measured height, each listed linked width taking its own, and its width where one was measured. */
 function fittedPlacement(
   placement: Placement,
-  height: number,
-  widths: readonly LinkedWidth[] | undefined,
+  { height, widths, width }: NonNullable<HeightTarget['measured']>,
 ): Placement {
   return {
     ...placement,
-    box: { ...placement.box, height },
+    box:
+      width === undefined
+        ? { ...placement.box, height }
+        : { ...placement.box, width, height },
     hugHeight: true,
+    ...(width === undefined ? {} : { hugWidth: true }),
     widths: placement.widths.map((linked) => ({
       ...linked,
       height:
@@ -683,8 +686,15 @@ export type HeightMode = 'fixed' | 'fit' | 'scroll'
 export interface HeightTarget {
   ref: string
   expected: Box
-  /** The content height `fit` takes, with each linked width's own. */
-  measured?: { height: number; widths?: readonly LinkedWidth[] }
+  /**
+   * The content height `fit` takes, with each linked width's own, and the
+   * content width where the fit hugs that axis too.
+   */
+  measured?: {
+    height: number
+    widths?: readonly LinkedWidth[]
+    width?: number
+  }
   /** The screen height `scroll` takes, over the drop a hugging height takes without it. */
   height?: number
 }
@@ -754,7 +764,7 @@ function heightPlacement(
     )
   }
   return {
-    ...fittedPlacement(placement, measured.height, measured.widths),
+    ...fittedPlacement(placement, measured),
     scroll: false,
   }
 }

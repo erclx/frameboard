@@ -4,7 +4,7 @@ import { ask, bridgedFrame } from '@/test/frame-bridge'
 
 import BRAND from '../../test/fixtures/boards/basic/marketing/assets/brand.woff2?url'
 import CLIP from '../../test/fixtures/boards/basic/marketing/assets/clip.webm?url'
-import { readResize, resizeKindOf } from './measure'
+import { readResize, resizeKindOf, takesTurn } from './measure'
 
 const HASH = 'c'.repeat(64)
 
@@ -82,6 +82,32 @@ describe('resizeKindOf', () => {
     body.append(document.createElement('div'))
 
     expect(resizeKindOf(body)).toBeNull()
+  })
+})
+
+describe('takesTurn', () => {
+  const turns = (markup: string) => {
+    const element = parse(markup)
+    return element ? takesTurn(element) : null
+  }
+
+  it.each([
+    ['a block', '<div style="width: 40px; height: 40px"></div>'],
+    ['a block a rotate already turns', '<div style="rotate: 30deg">a</div>'],
+    ['an inline-block', '<span style="display: inline-block">a</span>'],
+    ['an inline image', `<img src="${WIDE_PNG}" alt="">`],
+  ])('reads %s as one a rotate renders on', (_name, markup) => {
+    expect(turns(markup)).toBe(true)
+  })
+
+  it.each([
+    ['inline text', '<span>a</span>'],
+    [
+      'a box whose children stand in for it',
+      '<div style="display: contents"><p>a</p></div>',
+    ],
+  ])('reads %s as one a rotate skips', (_name, markup) => {
+    expect(turns(markup)).toBe(false)
   })
 })
 

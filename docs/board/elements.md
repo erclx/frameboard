@@ -21,6 +21,8 @@ Drag an element to move it. Press Delete to take it out, or double-click or pres
 
 Drag a corner or an edge of selected upright text, a shape, an image, a video, a model, or a container to resize it, text by its left and right edges only. Text wraps to the new width, a container sets each side you drag to Fixed, Shift keeps a shape's or media's ratio, and Alt resizes from the center.
 
+Drag a handle past the opposite side to flip the element, or double-click an edge to set that side to Hug. Press just outside a corner and drag to turn it about its center, Shift snapping to 15 degrees and the size chip showing the angle.
+
 - Inline text and a divider draw no corner marks, nor does anything under 24px on a side, whose outline corner still resizes it
 
 ## Where a new element lands

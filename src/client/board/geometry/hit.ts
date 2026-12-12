@@ -82,11 +82,47 @@ export function handleAt(
   return null
 }
 
-/** The CSS cursor a handle's drag takes, along its diagonal or its own axis. */
+/** How far past a selected element's corner, in screen pixels, a turn's zone starts and ends, beyond the resize reach. */
+const ROTATE_REACH = { from: 8, to: 20 }
+
+/**
+ * The selected element's corner whose turn zone holds a canvas point, a
+ * square ring 8 to 20 screen pixels out from the corner outside the box, else
+ * null. A press there rotates the element about its center.
+ */
+export function rotateAt(
+  bounds: Box,
+  point: Point,
+  zoom: number,
+): Corner | null {
+  const right = bounds.x + bounds.width
+  const bottom = bounds.y + bounds.height
+  const inside =
+    point.x >= bounds.x &&
+    point.x <= right &&
+    point.y >= bounds.y &&
+    point.y <= bottom
+  if (inside) return null
+  const west = Math.abs(point.x - bounds.x) <= Math.abs(point.x - right)
+  const north = Math.abs(point.y - bounds.y) <= Math.abs(point.y - bottom)
+  const reach =
+    Math.max(
+      Math.abs(point.x - (west ? bounds.x : right)),
+      Math.abs(point.y - (north ? bounds.y : bottom)),
+    ) * zoom
+  if (reach < ROTATE_REACH.from || reach > ROTATE_REACH.to) return null
+  return `${north ? 'n' : 's'}${west ? 'w' : 'e'}` as Corner
+}
+
+/** The cursor a turn zone takes, a curved arrow with a light halo for either canvas, else a crosshair. */
+export const ROTATE_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='white' stroke-width='4'%3E%3Cpath d='M6 16A8 8 0 0 1 16 6'/%3E%3Cpath d='M13 3l3 3-3 3M3 13l3 3 3-3'/%3E%3C/g%3E%3Cg stroke='black' stroke-width='1.5'%3E%3Cpath d='M6 16A8 8 0 0 1 16 6'/%3E%3Cpath d='M13 3l3 3-3 3M3 13l3 3 3-3'/%3E%3C/g%3E%3C/svg%3E") 12 12, crosshair`
+
+/** The CSS cursor a handle's drag takes, along its diagonal or its own axis, or a turn's. */
 export type HandleCursor =
   | ReturnType<typeof cornerCursor>
   | 'ns-resize'
   | 'ew-resize'
+  | typeof ROTATE_CURSOR
 
 export function handleCursor(handle: Handle): HandleCursor {
   if (handle === 'n' || handle === 's') return 'ns-resize'

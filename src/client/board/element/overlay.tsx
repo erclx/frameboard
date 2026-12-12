@@ -32,6 +32,7 @@ import {
   paintedIndexes,
   pictureUrl,
 } from './overflow'
+import { rotatingStore } from './rotate'
 import { editingTextStore, newTextStore } from './text-in-place'
 import { TurnSurface } from './turn-surface'
 
@@ -517,6 +518,10 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   const held = useStore(heldStore, (state) => state.held)
   const typing = useStore(newTextStore, (state) => state.key)
   const edited = useStore(editingTextStore, (state) => state.key)
+  // A canvas turn shows its angle where the size sits, as a resize shows its size.
+  const turned = useStore(rotatingStore, (state) =>
+    state && sameKey(state.key, element) ? state.degrees : null,
+  )
   const shown = pending ?? frame?.box
   const at = shown && pageBox(shown, frame?.device, frame?.turn)
   const holds = held !== null && held.key.frame === element?.frame
@@ -569,6 +574,7 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
         data-element-selection
         data-element-locked={locked || undefined}
         data-element-editing={typed || undefined}
+        data-element-turning={turned !== null || undefined}
         className="pointer-events-none absolute"
         style={{
           left: box.x,
@@ -598,7 +604,9 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
           : null}
         {bare || typed ? null : (
           <span data-chip className={CHIP}>
-            {sizeLabel(box, read?.hugsHeight ? 'height' : undefined)}
+            {turned === null
+              ? sizeLabel(box, read?.hugsHeight ? 'height' : undefined)
+              : `${turned}°`}
           </span>
         )}
       </div>

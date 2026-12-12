@@ -37,17 +37,86 @@ import {
 /**
  * The hero with a Free 160 by 120 box at `left` in its 1440 px width, in its
  * file since the picture route renders that, put back when the page closes.
+ * `extra` adds declarations after the box's own.
  */
-function freeBoxOnHero(left: number): (page: Page) => Promise<void> {
+function freeBoxOnHero(
+  left: number,
+  extra = '',
+): (page: Page) => Promise<void> {
   return async (page) => {
     const path = join(SERVED_BOARD, 'webapp/home/hero.html')
     const original = readFileSync(path, 'utf8')
-    const box = `<div data-name="Box" style="position: absolute; left: ${left}px; top: 300px; width: 160px; height: 120px; background: var(--primary)"></div>`
+    const box = `<div data-name="Box" style="position: absolute; left: ${left}px; top: 300px; width: 160px; height: 120px; background: var(--primary)${extra}"></div>`
     writeFileSync(path, original.replace('</body>', `${box}</body>`))
     page.once('close', () => {
       writeFileSync(path, original)
     })
   }
+}
+
+/** One rounded corner, so a flip or a turn of the box reads in a still. */
+const ONE_CORNER = '; border-radius: 0 0 0 48px'
+
+/**
+ * Presses just outside the selected element's south-east corner and sweeps
+ * the pointer 30 degrees about its center, held, until the outline marks a turn.
+ */
+async function turnHeld(page: Page): Promise<void> {
+  await page.addInitScript((frames) => {
+    if (window !== window.top) return
+    let left = frames
+    let pressed: { x: number; y: number; cx: number; cy: number } | null = null
+    const send = (target: EventTarget, type: string, x: number, y: number) =>
+      target.dispatchEvent(
+        new MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          view: window,
+          clientX: x,
+          clientY: y,
+        }),
+      )
+    const turn = () => {
+      if (document.querySelector('[data-element-turning]')) return
+      if (--left <= 0) {
+        console.error('The selected element never turned')
+        return
+      }
+      requestAnimationFrame(turn)
+      const outline = document.querySelector('[data-element-selection]')
+      const hit = document.querySelector('[data-hit-layer]')
+      const field = document.querySelector<HTMLInputElement>(
+        'input[aria-label="X position in its parent"]',
+      )
+      // A press before writes land starts no turn.
+      if (!outline || !hit || !field || field.disabled) return
+      if (!pressed) {
+        const box = outline.getBoundingClientRect()
+        pressed = {
+          x: box.right + 12,
+          y: box.bottom + 12,
+          cx: box.left + box.width / 2,
+          cy: box.top + box.height / 2,
+        }
+        send(hit, 'mousedown', pressed.x, pressed.y)
+        return
+      }
+      // A move each frame until the element's turn has been read and drawn.
+      const { x, y, cx, cy } = pressed
+      const angle = Math.PI / 6
+      const dx = x - cx
+      const dy = y - cy
+      send(
+        window,
+        'mousemove',
+        cx + dx * Math.cos(angle) - dy * Math.sin(angle),
+        cy + dx * Math.sin(angle) + dy * Math.cos(angle),
+      )
+    }
+    document.addEventListener('DOMContentLoaded', () =>
+      requestAnimationFrame(turn),
+    )
+  }, ROW_FRAMES)
 }
 
 /**
@@ -1649,6 +1718,45 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
           onCanvas({ select: ['marketing/states/free'] }),
           innerMarqueeHeld('marketing/states/free'),
           readyWhen('[data-marquee-held]'),
+        ),
+      ),
+    },
+    {
+      // A box a drag past its opposite corner flipped on both axes, selected with its marks.
+      section: 'flip-drag',
+      writes: 'board',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          freeBoxOnHero(640, `${ONE_CORNER}; scale: -1 -1`),
+          noAgentChanges,
+          asWriter,
+          elementInFrame('webapp/home/hero', '[data-name="Box"]'),
+          readyWhen('[data-element-selection] [data-element-corner]'),
+        ),
+      ),
+    },
+    {
+      // The same box held mid-turn from outside its corner, the chip reading the angle.
+      section: 'turning',
+      writes: 'board',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          freeBoxOnHero(640, ONE_CORNER),
+          noAgentChanges,
+          asWriter,
+          elementInFrame('webapp/home/hero', '[data-name="Box"]'),
+          turnHeld,
+          readyWhen('[data-element-turning]'),
         ),
       ),
     },

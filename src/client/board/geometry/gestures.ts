@@ -6,18 +6,12 @@ import { modHeld } from '@/client/actions/keys'
 import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import { type Structure, structure } from '@/client/live/structure'
-import type {
-  ElementSize,
-  ResizeRead,
-} from '@/shared/frame-bridge/live-element'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 
 import { splitAt } from '../changes/compare'
 import {
   groupBounds,
   groupBox,
-  type GroupMember,
-  type MemberEdit,
   moveMembers,
   scaleMembers,
   scalesAsGroup,
@@ -34,21 +28,21 @@ import {
 import {
   cornerSize,
   dragSize,
-  type ElementResize,
-  type GroupEdit,
-  type PlacedMove,
-  type PlacedOffsets,
   placedOffsets,
   resizedOffsets,
   shownGroup,
   shownResize,
+  shownTurn,
   startElementResize,
   startGroupEdit,
   startPlacedMove,
 } from '../element/resize'
+import { pointerTurn, startElementRotate } from '../element/rotate'
 import { readTree, treeOf } from '../element/tree'
 import { openFindings } from '../findings/open'
 import { holdHover } from '../hover'
+import { fitElements } from '../inspector/element/fit'
+import type { Axis } from '../inspector/element/size-declarations'
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import { frameUnder } from '../notes/pick'
@@ -89,6 +83,7 @@ import {
   drawRest,
   shiftElementPins,
 } from './draw'
+import type { Gesture, Mark } from './gesture-kinds'
 import {
   badgeAt,
   cornerAt,
@@ -100,11 +95,13 @@ import {
   type HandleCursor,
   handleCursor,
   onOutline,
+  ROTATE_CURSOR,
+  rotateAt,
   selectedElementBox,
   selectedElementBoxes,
   selectedGroupBox,
 } from './hit'
-import { type Corner, type Handle, resizeBox, scaleBoxes } from './resize'
+import { type Corner, resizeBox, scaleBoxes } from './resize'
 import { lockAxis, SNAP_DISTANCE, snapMove, snapResize } from './snap'
 import { withDrawn, withPending, writeBoxes } from './write'
 
@@ -169,6 +166,12 @@ export interface GestureStores {
   resizeOf: typeof shownResize
   /** Starts a corner drag of the selected element, null when its frame is held. */
   resizeElement: typeof startElementResize
+  /** Whether the selected element takes a canvas turn, which a rotated one does with no resize. */
+  turnOf: typeof shownTurn
+  /** Starts a turn of the selected element from outside a corner, null when its frame is held. */
+  rotateElement: typeof startElementRotate
+  /** Hugs one axis of the selected element, a double-click on one of its edges. */
+  fitElement: (page: string, key: ElementKey, axis: Axis) => void
   /** The offsets the selected element holds when it is placed, else null. */
   placedOffsets: typeof placedOffsets
   /** Starts a drag of the selected placed element, null when its frame is held. */
@@ -227,6 +230,9 @@ const STORES: GestureStores = {
   copyGroup,
   resizeOf: shownResize,
   resizeElement: startElementResize,
+  turnOf: shownTurn,
+  rotateElement: startElementRotate,
+  fitElement: (page, key, axis) => void fitElements(page, [key], axis),
   placedOffsets,
   movePlaced: startPlacedMove,
   groupOf: shownGroup,
@@ -260,155 +266,6 @@ const MODIFIERS: ReadonlySet<string> = new Set(['Control', 'Shift', 'Alt'])
 
 /** The drags Shift locks to one axis while it is held. */
 const LOCKS: ReadonlySet<Gesture['kind']> = new Set(['move', 'placed', 'group'])
-
-type Gesture =
-  | {
-      kind: 'press'
-      frame: FrameRecord
-      shift: boolean
-      /** Whether it landed on the selected frame's bare body, where a drag marquees its elements, null until the frame answers. */
-      inner: boolean | null
-      /** Whether the press selected the frame, which was not selected before it. */
-      fresh: boolean
-    }
-  /**
-   * A press on a frame's body outside the selection, which picks the element
-   * under it at the held depth: a click selects it, or the frame on a bare
-   * body, and a drag carries it once the selection measures it.
-   */
-  | {
-      kind: 'pick'
-      frame: FrameRecord
-      /** The pick, undefined until the frame answers. */
-      picked: ElementKey | null | undefined
-      answer: Promise<ElementKey | null>
-      /** Whether an element of the frame was held, where a bare-body drag marquees. */
-      holds: boolean
-      /** Whether the press found the frame unselected, which a click reveals. */
-      fresh: boolean
-    }
-  /** A marquee inside one selected frame, selecting the elements it touches. */
-  | {
-      kind: 'inner-marquee'
-      frame: FrameRecord
-      base: readonly ElementKey[]
-      /** Which elements a rectangle touches, null until the frame's boxes answer. */
-      touching: Touching | null
-      boxes: Promise<Touching>
-    }
-  /** A press on a frame's findings badge, which opens its list on release and selects nothing. */
-  | { kind: 'badge'; ref: string }
-  /** A press on a button in a frame's label, clicked on release, selecting nothing. */
-  | { kind: 'control'; element: HTMLElement }
-  /** A drag on a compared frame's split divider, which moves it and selects nothing. */
-  | { kind: 'divider' }
-  | { kind: 'marquee'; shift: boolean; base: readonly string[] }
-  | { kind: 'resize'; corner: Corner; boxes: Record<string, Box>; bounds: Box }
-  | { kind: 'move'; boxes: Record<string, Box>; bounds: Box }
-  /**
-   * A press on the selected element, which a drag turns into a move of it
-   * and a plain click keeps. `frame` holds a press inside its box, which a
-   * Shift-click toggles, and is null on its outline.
-   */
-  | {
-      kind: 'element'
-      key: ElementKey
-      frame: FrameRecord | null
-      shift: boolean
-      /** The offsets a placed element holds, whose drag moves them rather than carrying it. */
-      placed: PlacedOffsets | null
-      /** Where it draws, null while nothing has measured it. */
-      box: Box | null
-    }
-  /** A drag of the selected placed element, written as its offsets on release inside a frame. */
-  | {
-      kind: 'placed'
-      key: ElementKey
-      box: Box | null
-      from: PlacedOffsets
-      move: PlacedMove
-      to: PlacedOffsets | null
-      /** Whether Alt is down, so the drag draws a copy and the element holds. */
-      copying: boolean
-    }
-  /** A drag carrying the selected element, dropped into the gap under release, or over bare canvas into a frame of its own. */
-  | { kind: 'carry'; key: ElementKey; box: Box | null }
-  /** A press on a corner of several selected elements' box, which a drag turns into a scale of them. */
-  | { kind: 'group-corner'; corner: Corner }
-  /** A drag of several selected elements, each free one moved as far, written as one step on release. */
-  | {
-      kind: 'group'
-      keys: readonly ElementKey[]
-      members: readonly GroupMember[]
-      /** Where each member drew on the canvas at the press, by its index. */
-      boxes: ReadonlyMap<number, Box>
-      edit: GroupEdit
-      edits: readonly MemberEdit[]
-      moved: boolean
-      /** Whether Alt is down, so the drag draws copies and the members hold. */
-      copying: boolean
-    }
-  /** A corner drag of several selected elements' box, scaling each, written as one step on release. */
-  | {
-      kind: 'group-resize'
-      corner: Corner
-      members: readonly GroupMember[]
-      bounds: Box
-      edit: GroupEdit
-      edits: readonly MemberEdit[]
-      moved: boolean
-    }
-  /** A press on a corner or an edge of an element that takes a resize, which a drag turns into one. */
-  | {
-      kind: 'corner'
-      key: ElementKey
-      corner: Handle
-      box: Box
-      read: ResizeRead
-      /** The offsets a placed element holds, which a drag pinning another side moves too. */
-      placed: PlacedOffsets | null
-    }
-  /** A corner or edge drag of the selected element, written as its size on release. */
-  | {
-      kind: 'element-resize'
-      corner: Handle
-      box: Box
-      read: ResizeRead
-      placed: PlacedOffsets | null
-      resize: ElementResize
-      size: ElementSize | null
-      offsets: PlacedOffsets | null
-    }
-  /** A press on a section's name, which selects it and a drag turns into a move of it. */
-  | { kind: 'section'; section: SectionRecord }
-  /** A drag carrying a section's box and every frame it holds, written as one step. */
-  | {
-      kind: 'section-move'
-      section: SectionRecord
-      boxes: Record<string, Box>
-    }
-  /** A drag on a corner of the selected section, resizing its box and leaving its frames. */
-  | {
-      kind: 'section-resize'
-      section: SectionRecord
-      corner: Corner
-      moved: boolean
-    }
-  /** A drag that may not change anything, such as one on a locked frame. */
-  | { kind: 'none' }
-
-/** A corner mark that takes a press, and what the press needs from it. */
-type Mark =
-  | {
-      kind: 'element'
-      key: ElementKey
-      corner: Handle
-      box: Box
-      read: ResizeRead
-    }
-  | { kind: 'section'; section: SectionRecord; corner: Corner }
-  | { kind: 'group'; corner: Corner }
-  | { kind: 'frame'; corner: Corner }
 
 /**
  * Binds the Move tool's gestures on `d3-drag` beside the viewport's `d3-zoom`.
@@ -641,6 +498,11 @@ export function attachGestures(
       if (onOutline(outline, point, zoom()) || inBox(outline, point)) {
         return null
       }
+      // Past a corner's reach, a press turns what a corner drag would resize.
+      const turn = handle ? null : rotateAt(outline, point, zoom())
+      if (turn && stores.turnOf(target.layer, element)) {
+        return { kind: 'rotate', key: element, corner: turn, box: outline }
+      }
     }
     // The selected section's corners sit over its frames, as a frame's handles do.
     const held = sectionNamed(
@@ -671,6 +533,7 @@ export function attachGestures(
   const cursorAt = (event: MouseEvent) => {
     // A drag outruns the marks' reach, so it holds the corner it took.
     if (last && moved) {
+      if (gesture.kind === 'rotate') return ROTATE_CURSOR
       return 'corner' in gesture ? handleCursor(gesture.corner) : null
     }
     if (!moveToolOn() || !stores.canWrite()) return null
@@ -685,7 +548,8 @@ export function attachGestures(
     ) {
       return null
     }
-    return chromeAt(event) ? null : handleCursor(mark.corner)
+    if (chromeAt(event)) return null
+    return mark.kind === 'rotate' ? ROTATE_CURSOR : handleCursor(mark.corner)
   }
 
   const start = (event: MouseEvent) => {
@@ -719,6 +583,10 @@ export function attachGestures(
     }
     if (mark?.kind === 'group') {
       gesture = { kind: 'group-corner', corner: mark.corner }
+      return
+    }
+    if (mark?.kind === 'rotate') {
+      gesture = { kind: 'turn-press', key: mark.key, box: mark.box }
       return
     }
     const state = selection.getState()
@@ -935,6 +803,21 @@ export function attachGestures(
             resize,
             size: null,
             offsets: null,
+          }
+        : { kind: 'none' }
+      return
+    }
+    if (gesture.kind === 'turn-press') {
+      const { key, box } = gesture
+      const rotate = stores.canWrite()
+        ? stores.rotateElement(target.page, key)
+        : null
+      gesture = rotate
+        ? {
+            kind: 'rotate',
+            center: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+            rotate,
+            delta: 0,
           }
         : { kind: 'none' }
       return
@@ -1294,9 +1177,15 @@ export function attachGestures(
               gesture.corner,
               gesture.size,
               event.altKey,
+              gesture.size.crossed,
             )
           : null
         gesture.resize.preview(gesture.size, gesture.offsets)
+        return
+      }
+      case 'rotate': {
+        gesture.delta = pointerTurn(gesture.center, from, point)
+        gesture.rotate.preview(gesture.delta, event.shiftKey)
         return
       }
       case 'inner-marquee': {
@@ -1498,6 +1387,15 @@ export function attachGestures(
       } else if (gesture.kind === 'control') {
         gesture.element.click()
       } else if (
+        gesture.kind === 'corner' &&
+        event.detail === 2 &&
+        gesture.corner.length === 1 &&
+        stores.canWrite()
+      ) {
+        // An edge's second click hugs its axis, as a corner's never does.
+        const across = gesture.corner === 'e' || gesture.corner === 'w'
+        stores.fitElement(target.page, gesture.key, across ? 'width' : 'height')
+      } else if (
         (gesture.kind === 'press' || gesture.kind === 'element') &&
         gesture.shift &&
         selection.getState().element
@@ -1557,12 +1455,18 @@ export function attachGestures(
       const start = cornerSize(box, corner, 0, 0, false)
       if (
         size &&
-        (size.width !== start.width || size.height !== start.height || offsets)
+        (size.width !== start.width ||
+          size.height !== start.height ||
+          offsets ||
+          size.crossed.x ||
+          size.crossed.y)
       ) {
         void resize.commit(size, offsets)
       } else {
         resize.cancel()
       }
+    } else if (gesture.kind === 'rotate') {
+      void gesture.rotate.commit(gesture.delta, event.shiftKey)
     } else if (gesture.kind === 'group' && event.altKey) {
       // The originals go back, so the copies alone land at the drop.
       gesture.edit.cancel()
@@ -1755,6 +1659,8 @@ export function attachGestures(
       showGhost(null)
     } else if (gesture.kind === 'element-resize') {
       gesture.resize.cancel()
+    } else if (gesture.kind === 'rotate') {
+      gesture.rotate.cancel()
     } else if (gesture.kind === 'group' || gesture.kind === 'group-resize') {
       gesture.edit.cancel()
       shiftPins([], 0, 0)

@@ -155,7 +155,7 @@ const FRAME_IDS = [
   'frame.duplicate',
   'section.wrap',
   'frame.rename',
-  'frame.fitHeight',
+  'frame.fit',
   'frame.compare',
   'note.addOnFrame',
   'tool.note',
@@ -173,7 +173,7 @@ function FrameItems() {
     duplicate,
     wrap,
     rename,
-    fitHeight,
+    fit,
     compare,
     note,
     noteTool,
@@ -194,7 +194,7 @@ function FrameItems() {
         <MenuRow action={duplicate}>Duplicate</MenuRow>
         <MenuRow action={wrap}>Wrap in section</MenuRow>
         <MenuRow action={rename}>Rename</MenuRow>
-        <MenuRow action={fitHeight}>Fit height</MenuRow>
+        <MenuRow action={fit}>Resize to fit</MenuRow>
         <MenuRow action={compare}>Compare with before</MenuRow>
         <MenuRow action={note} binding={noteTool?.keys?.[0]}>
           Add a note

@@ -12,6 +12,7 @@ import { BRIDGE } from '@/test/frame-bridge'
 
 import type { GroupMember, MemberEdit } from '../element/group'
 import type { PlacedOffsets } from '../element/resize'
+import type { Axis } from '../inspector/element/size-declarations'
 import { createModeStore } from '../mode'
 import type { CrossingElement } from '../place/cross'
 import type { CopiedElement } from '../place/write'
@@ -103,8 +104,8 @@ export function setup(
     divider?: Box
     /** The selected element takes a corner resize, in a frame free to write or held by another session. */
     shape?: 'free' | 'held'
-    /** What the corner resize `shape` grants reads off the element, a box by default. */
-    resizeRead?: ResizeRead
+    /** What the corner resize `shape` grants reads off the element, a box by default, or null for a rotated one. */
+    resizeRead?: ResizeRead | null
     /** The selected element is placed at these offsets, out of the flow. */
     placed?: PlacedOffsets
     /** An element's ghost drawn past its frame's edge, at a canvas box. */
@@ -174,6 +175,16 @@ export function setup(
     at?: Point
     offsets?: PlacedOffsets
   }[] = []
+  /** Each canvas turn started, with the turns it previewed and wrote. */
+  const rotates: {
+    page: string
+    key: ElementKey
+    previews: { delta: number; snap: boolean }[]
+    commits: { delta: number; snap: boolean }[]
+    cancelled: boolean
+  }[] = []
+  /** Each axis an edge's double-click hugged. */
+  const fits: { page: string; key: ElementKey; axis: Axis }[] = []
   const resizes: {
     page: string
     key: ElementKey
@@ -411,6 +422,31 @@ export function setup(
         bare(at) ? Promise.resolve(true) : false,
       elementsIn: async () => () => inner,
       resizeOf: () => (shape === undefined ? null : resizeRead),
+      turnOf: () => shape !== undefined,
+      rotateElement: (page, key) => {
+        if (shape !== 'free') return null
+        const rotate = {
+          page,
+          key,
+          previews: [] as { delta: number; snap: boolean }[],
+          commits: [] as { delta: number; snap: boolean }[],
+          cancelled: false,
+        }
+        rotates.push(rotate)
+        return {
+          preview: (delta, snap) => rotate.previews.push({ delta, snap }),
+          commit: async (delta, snap) => {
+            rotate.commits.push({ delta, snap })
+            return true
+          },
+          cancel: () => {
+            rotate.cancelled = true
+          },
+        }
+      },
+      fitElement: (page, key, axis) => {
+        fits.push({ page, key, axis })
+      },
       placedOffsets: () => placed ?? null,
       groupOf: () => group?.members ?? null,
       editGroup: (page, keys) => {
@@ -493,6 +529,8 @@ export function setup(
     copies,
     groupCopies,
     resizes,
+    rotates,
+    fits,
     placedMoves,
     groupEdits,
     part,

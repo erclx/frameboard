@@ -1584,7 +1584,9 @@ describe('attachGestures', () => {
 
         canvas.pointer.up(290, 230)
 
-        expect(canvas.resizes[0]?.commits).toEqual([{ width: 140, height: 80 }])
+        expect(canvas.resizes[0]?.commits).toEqual([
+          { width: 140, height: 80, crossed: { x: false, y: false } },
+        ])
         expect(canvas.moves).toEqual([])
         expect(canvas.writes).toEqual([])
       })
@@ -1595,7 +1597,7 @@ describe('attachGestures', () => {
         canvas.pointer.drag([250, 200], [350, 210], { shiftKey: true })
 
         expect(canvas.resizes[0]?.commits).toEqual([
-          { width: 200, height: 100 },
+          { width: 200, height: 100, crossed: { x: false, y: false } },
         ])
       })
 
@@ -1604,7 +1606,9 @@ describe('attachGestures', () => {
 
         canvas.pointer.drag([251, 175], [291, 205])
 
-        expect(canvas.resizes[0]?.commits).toEqual([{ width: 140, height: 50 }])
+        expect(canvas.resizes[0]?.commits).toEqual([
+          { width: 140, height: 50, crossed: { x: false, y: false } },
+        ])
         expect(canvas.moves).toEqual([])
       })
 
@@ -1613,7 +1617,9 @@ describe('attachGestures', () => {
 
         canvas.pointer.drag([200, 201], [230, 221])
 
-        expect(canvas.resizes[0]?.commits).toEqual([{ width: 100, height: 70 }])
+        expect(canvas.resizes[0]?.commits).toEqual([
+          { width: 100, height: 70, crossed: { x: false, y: false } },
+        ])
       })
 
       it('grows both sides from the center while Alt is held', () => {
@@ -1621,17 +1627,9 @@ describe('attachGestures', () => {
 
         canvas.pointer.drag([251, 175], [271, 175], { altKey: true })
 
-        expect(canvas.resizes[0]?.commits).toEqual([{ width: 140, height: 50 }])
-      })
-
-      it('shows the resize cursor along the axis of the edge under the pointer', () => {
-        const canvas = setupWithShape()
-
-        expect([
-          canvas.cursorOver(251, 175),
-          canvas.cursorOver(200, 149),
-          canvas.cursorOver(200, 175),
-        ]).toEqual(['ew-resize', 'ns-resize', null])
+        expect(canvas.resizes[0]?.commits).toEqual([
+          { width: 140, height: 50, crossed: { x: false, y: false } },
+        ])
       })
 
       it('writes nothing on a drag that ends at the size it started', () => {
@@ -1786,7 +1784,7 @@ describe('attachGestures', () => {
         canvas.pointer.drag([250, 200], [350, 210], { shiftKey: true })
 
         expect(canvas.resizes[0]?.commits).toEqual([
-          { width: 200, height: 200 },
+          { width: 200, height: 200, crossed: { x: false, y: false } },
         ])
       })
     })

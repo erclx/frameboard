@@ -94,16 +94,95 @@ export function resizeBox(
   return { x, y, width, height }
 }
 
+/** The axes a resize carried past the side it pins, or past the center, which flip the element. */
+export interface Crossed {
+  x: boolean
+  y: boolean
+}
+
+const UNCROSSED: Crossed = { x: false, y: false }
+
+/** One axis of a resize, from `lo` to `hi`, as a start, a size, and whether it crossed. */
+function flipSpan(
+  lo: number,
+  hi: number,
+  near: boolean,
+  far: boolean,
+  delta: number,
+  fromCenter: boolean,
+): { start: number; size: number; crossed: boolean } {
+  if (!near && !far) return { start: lo, size: hi - lo, crossed: false }
+  // The signed extent from the pinned side, or the center, to the dragged one.
+  const signed = fromCenter
+    ? Math.round(hi - lo + (near ? -2 : 2) * delta)
+    : near
+      ? hi - Math.round(lo + delta)
+      : Math.round(hi + delta) - lo
+  const crossed = signed < 0
+  const size = Math.max(1, Math.abs(signed))
+  const start = fromCenter
+    ? Math.round((lo + hi - size) / 2)
+    : near
+      ? crossed
+        ? hi
+        : hi - size
+      : crossed
+        ? lo - size
+        : lo
+  return { start, size, crossed }
+}
+
+/**
+ * The box after dragging `handle` as `resizeBox` makes it, except that a drag
+ * past the pinned side, or the center, sets the box on the far side and names
+ * the axis it crossed, where an element flips. A frame keeps `resizeBox`.
+ */
+export function flipResizeBox(
+  start: Box,
+  handle: Handle,
+  dx: number,
+  dy: number,
+  fromCenter = false,
+): { box: Box; crossed: Crossed } {
+  const { west, east, north, south } = sidesOf(handle)
+  const across = flipSpan(
+    Math.round(start.x),
+    Math.round(start.x + start.width),
+    west,
+    east,
+    dx,
+    fromCenter,
+  )
+  const down = flipSpan(
+    Math.round(start.y),
+    Math.round(start.y + start.height),
+    north,
+    south,
+    dy,
+    fromCenter,
+  )
+  return {
+    box: {
+      x: across.start,
+      y: down.start,
+      width: across.size,
+      height: down.size,
+    },
+    crossed: { x: across.crossed, y: down.crossed },
+  }
+}
+
 /**
  * Where a box of `size` sits once a drag of `handle` made it: pinned at the
  * side opposite the handle, or at the center for `fromCenter`, in whole
- * pixels.
+ * pixels, and past the pinned side on an axis `crossed` names.
  */
 export function anchorBox(
   start: Box,
   handle: Handle,
   size: { width: number; height: number },
   fromCenter = false,
+  crossed: Crossed = UNCROSSED,
 ): Box {
   const { west, north } = sidesOf(handle)
   const left = Math.round(start.x)
@@ -113,12 +192,20 @@ export function anchorBox(
   const x = fromCenter
     ? Math.round((left + right - size.width) / 2)
     : west
-      ? right - size.width
-      : left
+      ? crossed.x
+        ? right
+        : right - size.width
+      : crossed.x
+        ? left - size.width
+        : left
   const y = fromCenter
     ? Math.round((top + bottom - size.height) / 2)
     : north
-      ? bottom - size.height
-      : top
+      ? crossed.y
+        ? bottom
+        : bottom - size.height
+      : crossed.y
+        ? top - size.height
+        : top
   return { x, y, ...size }
 }

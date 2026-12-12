@@ -884,6 +884,8 @@ export function Canvas({
       !layer
     )
       return
+    // A handle's double-click is the gesture's, as an edge's hugs its axis.
+    if (cursorAtRef.current?.(event)) return
     const held = pressedOn.current
     // Its own clicks' picks yield to the step, so they never land after it.
     dropPicksRef.current?.()

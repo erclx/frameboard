@@ -333,6 +333,112 @@ test.describe('frame geometry by hand', () => {
       .toEqual([shown.x, shown.y, shown.width, shown.height].map(Math.round))
   })
 
+  test.describe('an element by its handles', () => {
+    const HERO_FILE = () => join(board.root, 'studio/home/hero.html')
+    const readHero = () => readFileSync(HERO_FILE(), 'utf8')
+    // Text alone inside resizes as text, taking the horizontal drag alone.
+    const boxHtml = (text = '') =>
+      `<div data-name="Box" style="position: absolute; left: 200px; top: 400px; width: 120px; height: 80px; background: #888">${text}</div>`
+
+    /** Serves the hero holding a placed Box and selects it, answering its outline on screen. */
+    async function selectBox(page: Page, text?: string) {
+      writeFileSync(
+        HERO_FILE(),
+        readHero().replace(
+          '<h1>Studio</h1>',
+          `<h1>Studio</h1>\n    ${boxHtml(text)}`,
+        ),
+      )
+      server = await serveBoard(board.root)
+      await openAsWriter(page, server)
+      const drawn = page
+        .frameLocator('[data-frame="studio/home/hero"] iframe')
+        .locator('[data-name="Box"]')
+      await expect(drawn).toBeVisible()
+      const at = await center(drawn)
+      await page.mouse.click(at.x, at.y)
+      const outline = page.locator('[data-element-selection]')
+      await expect(outline).toBeVisible()
+      const box = await outline.boundingBox()
+      if (!box) throw new Error('The Box draws no outline')
+      return box
+    }
+
+    test('a corner dragged past its opposite flips it, and one undo puts it back', async ({
+      page,
+    }) => {
+      const box = await selectBox(page)
+      const before = readHero()
+
+      await drag(
+        page,
+        { x: box.x + box.width, y: box.y + box.height },
+        { x: box.x - 60, y: box.y - 40 },
+      )
+      await page.mouse.up()
+
+      await expect
+        .poll(readHero)
+        .toMatch(/data-name="Box" style="[^"]*scale: -1 -1/)
+      expect(readHero()).not.toMatch(/data-name="Box" style="[^"]*width: 1px/)
+      await undo(page)
+      await expect.poll(readHero).toBe(before)
+    })
+
+    test('a double-click on an edge hugs that axis alone and keeps the selection', async ({
+      page,
+    }) => {
+      const box = await selectBox(page, 'Box')
+
+      await page.mouse.dblclick(box.x + box.width, box.y + box.height / 2)
+
+      await expect
+        .poll(readHero)
+        .not.toMatch(/data-name="Box" style="[^"]*width: 120px/)
+      expect(readHero()).toMatch(/data-name="Box" style="[^"]*height: 80px/)
+      await expect(page.locator('[data-element-selection]')).toBeVisible()
+      await expect(page.locator('[data-element-editing]')).toHaveCount(0)
+    })
+
+    test('a drag from just outside a corner turns it, Shift snapping to 15 degrees', async ({
+      page,
+    }) => {
+      const box = await selectBox(page)
+      const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      const reach = { x: box.width / 2 + 12, y: box.height / 2 + 12 }
+
+      await page.keyboard.down('Shift')
+      // A quarter turn clockwise, from past the bottom right to past the bottom left.
+      await drag(
+        page,
+        { x: middle.x + reach.x, y: middle.y + reach.y },
+        { x: middle.x - reach.y, y: middle.y + reach.x },
+      )
+      await page.mouse.up()
+      await page.keyboard.up('Shift')
+
+      await expect
+        .poll(readHero)
+        .toMatch(/data-name="Box" style="[^"]*rotate: 90deg/)
+      await expect(page.locator('[data-element-selection]')).toBeVisible()
+    })
+
+    test('Resize to fit hugs a frame on both axes in one step', async ({
+      page,
+    }) => {
+      server = await serveBoard(board.root)
+      await openAsWriter(page, server)
+
+      await page.keyboard.press('ControlOrMeta+Alt+Shift+KeyR')
+
+      await expect
+        .poll(() => layout().frames.hero)
+        .toMatchObject({ hugWidth: true, hugHeight: true })
+      await undo(page)
+      await expect.poll(() => layout().frames.hero?.hugWidth).toBeFalsy()
+    })
+  })
+
   test('Cmd+Z puts a dragged frame back at once', async ({ page }) => {
     server = await serveBoard(board.root)
     await openAsWriter(page, server)

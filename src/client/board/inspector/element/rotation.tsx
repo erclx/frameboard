@@ -10,7 +10,12 @@ import type { Rotation } from '@/shared/frame-bridge/live-element'
 
 import { ActionTooltip } from '../../chrome/action-tooltip'
 import { NumberField } from '../number-field'
-import { isTilted, parseTilt } from './tilt-value'
+import {
+  flippedScale,
+  normalized,
+  rotateValue,
+  rotationLock,
+} from './rotation-value'
 import type { PreviewStyle, WriteElement } from './write'
 
 const DEGREES: Intl.NumberFormatOptions = {
@@ -18,35 +23,6 @@ const DEGREES: Intl.NumberFormatOptions = {
   unit: 'degree',
   unitDisplay: 'narrow',
   maximumFractionDigits: 2,
-}
-
-/** An angle in degrees as the field shows it, in (-180, 180]. */
-function normalized(degrees: number): number {
-  const turn = ((degrees % 360) + 360) % 360
-  return Math.round((turn > 180 ? turn - 360 : turn) * 100) / 100
-}
-
-/**
- * The `rotate` value writing `degrees`, empty to drop the element's own
- * declaration where the angle a rule gives under it is the one asked for.
- */
-function rotateValue(degrees: number, { rotate }: Rotation['own']): string {
-  return rotate === degrees ? '' : `${degrees}deg`
-}
-
-/**
- * The `scale` value flipping `scale` along `axis`, as an x and y pair so a
- * rule's uniform scale survives the flip, or empty to drop the element's own
- * declaration where the scale a rule gives under it is the flipped one.
- */
-function flippedScale(
-  scale: { x: number; y: number },
-  axis: 'x' | 'y',
-  { scale: beneath }: Rotation['own'],
-): string {
-  const x = axis === 'x' ? -scale.x : scale.x
-  const y = axis === 'y' ? -scale.y : scale.y
-  return beneath?.x === x && beneath.y === y ? '' : `${x} ${y}`
 }
 
 function AngleIcon() {
@@ -65,26 +41,6 @@ function AngleIcon() {
       <path d="M3 11a10 10 0 0 1 10 10" />
     </svg>
   )
-}
-
-/** Why the row is off for an element the tab may otherwise write, or null when it is on. */
-function lockOf({
-  degrees,
-  scale,
-  translated,
-  transform,
-}: Rotation): string | null {
-  const tilt = parseTilt(transform.own)
-  if (tilt && isTilted(tilt)) {
-    return 'Tilted in 3D, so Rotate Z in the 3D section turns it'
-  }
-  if (translated) {
-    return 'Its transform moves it, so a rotation would swing it away'
-  }
-  if (degrees === null || scale === null) {
-    return 'A 3D rotate or scale has no rotation here'
-  }
-  return null
 }
 
 interface RotationRowProps {
@@ -106,7 +62,7 @@ export function RotationRow({
   preview,
 }: RotationRowProps) {
   const { degrees, scale, own } = rotation
-  const lock = lockOf(rotation)
+  const lock = rotationLock(rotation)
   const off = disabled || lock !== null
   const current = degrees ?? 0
   const writeRotate = (next: number) =>
@@ -136,7 +92,11 @@ export function RotationRow({
         void write({
           kind: 'style',
           property: 'scale',
-          value: flippedScale(scale ?? { x: 1, y: 1 }, axis, own),
+          value: flippedScale(
+            scale ?? { x: 1, y: 1 },
+            { x: axis === 'x', y: axis === 'y' },
+            own,
+          ),
         }),
     })),
   ]

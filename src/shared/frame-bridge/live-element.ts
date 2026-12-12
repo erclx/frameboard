@@ -203,6 +203,8 @@ export interface MemberMeasure {
   box: MeasuredBox
   /** How it takes a corner resize, null for one that takes none. */
   read: ResizeRead | null
+  /** True when a `rotate` renders on it, so a canvas turn may write one. */
+  turns?: boolean
   /** The offsets it holds as a free element, null for one in the flow. */
   placed: Offsets | null
   /** Whether another measured element holds it, so a group drag leaves it to that one. */
@@ -341,6 +343,7 @@ export const memberMeasuresSchema: z.ZodType<MemberMeasure[] | null> = z
       index,
       box: measuredBoxSchema,
       read: resizeReadSchema.nullable(),
+      turns: z.boolean().optional(),
       placed: offsetsSchema.nullable(),
       nested: z.boolean(),
       margin: sidesSchema,

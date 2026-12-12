@@ -6,10 +6,19 @@ import type {
   ElementSize,
   Offsets,
   ResizeRead,
+  Rotation,
 } from '@/shared/frame-bridge/live-element'
 
+import { request } from '../bridge/channel'
+import { liveIframe } from '../frame-dom'
 import type { Box } from '../geometry/box'
-import { anchorBox, type Handle, resizeBox } from '../geometry/resize'
+import {
+  anchorBox,
+  type Crossed,
+  flipResizeBox,
+  type Handle,
+} from '../geometry/resize'
+import { flippedScale, rotationLock } from '../inspector/element/rotation-value'
 import {
   type Axis,
   sizeDeclarations,
@@ -33,14 +42,10 @@ function drawsLive(container: ParentNode, ref: string): boolean {
 }
 
 /**
- * How the element `key` names takes a corner resize, read from its frame's push
- * at the key's bytes, or null for one that takes none, is locked or not
- * measured, or is a placed Text still open for typing.
+ * What the frame pushed for the element `key` names at the key's bytes, or
+ * null for one locked, not measured, or a placed Text still open for typing.
  */
-export function shownResize(
-  container: ParentNode,
-  key: ElementKey,
-): ResizeRead | null {
+function heldHandles(container: ParentNode, key: ElementKey) {
   const typing = newTextStore.getState().key
   if (
     typing?.frame === key.frame &&
@@ -51,13 +56,35 @@ export function shownResize(
   }
   if (!drawsLive(container, key.frame)) return null
   const member = heldMeasures([key])?.[0]
-  return member && !member.locked ? member.read : null
+  return member && !member.locked ? member : null
+}
+
+/** How the element `key` names takes a corner resize, or null for one that takes none or holds no handles. */
+export function shownResize(
+  container: ParentNode,
+  key: ElementKey,
+): ResizeRead | null {
+  return heldHandles(container, key)?.read ?? null
 }
 
 /**
- * The size a corner or edge drag makes, at least 1 px a side and never
- * flipped. `keepRatio` scales to `ratio` by the axis the pointer moved
- * further, or an edge's own, and `fromCenter` grows both sides by the drag.
+ * Whether the element `key` names takes a canvas turn, a rotated one
+ * included, though it takes no resize, and inline text never, which no
+ * `rotate` turns.
+ */
+export function shownTurn(container: ParentNode, key: ElementKey): boolean {
+  return heldHandles(container, key)?.turns === true
+}
+
+/** The size a corner or edge drag makes, and each axis it carried past the side it pins. */
+export interface DragSize extends ElementSize {
+  crossed: Crossed
+}
+
+/**
+ * The size a corner or edge drag makes, at least 1 px a side, flipping past
+ * the opposite side or the center. `keepRatio` scales to `ratio` by the axis
+ * the pointer moved further, and `fromCenter` grows both sides by the drag.
  */
 export function cornerSize(
   start: Box,
@@ -67,11 +94,14 @@ export function cornerSize(
   keepRatio: boolean,
   ratio: ElementSize = start,
   fromCenter = false,
-): ElementSize {
-  const { width, height } = resizeBox(start, handle, dx, dy, fromCenter)
+): DragSize {
+  const {
+    box: { width, height },
+    crossed,
+  } = flipResizeBox(start, handle, dx, dy, fromCenter)
   // A side drawn at 0 px has no ratio to keep.
   if (!keepRatio || ratio.width <= 0 || ratio.height <= 0) {
-    return { width, height }
+    return { width, height, crossed }
   }
   const across = width / ratio.width
   const down = height / ratio.height
@@ -90,6 +120,7 @@ export function cornerSize(
   return {
     width: Math.max(1, Math.round(ratio.width * scale)),
     height: Math.max(1, Math.round(ratio.height * scale)),
+    crossed,
   }
 }
 
@@ -106,7 +137,7 @@ export function dragSize(
   dy: number,
   keepRatio: boolean,
   fromCenter = false,
-): ElementSize {
+): DragSize {
   return read.kind === 'text'
     ? cornerSize(start, handle, dx, 0, false, start, fromCenter)
     : cornerSize(
@@ -121,9 +152,9 @@ export function dragSize(
 }
 
 /**
- * The offsets a placed element takes once a drag of `handle` gave it `size`,
- * so the side opposite the handle, or the center, stays where it drew, or
- * null when they stay as they were.
+ * The offsets keeping the side opposite `handle`, or the center, where it
+ * drew once a drag gave a placed element `size`, past that side on an axis
+ * `crossed` names, or null when they stay as they were.
  */
 export function resizedOffsets(
   placed: PlacedOffsets,
@@ -131,8 +162,9 @@ export function resizedOffsets(
   handle: Handle,
   size: ElementSize,
   fromCenter: boolean,
+  crossed?: Crossed,
 ): PlacedOffsets | null {
-  const box = anchorBox(start, handle, size, fromCenter)
+  const box = anchorBox(start, handle, size, fromCenter, crossed)
   const left = placed.left + box.x - Math.round(start.x)
   const top = placed.top + box.y - Math.round(start.y)
   return left === placed.left && top === placed.top ? null : { left, top }
@@ -179,13 +211,53 @@ export function resizeDeclarations(
     : [wide, { property: 'height', value: `${px(height, inset.height)}px` }]
 }
 
+/**
+ * The `scale` a drag past the opposite side writes to mirror each axis it
+ * crossed, read against the element's turn as the Flip buttons write it, or
+ * none where those buttons are off, nothing crossed, or no turn was read.
+ */
+export function flipDeclarations(
+  rotation: Rotation | null,
+  crossed: Crossed | undefined,
+): { property: string; value: string }[] {
+  if (!rotation || !crossed || (!crossed.x && !crossed.y)) return []
+  if (rotationLock(rotation)) return []
+  return [
+    {
+      property: 'scale',
+      value: flippedScale(
+        rotation.scale ?? { x: 1, y: 1 },
+        crossed,
+        rotation.own,
+      ),
+    },
+  ]
+}
+
+/** The element's turn and flips as its live frame computes them, null where it does not answer. */
+export async function readRotation(key: ElementKey): Promise<Rotation | null> {
+  const iframe = liveIframe(key.frame)
+  if (!iframe) return null
+  const live = await request(iframe, 'live-element', {
+    hash: key.hash,
+    indexes: [key.index],
+  }).catch(() => null)
+  return live?.[0]?.rotation ?? null
+}
+
 /** A corner or edge drag of one element, previewed on its live node and written once on release. */
 export interface ElementResize {
-  /** Shows the size, and on a placed element the offsets that keep its pinned side, on the live node. */
-  preview: (size: ElementSize, offsets?: PlacedOffsets | null) => void
-  /** Writes the size, and any offsets, as one edit, putting the preview back when it is refused. */
+  /**
+   * Shows the size, and on a placed element the offsets that keep its pinned
+   * side, on the live node, mirrored on each axis the size names as crossed.
+   */
+  preview: (
+    size: ElementSize & { crossed?: Crossed },
+    offsets?: PlacedOffsets | null,
+  ) => void
+  /** Writes the size, any offsets, and any flip as one edit, putting the preview back when it is refused. */
   commit: (
-    size: ElementSize,
+    size: ElementSize & { crossed?: Crossed },
     offsets?: PlacedOffsets | null,
   ) => Promise<boolean>
   /** Puts the preview back with nothing written. */
@@ -211,6 +283,12 @@ export function startElementResize(
     })
     return null
   }
+  // Read once at the start, so a drag past the opposite side flips against the turn it began with.
+  let rotation: Rotation | null = null
+  const turn = readRotation(key).then((read) => {
+    rotation = read
+    return read
+  })
   // Kept in write order, since a container's flex can land between width and height.
   const shown = new Set<string>()
   // Newest first, since `previewStyle` may restore a `style` holding earlier previews.
@@ -221,10 +299,12 @@ export function startElementResize(
     shown.clear()
   }
   const declarations = (
-    size: ElementSize,
+    size: ElementSize & { crossed?: Crossed },
     offsets: PlacedOffsets | null | undefined,
+    turned: Rotation | null,
   ) => [
     ...resizeDeclarations(read, size),
+    ...flipDeclarations(turned, size.crossed),
     ...(offsets
       ? [
           { property: 'left', value: `${offsets.left}px` },
@@ -238,18 +318,22 @@ export function startElementResize(
   return {
     preview: (size, offsets) => {
       putBack()
-      for (const { property, value } of declarations(size, offsets)) {
+      for (const { property, value } of declarations(size, offsets, rotation)) {
         shown.add(property)
         previewStyle(key, property, value)
       }
-      resizingStore.setState({ key, size })
+      resizingStore.setState({
+        key,
+        size: { width: size.width, height: size.height },
+      })
     },
     commit: async (size, offsets) => {
+      const turned = await turn
       // The last preview drew this size, so the frame keeps its page.
       const written = await writeElement(
         page,
         key,
-        { kind: 'styles', declarations: declarations(size, offsets) },
+        { kind: 'styles', declarations: declarations(size, offsets, turned) },
         { previewed: true },
       )
       done()
