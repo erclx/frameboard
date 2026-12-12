@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { Hono } from 'hono'
@@ -50,13 +51,27 @@ import {
   deleteSection,
   renameSection,
 } from '@/server/board/sections'
+import { frameFrom } from '@/server/checks/frame-source'
 import { RULES } from '@/server/checks/run'
+import { frameKit, readSheets } from '@/server/checks/tokens'
 import { refuseClaimed } from '@/server/claims/gate'
+import {
+  type HeldElements,
+  holdElements,
+  pasteElements,
+} from '@/server/clipboard/elements'
+import { contentHash } from '@/server/edit/address'
+import type { EditRefused } from '@/server/edit/apply'
+import {
+  insertFrameFileAll,
+  removeFrameFileAll,
+} from '@/server/edit/frame-file'
 import { assetTag, elementMarkup, VIEWER_SCRIPT } from '@/server/edit/insert'
 import type { History, Step } from '@/server/history/stack'
 import type { MeasureFrame } from '@/server/live/hug'
 import { writeStarterSheet } from '@/server/look/starter'
 import { ensureViewer } from '@/server/models/viewer'
+import { followEdit, notesPath } from '@/server/notes/store'
 import type { PlaceableKind } from '@/shared/asset-kinds'
 import { START_PROJECT } from '@/shared/board-files'
 import { FrameboardError } from '@/shared/errors'
@@ -65,6 +80,7 @@ import { FRAME_SIZE_NAMES, referenceHeight } from '@/shared/frame-sizes'
 import { linkedBar, type LinkedWidth } from '@/shared/frame-widths'
 import { nextFreeName } from '@/shared/names'
 import { DIRECTIONS, TRANSITION_MS } from '@/shared/present-transition'
+import type { InsertResult } from '@/shared/records/edit'
 import { shapePaint } from '@/shared/shape-paint'
 import {
   DEFAULT_LOOK,
@@ -76,6 +92,7 @@ import {
 
 import { type Access, requireWriter } from '../access/guard'
 import { answerRefusal, parseBody } from './envelope'
+import type { FrameLook } from './frames'
 
 const ref = z.string().min(1).max(1024)
 const name = z.string().min(1).max(256)
@@ -126,10 +143,22 @@ const frameHeightSchema = z.object({
     .refine((heights) => Object.keys(heights).length <= 1000)
     .optional(),
 })
-const pasteSchema = z.object({
-  ref,
-  at: z.object({ x: coordinate, y: coordinate }).optional(),
+const hash = z.string().regex(/^[0-9a-f]{64}$/)
+/** Elements of one frame, each by its index in the bytes `hash` names, held in place of frames. */
+const elementsSchema = z.object({
+  elements: z.array(z.object({ ref, hash, index })).min(1).max(1000),
 })
+const holdSchema = z.union([framesSchema, elementsSchema])
+const pasteSchema = z.union([
+  z.object({
+    ref,
+    at: z.object({ x: coordinate, y: coordinate }).optional(),
+  }),
+  /** Held elements land in a frame's gap, read in the bytes `hash` names. */
+  z.object({
+    into: z.object({ ref, hash, parent: index, before: index.nullable() }),
+  }),
+])
 const frameDeviceSchema = z.object({
   refs,
   /** Absent leaves the device as it stands, but for naming a foldable, which shows it. */
@@ -277,6 +306,7 @@ export function structureRoutes(
   history: History,
   measure?: MeasureFrame,
   tokens: string | null = null,
+  sheets?: FrameLook['sheets'],
 ): Hono {
   const app = new Hono()
   app.use('/api/page/*', requireWriter(access))
@@ -697,17 +727,125 @@ export function structureRoutes(
     return c.json({ ok: true, data: deleted })
   })
 
-  // Held as bytes, so a paste never depends on the source surviving.
-  let clipboard: HeldFrame[] = []
+  // Held as bytes, so a paste never depends on the source surviving, and each copy replaces the other kind.
+  let clipboard:
+    | { kind: 'frames'; frames: HeldFrame[] }
+    | { kind: 'elements'; elements: HeldElements }
+    | null = null
+
+  const heldAnswer = () => ({
+    held:
+      clipboard === null
+        ? 0
+        : clipboard.kind === 'frames'
+          ? clipboard.frames.length
+          : clipboard.elements.items.length,
+    kind: clipboard?.kind ?? null,
+  })
+
+  /** The sheets the frame renders ahead of its own, as the frame route imports them. */
+  const tokenSheets = (frame: Parameters<typeof frameKit>[0]) =>
+    sheets
+      ? readSheets(root, frame.project, sheets(frame.project), frameKit(frame))
+      : []
+
+  const refusedEdit = (refused: EditRefused, ref: string) =>
+    new FrameboardError(
+      refused.reason === 'stale-address' ? 'stale-address' : 'invalid-edit',
+      refused.detail,
+      { ref, reason: refused.reason },
+    )
+
+  /** Reads the named elements of one frame at the bytes they were named in. */
+  const holdFrom = async (
+    elements: z.infer<typeof elementsSchema>['elements'],
+  ) => {
+    const [first] = elements
+    if (
+      !first ||
+      elements.some(
+        (element) => element.ref !== first.ref || element.hash !== first.hash,
+      )
+    ) {
+      throw new FrameboardError(
+        'usage',
+        'Elements are copied from one frame at a time.',
+      )
+    }
+    const frame = await resolveFrameRef(root, first.ref, { cwd })
+    const ref = `${frame.project}/${frame.page}/${frame.name}`
+    const bytes = await readFile(frame.path)
+    if (contentHash(bytes) !== first.hash) {
+      throw new FrameboardError(
+        'stale-address',
+        `${frame.name} changed after these elements were selected, so nothing was held.`,
+        { ref },
+      )
+    }
+    const held = holdElements(
+      frameFrom(frame, bytes.toString('utf8')),
+      elements.map((element) => element.index),
+      tokenSheets(frame),
+    )
+    if (!held.ok) throw refusedEdit(held, ref)
+    return { frame, ref, hash: first.hash, held: held.held }
+  }
+
+  /** Carries a frame's notes across a write that moved its elements. */
+  const follow = (
+    frame: { project: string; page: string; name: string },
+    before: string,
+    after: string,
+    remap: (index: number) => number | null,
+  ) =>
+    followEdit(
+      notesPath(root, frame.project, frame.page),
+      frame.name,
+      before,
+      after,
+      remap,
+    )
 
   app.post('/api/clipboard/copy', async (c) => {
-    const body = await parseBody(c.req.raw, framesSchema)
-    clipboard = await holdFrames(root, body.refs, { cwd })
-    return c.json({ ok: true, data: { held: clipboard.length } })
+    const body = await parseBody(c.req.raw, holdSchema)
+    if ('elements' in body) {
+      const { held } = await holdFrom(body.elements)
+      clipboard = { kind: 'elements', elements: held }
+    } else {
+      clipboard = {
+        kind: 'frames',
+        frames: await holdFrames(root, body.refs, { cwd }),
+      }
+    }
+    return c.json({ ok: true, data: heldAnswer() })
   })
 
   app.post('/api/clipboard/cut', async (c) => {
-    const body = await parseBody(c.req.raw, framesSchema)
+    const body = await parseBody(c.req.raw, holdSchema)
+    if ('elements' in body) {
+      const { frame, ref, hash, held } = await holdFrom(body.elements)
+      await refuseHeld([ref])
+      const result = removeFrameFileAll(
+        frame.path,
+        hash,
+        held.items.map((item) => item.index),
+      )
+      if (!result.ok) throw refusedEdit(result, ref)
+      const journal = history.journal()
+      journal.deletedElements(frame.path, ref, result.spans)
+      history.record({
+        id: journal.id,
+        changes: journal.changes,
+        page: null,
+        frames: [ref],
+      })
+      await follow(frame, hash, result.hash, result.remap)
+      clipboard = { kind: 'elements', elements: held }
+      return c.json({
+        ok: true,
+        data: { ...heldAnswer(), ref, hash: result.hash },
+      })
+    }
     await refuseLocked(body.refs)
     await refuseHeldFrames(body.refs)
     const held = await holdFrames(root, body.refs, { cwd })
@@ -716,19 +854,92 @@ export function structureRoutes(
       (frame, journal) => deleteFrame(root, frame, { cwd, journal }),
       (results) => results.map((result) => result.deleted),
     )
-    clipboard = held
-    return c.json({ ok: true, data: { held: clipboard.length } })
+    clipboard = { kind: 'frames', frames: held }
+    return c.json({ ok: true, data: heldAnswer() })
   })
+
+  /** Lands the held elements in a frame of their own project as one step. */
+  const pasteInto = async (
+    into: { ref: string; hash: string; parent: number; before: number | null },
+    held: HeldElements,
+  ): Promise<InsertResult> => {
+    const frame = await resolveFrameRef(root, into.ref, { cwd })
+    const ref = `${frame.project}/${frame.page}/${frame.name}`
+    if (frame.project !== held.project) {
+      throw new FrameboardError(
+        'invalid-edit',
+        `Elements paste into a frame of ${held.project}, whose assets and components they name, so nothing was written.`,
+        { ref },
+      )
+    }
+    await refuseHeld([ref])
+    await refuseLocked([ref])
+    let scripted = false
+    const result = insertFrameFileAll(frame.path, into.hash, (source) => {
+      const pasted = pasteElements(
+        source,
+        held,
+        { parent: into.parent, before: into.before },
+        {
+          target: (html) => frameFrom(frame, html),
+          sheets: tokenSheets(frame),
+        },
+      )
+      if (!pasted.ok) return pasted
+      scripted = pasted.target.scripted
+      return { ok: true, ...pasted.target }
+    })
+    if (!result.ok) throw refusedEdit(result, ref)
+    if (scripted) await ensureViewer(join(root, frame.project))
+    const journal = history.journal()
+    journal.insertedElements(frame.path, ref, result.spans)
+    for (const tag of result.tags) journal.element(frame.path, ref, tag)
+    history.record({
+      id: journal.id,
+      changes: journal.changes,
+      page: null,
+      frames: [ref],
+    })
+    await follow(frame, into.hash, result.hash, result.remap)
+    return {
+      ref,
+      index: result.indexes.at(-1) ?? 0,
+      indexes: [...result.indexes],
+      hash: result.hash,
+    }
+  }
 
   app.post('/api/clipboard/paste', async (c) => {
     const body = await parseBody(c.req.raw, pasteSchema)
-    if (clipboard.length === 0) {
+    const held = clipboard
+    if (held === null) {
       throw new FrameboardError('usage', 'There is nothing to paste.')
     }
-    const held = clipboard
+    if ('into' in body) {
+      if (held.kind !== 'elements') {
+        throw new FrameboardError(
+          'usage',
+          'The clipboard holds frames, so they paste onto a page.',
+        )
+      }
+      return c.json({
+        ok: true,
+        data: await pasteInto(body.into, held.elements),
+      })
+    }
+    if (held.kind !== 'frames') {
+      throw new FrameboardError(
+        'usage',
+        'The clipboard holds elements, so they paste into a frame.',
+      )
+    }
     const frames = await recorded(
       (journal) =>
-        pasteFrames(root, body.ref, held, { cwd, journal, at: body.at }),
+        pasteFrames(root, body.ref, held.frames, {
+          cwd,
+          journal,
+          at: body.at,
+        }),
       (pasted) => onFrames(pasted.map((frame) => frame.ref)),
     )
     return c.json({ ok: true, data: frames })

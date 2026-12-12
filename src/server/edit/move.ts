@@ -78,6 +78,8 @@ export type Crossed =
 /** An element of another frame written into this one, read as its own frame drew it. */
 export interface CarriedElement extends CrossingItem {
   readonly markup: string
+  /** Lands last in the gap's parent at the offsets it already holds, where no `at` names others. */
+  readonly keepsPlace?: boolean
 }
 
 /**
@@ -134,7 +136,7 @@ export function landAcross(
   const before = plainLook(frames.source)
   const shared = frames.sheets
   const landings: Landing[] = []
-  for (const { index, markup, at: spot } of carried) {
+  for (const { index, markup, at: spot, keepsPlace } of carried) {
     const pin = (html: string, landed: number) =>
       pinned(html, landed, before, index, frames.target(html), shared)
     const inFlow: Landing = {
@@ -150,6 +152,15 @@ export function landAcross(
         )
         return stood.ok ? { ...stood, spans: [], sized: [] } : stood
       },
+    }
+    if (keepsPlace && !spot) {
+      landings.push({
+        markup,
+        // Last in its parent, so it stacks over what is already there.
+        placement: { parent: gap.parent, before: null },
+        finish: pin,
+      })
+      continue
     }
     landings.push(
       spot
