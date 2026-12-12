@@ -5,7 +5,7 @@ description: Figma's drag, Alt drag duplicate, drop into another frame, reorder 
 
 # Moving
 
-Each Figma behavior quotes its help page, read on 2026-12-12, and each Frameboard behavior was read at `66411961d`. A behavior no page states is marked as resting on use, and its lead sits in `index.md`.
+Each Figma behavior quotes its help page, read on 2026-12-12, and each Frameboard behavior was read at `66411961d`. A behavior no page states is marked as resting on use, and its lead sits in `leads.md`.
 
 ## Drag
 
