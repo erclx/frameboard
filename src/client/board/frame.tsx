@@ -245,7 +245,9 @@ export const Frame = memo(function Frame({
   const shownShort = drawnHeight < height
   // A turned fixed phone holds one landscape screen, so its page scrolls there as a scroll frame's does.
   const scrolls = scrollsInBox(frame)
-  useHiddenScrollbar(iframe, live, scrolls || shownShort)
+  // A hugging frame lays out at the size the server measured in a browser drawing no scrollbar.
+  const hugs = frame.hugWidth || frame.hugHeight
+  useHiddenScrollbar(iframe, live, scrolls || shownShort || hugs)
   useMotionDriver(iframe, frame.ref, live, playing)
 
   // Leaving the one-screen view forgets where the page was scrolled to.

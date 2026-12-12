@@ -5,9 +5,10 @@ import { LOOK_MARKER, setFrameTheme } from '@/shared/theme'
 import type { Handlers } from './handler'
 
 /**
- * Hides a scroll frame's own scrollbar, which takes layout width in desktop
- * Chrome on Linux, so the board lays it out at the width capture and the
- * checks do, their headless browser drawing none.
+ * Hides a scroll or hugging frame's own scrollbar, which takes layout width in
+ * desktop Chrome on Linux and Windows, so the board lays it out at the size
+ * capture, the checks, and the hug measure do, their headless browser drawing
+ * none.
  */
 const HIDDEN_SCROLLBAR = 'html { scrollbar-width: none }'
 
