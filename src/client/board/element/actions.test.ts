@@ -9,6 +9,7 @@ import {
   registerActions,
 } from '@/client/actions/registry'
 import { toast } from '@/client/components/ui/toast'
+import { Toaster } from '@/client/components/ui/toast'
 import { CommandPalette } from '@/client/palette/commands'
 import { openOverlay } from '@/client/palette/overlay'
 import type { ElementTree } from '@/shared/records/elements'
@@ -21,7 +22,8 @@ import {
   selectElement,
   selectElements,
 } from '../selection'
-import { elementActions, focusOnBoard } from './actions'
+import { createClipboardStore } from '../structure/actions'
+import { cutToClipboard, elementActions, focusOnBoard } from './actions'
 import type { GroupMember, MemberEdit } from './group'
 
 const PAGE = 'studio/home'
@@ -1425,5 +1427,25 @@ describe('removing a container', () => {
     at(6)
 
     expect(action('element.unwrap').enabled?.()).toBe(false)
+  })
+})
+
+describe('cutToClipboard', () => {
+  it('names the cut element as it stood before the cut took it out', async () => {
+    render(createElement(Toaster))
+    let tree: ElementTree | null = TREE
+    const clipboard = createClipboardStore()
+
+    await cutToClipboard(PAGE, [{ frame: HERO, index: 8, hash: HASH }], {
+      clipboard,
+      read: () => tree,
+      cut: async () => {
+        tree = null
+        return { held: 1, kind: 'elements' }
+      },
+    })
+
+    expect(await screen.findByText('Cut x')).toBeVisible()
+    expect(clipboard.getState()).toEqual({ held: 1, kind: 'elements' })
   })
 })

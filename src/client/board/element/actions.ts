@@ -51,7 +51,12 @@ import {
   type SelectionStore,
   selectionStore,
 } from '../selection'
-import { clipboardStore, holds, showHeld } from '../structure/actions'
+import {
+  type ClipboardStore,
+  clipboardStore,
+  holds,
+  showHeld,
+} from '../structure/actions'
 import { type ElementFlag, flagElements } from './flags'
 import { arrangeMembers, type GroupMember, moveMembers } from './group'
 import { type GroupEdit, shownGroup, startGroupEdit } from './resize'
@@ -796,10 +801,7 @@ export function useElementActions(
         remove: (at, keys) => void deleteElements(at, keys),
         duplicate: (at, elements) => void duplicateElements(at, elements),
         copy: (_at, keys) => copyElements(keys),
-        cut: (at, keys) =>
-          void cutElements(at, keys).then((held) => {
-            if (held) showHeld(clipboardStore, held, `Cut ${named(keys)}`)
-          }),
+        cut: (at, keys) => void cutToClipboard(at, keys),
         paste: (at, target) => void pasteHeldElements(at, target),
         holdsElements: () => holds(clipboardStore, 'elements'),
         move: (at, key, to) => void moveElementTo(at, key, to),
@@ -840,13 +842,38 @@ export function useElementActions(
 }
 
 /** One element by the name its Layers row shows, or how many. */
-function named(keys: readonly ElementKey[]): string {
+function named(
+  keys: readonly ElementKey[],
+  read: typeof treeOf = treeOf,
+): string {
   const [key] = keys
   if (keys.length !== 1 || !key) return `${keys.length} elements`
-  const row = treeOf(key.frame)?.elements.find(
+  const row = read(key.frame)?.elements.find(
     (element) => element.index === key.index,
   )
   return row?.name ?? 'the element'
+}
+
+/**
+ * Cuts the elements onto the board clipboard and toasts what it holds, named
+ * from the tree before the cut, whose reload no longer holds them.
+ */
+export async function cutToClipboard(
+  page: string,
+  keys: readonly ElementKey[],
+  {
+    cut = cutElements,
+    clipboard = clipboardStore,
+    read = treeOf,
+  }: {
+    cut?: typeof cutElements
+    clipboard?: ClipboardStore
+    read?: typeof treeOf
+  } = {},
+): Promise<void> {
+  const title = `Cut ${named(keys, read)}`
+  const held = await cut(page, keys)
+  if (held) showHeld(clipboard, held, title)
 }
 
 /** Holds the elements on the board clipboard, toasting what it holds, since nothing on the canvas shows it. */
