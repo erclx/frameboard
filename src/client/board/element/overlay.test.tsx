@@ -458,6 +458,27 @@ describe('ElementOverlay', () => {
       await waitFor(() => expect(tags(drawn)).toEqual(['10']))
     })
 
+    it("hides the selection's size chip while the gaps show", async () => {
+      const container = await mountFrame(ROW)
+      act(() => selectElement(selectionStore, 'studio/home', first))
+      act(() => hoverElement(second))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      await waitFor(() =>
+        expect(
+          drawn.querySelector('[data-element-selection] [data-chip]'),
+        ).not.toBeNull(),
+      )
+
+      fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+
+      await waitFor(() => expect(tags(drawn)).toEqual(['10']))
+      expect(
+        drawn.querySelector('[data-element-selection] [data-chip]'),
+      ).toBeNull()
+    })
+
     it('clears the distances once Alt is let go', async () => {
       const container = await mountFrame(ROW)
       act(() => selectElement(selectionStore, 'studio/home', first))

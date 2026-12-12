@@ -612,6 +612,14 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   const turned = useStore(rotatingStore, (state) =>
     state && sameKey(state.key, element) ? state.degrees : null,
   )
+  const hovered = useHovered()
+  const alt = useAltHeld()
+  // Alt's gaps start at this box, where the size chip would sit over a short one.
+  const measuring =
+    alt &&
+    hovered !== null &&
+    hovered.frame === element?.frame &&
+    !sameKey(hovered, element)
   const shown = pending ?? frame?.box
   const at = shown && pageBox(shown, frame?.device, frame?.turn)
   const holds = held !== null && held.key.frame === element?.frame
@@ -692,7 +700,7 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
               />
             ))
           : null}
-        {bare || typed ? null : (
+        {bare || typed || measuring ? null : (
           <span data-chip className={CHIP}>
             {turned === null
               ? sizeLabel(box, read?.hugsHeight ? 'height' : undefined)
