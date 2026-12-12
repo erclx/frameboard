@@ -8,7 +8,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
-import { liveLayer } from '../support/canvas'
+import { frameLabel, liveLayer } from '../support/canvas'
 import { framePages, framesLoaded } from '../support/frames'
 import { undo } from '../support/history'
 
@@ -577,6 +577,63 @@ test.describe('page structure by hand, and its undo', () => {
         .poll(() => existsSync(at('studio/home/hero.html')))
         .toBe(true)
       expect(readFileSync(at('studio/home/hero.html'))).toEqual(hero)
+    })
+  })
+
+  test.describe('element keys', () => {
+    const HERO = 'studio/home/hero'
+    const MOBILE = 'studio/home/mobile'
+    const read = (ref: string) => readFileSync(at(`${ref}.html`), 'utf8')
+    const count = (ref: string, tag: string) =>
+      read(ref).match(new RegExp(`<${tag}\\b`, 'g'))?.length ?? 0
+
+    /** Cmd-clicks the element `selector` names in a frame, once its frame has drawn it. */
+    async function pick(page: Page, ref: string, selector: string) {
+      const target = page
+        .frameLocator(`[data-frame="${ref}"] iframe`)
+        .locator(selector)
+      await expect(target).toBeVisible()
+      const box = await target.boundingBox()
+      if (!box) throw new Error(`${selector} has no box on screen`)
+      await page.keyboard.down('ControlOrMeta')
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      await page.keyboard.up('ControlOrMeta')
+      await expect(page.locator('[data-element-selection]')).toHaveCount(1)
+    }
+
+    test('Ctrl+D duplicates the selected element in its frame, and one undo takes the copy back', async ({
+      page,
+    }) => {
+      const original = read(HERO)
+      await openAsWriter(page)
+      await pick(page, HERO, 'h1')
+
+      await page.keyboard.press('ControlOrMeta+KeyD')
+
+      await expect.poll(() => count(HERO, 'h1')).toBe(2)
+      await undo(page)
+      await expect.poll(() => read(HERO)).toBe(original)
+    })
+
+    test('Ctrl+C on an element, then Ctrl+V with another frame selected, pastes it there and keeps the original', async ({
+      page,
+    }) => {
+      const original = read(MOBILE)
+      await openAsWriter(page)
+      await pick(page, HERO, 'img')
+
+      await page.keyboard.press('ControlOrMeta+KeyC')
+      await expect(page.getByText(/^Copied /)).toBeVisible()
+      const mobile = liveLayer(page).locator(`[data-frame="${MOBILE}"]`)
+      const label = await frameLabel(mobile)
+      await page.mouse.click(label.x, label.y)
+      await expect(page.locator('[data-element-selection]')).toHaveCount(0)
+      await page.keyboard.press('ControlOrMeta+KeyV')
+
+      await expect.poll(() => count(MOBILE, 'img')).toBe(1)
+      expect(count(HERO, 'img')).toBe(1)
+      await undo(page)
+      await expect.poll(() => read(MOBILE)).toBe(original)
     })
   })
 
