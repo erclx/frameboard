@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.71.0](https://github.com/erclx/frameboard/compare/v0.70.0...v0.71.0) (2026-12-12)
+
+
+### Features
+
+* **canvas:** flip, hug, and turn from handles, and fit a frame's width ([#597](https://github.com/erclx/frameboard/issues/597)) ([37acc2f](https://github.com/erclx/frameboard/commit/37acc2f77642d2f75a5154dfd205461af435cfef))
+* **canvas:** keep Hug on Absolute, dot hovered children, show Alt gaps ([#595](https://github.com/erclx/frameboard/issues/595)) ([f9b032b](https://github.com/erclx/frameboard/commit/f9b032b4c6760d4ae238f49059c94245443f401c))
+* **canvas:** land a pasted or duplicated frame clear of its page ([#601](https://github.com/erclx/frameboard/issues/601)) ([2c104b7](https://github.com/erclx/frameboard/commit/2c104b75e78407d0f70d3f2ccc293b581d04f875))
+
+
+### Bug Fixes
+
+* **capture:** fit free children and hold text in both layouts ([#600](https://github.com/erclx/frameboard/issues/600)) ([dc06ebe](https://github.com/erclx/frameboard/commit/dc06ebe96db69a279cb4fd48023b429faf4f7ba5))
+
 ## [0.70.0](https://github.com/erclx/frameboard/compare/v0.69.0...v0.70.0) (2026-12-12)
 
 
