@@ -26,7 +26,7 @@ Owns the capture browser, the frame host, `fit`, and `inspect`, with flags and r
 ## Gotchas
 
 - `font-missing` refuses a first family neither loaded nor installed per `CSS.getPlatformFontsForNode`, which can name a weight's face `Noto Sans SemiBold`, and a generic-led stack asks none
-- Capture uses the pinned headless shell, since an installed Chrome rasterizes text differently, and a fit launches it with `MEASURE_ARGS`. Without it each refuses `browser-not-found`
+- Capture uses the pinned headless shell, since an installed Chrome rasterizes text differently, refusing `browser-not-found` without it, and a fit keeps its larger box hinted and unhinted
 - `openFrame` spends one 10 s budget on the load, faces, images, videos, and models, refusing `image-missing` and listing an unloaded video in `videos` and a model in `models`, since neither refuses
 - A seeked shot holds the clock and shoots with `animations: 'allow'`, since `disabled` fast-forwards, and no capture emulates reduced motion, so a frame shows its motion
 - Eight readers count elements and share no code, from `readTextElements` to the client pick and two browser checks, and `LOOK_MARKER` moves all eight
