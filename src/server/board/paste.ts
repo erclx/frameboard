@@ -1,10 +1,12 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
+import { FRAME_GAP } from '@/shared/frame-sizes'
+import { clearOf, drawnExtent } from '@/shared/frame-widths'
 import type { LayoutEntry } from '@/shared/records/board'
 import type { FrameRecord } from '@/shared/records/list'
 
-import { freeFrameName, pastExtent, readFrame, withLayouts } from './frames'
+import { freeFrameName, readFrame, withLayouts } from './frames'
 import type { JournalOptions } from './journal'
 import { type RefOptions, resolveFrameRef, resolvePageRef } from './refs'
 import { FRAME_EXTENSION, type Placement } from './scan'
@@ -58,8 +60,9 @@ export interface PasteOptions extends RefOptions, JournalOptions {
 }
 
 /**
- * Writes held frames onto a page under free names, so nothing is overwritten,
- * placed as `duplicateFrame` places a copy without `at`.
+ * Writes held frames onto a page under free names, so nothing is overwritten.
+ * Without `at` the group lands as one, beside its sources on their own page or
+ * at its copied boxes elsewhere, slid right clear of every frame there.
  */
 export async function pasteFrames(
   root: string,
@@ -71,18 +74,19 @@ export async function pasteFrames(
   const target = await resolvePageRef(root, pageRef, options)
   const left = Math.min(...held.map((frame) => frame.placement.box.x))
   const top = Math.min(...held.map((frame) => frame.placement.box.y))
-  const place = (frame: HeldFrame) => {
-    const { box } = frame.placement
-    if (at) return { ...box, x: at.x + box.x - left, y: at.y + box.y - top }
-    return frame.page === target.path
-      ? { ...box, x: pastExtent(frame.placement) }
-      : box
-  }
   const names = await withLayouts(
     [target.path],
     async (layouts) => {
       const layout = layouts.get(target.path)
       if (!layout) throw new Error(`No layout read for ${target.path}.`)
+      const shift = at
+        ? { x: at.x - left, y: at.y - top }
+        : clearShift(held, target.path, layout.extents())
+      const place = ({ placement: { box } }: HeldFrame) => ({
+        ...box,
+        x: box.x + shift.x,
+        y: box.y + shift.y,
+      })
       const pasted: string[] = []
       for (const frame of held) {
         const name = freeFrameName(layout.names, frame.name, undefined)
@@ -108,4 +112,35 @@ export async function pasteFrames(
       readFrame(root, `${target.project}/${target.name}/${name}`, options),
     ),
   )
+}
+
+/**
+ * How far the held group moves to land clear of the taken extents, its union
+ * sliding as one so each frame keeps its offset within it, from the gap past
+ * that union when a frame came from this page.
+ */
+function clearShift(
+  held: HeldFrame[],
+  page: string,
+  taken: Box[],
+): { x: number; y: number } {
+  const union = unionOf(
+    held.map(({ placement }) =>
+      drawnExtent(placement.box, placement.widths, placement),
+    ),
+  )
+  const start = held.some((frame) => frame.page === page)
+    ? { ...union, x: union.x + union.width + FRAME_GAP }
+    : union
+  return { x: clearOf(start, taken).x - union.x, y: 0 }
+}
+
+type Box = Placement['box']
+
+function unionOf(boxes: Box[]): Box {
+  const x = Math.min(...boxes.map((box) => box.x))
+  const y = Math.min(...boxes.map((box) => box.y))
+  const right = Math.max(...boxes.map((box) => box.x + box.width))
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height))
+  return { x, y, width: right - x, height: bottom - y }
 }
