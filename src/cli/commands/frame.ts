@@ -20,6 +20,7 @@ import {
   type SizeOptions,
   type WidthsOptions,
 } from '@/server/board/frames'
+import { MEASURE_ARGS } from '@/server/capture/browser'
 import { fitFrame } from '@/server/capture/fit'
 import { withFrameHost } from '@/server/capture/host'
 import { FrameboardError } from '@/shared/errors'
@@ -262,6 +263,7 @@ export function registerFrame(
         'frame fit',
         (browser, baseUrl) =>
           fitFrame(browser, { ...refOptions, root, baseUrl, frame }),
+        { args: MEASURE_ARGS },
       )
       const wide = result.tooWide
         ? `, and its content is ${result.contentWidth} px wide against its ${pageBox(result.frame.box, result.frame.device, result.frame.turn).width} px page`

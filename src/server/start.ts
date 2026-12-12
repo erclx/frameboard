@@ -19,7 +19,11 @@ import { createTickets } from './access/tickets'
 import { createApp, isBoardHost } from './app'
 import { createAssetUsage } from './board/asset-usage'
 import { FRAME_EXTENSION, scanBoard } from './board/scan'
-import { launchCaptureBrowser, type Launcher } from './capture/browser'
+import {
+  launchCaptureBrowser,
+  type Launcher,
+  MEASURE_ARGS,
+} from './capture/browser'
 import { measureContent } from './capture/fit'
 import { createWarmFilmstripRenderer } from './capture/images'
 import { createWarmBrowser, createWarmRenderer } from './capture/render'
@@ -481,8 +485,16 @@ async function listen({
       }
     },
   })
+  // Its own browser, since a fit reads text as desktop Chrome lays it out.
+  const measureBrowser = createWarmBrowser(() =>
+    launchCaptureBrowser({
+      purpose: 'Frame fits and hugs',
+      launch,
+      args: MEASURE_ARGS,
+    }),
+  )
   const measure: MeasureFrame = async (frame, box) =>
-    measureContent(await browser.get(), {
+    measureContent(await measureBrowser.get(), {
       baseUrl: baseUrl(),
       ref: frame.ref,
       box: box ?? frame.box,
@@ -716,6 +728,7 @@ async function listen({
           watcher.close(),
           hub.close(),
           browser.close(),
+          measureBrowser.close(),
           emptyTrash(root),
           // No phone link outlives the board that opened it.
           preview.stop(),

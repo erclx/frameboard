@@ -11,7 +11,14 @@ import manifest from '../../../package.json' with { type: 'json' }
 export const PLAYWRIGHT_VERSION: string =
   manifest.dependencies['playwright-core']
 
-export type Launcher = () => Promise<Browser>
+/** Launches a browser, passing `args` on as Chromium switches. */
+export type Launcher = (args?: readonly string[]) => Promise<Browser>
+
+/**
+ * Lays text out unhinted, at desktop Chrome's fractional advances, so a fit
+ * leaves no line short. Capture and the checks keep the hinted default.
+ */
+export const MEASURE_ARGS: readonly string[] = ['--font-render-hinting=none']
 
 /** The commands that install the browser capture launches. */
 export function installCommands(): { npx: string; bunx: string } {
@@ -27,12 +34,14 @@ export function installCommands(): { npx: string; bunx: string } {
 export async function launchCaptureBrowser({
   purpose,
   launch = launchShell,
+  args = [],
 }: {
   purpose: string
   launch?: Launcher
+  args?: readonly string[]
 }): Promise<Browser> {
   try {
-    return await launch()
+    return await launch(args)
   } catch (error) {
     const install = installCommands()
     throw new FrameboardError(
@@ -45,9 +54,9 @@ export async function launchCaptureBrowser({
 }
 
 // A dynamic import, so a verb that never renders never loads the library.
-async function launchShell(): Promise<Browser> {
+async function launchShell(args: readonly string[] = []): Promise<Browser> {
   const { chromium } = await import('playwright-core')
-  return chromium.launch()
+  return chromium.launch({ args: [...args] })
 }
 
 function firstLine(error: unknown): string {
