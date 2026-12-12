@@ -41,7 +41,9 @@ Owns the frame structure actions, being rename, duplicate, delete, hide, lock, c
 - Delete and cut stay disabled while a selected frame is locked, and the server refuses both with `frame-locked` if sent anyway
 - The server holds the clipboard in memory, so a paste never reads the source and a restart empties it, and Paste stays disabled until a copy and once the socket drops
 - A cut is a copy and a delete in one undo step
-- A paste lands on the page on the canvas, keeping each frame's box or sitting beside its source, and takes the next free name rather than writing over one
+- A paste lands on the page on the canvas and takes the next free name rather than writing over one
+
+A paste or duplicate given no point starts at its copied boxes, or beside its sources on their own page, and slides right as one group until it overlaps no frame there, a hidden one included. The board's file drop shares that slide, `clearOf` in `src/shared/frame-widths.ts`. Paste here and an Alt-drag duplicate land exactly where asked.
 
 ### `src/client/board/element/actions.ts`
 
