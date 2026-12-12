@@ -767,3 +767,94 @@ test.describe('setting the flow of one row a shared rule styles', () => {
     await expect.poll(read).toBe(ROWS)
   })
 })
+
+test.describe('placing a hugging card’s child and putting it back across a reload', () => {
+  // canon-allow-embedded: the frame this spec drives, kept beside the element names the test reads
+  const CARD = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>about</title>
+    <style>
+      .card { display: inline-flex; flex-direction: column; gap: 8px; padding: 12px; font: 16px/20px sans-serif }
+      .dot { width: 12px; height: 12px; background: currentColor }
+    </style>
+  </head>
+  <body>
+    <div class="card" data-name="Card"><p data-name="Label" style="margin: 0">Label text</p><div class="dot" data-name="Dot"></div></div>
+  </body>
+</html>
+`
+  const ABOUT = 'webapp/home/about'
+  let board: FixtureBoard
+  let server: BoardServer
+
+  const path = () => join(board.root, `${ABOUT}.html`)
+  const read = () => readFileSync(path(), 'utf8')
+  const frame = (page: Page) =>
+    page.frameLocator(`[data-frame="${ABOUT}"] iframe`)
+
+  test.beforeEach(async ({ page }) => {
+    board = copyFixtureBoard('basic')
+    writeFileSync(path(), CARD)
+    server = await serveBoard(board.root)
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+  })
+
+  test.afterEach(async () => {
+    await server.stop()
+    board.cleanup()
+  })
+
+  /** Cmd-clicks the label until its Position switch shows. */
+  async function selectLabel(page: Page): Promise<void> {
+    const label = frame(page).locator('[data-name="Label"]')
+    await expect(label).toBeVisible()
+    // Retried, since the canvas refits once frames load and moves the label.
+    await expect(async () => {
+      const box = await label.boundingBox()
+      if (!box) throw new Error('the label has no box on screen')
+      await page.keyboard.down('ControlOrMeta')
+      await page.mouse.click(box.x + 4, box.y + box.height / 2)
+      await page.keyboard.up('ControlOrMeta')
+      await expect(placement(page)).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 10_000 })
+  }
+
+  const placement = (page: Page) =>
+    page.getByRole('group', { name: 'Placement' })
+
+  test('Absolute keeps the card hugging, and In flow after a reload leaves it as it was', async ({
+    page,
+  }) => {
+    await selectLabel(page)
+    await placement(page)
+      .getByRole('button', { name: 'Absolute', exact: true })
+      .click()
+    await expect
+      .poll(read)
+      .toContain(
+        '<div class="card" data-name="Card" style="position: relative">',
+      )
+    await page.reload()
+    await expect(frame(page).locator('[data-name="Label"]')).toHaveCSS(
+      'position',
+      'absolute',
+    )
+    await selectLabel(page)
+
+    await placement(page)
+      .getByRole('button', { name: 'In flow', exact: true })
+      .click()
+
+    await expect
+      .poll(read)
+      .toBe(
+        CARD.replace(
+          '<div class="card" data-name="Card">',
+          '<div class="card" data-name="Card" style="position: relative">',
+        ),
+      )
+  })
+})

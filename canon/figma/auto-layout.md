@@ -25,8 +25,8 @@ The same guide says "Layers set to Fill container stretches to occupy all availa
 
 The same guide says "An object with Ignore auto layout enabled is excluded from an auto layout flow while keeping it in the auto layout frame." and "Objects with ignore auto layout enabled are treated as objects in a regular frame." It states nothing about a Hug parent when a child leaves the flow.
 
-- Frameboard: Absolute in Position takes a child out of the flow and In flow puts it back, the container hugging again within one tab, shipped in #580
-- Gap: a container frozen before a reload stays Fixed, carried by `v55.2-auto-layout-canvas`, which follows the guide's documented exclusion
+- Frameboard: Absolute in Position takes a child out of the flow as the container keeps hugging the rest, and In flow puts it back, shipped in #580 and #595
+- Gap: a container 0.69.0 or older froze stays Fixed until the developer picks Hug from W or H
 
 ## Removing a child
 

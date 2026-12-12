@@ -521,12 +521,10 @@ test.describe('selecting an element inside a frame', () => {
       .getByRole('button', { name: 'Absolute', exact: true })
       .click()
 
-    // The caption hugs its code, so it keeps the height the code held.
+    // The caption keeps hugging what stays in its flow, so only its position is written.
     await expect
       .poll(read)
-      .toMatch(
-        /<p data-name="Caption" style="position: relative; height: [\d.]+px">/,
-      )
+      .toContain('<p data-name="Caption" style="position: relative">')
     expect(read()).toMatch(
       /<code data-name="Command" style="font-family: var\(--font-mono\); position: absolute; left: \d+px; top: \d+px[^"]*">/,
     )

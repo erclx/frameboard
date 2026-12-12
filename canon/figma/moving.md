@@ -46,5 +46,4 @@ No help page read on 2026-12-12 states a Shift lock on a move. [Adjust alignment
 
 [Measure distances between layers](https://help.figma.com/hc/en-us/articles/360039956974-Measure-distances-between-layers) says to select the first object, hold Option on Mac or Alt on Windows, and hover the second. Then "Figma will display a red line between the two objects, as well as horizontal and vertical measurements." Nested layers take Command and Option on Mac, or Control and Alt on Windows.
 
-- Frameboard: Alt draws no distances
-- Gap: carried by `v55.2-auto-layout-canvas`
+- Frameboard: with one element selected, Alt over another draws a guide line and its px number for each gap, or each inset when one holds the other, shipped in #595

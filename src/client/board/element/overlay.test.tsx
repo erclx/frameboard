@@ -28,6 +28,7 @@ import { heldOutline, holdOutline } from './held'
 import { ElementGhosts, ElementOverlay } from './overlay'
 import { rotatingStore } from './rotate'
 import { editingTextStore, newTextStore } from './text-in-place'
+import { trees } from './tree'
 
 const HASH = 'c'.repeat(64)
 const HERO = frameOf('hero', {
@@ -306,6 +307,206 @@ describe('ElementOverlay', () => {
       expect(hovered(drawn)?.style.clipPath).toBe(
         `inset(calc(0px - ${line}) calc(230px - ${line}) calc(0px - ${line}) calc(0px - ${line}))`,
       )
+    })
+  })
+
+  describe("outlining a hovered container's children", () => {
+    // html 0, head 1, body 2, the card 3, its p 4 and span 5, the span's b 6.
+    const CARD = SOURCE.replace(
+      '<h1>Hello, world</h1>',
+      '<div style="display:flex;gap:10px;padding:8px"><p style="margin:0">Label</p><span>Dot <b>x</b></span></div>',
+    )
+    const card = { frame: HERO.ref, index: 3, hash: HASH }
+
+    /** Seeds the frame's tree at the hovered bytes, each element by its index and parent. */
+    function seedTree(rows: readonly [number, number | null][]) {
+      trees.store.setState({
+        byRef: {
+          [HERO.ref]: {
+            status: 'ready',
+            version: 0,
+            tree: {
+              ref: HERO.ref,
+              hash: HASH,
+              body: 2,
+              elements: rows.map(([index, parent]) => ({
+                index,
+                parent,
+                tag: 'div',
+                name: 'div',
+                textOnly: false,
+                layout: 'block',
+                round: false,
+                placed: false,
+              })),
+            },
+          },
+        },
+      })
+    }
+
+    function children(container: HTMLElement): HTMLElement[] {
+      return [
+        ...container.querySelectorAll<HTMLElement>(
+          '[data-element-hover-child]',
+        ),
+      ]
+    }
+
+    afterEach(() => {
+      act(() => hoverElement(null))
+      trees.store.setState({ byRef: {} })
+    })
+
+    it('outlines each direct child in a dotted line under the hover, and no grandchild', async () => {
+      const container = await mountFrame(CARD)
+      seedTree([
+        [3, null],
+        [4, 3],
+        [5, 3],
+        [6, 5],
+      ])
+      act(() => hoverElement(card))
+
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+
+      await waitFor(() => expect(children(drawn)).toHaveLength(2))
+      const [label] = children(drawn)
+      const own = drawn.querySelector<HTMLElement>('[data-element-hover]')
+      expect(label?.style.left).toBe('108px')
+      expect(getComputedStyle(label as HTMLElement).outlineStyle).toBe('dotted')
+      expect(Number(label?.style.zIndex)).toBeLessThan(
+        Number(own?.style.zIndex),
+      )
+    })
+
+    it('outlines no locked child', async () => {
+      const container = await mountFrame(
+        CARD.replace(
+          '<p style="margin:0">',
+          '<p data-locked style="margin:0">',
+        ),
+      )
+      seedTree([
+        [3, null],
+        [4, 3],
+        [5, 3],
+      ])
+      act(() => hoverElement(card))
+
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+
+      await waitFor(() => expect(children(drawn)).toHaveLength(1))
+    })
+
+    it('outlines no child while a canvas drag runs', async () => {
+      const container = await mountFrame(CARD)
+      seedTree([
+        [3, null],
+        [4, 3],
+      ])
+      act(() => hoverElement(card))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      await waitFor(() => expect(children(drawn)).toHaveLength(1))
+
+      act(() => holdHover(true))
+
+      expect(children(drawn)).toHaveLength(0)
+      act(() => holdHover(false))
+    })
+  })
+
+  describe('showing distances while Alt is held', () => {
+    // html 0, head 1, body 2, the row 3, its two boxes 4 and 5, 10 px apart.
+    const ROW = SOURCE.replace(
+      '<h1>Hello, world</h1>',
+      '<div style="display:flex;gap:10px"><div style="width:40px;height:20px"></div><div style="width:40px;height:20px"></div></div>',
+    )
+    const first = { frame: HERO.ref, index: 4, hash: HASH }
+    const second = { frame: HERO.ref, index: 5, hash: HASH }
+
+    function tags(container: HTMLElement): string[] {
+      return [...container.querySelectorAll('[data-distance-tag]')].map(
+        (tag) => tag.textContent ?? '',
+      )
+    }
+
+    afterEach(() => {
+      fireEvent.keyUp(window, { key: 'Alt' })
+      act(() => hoverElement(null))
+    })
+
+    it('draws the gap from the selected element to the hovered one', async () => {
+      const container = await mountFrame(ROW)
+      act(() => selectElement(selectionStore, 'studio/home', first))
+      act(() => hoverElement(second))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      await waitFor(() =>
+        expect(drawn.querySelector('[data-element-hover]')).not.toBeNull(),
+      )
+
+      fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+
+      await waitFor(() => expect(tags(drawn)).toEqual(['10']))
+    })
+
+    it("hides the selection's size chip while the gaps show", async () => {
+      const container = await mountFrame(ROW)
+      act(() => selectElement(selectionStore, 'studio/home', first))
+      act(() => hoverElement(second))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      await waitFor(() =>
+        expect(
+          drawn.querySelector('[data-element-selection] [data-chip]'),
+        ).not.toBeNull(),
+      )
+
+      fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+
+      await waitFor(() => expect(tags(drawn)).toEqual(['10']))
+      expect(
+        drawn.querySelector('[data-element-selection] [data-chip]'),
+      ).toBeNull()
+    })
+
+    it('clears the distances once Alt is let go', async () => {
+      const container = await mountFrame(ROW)
+      act(() => selectElement(selectionStore, 'studio/home', first))
+      act(() => hoverElement(second))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+      await waitFor(() => expect(tags(drawn)).toEqual(['10']))
+
+      fireEvent.keyUp(window, { key: 'Alt' })
+
+      expect(tags(drawn)).toEqual([])
+    })
+
+    it('draws no distances with nothing selected', async () => {
+      const container = await mountFrame(ROW)
+      act(() => hoverElement(second))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      await waitFor(() =>
+        expect(drawn.querySelector('[data-element-hover]')).not.toBeNull(),
+      )
+
+      fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+
+      expect(tags(drawn)).toEqual([])
     })
   })
 

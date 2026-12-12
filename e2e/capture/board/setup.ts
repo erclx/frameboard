@@ -884,6 +884,40 @@ export function modKeyWhen(
   }
 }
 
+/**
+ * Once `ready` matches, holds `key` down on the board's window, so a shot
+ * shows what a held modifier draws. It waits in an init script, like `actWhen`.
+ */
+export function keyDownWhen(
+  ready: string,
+  key: string,
+): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.addInitScript(
+      ({ ready, key, frames }) => {
+        if (window !== window.top) return
+        let left = frames
+        const press = () => {
+          if (!document.querySelector(ready)) {
+            if (--left > 0) requestAnimationFrame(press)
+            else console.error(`${ready} never drew, so ${key} stayed up`)
+            return
+          }
+          window.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              key,
+              altKey: key === 'Alt',
+              bubbles: true,
+            }),
+          )
+        }
+        document.addEventListener('DOMContentLoaded', press)
+      },
+      { ready, key, frames: ROW_FRAMES },
+    )
+  }
+}
+
 /** The unlocked about row's lock button enables once the server grants writes, so it marks a tab that may write. */
 export const WRITES_GRANTED = 'button[aria-label="Lock about"]:not([disabled])'
 

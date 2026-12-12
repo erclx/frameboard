@@ -21,8 +21,6 @@ export interface Spot {
   readonly height?: number
   /** For text alone, `nowrap` keeps one line on its line and `wrap` keeps wrapped lines at the rendered width. */
   readonly line?: SpotLine
-  /** The parent's rendered size on each axis the element sized while in the flow, frozen so the parent keeps it. */
-  readonly parent?: { readonly width?: number; readonly height?: number }
 }
 
 /** How text alone keeps its lines once placed. */
@@ -42,7 +40,11 @@ export interface PlaceFacts {
 /** A size a placement writes where no rule sets one, and back in flow may drop. */
 export type PlacedSize = 'width' | 'height'
 
-/** Back in flow, what a placement froze on the parent and set on text, each dropped only while the file still states it. */
+/**
+ * Back in flow, what a placement froze on the parent and set on text, each
+ * dropped only while the file still states it. Deprecated now that nothing
+ * freezes, and removed once the board stops sending it.
+ */
 export interface Release {
   /** The parent sizes the placement wrote, as written, such as `274.77px`. */
   readonly parent?: { readonly width?: string; readonly height?: string }
@@ -137,8 +139,8 @@ function reanchored(
 
 /**
  * Places an element absolutely, or back in the flow, writing `position: static`
- * where only a rule places it. A static parent becomes relative, refused when
- * that would reanchor another absolute descendant.
+ * where only a rule places it. A static parent becomes relative and keeps its
+ * sizes, refused when that would reanchor another absolute descendant.
  */
 export function placeElement(
   source: string,
@@ -176,12 +178,6 @@ export function placeElement(
         )
       }
       parentDeclarations.push({ property: 'position', value: 'relative' })
-    }
-    // A hugging parent would shrink once its sizing child leaves the flow.
-    for (const axis of ['width', 'height'] as const) {
-      const size = spot.parent?.[axis]
-      if (size !== undefined)
-        parentDeclarations.push({ property: axis, value: px(size) })
     }
   }
   if (!spot && !FRAME_ROOTS.has(parent.tagName)) {
@@ -233,7 +229,8 @@ export function placeElement(
         { property: 'left', value: '' },
         { property: 'top', value: '' },
         ...drop.map((axis) => ({ property: axis, value: '' })),
-        ...(release.line && states(source, element, 'white-space', release.line)
+        // Read off the file rather than a tab's memory, so the nowrap a placement wrote goes after a reload too.
+        ...(text && states(source, element, 'white-space', 'nowrap')
           ? [{ property: 'white-space', value: '' }]
           : []),
       ]

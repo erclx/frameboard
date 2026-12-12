@@ -136,58 +136,38 @@ describe('placeElement', () => {
     })
   })
 
-  it('freezes a hugging static parent at the size its freed child held, in its one start tag', () => {
+  it('leaves a hugging static parent hugging what stays in its flow, writing only its position', () => {
     const source =
       '<body><div style="display: flex; flex-direction: column"><p>Hi</p><div></div></div></body>'
 
     const placed = placeElement(
       source,
       4,
-      {
-        left: 0,
-        top: 0,
-        line: 'nowrap',
-        parent: { width: 275, height: 72 },
-      },
+      { left: 0, top: 0, line: 'nowrap' },
       factsFor(source),
     )
 
     expect(placed).toMatchObject({
       ok: true,
-      html: '<body><div style="display: flex; flex-direction: column; position: relative; width: 275px; height: 72px"><p style="position: absolute; left: 0px; top: 0px; white-space: nowrap">Hi</p><div></div></div></body>',
+      html: '<body><div style="display: flex; flex-direction: column; position: relative"><p style="position: absolute; left: 0px; top: 0px; white-space: nowrap">Hi</p><div></div></div></body>',
     })
     expect(placed.ok && placed.spans.map((span) => span.index)).toEqual([3, 4])
   })
 
-  it('freezes only the axis the freed child sized on a parent a rule positions', () => {
-    const source = '<body><div class="card"><p>x</p></div></body>'
+  it('keeps the fixed width a parent states when its child is placed', () => {
+    const source =
+      '<body><div style="display: flex; width: 200px"><p>x</p></div></body>'
 
     const placed = placeElement(
       source,
       4,
-      { left: 0, top: 0, parent: { width: 120 } },
-      factsFor(source, { 3: { position: 'relative' } }),
+      { left: 0, top: 0 },
+      factsFor(source, { 3: { width: true } }),
     )
 
     expect(placed).toMatchObject({
       ok: true,
-      html: '<body><div class="card" style="width: 120px"><p style="position: absolute; left: 0px; top: 0px">x</p></div></body>',
-    })
-  })
-
-  it('never freezes body, which the frame itself hugs', () => {
-    const source = '<body><p>x</p></body>'
-
-    const placed = placeElement(
-      source,
-      3,
-      { left: 0, top: 0, parent: { width: 300, height: 40 } },
-      factsFor(source),
-    )
-
-    expect(placed).toMatchObject({
-      ok: true,
-      html: '<body><p style="position: absolute; left: 0px; top: 0px">x</p></body>',
+      html: '<body><div style="display: flex; width: 200px; position: relative"><p style="position: absolute; left: 0px; top: 0px">x</p></div></body>',
     })
   })
 
@@ -220,77 +200,57 @@ describe('placeElement', () => {
     })
   })
 
-  describe('back in flow releasing what the placement froze', () => {
+  describe('back in flow beside what an older placement froze', () => {
     const FROZEN =
       '<body><div style="display: flex; position: relative; width: 274.77px; height: 161px"><p style="position: absolute; left: 0px; top: 0px; white-space: nowrap">Hi</p><b>x</b></div></body>'
-    const RELEASE = {
-      parent: { width: '274.77px', height: '161px' },
-      line: 'nowrap',
-    } as const
 
-    it('drops the parent sizes it froze and the text’s nowrap', () => {
-      const placed = placeElement(
-        FROZEN,
-        4,
-        null,
-        factsFor(FROZEN),
-        [],
-        RELEASE,
-      )
-
-      expect(placed).toMatchObject({
-        ok: true,
-        html: '<body><div style="display: flex; position: relative"><p>Hi</p><b>x</b></div></body>',
-      })
-    })
-
-    it('keeps a parent size changed since the placement froze it', () => {
-      const source = FROZEN.replace('width: 274.77px', 'width: 300px')
-
-      const placed = placeElement(
-        source,
-        4,
-        null,
-        factsFor(source),
-        [],
-        RELEASE,
-      )
-
-      expect(placed.ok && placed.html).toContain(
-        '<div style="display: flex; position: relative; width: 300px">',
-      )
-    })
-
-    it('records the parent then the element for one undo', () => {
-      const placed = placeElement(
-        FROZEN,
-        4,
-        null,
-        factsFor(FROZEN),
-        [],
-        RELEASE,
-      )
-
-      expect(placed.ok && placed.spans.map((span) => span.index)).toEqual([
-        3, 4,
-      ])
-    })
-
-    it('keeps a nowrap the placement never wrote', () => {
-      const placed = placeElement(FROZEN, 4, null, factsFor(FROZEN), [], {
-        parent: RELEASE.parent,
-      })
-
-      expect(placed.ok && placed.html).toContain(
-        '<p style="white-space: nowrap">Hi</p>',
-      )
-    })
-
-    it('leaves the parent alone with nothing to release', () => {
+    it('keeps the parent sizes with nothing remembered, as a picked Fixed size is kept', () => {
       const placed = placeElement(FROZEN, 4, null, factsFor(FROZEN))
 
       expect(placed.ok && placed.html).toContain(
-        'width: 274.77px; height: 161px',
+        '<div style="display: flex; position: relative; width: 274.77px; height: 161px">',
+      )
+    })
+
+    it('still drops a frozen size a release names while the file states it', () => {
+      const placed = placeElement(FROZEN, 4, null, factsFor(FROZEN), [], {
+        parent: { width: '274.77px' },
+      })
+
+      expect(placed.ok && placed.html).toContain(
+        '<div style="display: flex; position: relative; height: 161px">',
+      )
+    })
+
+    it('keeps a parent size changed since a release named it', () => {
+      const source = FROZEN.replace('width: 274.77px', 'width: 300px')
+
+      const placed = placeElement(source, 4, null, factsFor(source), [], {
+        parent: { width: '274.77px' },
+      })
+
+      expect(placed.ok && placed.html).toContain('width: 300px')
+    })
+  })
+
+  describe('back in flow taking off nowrap', () => {
+    it('drops the nowrap text alone states, with nothing remembered', () => {
+      const source =
+        '<body><p style="position: absolute; left: 0px; top: 0px; white-space: nowrap">Hi</p></body>'
+
+      const placed = placeElement(source, 3, null, factsFor(source))
+
+      expect(placed).toMatchObject({ ok: true, html: '<body><p>Hi</p></body>' })
+    })
+
+    it('keeps the nowrap of an element holding more than text', () => {
+      const source =
+        '<body><p style="position: absolute; left: 0px; top: 0px; white-space: nowrap">Hi <b>x</b></p></body>'
+
+      const placed = placeElement(source, 3, null, factsFor(source))
+
+      expect(placed.ok && placed.html).toContain(
+        '<p style="white-space: nowrap">',
       )
     })
   })

@@ -273,7 +273,7 @@ const spotFields = {
       height: side.optional(),
       /** For text alone, how it keeps its lines once placed. */
       line: z.enum(['nowrap', 'wrap']).optional(),
-      /** The parent's size on each axis the element held, frozen so the parent keeps it. */
+      /** Deprecated and ignored, since a placement no longer freezes its parent, and removed once the board stops sending it. */
       parent: z
         .object({
           width: z.number().positive().max(10_000).optional(),
@@ -284,7 +284,7 @@ const spotFields = {
     .nullable(),
   /** Back in flow, the sizes to drop, being ones a placement wrote that nothing changed since. */
   drop: z.array(placedSizeSchema).max(2).optional(),
-  /** Back in flow, what a placement froze on the parent and set on text, each dropped only while the file still states it. */
+  /** Back in flow, what a placement froze on the parent and set on text. Deprecated now that nothing freezes, and removed once the board stops sending it. */
   release: z
     .object({
       parent: z

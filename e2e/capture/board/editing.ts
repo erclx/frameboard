@@ -22,6 +22,7 @@ import {
   focusOnLoad,
   headlineOnHero,
   hoverOnLoad,
+  keyDownWhen,
   noAgentChanges,
   onCanvas,
   PRESS_FRAMES,
@@ -1852,6 +1853,43 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
           pressOnLoad('^Show the elements of hero$'),
           hoverOnLoad('ul[aria-label="Elements of hero"] > li'),
           readyWhen('[data-element-hover]'),
+        ),
+      ),
+    },
+    {
+      // The pointer resting on the Caption row, which outlines the Caption and dots its Command.
+      section: 'layers-hover-children',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          onCanvas({ select: ['webapp/home/hero'] }),
+          pressOnLoad('^Show the elements of hero$'),
+          hoverOnLoad('ul[aria-label="Elements of hero"] > li:nth-of-type(2)'),
+          readyWhen('[data-element-hover-child]'),
+        ),
+      ),
+    },
+    {
+      // The Headline selected, the Caption row hovered, and Alt held, which draws the gap between them.
+      section: 'alt-distances',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          headlineOnHero,
+          hoverOnLoad('ul[aria-label="Elements of hero"] > li:nth-of-type(2)'),
+          keyDownWhen(
+            '[data-element-selection] ~ * [data-element-hover], [data-element-hover]',
+            'Alt',
+          ),
+          readyWhen('[data-distance-tag]'),
         ),
       ),
     },

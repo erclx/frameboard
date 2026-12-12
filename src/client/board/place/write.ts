@@ -1319,7 +1319,10 @@ export interface InlineSize {
  */
 const sizesWritten = new Map<string, Partial<InlineSize>>()
 
-/** Back in flow, what a placement froze on the parent and set on text, which the server drops while the file still states it. */
+/**
+ * Back in flow, what a placement froze on the parent and set on text. Deprecated
+ * now that nothing freezes, and removed with `releasesWritten` next release.
+ */
 interface Release {
   parent?: { width?: string; height?: string }
   line?: 'nowrap'

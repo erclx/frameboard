@@ -35,8 +35,7 @@ A click lands on the parent first. [Select layers and objects](https://help.figm
 [Select layers and objects](https://help.figma.com/hc/en-us/articles/360040449873-Select-layers-and-objects) says "If you hover over the layer in the panel, a blue box will highlight that layer's location on the canvas." The page states nothing about hovering on the canvas itself.
 
 - The operator measured on 2026-12-11 that hovering an auto layout frame inside a top-level frame outlines that auto layout frame
-- Frameboard: a Layers row hover outlines its element, shipped in #588, and a canvas hover outlines what a click would pick, shipped in #590
-- Gap: outlines on a hovered container's children, carried by `v55.2-auto-layout-canvas`
+- Frameboard: a Layers row hover outlines its element, shipped in #588, a canvas hover outlines what a click would pick, shipped in #590, and both dot each direct child, shipped in #595
 
 ## Frame body drag
 
