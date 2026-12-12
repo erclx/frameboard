@@ -8,6 +8,7 @@ import {
   bindKeys,
   registerActions,
 } from '@/client/actions/registry'
+import { toast } from '@/client/components/ui/toast'
 import { CommandPalette } from '@/client/palette/commands'
 import { openOverlay } from '@/client/palette/overlay'
 import type { ElementTree } from '@/shared/records/elements'
@@ -95,6 +96,7 @@ function setup({
   writable = true,
   members = null as readonly GroupMember[] | null,
   held = false,
+  write = async (): Promise<boolean> => true,
 } = {}) {
   const selection = createSelectionStore()
   const mode = createModeStore(1280)
@@ -145,7 +147,7 @@ function setup({
         preview: (made) => edit.previews.push(made),
         commit: async (made) => {
           edit.commits.push(made)
-          return true
+          return write()
         },
         cancel: () => {
           edit.cancelled = true
@@ -952,6 +954,60 @@ describe('arranging elements', () => {
         },
       ],
     ])
+  })
+
+  it('raises no toast on an arrange that moves a shape', () => {
+    const add = vi.spyOn(toast, 'add')
+    const { selection, action } = setup({ members: FREE })
+    both(selection)
+
+    action('element.alignTop').run()
+
+    expect(add).not.toHaveBeenCalled()
+    add.mockRestore()
+  })
+
+  it('toasts that the shapes already line up when nothing would move', () => {
+    const add = vi.spyOn(toast, 'add')
+    const lined = FREE.map((member) => ({
+      ...member,
+      box: { ...member.box, y: 0 },
+      placed: { left: member.placed?.left ?? 0, top: 0 },
+    }))
+    const { selection, action, edits } = setup({ members: lined })
+    both(selection)
+
+    action('element.alignTop').run()
+
+    expect(edits).toEqual([])
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Nothing moved',
+        description: 'These shapes already line up.',
+      }),
+    )
+    add.mockRestore()
+  })
+
+  it('toasts the error when the write rejects', async () => {
+    const add = vi.spyOn(toast, 'add')
+    const { selection, action } = setup({
+      members: FREE,
+      write: () => Promise.reject(new Error('The board server stopped.')),
+    })
+    both(selection)
+
+    action('element.alignTop').run()
+
+    await vi.waitFor(() =>
+      expect(add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Nothing moved',
+          description: 'The board server stopped.',
+        }),
+      ),
+    )
+    add.mockRestore()
   })
 
   it('stands disabled with one element left beside a hidden one', () => {
