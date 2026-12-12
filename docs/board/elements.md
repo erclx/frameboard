@@ -31,7 +31,7 @@ Past a frame's edge, an Absolute element shows as a dashed ghost a press drags b
 
 - A new element lands where you drew it, on top of what it overlaps, unless its parent lays out as flex or grid, where it joins the flow, and a divider always joins the flow
 - A Text placed on an empty shape goes inside it, centered, as does an element dragged onto its middle, while a shape drawn on a shape lands beside it
-- Position's In flow and Absolute move it either way afterward, and In flow lets a container that hugged it hug again
+- Position's In flow and Absolute move it either way afterward, and a container that hugs its content keeps hugging what stays in its flow
 - An element dragged within its row or column slides its siblings as it goes, and Esc slides them back
 
 ## Dragging out of a frame
