@@ -8,8 +8,10 @@ import {
   copyElement,
   copyGroup,
   copyPlaced,
+  cutElements,
   duplicateElements,
   forgetDuplicate,
+  pasteHeldElements,
 } from './write'
 import { ANSWERED, COLUMN, HASH, HERO, mount, server } from './write-harness'
 
@@ -392,5 +394,137 @@ describe('duplicating elements on Ctrl+D', () => {
     expect(sent[1]).toMatchObject({
       element: { items: [{ index: 5, at: { left: 40, top: 25 } }] },
     })
+  })
+})
+
+describe('cutting and pasting elements', () => {
+  const FIRST = { frame: HERO.ref, index: 4, hash: HASH }
+
+  /** The column's main at 3 holding divs 4 and 5 under body at 2. */
+  const TREE: ElementTree = {
+    ref: HERO.ref,
+    hash: HASH,
+    body: 2,
+    elements: [3, 4, 5].map((index) => ({
+      index,
+      parent: index === 3 ? null : 3,
+      tag: index === 3 ? 'main' : 'div',
+      name: 'div',
+      textOnly: false,
+      layout: 'block' as const,
+      round: false,
+      placed: false,
+    })),
+  }
+
+  /** Answers a tree read with `TREE` and each write with `answer`, keeping each write's body. */
+  function board(answer: unknown) {
+    const sent: unknown[] = []
+    const send: typeof fetch = async (url, init) => {
+      if (String(url).startsWith('/api/frames/elements')) {
+        return Response.json({ ok: true, data: TREE })
+      }
+      sent.push(JSON.parse(String(init?.body)))
+      return Response.json({ ok: true, data: answer })
+    }
+    return { sent, send }
+  }
+
+  const PASTED = { ref: HERO.ref, index: 7, indexes: [6, 7], hash: ANSWERED }
+
+  it('pastes right after the selected element and selects what landed', async () => {
+    const { sent, send } = board(PASTED)
+    const selection = createSelectionStore()
+
+    await pasteHeldElements(
+      'studio/home',
+      { frame: HERO.ref, element: FIRST },
+      { selection, live: createLiveStore(), send, tree: async () => TREE },
+    )
+
+    expect(sent).toEqual([
+      { into: { ref: HERO.ref, hash: HASH, parent: 3, before: 5 } },
+    ])
+    expect(selection.getState().elements).toEqual([
+      { frame: HERO.ref, index: 6, hash: ANSWERED },
+      { frame: HERO.ref, index: 7, hash: ANSWERED },
+    ])
+  })
+
+  it('pastes last in the body of the selected frame, at the bytes it holds now', async () => {
+    const { sent, send } = board(PASTED)
+
+    await pasteHeldElements(
+      'studio/home',
+      { frame: HERO.ref, element: null },
+      { selection: createSelectionStore(), live: createLiveStore(), send },
+    )
+
+    expect(sent).toEqual([
+      { into: { ref: HERO.ref, hash: HASH, parent: 2, before: null } },
+    ])
+  })
+
+  it('refuses a paste into a frame another session holds, sending nothing', async () => {
+    const { sent, send } = board(PASTED)
+    const live = createLiveStore()
+    live.setState({
+      claims: {
+        [HERO.ref]: {
+          frame: HERO.ref,
+          session: 'sess-a',
+          agent: 'claude',
+          tag: 'claude · studio',
+          claimedAt: '2026-10-15T00:00:00.000Z',
+          expiresAt: '2026-10-15T01:00:00.000Z',
+        },
+      },
+    })
+    const told: string[] = []
+
+    const pasted = await pasteHeldElements(
+      'studio/home',
+      { frame: HERO.ref, element: FIRST },
+      {
+        selection: createSelectionStore(),
+        live,
+        send,
+        tree: async () => TREE,
+        notify: ({ title, description }) => told.push(title, description),
+      },
+    )
+
+    expect([pasted, sent]).toEqual([null, []])
+    expect(told).toEqual([
+      'Nothing pasted',
+      'claude · studio is editing hero, so nothing was written.',
+    ])
+  })
+
+  it('cuts every selected element in one request and selects their frame', async () => {
+    const { sent, send } = board({
+      held: 2,
+      kind: 'elements',
+      ref: HERO.ref,
+      hash: ANSWERED,
+    })
+    const selection = createSelectionStore()
+
+    const held = await cutElements(
+      'studio/home',
+      [FIRST, { ...FIRST, index: 5 }],
+      { selection, live: createLiveStore(), send },
+    )
+
+    expect(sent).toEqual([
+      {
+        elements: [
+          { ref: HERO.ref, hash: HASH, index: 4 },
+          { ref: HERO.ref, hash: HASH, index: 5 },
+        ],
+      },
+    ])
+    expect(held).toMatchObject({ held: 2, kind: 'elements' })
+    expect(selection.getState().frames).toEqual([HERO.ref])
   })
 })

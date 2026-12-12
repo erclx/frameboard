@@ -98,7 +98,7 @@ describe('menuActions', () => {
     const { selection, place, clipboard, mode, actions } = setup()
     select(selection, PAGE, [A.ref])
     place.setState({ at: { x: 10, y: 10 }, frame: A.ref })
-    clipboard.setState({ held: 1 })
+    clipboard.setState({ held: 1, kind: 'frames' })
 
     mode.setState({ mode: 'play' })
 
@@ -181,14 +181,14 @@ describe('menuActions', () => {
     it('stays disabled with no menu open', () => {
       const { clipboard, enabled } = setup()
 
-      clipboard.setState({ held: 2 })
+      clipboard.setState({ held: 2, kind: 'frames' })
 
       expect(enabled('frame.pasteAt')).toBe(false)
     })
 
     it('pastes at the right-clicked point, rounded, and selects what it pasted', async () => {
       const { clipboard, place, selection, sent, action } = setup()
-      clipboard.setState({ held: 2 })
+      clipboard.setState({ held: 2, kind: 'frames' })
       place.setState({ at: { x: 120.4, y: -39.6 }, frame: null })
 
       action('frame.pasteAt').run()

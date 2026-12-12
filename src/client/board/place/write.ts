@@ -1,6 +1,6 @@
 import { toast } from '@/client/components/ui/toast'
 import { type LiveStore, liveStore } from '@/client/live/store'
-import { type Structure, structure } from '@/client/live/structure'
+import { type Held, type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
 import type { Placement } from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
@@ -546,6 +546,7 @@ type CopyDeps = Omit<PlaceDeps, 'mode' | 'size'> & {
 }
 
 const NOT_COPIED = 'Nothing duplicated'
+const NOT_PASTED = 'Nothing pasted'
 
 /**
  * The element's row and its frame's tree, or why no copy is made of it: a
@@ -803,6 +804,95 @@ export async function duplicateElements(
         }
       : null
   return copied
+}
+
+/** What a cut of elements answers: what the clipboard holds, and the frame's hash once they are out. */
+type CutAnswer = Held & { ref: string; hash: string }
+
+/**
+ * Cuts the selected elements of one frame onto the board clipboard in the
+ * frame's turn, as one undo step, then selects the frame they left.
+ */
+export async function cutElements(
+  page: string,
+  keys: readonly ElementKey[],
+  {
+    selection = selectionStore,
+    live = liveStore,
+    send = fetch,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+  }: Omit<CopyDeps, 'tree'> = {},
+): Promise<Held | null> {
+  const [first] = keys
+  if (!first) return null
+  return writeShifting<CutAnswer>(
+    first.frame,
+    first.hash,
+    'Nothing cut',
+    (from) => ({
+      url: '/api/clipboard/cut',
+      body: {
+        elements: keys.map(({ index }) => ({
+          ref: first.frame,
+          hash: from,
+          index,
+        })),
+      },
+    }),
+    () => select(selection, page, [first.frame]),
+    { live, send, notify },
+  )
+}
+
+/**
+ * Pastes the held elements in the frame's turn, right after the selected
+ * element in its parent, or last in the selected frame's body at the bytes it
+ * holds now, a placed one at its own offsets, then selects them.
+ */
+export async function pasteHeldElements(
+  page: string,
+  { frame, element }: { frame: string; element: ElementKey | null },
+  {
+    tree = treeAtHash,
+    selection = selectionStore,
+    live = liveStore,
+    send = fetch,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+  }: CopyDeps = {},
+): Promise<ElementKey[] | null> {
+  const read = element
+    ? await tree(frame, element.hash)
+    : await fetchTree(frame, send).catch(() => null)
+  const gap = !read
+    ? undefined
+    : element
+      ? gapAfter(read.elements, element.index, read.body)
+      : {
+          parent: read.body ?? (read.elements[0]?.index ?? 0) - 1,
+          before: null,
+        }
+  if (!read || !gap) {
+    notify({
+      title: NOT_PASTED,
+      description:
+        'The frame changed since it was read, so nothing was written.',
+    })
+    return null
+  }
+  const keysOf = ({ indexes = [], hash }: InsertResult) =>
+    indexes.map((index) => ({ frame, index, hash }))
+  const answer = await writeShifting<InsertResult>(
+    frame,
+    read.hash,
+    NOT_PASTED,
+    (from) => ({
+      url: '/api/clipboard/paste',
+      body: { into: { ref: frame, hash: from, ...gap } },
+    }),
+    (pasted) => selectElements(selection, page, keysOf(pasted)),
+    { live, send, notify },
+  )
+  return answer && keysOf(answer)
 }
 
 /**
