@@ -19,7 +19,7 @@ Each Figma behavior quotes its help page, read on 2026-12-12, and each Frameboar
 The same guide says "Layers set to Fill container stretches to occupy all available space in their parent frame". Its note adds "If any child objects within an auto layout frame are set to Fill container, the parent frame will no longer hug contents and become Fixed".
 
 - Frameboard: Fill shows in the W and H menus only under a flex parent, as Figma offers it only inside auto layout
-- Gap: whether a Fill child turns a Hug container Fixed was not measured on Frameboard
+- Gap: Fill writes on the child alone, per `src/client/board/inspector/element/size-declarations.ts`, so a Hug container stays Hug where Figma's turns Fixed, and no row carries it
 
 ## Ignore auto layout
 

@@ -40,7 +40,7 @@ Each Figma behavior quotes its help page, read on 2026-12-12, and each Frameboar
 No help page read on 2026-12-12 states a Shift lock on a move. [Adjust alignment, rotation, position, and dimensions](https://help.figma.com/hc/en-us/articles/360039956914-Adjust-the-Position-or-Dimensions-of-layers) gives Shift to arrow nudges alone. It says "The arrow keys will use your small nudge settings, hold down Shift to use the big nudge settings instead."
 
 - Frameboard: Shift down on a frame, a placed element, or a group locks the drag to an axis or 45 degrees, shipped in #591
-- Gap: the behavior rests on use rather than a page, so it stays a lead until a page states it
+- Gap: none in Frameboard, and no row carries the unsourced Figma side, which `leads.md` lists
 
 ## Alt distances
 

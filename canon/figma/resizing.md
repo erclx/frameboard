@@ -11,7 +11,7 @@ Each Figma behavior quotes its help page, read on 2026-12-12, and each Frameboar
 
 [Adjust alignment, rotation, position, and dimensions](https://help.figma.com/hc/en-us/articles/360039956914-Adjust-the-Position-or-Dimensions-of-layers) says to "hover over any corner of the layer's bounds" and "Click and drag to resize." to change both width and height, and the left or right bounds for width alone. Holding Shift locks the aspect ratio while the key is down.
 
-- Frameboard: a corner or edge resizes the selected element, text taking the horizontal drag alone and media holding its ratio
+- Frameboard: a corner or edge resizes the selected element, text taking the horizontal drag alone, and Shift holds a shape's or media's natural ratio
 - Gap: none
 
 ## Flip past the opposite side
@@ -21,7 +21,7 @@ Each Figma behavior quotes its help page, read on 2026-12-12, and each Frameboar
 That page is FigJam's. The Figma Design page [Adjust alignment, rotation, position, and dimensions](https://help.figma.com/hc/en-us/articles/360039956914-Adjust-the-Position-or-Dimensions-of-layers) says "Use the right-click menu to apply a flip transformation, or the keyboard shortcuts", Shift+H and Shift+V, and states no flip by dragging.
 
 - The operator measured on 2026-12-11 that Figma Design flips a layer when a handle crosses the opposite edge
-- Frameboard: the drag clamps to 1 px at `src/client/board/element/resize.ts:91`, and Flip horizontal and Flip vertical sit in the inspector
+- Frameboard: the drag clamps to 1 px in `resizeBox` in `src/client/board/geometry/resize.ts`, and Flip horizontal and Flip vertical sit in the inspector
 - Gap: carried by `v55.1-canvas-resize-rotate`
 
 ## Edge double-click Hug
