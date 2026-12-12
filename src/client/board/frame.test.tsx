@@ -226,12 +226,9 @@ describe('Frame', () => {
         .toBe('none')
     })
 
-    it.each([
-      ['width', { hugWidth: true }],
-      ['height', { hugHeight: true }],
-    ])(
-      'hides its own scrollbar on a frame hugging its %s',
-      async (_axis, hug) => {
+    it.each([{ hugWidth: true }, { hugHeight: true }])(
+      'hides its own scrollbar on a frame set to %o',
+      async (hug) => {
         const { container } = render(
           <Frame frame={{ ...frame('a'), ...hug }} live version={0} />,
         )
