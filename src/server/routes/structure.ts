@@ -143,6 +143,20 @@ const frameHeightSchema = z.object({
     .refine((heights) => Object.keys(heights).length <= 1000)
     .optional(),
 })
+const frameFitSchema = frameHeightSchema.pick({ refs: true, expected: true })
+
+/** The box a fit or height write names for `ref`, refusing usage where it names none. */
+function expectedOf<T>(expected: Readonly<Record<string, T>>, ref: string): T {
+  const box = expected[ref]
+  if (!box) {
+    throw new FrameboardError(
+      'usage',
+      `The body gives ${ref} no expected box.`,
+      { ref },
+    )
+  }
+  return box
+}
 const hash = z.string().regex(/^[0-9a-f]{64}$/)
 /** Elements of one frame, each by its index in the bytes `hash` names, held in place of frames. */
 const elementsSchema = z.object({
@@ -457,6 +471,39 @@ export function structureRoutes(
     }
   }
 
+  /** Measures each target's content for a fit, and its width where `width` asks and no device shows. */
+  const measureFits = async (targets: HeightTarget[], width: boolean) => {
+    if (!measure) {
+      throw new FrameboardError(
+        'browser-not-found',
+        "Fit height needs the board server's browser, and none runs here.",
+      )
+    }
+    for (const target of targets) {
+      const frame = await readFrame(root, target.ref, { cwd })
+      // A device's screen sets the frame's width, so only a bare frame hugs its content's.
+      const hugWidth = width && frame.device === undefined
+      // A phone's page stands inside its status bar or side strips, so the box holds the page and both.
+      const page = pageBox(frame.box, frame.device, frame.turn)
+      const content = await measure({ ...frame, hugWidth, box: page })
+      // Measured here, since a fit writes no frame file and so queues no hug.
+      const widths: LinkedWidth[] = []
+      for (const { width: linkedWidth } of frame.widths) {
+        const bar = linkedBar(frame, linkedWidth)
+        const linked = await measure(frame, {
+          width: linkedWidth,
+          height: referenceHeight(linkedWidth) - bar,
+        })
+        widths.push({ width: linkedWidth, height: linked.height + bar })
+      }
+      target.measured = {
+        height: content.height + topInset(frame.device, frame.turn),
+        widths,
+        ...(hugWidth ? { width: content.width } : {}),
+      }
+    }
+  }
+
   /** Runs `write` on each frame in turn, under one journal, so the set undoes as one step. */
   const eachFrame = <T>(
     frames: string[],
@@ -665,14 +712,7 @@ export function structureRoutes(
       )
     }
     const targets: HeightTarget[] = body.refs.map((ref) => {
-      const expected = body.expected[ref]
-      if (!expected) {
-        throw new FrameboardError(
-          'usage',
-          `The body gives ${ref} no expected box.`,
-          { ref },
-        )
-      }
+      const expected = expectedOf(body.expected, ref)
       const height = body.heights?.[ref]
       return height === undefined
         ? { ref, expected }
@@ -680,36 +720,26 @@ export function structureRoutes(
     })
     await refuseLocked(body.refs)
     await refuseHeldFrames(body.refs)
-    if (body.mode === 'fit') {
-      if (!measure) {
-        throw new FrameboardError(
-          'browser-not-found',
-          "Fit height needs the board server's browser, and none runs here.",
-        )
-      }
-      for (const target of targets) {
-        const frame = await readFrame(root, target.ref, { cwd })
-        // A phone's page stands inside its status bar or side strips, so the box holds the page and both.
-        const page = pageBox(frame.box, frame.device, frame.turn)
-        const content = await measure({ ...frame, box: page })
-        // Measured here, since a fit writes no frame file and so queues no hug.
-        const widths: LinkedWidth[] = []
-        for (const { width } of frame.widths) {
-          const bar = linkedBar(frame, width)
-          const linked = await measure(frame, {
-            width,
-            height: referenceHeight(width) - bar,
-          })
-          widths.push({ width, height: linked.height + bar })
-        }
-        target.measured = {
-          height: content.height + topInset(frame.device, frame.turn),
-          widths,
-        }
-      }
-    }
+    if (body.mode === 'fit') await measureFits(targets, false)
     const frames = await recorded(
       (journal) => setHeightModes(root, targets, body.mode, { cwd, journal }),
+      (records) => onFrames(records.map((record) => record.ref)),
+    )
+    return c.json({ ok: true, data: frames })
+  })
+
+  // Resize to fit: one step hugging both axes, a shown device's width left alone.
+  app.post('/api/frame/fit', async (c) => {
+    const body = await parseBody(c.req.raw, frameFitSchema)
+    const targets: HeightTarget[] = body.refs.map((ref) => ({
+      ref,
+      expected: expectedOf(body.expected, ref),
+    }))
+    await refuseLocked(body.refs)
+    await refuseHeldFrames(body.refs)
+    await measureFits(targets, true)
+    const frames = await recorded(
+      (journal) => setHeightModes(root, targets, 'fit', { cwd, journal }),
       (records) => onFrames(records.map((record) => record.ref)),
     )
     return c.json({ ok: true, data: frames })
