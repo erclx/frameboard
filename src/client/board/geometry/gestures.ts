@@ -32,6 +32,7 @@ import {
   resizedOffsets,
   shownGroup,
   shownResize,
+  shownTurn,
   startElementResize,
   startGroupEdit,
   startPlacedMove,
@@ -165,6 +166,8 @@ export interface GestureStores {
   resizeOf: typeof shownResize
   /** Starts a corner drag of the selected element, null when its frame is held. */
   resizeElement: typeof startElementResize
+  /** Whether the selected element takes a canvas turn, which a rotated one does with no resize. */
+  turnOf: typeof shownTurn
   /** Starts a turn of the selected element from outside a corner, null when its frame is held. */
   rotateElement: typeof startElementRotate
   /** Hugs one axis of the selected element, a double-click on one of its edges. */
@@ -227,6 +230,7 @@ const STORES: GestureStores = {
   copyGroup,
   resizeOf: shownResize,
   resizeElement: startElementResize,
+  turnOf: shownTurn,
   rotateElement: startElementRotate,
   fitElement: (page, key, axis) => void fitElements(page, [key], axis),
   placedOffsets,
@@ -496,7 +500,7 @@ export function attachGestures(
       }
       // Past a corner's reach, a press turns what a corner drag would resize.
       const turn = handle ? null : rotateAt(outline, point, zoom())
-      if (turn && stores.resizeOf(target.layer, element)) {
+      if (turn && stores.turnOf(target.layer, element)) {
         return { kind: 'rotate', key: element, corner: turn, box: outline }
       }
     }

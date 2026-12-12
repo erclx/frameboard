@@ -18,6 +18,7 @@ import {
   resizingStore,
   shownGroup,
   shownResize,
+  shownTurn,
   startElementResize,
   startGroupEdit,
 } from './resize'
@@ -550,6 +551,36 @@ describe('a live element', () => {
       newTextStore.setState({ key: KEY })
 
       expect(shownResize(shown, KEY)).toBeNull()
+    })
+  })
+
+  describe('shownTurn', () => {
+    it('reads a turned element as taking a turn, though it takes no resize', async () => {
+      const shown = await mount(
+        '<div style="width: 40px; height: 40px; rotate: 30deg"></div>',
+      )
+      await measure(shown, [KEY])
+
+      expect(shownResize(shown, KEY)).toBeNull()
+      expect(shownTurn(shown, KEY)).toBe(true)
+    })
+
+    it('reads a locked element as taking none', async () => {
+      const shown = await mount(
+        '<div data-locked style="width: 40px; height: 40px"></div>',
+      )
+      await measure(shown, [KEY])
+
+      expect(shownTurn(shown, KEY)).toBe(false)
+    })
+
+    it('reads a placed Text open for typing as taking none', async () => {
+      const shown = await mount('<p>Words</p>')
+      await measure(shown, [KEY])
+
+      newTextStore.setState({ key: KEY })
+
+      expect(shownTurn(shown, KEY)).toBe(false)
     })
   })
 

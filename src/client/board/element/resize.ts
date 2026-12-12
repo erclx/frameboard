@@ -42,14 +42,10 @@ function drawsLive(container: ParentNode, ref: string): boolean {
 }
 
 /**
- * How the element `key` names takes a corner resize, read from its frame's push
- * at the key's bytes, or null for one that takes none, is locked or not
- * measured, or is a placed Text still open for typing.
+ * What the frame pushed for the element `key` names at the key's bytes, or
+ * null for one locked, not measured, or a placed Text still open for typing.
  */
-export function shownResize(
-  container: ParentNode,
-  key: ElementKey,
-): ResizeRead | null {
+function heldHandles(container: ParentNode, key: ElementKey) {
   const typing = newTextStore.getState().key
   if (
     typing?.frame === key.frame &&
@@ -60,7 +56,20 @@ export function shownResize(
   }
   if (!drawsLive(container, key.frame)) return null
   const member = heldMeasures([key])?.[0]
-  return member && !member.locked ? member.read : null
+  return member && !member.locked ? member : null
+}
+
+/** How the element `key` names takes a corner resize, or null for one that takes none or holds no handles. */
+export function shownResize(
+  container: ParentNode,
+  key: ElementKey,
+): ResizeRead | null {
+  return heldHandles(container, key)?.read ?? null
+}
+
+/** Whether the element `key` names takes a canvas turn, a rotated one included, which takes no resize. */
+export function shownTurn(container: ParentNode, key: ElementKey): boolean {
+  return heldHandles(container, key) !== null
 }
 
 /** The size a corner or edge drag makes, and each axis it carried past the side it pins. */

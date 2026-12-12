@@ -19,6 +19,21 @@ describe('attachGestures on a selected shape’s handles', () => {
     clear(selectionStore)
   })
 
+  it('turns an element a turn already rotated, which draws no resize marks', () => {
+    const canvas = setup(undefined, {
+      elementBox: ELEMENT_BOX,
+      shape: 'free',
+      resizeRead: null,
+    })
+    detach = canvas.detach
+    act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+    canvas.pointer.drag([260, 210], [165, 235])
+
+    expect(canvas.rotates[0]?.commits).toHaveLength(1)
+    expect(canvas.resizes).toEqual([])
+  })
+
   function setupWithShape(shape: 'free' | 'held' = 'free') {
     const canvas = setup(undefined, { elementBox: ELEMENT_BOX, shape })
     detach = canvas.detach
