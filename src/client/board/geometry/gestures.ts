@@ -6,10 +6,7 @@ import { modHeld } from '@/client/actions/keys'
 import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import { type Structure, structure } from '@/client/live/structure'
-import type {
-  ElementSize,
-  ResizeRead,
-} from '@/shared/frame-bridge/live-element'
+import type { ResizeRead } from '@/shared/frame-bridge/live-element'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 
 import { splitAt } from '../changes/compare'
@@ -33,6 +30,7 @@ import {
 } from '../element/pick'
 import {
   cornerSize,
+  type DragSize,
   dragSize,
   type ElementResize,
   type GroupEdit,
@@ -376,7 +374,7 @@ type Gesture =
       read: ResizeRead
       placed: PlacedOffsets | null
       resize: ElementResize
-      size: ElementSize | null
+      size: DragSize | null
       offsets: PlacedOffsets | null
     }
   /** A press on a section's name, which selects it and a drag turns into a move of it. */
@@ -1294,6 +1292,7 @@ export function attachGestures(
               gesture.corner,
               gesture.size,
               event.altKey,
+              gesture.size.crossed,
             )
           : null
         gesture.resize.preview(gesture.size, gesture.offsets)
@@ -1557,7 +1556,11 @@ export function attachGestures(
       const start = cornerSize(box, corner, 0, 0, false)
       if (
         size &&
-        (size.width !== start.width || size.height !== start.height || offsets)
+        (size.width !== start.width ||
+          size.height !== start.height ||
+          offsets ||
+          size.crossed.x ||
+          size.crossed.y)
       ) {
         void resize.commit(size, offsets)
       } else {

@@ -11,6 +11,7 @@ import { useGhosts, useMeasures } from './measures'
 import {
   cornerSize,
   dragSize,
+  flipDeclarations,
   placedOffsets,
   resizeDeclarations,
   resizedOffsets,
@@ -23,74 +24,76 @@ import {
 import { newTextStore } from './text-in-place'
 
 const BOX = { x: 100, y: 100, width: 200, height: 100 }
+const UNCROSSED = { x: false, y: false }
+
+/** A drag's size with no axis carried past the pinned side. */
+const size = (width: number, height: number) => ({
+  width,
+  height,
+  crossed: UNCROSSED,
+})
 
 describe('cornerSize', () => {
   it('grows from the south-east corner by the drag', () => {
-    expect(cornerSize(BOX, 'se', 40, 20, false)).toEqual({
-      width: 240,
-      height: 120,
-    })
+    expect(cornerSize(BOX, 'se', 40, 20, false)).toEqual(size(240, 120))
   })
 
   it('grows from the north-west corner as the drag moves away from it', () => {
-    expect(cornerSize(BOX, 'nw', -40, -20, false)).toEqual({
-      width: 240,
-      height: 120,
+    expect(cornerSize(BOX, 'nw', -40, -20, false)).toEqual(size(240, 120))
+  })
+
+  it('flips a corner dragged past the opposite one, sizing to the distance past it', () => {
+    expect(cornerSize(BOX, 'se', -500, -500, false)).toEqual({
+      width: 300,
+      height: 400,
+      crossed: { x: true, y: true },
     })
   })
 
-  it('clamps at 1 px past the opposite corner rather than flipping', () => {
-    expect(cornerSize(BOX, 'se', -500, -500, false)).toEqual({
-      width: 1,
-      height: 1,
-    })
+  it('holds 1 px at the opposite side, flipping nothing', () => {
+    expect(cornerSize(BOX, 'se', -200, -100, false)).toEqual(size(1, 1))
   })
 
   it('keeps the starting ratio by the side that moved further', () => {
-    expect(cornerSize(BOX, 'se', 100, 10, true)).toEqual({
-      width: 300,
-      height: 150,
-    })
+    expect(cornerSize(BOX, 'se', 100, 10, true)).toEqual(size(300, 150))
   })
 
   it('drops the ratio for a shape drawn with a side at 0 px', () => {
     expect(
       cornerSize({ x: 0, y: 0, width: 200, height: 0 }, 'se', 20, 30, true),
-    ).toEqual({ width: 220, height: 30 })
+    ).toEqual(size(220, 30))
   })
 
   it('keeps the ratio at no less than 1 px a side', () => {
-    expect(cornerSize(BOX, 'se', -500, -500, true)).toEqual({
-      width: 2,
-      height: 1,
+    expect(cornerSize(BOX, 'se', -10, -99, true)).toEqual(size(2, 1))
+  })
+
+  it('keeps the ratio across a flip, by the axis the pointer moved further', () => {
+    expect(cornerSize(BOX, 'se', -400, -150, true)).toEqual({
+      width: 200,
+      height: 100,
+      crossed: { x: true, y: true },
     })
   })
 
   it('keeps the ratio by the axis the pointer moved further, shrinking too', () => {
-    expect(cornerSize(BOX, 'se', -100, 10, true)).toEqual({
-      width: 100,
-      height: 50,
-    })
+    expect(cornerSize(BOX, 'se', -100, 10, true)).toEqual(size(100, 50))
   })
 
   it("keeps the ratio by an edge's own axis", () => {
-    expect(cornerSize(BOX, 's', 80, 50, true)).toEqual({
-      width: 300,
-      height: 150,
-    })
+    expect(cornerSize(BOX, 's', 80, 50, true)).toEqual(size(300, 150))
   })
 
   it('grows both sides from the center by the drag', () => {
-    expect(cornerSize(BOX, 'e', 20, 0, false, BOX, true)).toEqual({
-      width: 240,
-      height: 100,
-    })
+    expect(cornerSize(BOX, 'e', 20, 0, false, BOX, true)).toEqual(
+      size(240, 100),
+    )
   })
 
   it('keeps a ratio given apart from the box it starts from', () => {
     expect(
       cornerSize(BOX, 'se', 100, 10, true, { width: 4, height: 3 }),
-    ).toEqual({ width: 300, height: 225 })
+    ).toEqual(size(300, 225))
   })
 })
 
@@ -107,6 +110,15 @@ describe('resizedOffsets', () => {
     expect(
       resizedOffsets(PLACED, BOX, 'e', { width: 240, height: 100 }, true),
     ).toEqual({ left: 0, top: 30 })
+  })
+
+  it('sets a flipped placed element past the side it pinned', () => {
+    expect(
+      resizedOffsets(PLACED, BOX, 'se', { width: 60, height: 40 }, false, {
+        x: true,
+        y: true,
+      }),
+    ).toEqual({ left: -40, top: -10 })
   })
 
   it('answers null for a drag pinning the top left', () => {
@@ -126,9 +138,22 @@ describe('dragSize', () => {
       sizing: null,
     } as const
 
-    expect(dragSize(text, BOX, 'se', 40, 90, true)).toEqual({
-      width: 240,
+    expect(dragSize(text, BOX, 'se', 40, 90, true)).toEqual(size(240, 100))
+  })
+
+  it('flips text on the horizontal axis alone', () => {
+    const text = {
+      kind: 'text',
+      natural: null,
+      hugsHeight: true,
+      inset: { width: 0, height: 0 },
+      sizing: null,
+    } as const
+
+    expect(dragSize(text, BOX, 'se', -260, -300, false)).toEqual({
+      width: 60,
       height: 100,
+      crossed: { x: true, y: false },
     })
   })
 
@@ -141,10 +166,7 @@ describe('dragSize', () => {
       sizing: null,
     } as const
 
-    expect(dragSize(box, BOX, 'se', 100, 10, true)).toEqual({
-      width: 300,
-      height: 150,
-    })
+    expect(dragSize(box, BOX, 'se', 100, 10, true)).toEqual(size(300, 150))
   })
 
   it('keeps media to its natural ratio under Shift', () => {
@@ -156,10 +178,7 @@ describe('dragSize', () => {
       sizing: null,
     } as const
 
-    expect(dragSize(media, BOX, 'se', 100, 10, true)).toEqual({
-      width: 300,
-      height: 300,
-    })
+    expect(dragSize(media, BOX, 'se', 100, 10, true)).toEqual(size(300, 300))
   })
 
   it('keeps media with no natural size yet to the ratio of its box', () => {
@@ -171,10 +190,7 @@ describe('dragSize', () => {
       sizing: null,
     } as const
 
-    expect(dragSize(media, BOX, 'se', 100, 10, true)).toEqual({
-      width: 300,
-      height: 150,
-    })
+    expect(dragSize(media, BOX, 'se', 100, 10, true)).toEqual(size(300, 150))
   })
 
   it('writes both sides of media freely without Shift', () => {
@@ -186,10 +202,67 @@ describe('dragSize', () => {
       sizing: null,
     } as const
 
-    expect(dragSize(media, BOX, 'se', 40, 20, false)).toEqual({
-      width: 240,
-      height: 120,
-    })
+    expect(dragSize(media, BOX, 'se', 40, 20, false)).toEqual(size(240, 120))
+  })
+})
+
+describe('flipDeclarations', () => {
+  const TURN = {
+    degrees: 0,
+    scale: { x: 1, y: 1 },
+    own: {},
+    translated: false,
+    transform: { own: '', ruled: false, reanchors: false },
+  }
+
+  it('writes the scale that mirrors each crossed axis', () => {
+    expect(flipDeclarations(TURN, { x: true, y: false })).toEqual([
+      { property: 'scale', value: '-1 1' },
+    ])
+    expect(flipDeclarations(TURN, { x: true, y: true })).toEqual([
+      { property: 'scale', value: '-1 -1' },
+    ])
+  })
+
+  it('unflips an element a drag crosses that was flipped before', () => {
+    expect(
+      flipDeclarations({ ...TURN, scale: { x: -1, y: 1 } }, UNCROSSED),
+    ).toEqual([])
+    expect(
+      flipDeclarations(
+        { ...TURN, scale: { x: -1, y: 1 } },
+        { x: true, y: false },
+      ),
+    ).toEqual([{ property: 'scale', value: '1 1' }])
+  })
+
+  it('keeps a rule’s scale, dropping the own declaration where the rule gives the flip', () => {
+    expect(
+      flipDeclarations(
+        { ...TURN, scale: { x: 2, y: 2 } },
+        { x: false, y: true },
+      ),
+    ).toEqual([{ property: 'scale', value: '2 -2' }])
+    expect(
+      flipDeclarations(
+        {
+          ...TURN,
+          scale: { x: 1, y: 1 },
+          own: { scale: { x: -1, y: 1 } },
+        },
+        { x: true, y: false },
+      ),
+    ).toEqual([{ property: 'scale', value: '' }])
+  })
+
+  it('writes no flip where the Flip buttons are off, or nothing was read', () => {
+    expect(
+      flipDeclarations({ ...TURN, scale: null }, { x: true, y: false }),
+    ).toEqual([])
+    expect(
+      flipDeclarations({ ...TURN, translated: true }, { x: true, y: false }),
+    ).toEqual([])
+    expect(flipDeclarations(null, { x: true, y: false })).toEqual([])
   })
 })
 
@@ -597,6 +670,25 @@ describe('a live element', () => {
       await settled(shown)
       expect(paragraph(shown).style.width).toBe('240px')
       expect(paragraph(shown).style.height).toBe('')
+    })
+
+    it('previews the flip of an axis the drag crossed, putting it back on a cancel', async () => {
+      const shown = await mount('<p style="width: 100px">Words</p>')
+      const resize = startElementResize('studio/home', KEY, {
+        kind: 'box',
+        inset: { width: 0, height: 0 },
+      })
+      // The element's turn answers ahead of anything sent after it.
+      await settled(shown)
+
+      resize?.preview({ width: 60, height: 20, crossed: { x: true, y: false } })
+      await settled(shown)
+      expect(paragraph(shown).style.scale).toBe('-1 1')
+
+      resize?.preview({ width: 60, height: 20, crossed: UNCROSSED })
+      await settled(shown)
+      expect(paragraph(shown).style.scale).toBe('')
+      resize?.cancel()
     })
 
     it('puts the width a preview replaced back on a cancel', async () => {
