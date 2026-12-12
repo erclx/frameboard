@@ -206,6 +206,7 @@ function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
       wordsLeft: null,
       lines: null,
       parentHeld: HELD_NONE,
+      parentHug: parentHug(element),
     }
   }
   const parent = element.parentElement
@@ -249,6 +250,7 @@ function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
     wordsLeft: words === null ? null : Math.round(words - originX - marginLeft),
     lines: textAlone(element) ? linesOf(element) : null,
     parentHeld: free ? HELD_NONE : parentHeld(element),
+    parentHug: free ? parentHug(element) : HELD_NONE,
   }
 }
 
@@ -308,6 +310,41 @@ function parentHeld(element: Element): Placement['parentHeld'] {
       ? Math.round(before[axis] * 100) / 100
       : null
   return { width: held('width'), height: held('height') }
+}
+
+/**
+ * The parent's CSS sizes with its own `width` and `height` dropped and the
+ * element back in the flow as back in flow writes it, read for one layout with
+ * both attributes put back, so nothing paints between.
+ */
+function parentHug(element: Element): Placement['parentHug'] {
+  const parent = element.parentElement
+  if (
+    !(element instanceof HTMLElement) ||
+    !(parent instanceof HTMLElement) ||
+    parent === document.body ||
+    parent === document.documentElement
+  ) {
+    return HELD_NONE
+  }
+  const own = element.getAttribute('style')
+  const held = parent.getAttribute('style')
+  element.style.setProperty('position', 'static', 'important')
+  if (textAlone(element) && element.style.whiteSpace === 'nowrap') {
+    element.style.removeProperty('white-space')
+  }
+  parent.style.removeProperty('width')
+  parent.style.removeProperty('height')
+  const computed = getComputedStyle(parent)
+  const width = parseFloat(computed.width)
+  const height = parseFloat(computed.height)
+  if (own === null) element.removeAttribute('style')
+  else element.setAttribute('style', own)
+  if (held === null) parent.removeAttribute('style')
+  else parent.setAttribute('style', held)
+  const size = (value: number) =>
+    Number.isFinite(value) ? Math.round(value * 100) / 100 : null
+  return { width: size(width), height: size(height) }
 }
 
 /**

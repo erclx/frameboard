@@ -24,6 +24,7 @@ function placementOf(overrides: Partial<Placement> = {}): Placement {
     wordsLeft: null,
     lines: null,
     parentHeld: { width: null, height: null },
+    parentHug: { width: null, height: null },
     ...overrides,
   }
 }

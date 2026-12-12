@@ -601,6 +601,25 @@ describe('InspectorPanel with an element selected', () => {
     )
   })
 
+  it('reads the size a frozen parent would hug at with its placed child back in the flow', async () => {
+    await mountFrame(
+      '<div style="display: inline-flex; flex-direction: column; padding: 4px; position: relative; width: 300px; height: 90px"><p style="margin: 0; position: absolute; left: 0px; top: 0px; white-space: nowrap; font: 16px/20px sans-serif">Hi there</p><div style="width: 120px; height: 10px"></div></div>',
+    )
+    const { result } = renderHook(() =>
+      useLiveElement({ frame: HERO.ref, index: 4, hash: HASH }),
+    )
+    const column = document
+      .querySelector<HTMLIFrameElement>(`[data-frame="${HERO.ref}"] iframe`)
+      ?.contentDocument?.querySelector('div')
+
+    await waitFor(() => expect(result.current).not.toBeNull())
+    expect(result.current?.placement.parentHug).toEqual({
+      width: 120,
+      height: 30,
+    })
+    expect(column?.getAttribute('style')).toContain('width: 300px')
+  })
+
   it('reads what a busy frame replies past the reply wait', async () => {
     const source = await bridgedFrame('<p style="margin: 0">Hi</p>', {
       hash: HASH,

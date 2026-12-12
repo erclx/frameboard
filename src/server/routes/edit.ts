@@ -273,7 +273,7 @@ const spotFields = {
       height: side.optional(),
       /** For text alone, how it keeps its lines once placed. */
       line: z.enum(['nowrap', 'wrap']).optional(),
-      /** The parent's size on each axis the element held, frozen so the parent keeps it. */
+      /** Deprecated and ignored, since a placement no longer freezes its parent, and removed once the board stops sending it. */
       parent: z
         .object({
           width: z.number().positive().max(10_000).optional(),
@@ -284,7 +284,14 @@ const spotFields = {
     .nullable(),
   /** Back in flow, the sizes to drop, being ones a placement wrote that nothing changed since. */
   drop: z.array(placedSizeSchema).max(2).optional(),
-  /** Back in flow, what a placement froze on the parent and set on text, each dropped only while the file still states it. */
+  /** Back in flow, the parent's size on each axis with its own size dropped and the element in the flow, measured in the frame. */
+  hug: z
+    .object({
+      width: z.number().nonnegative().max(10_000).optional(),
+      height: z.number().nonnegative().max(10_000).optional(),
+    })
+    .optional(),
+  /** Back in flow, what a placement froze on the parent and set on text. Deprecated for `hug`, and removed once the board stops sending it. */
   release: z
     .object({
       parent: z
@@ -885,11 +892,12 @@ export function editRoutes(
       const result = placeFrameFileAll(
         frame.path,
         body.hash,
-        body.places.map(({ index, spot, drop, release }) => ({
+        body.places.map(({ index, spot, drop, release, hug }) => ({
           index,
           spot,
           drop: spot ? [] : (drop ?? []),
           release: spot ? {} : (release ?? {}),
+          hug: spot ? {} : (hug ?? {}),
         })),
         (html) => elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
         body.styles,
@@ -946,6 +954,7 @@ export function editRoutes(
       facts,
       body.spot ? [] : (body.drop ?? []),
       body.spot ? {} : (body.release ?? {}),
+      body.spot ? {} : (body.hug ?? {}),
     )
     if (!result.ok) {
       return c.json(

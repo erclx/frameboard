@@ -55,6 +55,8 @@ export interface Placement {
   lines: number | null
   /** The parent's CSS width and height while the element sits in its flow, each null where taking the element out leaves that axis alone. */
   parentHeld: { width: number | null; height: number | null }
+  /** For an element out of the flow, the parent's CSS width and height with its own sizes dropped and the element back in the flow, else null. */
+  parentHug: { width: number | null; height: number | null }
 }
 
 /**
@@ -418,6 +420,10 @@ const liveElementSchema: z.ZodType<LiveElement> = z.object({
     wordsLeft: finite.nullable(),
     lines: z.int().min(0).nullable(),
     parentHeld: z.object({
+      width: finite.nullable(),
+      height: finite.nullable(),
+    }),
+    parentHug: z.object({
       width: finite.nullable(),
       height: finite.nullable(),
     }),

@@ -151,7 +151,7 @@ describe('editRoutes place', () => {
         expect(read()).toBe(original)
       })
 
-      it('freezes a parent the siblings each held once, which one undo puts back', async () => {
+      it('positions the parent the siblings share once, leaving it hugging, which one undo puts back', async () => {
         writeFileSync(
           path(),
           read().replace(
@@ -169,12 +169,12 @@ describe('editRoutes place', () => {
           hash: hash(),
           places: spans.map((index) => ({
             index,
-            spot: { left: 1, top: 2, parent: { width: 40.5 } },
+            spot: { left: 1, top: 2 },
           })),
         })
 
         expect(read()).toContain(
-          '<div data-name="Box" style="display: inline-flex; position: relative; width: 40.5px">',
+          '<div data-name="Box" style="display: inline-flex; position: relative">',
         )
         expect(history.counts().undo).toBe(1)
         await history.undo()
@@ -321,24 +321,23 @@ describe('editRoutes place', () => {
       expect([answered.data.sized, read()]).toEqual([['width'], original])
     })
 
-    it('releases the parent it froze back in flow, leaving the frame as it was', async () => {
-      const original = read()
-      await place({
-        ...commandAt(),
-        spot: { left: 12, top: 8, parent: { width: 274.77, height: 161 } },
-      })
+    it('releases the size an older placement froze back in flow, at the hug the frame measured', async () => {
+      agentWrites(
+        read().replace(
+          '<p data-name="Caption">',
+          '<p data-name="Caption" style="position: relative; width: 274.77px; height: 161px">',
+        ),
+      )
+      await place(commandAt())
 
       await place({
         ...commandAt(),
         spot: null,
-        release: { parent: { width: '274.77px', height: '161px' } },
+        hug: { width: 274.77, height: 161 },
       })
 
-      expect(read()).toBe(
-        original.replace(
-          '<p data-name="Caption">',
-          '<p data-name="Caption" style="position: relative">',
-        ),
+      expect(read()).toContain(
+        '<p data-name="Caption" style="position: relative">',
       )
     })
 
