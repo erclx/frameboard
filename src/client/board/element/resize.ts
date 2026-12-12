@@ -222,7 +222,7 @@ export function flipDeclarations(
 }
 
 /** The element's turn and flips as its live frame computes them, null where it does not answer. */
-async function readRotation(key: ElementKey): Promise<Rotation | null> {
+export async function readRotation(key: ElementKey): Promise<Rotation | null> {
   const iframe = liveIframe(key.frame)
   if (!iframe) return null
   const live = await request(iframe, 'live-element', {
