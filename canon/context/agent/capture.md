@@ -20,7 +20,6 @@ Owns the capture browser, the frame host, `fit`, and `inspect`, with flags and r
 - A frame opens at layout size from `frameThemeUrl` under an emulated `prefers-color-scheme`, on a host mounting the routes through `servedFrames`, and a call renders every image before writing any
 - `createWarmBrowser` keeps one browser for the PNG route, the thumbnails, and the browser checker on separate queues, and the route takes no token since it shows only what the frame route serves
 - The warm renderer hides drawn controls through one style marked `data-frameboard`, so an element index still counts the file, while `capture`, `fit`, and `inspect` show them
-- A hugging width takes the flow's `fit-content` width, then widens to every uncropped child's right edge read at that width, so a freely placed child sits inside while one anchored by `right` or the viewport follows it, capped at 1440
 - `src/shared/motion.ts` reads `__hf`, then every `__timelines` entry, then `document.getAnimations()`, and `seek.ts` runs it in the page by source text, so it stays self-contained
 - An element shot takes the box Chromium paints, snapped in each transform's space, answers `stale-address` or `invalid-address`, and past the left or top shifts the root, holding each size that moves
 

@@ -27,7 +27,7 @@ Owns the board's end, which posts a request to one iframe's window and resolves 
 
 - The board focuses the iframe before an edit opens, since a frame on another origin cannot take focus itself, and hands focus back when the edit is refused
 - The channel parses every reply and push against its op's schema and answers null for one in another shape, since a frame's own script can post in the bridge's shape
-- `shown.ts` holds each iframe's announced hash. `followFrame` reopens a subscription on each page, restamp, and swap, and `followPage` keeps one per page for the theme, scrollbar, rail, and keys, the scrollbar hidden on a scroll, hugging, or shortened frame so it lays out as the headless measure did.
+- `shown.ts` holds each iframe's hash, `followFrame` resubscribes on each page, restamp, and swap, and `followPage` keeps the theme, rail, keys, and a scroll or hugging frame's hidden scrollbar
 - What a press reads, being the selection's measures, the ghosts, the pin corners, a scroll frame's view, and Play's reach, is held on the board from the frame's word, so it trails the page
 - The preview height hides its iframe for its two readings, at 1 px and at the reference height, since two requests cannot share the one task the collapsed page never painted in
 
