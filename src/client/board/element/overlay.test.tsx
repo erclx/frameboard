@@ -422,6 +422,73 @@ describe('ElementOverlay', () => {
     })
   })
 
+  describe('showing distances while Alt is held', () => {
+    // html 0, head 1, body 2, the row 3, its two boxes 4 and 5, 10 px apart.
+    const ROW = SOURCE.replace(
+      '<h1>Hello, world</h1>',
+      '<div style="display:flex;gap:10px"><div style="width:40px;height:20px"></div><div style="width:40px;height:20px"></div></div>',
+    )
+    const first = { frame: HERO.ref, index: 4, hash: HASH }
+    const second = { frame: HERO.ref, index: 5, hash: HASH }
+
+    function tags(container: HTMLElement): string[] {
+      return [...container.querySelectorAll('[data-distance-tag]')].map(
+        (tag) => tag.textContent ?? '',
+      )
+    }
+
+    afterEach(() => {
+      fireEvent.keyUp(window, { key: 'Alt' })
+      act(() => hoverElement(null))
+    })
+
+    it('draws the gap from the selected element to the hovered one', async () => {
+      const container = await mountFrame(ROW)
+      act(() => selectElement(selectionStore, 'studio/home', first))
+      act(() => hoverElement(second))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      await waitFor(() =>
+        expect(drawn.querySelector('[data-element-hover]')).not.toBeNull(),
+      )
+
+      fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+
+      await waitFor(() => expect(tags(drawn)).toEqual(['10']))
+    })
+
+    it('clears the distances once Alt is let go', async () => {
+      const container = await mountFrame(ROW)
+      act(() => selectElement(selectionStore, 'studio/home', first))
+      act(() => hoverElement(second))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+      await waitFor(() => expect(tags(drawn)).toEqual(['10']))
+
+      fireEvent.keyUp(window, { key: 'Alt' })
+
+      expect(tags(drawn)).toEqual([])
+    })
+
+    it('draws no distances with nothing selected', async () => {
+      const container = await mountFrame(ROW)
+      act(() => hoverElement(second))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      await waitFor(() =>
+        expect(drawn.querySelector('[data-element-hover]')).not.toBeNull(),
+      )
+
+      fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+
+      expect(tags(drawn)).toEqual([])
+    })
+  })
+
   describe('corner marks and the size chip', () => {
     /** Draws the overlay with the frame's first body element selected. */
     async function selecting(body: string): Promise<HTMLElement> {

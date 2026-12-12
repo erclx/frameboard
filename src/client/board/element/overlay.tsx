@@ -20,6 +20,8 @@ import { useMode } from '../mode'
 import { carriedStore } from '../place/tool'
 import { usePreview } from '../preview/store'
 import { type ElementKey, selectedElements, useSelection } from '../selection'
+import { useAltHeld } from './alt-held'
+import { Distances } from './distances'
 import { groupBounds, type GroupMember, scalesAsGroup } from './group'
 import { heldStore, holdOutline } from './held'
 import { hasBox, useGhosts, useMeasures } from './measures'
@@ -332,9 +334,9 @@ const CHILD_OUTLINE = `${screen(1)} dotted var(--primary)`
 const past = (cut: number) => `calc(${cut}px - ${screen(1)})`
 
 /**
- * The element a click would select, in a 1 px line just outside its box, cut
- * 1 px past its frame's edge, short of the claim outline 3 px out. Each of its
- * direct children takes a dotted line under it.
+ * The element a click would select, in a 1 px line cut 1 px past its frame's
+ * edge, its direct children dotted under it, and with Alt held the gaps from
+ * the one selected element.
  */
 function HoverOutline({ frames, container }: ElementOverlayProps) {
   const hovered = useHovered()
@@ -343,24 +345,43 @@ function HoverOutline({ frames, container }: ElementOverlayProps) {
       ? false
       : selectedElements(state).some((key) => sameKey(key, hovered)),
   )
+  const single = useSelection((state) =>
+    (state.elements?.length ?? 0) > 1 ? null : (state.element ?? null),
+  )
+  const alt = useAltHeld()
   const editing = useMode((state) => state.mode === 'edit')
   const key = editing && !selected ? hovered : null
   const frame = frames.find((candidate) => candidate.ref === key?.frame)
   const pending = usePendingBox(frame?.ref ?? '')
-  const measures = useHoverMeasure(container, frame ? key : null)
+  // Followed with or without Alt, so pressing it draws at once rather than after a fresh read.
+  const against =
+    single && key && single.frame === key.frame && single.hash === key.hash
+      ? single.index
+      : null
+  const read = useHoverMeasure(container, frame ? key : null, against)
   const shown = pending ?? frame?.box
   const page = shown && pageBox(shown, frame?.device, frame?.turn)
-  const own = measures?.find((measure) => measure.index === key?.index)
-  if (!page || !own || !hasBox(own)) return null
-  const children = (measures ?? []).filter(
-    (measure) => measure !== own && hasBox(measure) && !measure.locked,
+  if (!page || !read?.own || !hasBox(read.own)) return null
+  const children = read.children.filter(
+    (child) => hasBox(child) && !child.locked,
   )
+  const onPage = (box: Box) => ({
+    ...box,
+    x: page.x + box.x,
+    y: page.y + box.y,
+  })
   return (
     <>
-      <HoverLine box={own.box} page={page} />
+      <HoverLine box={read.own.box} page={page} />
       {children.map((child) => (
         <HoverLine key={child.index} box={child.box} page={page} child />
       ))}
+      {alt && read.against && hasBox(read.against) ? (
+        <Distances
+          selected={onPage(read.against.box)}
+          hovered={onPage(read.own.box)}
+        />
+      ) : null}
     </>
   )
 }
@@ -412,15 +433,23 @@ function HoverLine({ box: measured, page, child = false }: HoverLineProps) {
   )
 }
 
+/** The hovered element's measure, its direct children's, and the selected element's it measures against. */
+interface HoverRead {
+  own: MemberMeasure | null
+  children: MemberMeasure[]
+  against: MemberMeasure | null
+}
+
 /**
- * Follows the measures of one element and its direct children, from the
- * frame's tree at the same bytes, for as long as it is hovered, apart from the
+ * Follows one hovered element, its direct children from the frame's tree at
+ * the same bytes, and the element at `against` in one read, apart from the
  * selection's, which `useMeasures` holds one of at a time.
  */
 function useHoverMeasure(
   container: HTMLElement | null,
   key: ElementKey | null,
-): MemberMeasure[] | null {
+  against: number | null,
+): HoverRead | null {
   const [held, setHeld] = useState<{
     key: ElementKey
     measures: MemberMeasure[] | null
@@ -443,8 +472,11 @@ function useHoverMeasure(
     if (hash === undefined) return
     const at = { frame, index, hash }
     const indexes = [
-      index,
-      ...(children === '' ? [] : children.split(',').map(Number)),
+      ...new Set([
+        index,
+        ...(children === '' ? [] : children.split(',').map(Number)),
+        ...(against === null ? [] : [against]),
+      ]),
     ]
     const stop = followFrame(
       container,
@@ -461,9 +493,20 @@ function useHoverMeasure(
       stop()
       setHeld(null)
     }
-  }, [container, frame, index, hash, children])
+  }, [container, frame, index, hash, children, against])
   // A read for the element hovered before draws nothing for this one.
-  return held && key && sameKey(held.key, key) ? held.measures : null
+  if (!held || !key || !sameKey(held.key, key)) return null
+  const measures = held.measures ?? []
+  const at = (wanted: number) =>
+    measures.find((measure) => measure.index === wanted) ?? null
+  const childIndexes = new Set(
+    children === '' ? [] : children.split(',').map(Number),
+  )
+  return {
+    own: at(key.index),
+    children: measures.filter((measure) => childIndexes.has(measure.index)),
+    against: against === null ? null : at(against),
+  }
 }
 
 interface GroupOutlineProps extends ElementOverlayProps {
