@@ -28,6 +28,7 @@ import {
   selectedRefs,
   setup,
 } from './gestures-harness'
+import { ROTATE_CURSOR } from './hit'
 
 /** Lets the frame's answers settle, since one macrotask drains every promise they resolve through. */
 function answered(): Promise<void> {
@@ -1653,6 +1654,92 @@ describe('attachGestures', () => {
         expect(canvas.resizes[0]?.commits).toEqual([
           { width: 140, height: 50, crossed: { x: false, y: false } },
         ])
+      })
+
+      describe('turned from outside a corner', () => {
+        it('shows the turn cursor 8 to 20 px past a corner', () => {
+          const canvas = setupWithShape()
+
+          expect([
+            canvas.cursorOver(260, 210),
+            canvas.cursorOver(140, 140),
+            canvas.cursorOver(275, 225),
+          ]).toEqual([ROTATE_CURSOR, ROTATE_CURSOR, null])
+        })
+
+        it('turns it about its center by the arc the pointer sweeps, written once on release', () => {
+          const canvas = setupWithShape()
+
+          canvas.pointer.down(260, 210)
+          canvas.pointer.move(250, 230)
+          canvas.pointer.move(165, 235)
+
+          expect(canvas.rotates).toMatchObject([{ page: PAGE, key: ELEMENT }])
+          expect(canvas.rotates[0]?.previews).toHaveLength(2)
+          expect(canvas.rotates[0]?.commits).toEqual([])
+          canvas.pointer.up(165, 235)
+
+          const [commit] = canvas.rotates[0]?.commits ?? []
+          // From 30 degrees below the right to 120, about the center at 200, 175.
+          expect(commit?.delta).toBeCloseTo(90, 0)
+          expect(commit?.snap).toBe(false)
+          expect(canvas.resizes).toEqual([])
+          expect(canvas.moves).toEqual([])
+        })
+
+        it('snaps to 15 degree steps while Shift is held', () => {
+          const canvas = setupWithShape()
+
+          canvas.pointer.drag([260, 210], [165, 235], { shiftKey: true })
+
+          expect(canvas.rotates[0]?.commits).toMatchObject([{ snap: true }])
+        })
+
+        it('writes nothing on a press that never moves, keeping the selection', () => {
+          const canvas = setupWithShape()
+
+          canvas.pointer.click(260, 210)
+
+          expect(canvas.rotates).toEqual([])
+          expect(selectionStore.getState().element).toEqual(ELEMENT)
+        })
+
+        it('puts the turn back on Esc and writes nothing on release', () => {
+          const canvas = setupWithShape()
+
+          canvas.pointer.down(260, 210)
+          canvas.pointer.move(165, 235)
+          act(() => {
+            dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+          })
+          canvas.pointer.up(165, 235)
+
+          expect(canvas.rotates[0]?.cancelled).toBe(true)
+          expect(canvas.rotates[0]?.commits).toEqual([])
+        })
+
+        it('turns nothing on a frame another session holds', () => {
+          const canvas = setupWithShape('held')
+
+          canvas.pointer.drag([260, 210], [165, 235])
+
+          expect(canvas.rotates).toEqual([])
+          expect(canvas.moves).toEqual([])
+        })
+
+        it('turns nothing while the tab may not write', () => {
+          const canvas = setup(undefined, {
+            elementBox: ELEMENT_BOX,
+            shape: 'free',
+            canWrite: false,
+          })
+          detach = canvas.detach
+          act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+          canvas.pointer.drag([260, 210], [165, 235])
+
+          expect(canvas.rotates).toEqual([])
+        })
       })
 
       describe('double-clicked on a handle', () => {

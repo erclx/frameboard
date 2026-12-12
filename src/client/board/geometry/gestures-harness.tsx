@@ -175,6 +175,14 @@ export function setup(
     at?: Point
     offsets?: PlacedOffsets
   }[] = []
+  /** Each canvas turn started, with the turns it previewed and wrote. */
+  const rotates: {
+    page: string
+    key: ElementKey
+    previews: { delta: number; snap: boolean }[]
+    commits: { delta: number; snap: boolean }[]
+    cancelled: boolean
+  }[] = []
   /** Each axis an edge's double-click hugged. */
   const fits: { page: string; key: ElementKey; axis: Axis }[] = []
   const resizes: {
@@ -414,6 +422,27 @@ export function setup(
         bare(at) ? Promise.resolve(true) : false,
       elementsIn: async () => () => inner,
       resizeOf: () => (shape === undefined ? null : resizeRead),
+      rotateElement: (page, key) => {
+        if (shape !== 'free') return null
+        const rotate = {
+          page,
+          key,
+          previews: [] as { delta: number; snap: boolean }[],
+          commits: [] as { delta: number; snap: boolean }[],
+          cancelled: false,
+        }
+        rotates.push(rotate)
+        return {
+          preview: (delta, snap) => rotate.previews.push({ delta, snap }),
+          commit: async (delta, snap) => {
+            rotate.commits.push({ delta, snap })
+            return true
+          },
+          cancel: () => {
+            rotate.cancelled = true
+          },
+        }
+      },
       fitElement: (page, key, axis) => {
         fits.push({ page, key, axis })
       },
@@ -499,6 +528,7 @@ export function setup(
     copies,
     groupCopies,
     resizes,
+    rotates,
     fits,
     placedMoves,
     groupEdits,

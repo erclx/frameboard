@@ -44,6 +44,11 @@ import {
   startGroupEdit,
   startPlacedMove,
 } from '../element/resize'
+import {
+  type ElementRotate,
+  pointerTurn,
+  startElementRotate,
+} from '../element/rotate'
 import { readTree, treeOf } from '../element/tree'
 import { openFindings } from '../findings/open'
 import { holdHover } from '../hover'
@@ -100,6 +105,8 @@ import {
   type HandleCursor,
   handleCursor,
   onOutline,
+  ROTATE_CURSOR,
+  rotateAt,
   selectedElementBox,
   selectedElementBoxes,
   selectedGroupBox,
@@ -169,6 +176,8 @@ export interface GestureStores {
   resizeOf: typeof shownResize
   /** Starts a corner drag of the selected element, null when its frame is held. */
   resizeElement: typeof startElementResize
+  /** Starts a turn of the selected element from outside a corner, null when its frame is held. */
+  rotateElement: typeof startElementRotate
   /** Hugs one axis of the selected element, a double-click on one of its edges. */
   fitElement: (page: string, key: ElementKey, axis: Axis) => void
   /** The offsets the selected element holds when it is placed, else null. */
@@ -229,6 +238,7 @@ const STORES: GestureStores = {
   copyGroup,
   resizeOf: shownResize,
   resizeElement: startElementResize,
+  rotateElement: startElementRotate,
   fitElement: (page, key, axis) => void fitElements(page, [key], axis),
   placedOffsets,
   movePlaced: startPlacedMove,
@@ -382,6 +392,16 @@ type Gesture =
       size: DragSize | null
       offsets: PlacedOffsets | null
     }
+  /** A press in the turn zone outside a corner of the selected element, which a drag turns into a turn of it. */
+  | { kind: 'turn-press'; key: ElementKey; box: Box }
+  /** A turn of the selected element about its center, written as its `rotate` on release. */
+  | {
+      kind: 'rotate'
+      center: Point
+      rotate: ElementRotate
+      /** The degrees the pointer swept clockwise since the press. */
+      delta: number
+    }
   /** A press on a section's name, which selects it and a drag turns into a move of it. */
   | { kind: 'section'; section: SectionRecord }
   /** A drag carrying a section's box and every frame it holds, written as one step. */
@@ -409,6 +429,7 @@ type Mark =
       box: Box
       read: ResizeRead
     }
+  | { kind: 'rotate'; key: ElementKey; corner: Corner; box: Box }
   | { kind: 'section'; section: SectionRecord; corner: Corner }
   | { kind: 'group'; corner: Corner }
   | { kind: 'frame'; corner: Corner }
@@ -644,6 +665,11 @@ export function attachGestures(
       if (onOutline(outline, point, zoom()) || inBox(outline, point)) {
         return null
       }
+      // Past a corner's reach, a press turns what a corner drag would resize.
+      const turn = handle ? null : rotateAt(outline, point, zoom())
+      if (turn && stores.resizeOf(target.layer, element)) {
+        return { kind: 'rotate', key: element, corner: turn, box: outline }
+      }
     }
     // The selected section's corners sit over its frames, as a frame's handles do.
     const held = sectionNamed(
@@ -674,6 +700,7 @@ export function attachGestures(
   const cursorAt = (event: MouseEvent) => {
     // A drag outruns the marks' reach, so it holds the corner it took.
     if (last && moved) {
+      if (gesture.kind === 'rotate') return ROTATE_CURSOR
       return 'corner' in gesture ? handleCursor(gesture.corner) : null
     }
     if (!moveToolOn() || !stores.canWrite()) return null
@@ -688,7 +715,8 @@ export function attachGestures(
     ) {
       return null
     }
-    return chromeAt(event) ? null : handleCursor(mark.corner)
+    if (chromeAt(event)) return null
+    return mark.kind === 'rotate' ? ROTATE_CURSOR : handleCursor(mark.corner)
   }
 
   const start = (event: MouseEvent) => {
@@ -722,6 +750,10 @@ export function attachGestures(
     }
     if (mark?.kind === 'group') {
       gesture = { kind: 'group-corner', corner: mark.corner }
+      return
+    }
+    if (mark?.kind === 'rotate') {
+      gesture = { kind: 'turn-press', key: mark.key, box: mark.box }
       return
     }
     const state = selection.getState()
@@ -938,6 +970,21 @@ export function attachGestures(
             resize,
             size: null,
             offsets: null,
+          }
+        : { kind: 'none' }
+      return
+    }
+    if (gesture.kind === 'turn-press') {
+      const { key, box } = gesture
+      const rotate = stores.canWrite()
+        ? stores.rotateElement(target.page, key)
+        : null
+      gesture = rotate
+        ? {
+            kind: 'rotate',
+            center: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+            rotate,
+            delta: 0,
           }
         : { kind: 'none' }
       return
@@ -1303,6 +1350,11 @@ export function attachGestures(
         gesture.resize.preview(gesture.size, gesture.offsets)
         return
       }
+      case 'rotate': {
+        gesture.delta = pointerTurn(gesture.center, from, point)
+        gesture.rotate.preview(gesture.delta, event.shiftKey)
+        return
+      }
       case 'inner-marquee': {
         const rect = rectFrom(from, point)
         drawMarquee(
@@ -1580,6 +1632,8 @@ export function attachGestures(
       } else {
         resize.cancel()
       }
+    } else if (gesture.kind === 'rotate') {
+      void gesture.rotate.commit(gesture.delta, event.shiftKey)
     } else if (gesture.kind === 'group' && event.altKey) {
       // The originals go back, so the copies alone land at the drop.
       gesture.edit.cancel()
@@ -1772,6 +1826,8 @@ export function attachGestures(
       showGhost(null)
     } else if (gesture.kind === 'element-resize') {
       gesture.resize.cancel()
+    } else if (gesture.kind === 'rotate') {
+      gesture.rotate.cancel()
     } else if (gesture.kind === 'group' || gesture.kind === 'group-resize') {
       gesture.edit.cancel()
       shiftPins([], 0, 0)
