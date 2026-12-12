@@ -20,6 +20,7 @@ import {
   type SizeOptions,
   type WidthsOptions,
 } from '@/server/board/frames'
+import { launchCaptureBrowser, MEASURE_ARGS } from '@/server/capture/browser'
 import { fitFrame } from '@/server/capture/fit'
 import { withFrameHost } from '@/server/capture/host'
 import { FrameboardError } from '@/shared/errors'
@@ -260,8 +261,22 @@ export function registerFrame(
       const result = await withFrameHost(
         { root, facesDir: context.facesDir },
         'frame fit',
-        (browser, baseUrl) =>
-          fitFrame(browser, { ...refOptions, root, baseUrl, frame }),
+        async (browser, baseUrl) => {
+          const unhinted = await launchCaptureBrowser({
+            purpose: 'frame fit',
+            args: MEASURE_ARGS,
+          })
+          try {
+            return await fitFrame([browser, unhinted], {
+              ...refOptions,
+              root,
+              baseUrl,
+              frame,
+            })
+          } finally {
+            await unhinted.close()
+          }
+        },
       )
       const wide = result.tooWide
         ? `, and its content is ${result.contentWidth} px wide against its ${pageBox(result.frame.box, result.frame.device, result.frame.turn).width} px page`

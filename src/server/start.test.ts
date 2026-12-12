@@ -31,6 +31,7 @@ import {
   SHELL_HOOK_TIMEOUT_MS,
 } from '../../test/support/headless-shell'
 import { withoutRepeats } from '../../test/support/live-pushes'
+import { MEASURE_ARGS } from './capture/browser'
 import { loadChanges } from './changes/persist'
 import type { RememberedFrame } from './live/remembered'
 import {
@@ -827,6 +828,7 @@ describe.skipIf(shell === null)(
   'startServer hugging',
   { timeout: 30_000 },
   () => {
+    let launched: (readonly string[])[]
     let clientDir: string
     let board: FixtureBoard
     let server: RunningServer
@@ -840,6 +842,7 @@ describe.skipIf(shell === null)(
       const file = JSON.parse(readFileSync(layout, 'utf8'))
       file.frames.hero.hugHeight = true
       writeFileSync(layout, JSON.stringify(file))
+      launched = []
       const { chromium } = await import('playwright-core')
       server = await startServer({
         clientDir,
@@ -847,7 +850,10 @@ describe.skipIf(shell === null)(
         root: board.root,
         port: 0,
         openUrl: () => {},
-        launch: () => chromium.launch(),
+        launch: (args) => {
+          launched.push(args ?? [])
+          return chromium.launch({ args: [...(args ?? [])] })
+        },
       })
       messages = []
       socket = new WebSocket(`ws://127.0.0.1:${server.port}/api/live`)
@@ -873,6 +879,17 @@ describe.skipIf(shell === null)(
             .flatMap((page) => page.frames)
             .find((frame) => frame.ref === 'studio/home/hero')?.box
         : undefined
+
+    it('measures a hug in a browser launched with MEASURE_ARGS', async () => {
+      writeFileSync(
+        join(board.root, 'studio/home/hero.html'),
+        '<!doctype html><html><head><style>body { margin: 0 }</style></head><body><div style="height: 1200px"></div></body></html>',
+      )
+
+      await expect
+        .poll(() => launched, { timeout: 10_000 })
+        .toContainEqual(MEASURE_ARGS)
+    })
 
     it('sends the hugged box in the board that announces a content write, with no clipped finding', async () => {
       writeFileSync(

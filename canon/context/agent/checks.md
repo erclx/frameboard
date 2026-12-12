@@ -63,4 +63,4 @@ The plugin side of the hook sits outside `src/`.
 - Browser rules run on the server and never in the hook, so an agent sees them through `check` with a server running, never in the turn of its write
 - A start checks every frame whose stored key moved, so a spec reading a label count waits on `check` first, and an edited rule needs `.run/checks.json` deleted, since keys hold the version alone
 - The browser comparison in `e2e/cli/checks.spec.ts` never sets `color-scheme`, since that flips the default text color around a fixed literal color
-- Both cropping tests walk the containing block chain, skipping an ancestor an absolute element anchors past, so an escaping element counts for `clipped`
+- Both cropping tests walk the containing block chain, skipping an ancestor an absolute element anchors past, so an escaping element counts for `clipped` and widens a hugging width

@@ -35,7 +35,7 @@ That page is FigJam's. The Figma Design page [Adjust alignment, rotation, positi
 
 [Frames in Figma Design](https://help.figma.com/hc/en-us/articles/360041539473-Frames-in-Figma-Design) says "You can resize a frame so that it shrinks or grows to fit its child objects." and "This will redraw the frame around the outermost bounds of the objects within it." Its key is Option Shift Command R on Mac and Alt Shift Control R on Windows.
 
-- Frameboard: Resize to fit fits a selected element on both axes, shipped in #579, and a frame on both through `POST /api/frame/fit`, keeping a shown device's width
+- Frameboard: Resize to fit fits a selected element on both axes, shipped in #579, and a frame on both through `POST /api/frame/fit` to the outermost bounds of its children, freely placed ones included, keeping a shown device's width
 - Gap: none
 
 ## Rotation from a corner

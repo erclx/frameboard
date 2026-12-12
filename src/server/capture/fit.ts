@@ -14,6 +14,8 @@ import { openFrame, type OpenFrameOptions } from './render'
 interface Reading {
   height: number
   width: number
+  /** The furthest uncropped right edge, element boxes and text runs both. */
+  right: number
 }
 
 /** The widest a hugging width grows, past which the layout check reports the content clipped. */
@@ -67,11 +69,7 @@ export async function measureContent(
     await page.evaluate(finishAnimations)
     const empty = await page.evaluate(isBodyEmpty)
     let width = box.width
-    if (hugWidth && !empty) {
-      await page.setViewportSize({ width: HUG_MAX_WIDTH, height: reference })
-      await settleResize(page)
-      width = Math.min(HUG_MAX_WIDTH, await page.evaluate(readFitWidth))
-    }
+    if (hugWidth && !empty) width = await readHugWidth(page, reference)
     const short = await readAt(page, { width, height: 1 })
     const current = await readAt(page, { width, height: reference })
     if (short.height !== current.height) {
@@ -105,6 +103,39 @@ export async function measureContent(
 }
 
 /**
+ * Measures in each browser and keeps the larger box, so content fits both the
+ * hinted layout capture and the checks read and the unhinted one Chrome draws.
+ */
+export async function measureAcross(
+  browsers: readonly Browser[],
+  options: Parameters<typeof measureContent>[1],
+): Promise<ContentSize> {
+  const sizes = await Promise.all(
+    browsers.map((browser) => measureContent(browser, options)),
+  )
+  const width = Math.max(...sizes.map((size) => size.width))
+  // Each layout reads its height again at the width they settled on together.
+  const settled =
+    options.hugWidth && sizes.some((size) => size.width !== width)
+      ? await Promise.all(
+          browsers.map((browser) =>
+            measureContent(browser, {
+              ...options,
+              box: { width, height: options.box.height },
+              hugWidth: false,
+            }),
+          ),
+        )
+      : sizes
+  return {
+    width,
+    height: Math.max(...settled.map((size) => size.height)),
+    contentWidth: Math.max(...settled.map((size) => size.contentWidth)),
+    empty: settled.every((size) => size.empty),
+  }
+}
+
+/**
  * Reads content in a fresh page at `box` under `fonts: 'wait'`, since the
  * first open already refused a missing face and `require` would wait twice.
  */
@@ -134,7 +165,7 @@ async function readFreshAt(
  * width too, reporting the width and never changing it.
  */
 export async function fitFrame(
-  browser: Browser,
+  browsers: readonly Browser[],
   {
     baseUrl,
     frame,
@@ -143,7 +174,7 @@ export async function fitFrame(
 ): Promise<FitResult> {
   // A phone's page stands inside its status bar or side strips, so the box holds the page and both.
   const page = pageBox(frame.box, frame.device, frame.turn)
-  const measured = await measureContent(browser, {
+  const measured = await measureAcross(browsers, {
     baseUrl,
     ref: frame.ref,
     box: page,
@@ -152,7 +183,7 @@ export async function fitFrame(
   const widths: LinkedWidth[] = []
   for (const { width } of frame.widths) {
     const bar = linkedBar(frame, width)
-    const linked = await measureContent(browser, {
+    const linked = await measureAcross(browsers, {
       baseUrl,
       ref: frame.ref,
       box: { width, height: referenceHeight(width) - bar },
@@ -171,6 +202,23 @@ export async function fitFrame(
     contentWidth: measured.contentWidth,
     tooWide: measured.contentWidth > page.width,
   }
+}
+
+/**
+ * The flow's `fit-content` width, widened to every visible child's right edge
+ * read at the width it would settle on, so a child anchored by `right`, a
+ * percentage, or the viewport follows the width rather than pushing it out.
+ */
+async function readHugWidth(page: Page, height: number): Promise<number> {
+  await page.setViewportSize({ width: HUG_MAX_WIDTH, height })
+  await settleResize(page)
+  let width = Math.min(HUG_MAX_WIDTH, await page.evaluate(readFitWidth))
+  for (let read = 0; read < 2 && width < HUG_MAX_WIDTH; read += 1) {
+    const { right } = await readAt(page, { width, height })
+    if (right <= width) break
+    width = Math.min(HUG_MAX_WIDTH, right)
+  }
+  return width
 }
 
 async function readAt(
@@ -226,9 +274,9 @@ function readFitWidth(): number {
   return Math.max(1, width)
 }
 
-// The furthest uncropped bottom edge, since `scrollHeight` stops at the viewport,
-// with text counted to its line box. Its helpers copy those in the layout check's
-// `readLayout`, and the two must agree.
+// The furthest uncropped bottom and right edges, since `scrollHeight` stops at
+// the viewport, with text counted to its line box. Its helpers copy those in the
+// layout check's `readLayout`, and the two must agree.
 export function readContentSize(): Reading {
   const root = document.documentElement
   const crops = (element: Element) => {
@@ -265,9 +313,10 @@ export function readContentSize(): Reading {
   }
   const hangOf = (lineHeight: number, height: number) =>
     lineHeight < height ? (height - lineHeight) / 2 : 0
-  const textBottom = (element: Element) => {
+  const textReach = (element: Element) => {
     let bottom = -Infinity
-    if (crops(element)) return bottom
+    let right = -Infinity
+    if (crops(element)) return { bottom, right }
     const lineHeight = parseFloat(getComputedStyle(element).lineHeight)
     for (const child of element.childNodes) {
       if (child.nodeType !== Node.TEXT_NODE) continue
@@ -276,9 +325,10 @@ export function readContentSize(): Reading {
       for (const rect of range.getClientRects()) {
         if (rect.width === 0 && rect.height === 0) continue
         bottom = Math.max(bottom, rect.bottom - hangOf(lineHeight, rect.height))
+        right = Math.max(right, rect.right)
       }
     }
-    return bottom
+    return { bottom, right }
   }
   const replaced = [
     'img',
@@ -289,8 +339,7 @@ export function readContentSize(): Reading {
     'embed',
     'audio',
   ]
-  const ownBottom = (element: Element) => {
-    const rect = element.getBoundingClientRect()
+  const ownBottom = (element: Element, rect: DOMRect) => {
     if (element.namespaceURI !== 'http://www.w3.org/1999/xhtml')
       return rect.bottom
     if (replaced.includes(element.localName)) return rect.bottom
@@ -305,13 +354,24 @@ export function readContentSize(): Reading {
       rect.bottom - hangOf(parseFloat(style.lineHeight), rect.height - above)
     )
   }
-  let bottom = root.getBoundingClientRect().bottom
+  const rootRect = root.getBoundingClientRect()
+  let bottom = rootRect.bottom
+  let right = rootRect.right
   for (const element of document.querySelectorAll('body *')) {
     if (isCropped(element)) continue
-    bottom = Math.max(bottom, ownBottom(element), textBottom(element))
+    const rect = element.getBoundingClientRect()
+    const text = textReach(element)
+    bottom = Math.max(bottom, ownBottom(element, rect), text.bottom)
+    // An empty box reaches nowhere, as `readLayout` leaves it out of `clipped`.
+    if (rect.width === 0 && rect.height === 0) {
+      right = Math.max(right, text.right)
+    } else {
+      right = Math.max(right, rect.right, text.right)
+    }
   }
   return {
     height: Math.max(1, Math.ceil(bottom + window.scrollY)),
     width: root.scrollWidth,
+    right: Math.ceil(right + window.scrollX),
   }
 }

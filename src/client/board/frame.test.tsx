@@ -226,6 +226,21 @@ describe('Frame', () => {
         .toBe('none')
     })
 
+    it.each([{ hugWidth: true }, { hugHeight: true }])(
+      'hides its own scrollbar on a frame set to %o',
+      async (hug) => {
+        const { container } = render(
+          <Frame frame={{ ...frame('a'), ...hug }} live version={0} />,
+        )
+
+        await bridged(iframeOf(container, 'a'))
+
+        await expect
+          .poll(() => rootScrollbar(iframeOf(container, 'a')))
+          .toBe('none')
+      },
+    )
+
     it('keeps the scrollbar on a frame without the key', async () => {
       const { container } = render(
         <Frame frame={frame('a')} live version={0} />,

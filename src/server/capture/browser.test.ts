@@ -1,13 +1,19 @@
 import { readFileSync } from 'node:fs'
 
 import type { Browser } from 'playwright-core'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { FrameboardError } from '@/shared/errors'
 
 import {
+  launchShellOrNull,
+  SHELL_HOOK_TIMEOUT_MS,
+  SHELL_TEST_TIMEOUT_MS,
+} from '../../../test/support/headless-shell'
+import {
   installCommands,
   launchCaptureBrowser,
+  MEASURE_ARGS,
   PLAYWRIGHT_VERSION,
 } from './browser'
 
@@ -79,3 +85,43 @@ describe('installCommands', () => {
     )
   })
 })
+
+const shell = await launchShellOrNull()
+await shell?.close()
+
+describe.skipIf(shell === null)(
+  'launchCaptureBrowser with MEASURE_ARGS',
+  { timeout: SHELL_TEST_TIMEOUT_MS },
+  () => {
+    let browser: Browser
+
+    beforeAll(async () => {
+      browser = await launchCaptureBrowser({
+        purpose: 'measure',
+        args: MEASURE_ARGS,
+      })
+    }, SHELL_HOOK_TIMEOUT_MS)
+
+    afterAll(async () => {
+      await browser.close()
+    }, SHELL_HOOK_TIMEOUT_MS)
+
+    it('lays text out at fractional advances, as desktop Chrome does', async () => {
+      // A web font, since hinting moves only a downloaded face's advances.
+      const lora = readFileSync(
+        new URL('../../../test/fixtures/fonts/lora.woff2', import.meta.url),
+      ).toString('base64')
+      const page = await browser.newPage()
+      await page.setContent(
+        `<style>@font-face { font-family: Lora; src: url(data:font/woff2;base64,${lora}) }</style><span style="font: 24px Lora">Wipes in beside it, same press</span>`,
+      )
+
+      const width = await page.evaluate(async () => {
+        await document.fonts.ready
+        return document.querySelector('span')?.getBoundingClientRect().width
+      })
+
+      expect(Number.isInteger(width)).toBe(false)
+    })
+  },
+)
