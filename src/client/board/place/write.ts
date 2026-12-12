@@ -771,10 +771,9 @@ function repeatStep(elements: readonly DuplicatedElement[]): {
 }
 
 /**
- * Lands one copy of each selected element as one write and one undo step, an
- * in-flow one right after its original and a placed one at its own offsets,
- * stacked above. Pressed again on the copies once they moved, it lands the
- * next copies as far past them again.
+ * Lands one copy of each selected element as one undo step, an in-flow one
+ * after its original and a placed one at its own offsets, stacked above, or
+ * as far past moved copies as `repeatStep` reads.
  */
 export async function duplicateElements(
   page: string,
