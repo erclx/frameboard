@@ -137,6 +137,12 @@ export function createStructure(send: typeof fetch = fetch) {
         expected,
         heights,
       }),
+    /** Hugs each frame on both axes, a shown device's width left alone, in one undo step. */
+    fitFrames: (
+      refs: readonly string[],
+      expected: Readonly<Record<string, FrameRecord['box']>>,
+    ) =>
+      held<FrameRecord[]>(refs, 'resize', '/api/frame/fit', { refs, expected }),
     orderFrame: (ref: string, index: number) =>
       post<FrameRecord>('/api/frame/order', { ref, index }),
     /** Shows or hides the device each frame's width names, in one undo step. */

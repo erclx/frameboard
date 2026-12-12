@@ -37,7 +37,7 @@ function setup(frames = [A, B, C, LOCKED]) {
   const writes: Write[] = []
   /** The page each write named, in order. */
   const pages: string[] = []
-  /** The height writes asked for, in order. */
+  /** The fit writes asked for, in order. */
   const fits: unknown[] = []
   const view = { page: PAGE }
   const tree: { held: ElementTree | null } = { held: null }
@@ -54,8 +54,8 @@ function setup(frames = [A, B, C, LOCKED]) {
       pages.push(page)
       return true
     },
-    height: async (refs, heightMode, expected) => {
-      fits.push({ refs, mode: heightMode, expected })
+    fit: async (refs, expected) => {
+      fits.push({ refs, expected })
       return [frameOf('a')]
     },
   })
@@ -90,10 +90,10 @@ describe('geometryActions', () => {
       'arrange.alignBottom',
       'arrange.distributeHorizontal',
       'arrange.distributeVertical',
-      'frame.fitHeight',
+      'frame.fit',
     ]
 
-    it('lists select all, Fit height, and the arranges in the palette', () => {
+    it('lists select all, Resize to fit, and the arranges in the palette', () => {
       const { action } = setup()
 
       expect(NAMED.filter((id) => !action(id).command)).toEqual([])
@@ -219,16 +219,15 @@ describe('geometryActions', () => {
     })
   })
 
-  describe('Fit height', () => {
-    it('fits the one selected frame through the height write, from its drawn box', () => {
+  describe('Resize to fit', () => {
+    it('fits the one selected frame on both axes, from its drawn box', () => {
       const { selection, fits, action } = setup()
       select(selection, PAGE, [A.ref])
 
-      action('frame.fitHeight').run()
+      action('frame.fit').run()
 
-      expect(fits).toEqual([
-        { refs: [A.ref], mode: 'fit', expected: { [A.ref]: A.box } },
-      ])
+      expect(action('frame.fit').label).toBe('Resize to fit')
+      expect(fits).toEqual([{ refs: [A.ref], expected: { [A.ref]: A.box } }])
     })
 
     it.each([
@@ -239,7 +238,7 @@ describe('geometryActions', () => {
       const { selection, action } = setup()
       select(selection, PAGE, refs)
 
-      expect(action('frame.fitHeight').enabled?.()).toBe(false)
+      expect(action('frame.fit').enabled?.()).toBe(false)
     })
 
     it('stands aside while the tab cannot write', () => {
@@ -248,7 +247,7 @@ describe('geometryActions', () => {
 
       live.setState({ canWrite: false })
 
-      expect(action('frame.fitHeight').enabled?.()).toBe(false)
+      expect(action('frame.fit').enabled?.()).toBe(false)
     })
   })
 

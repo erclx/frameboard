@@ -286,7 +286,7 @@ describe('CanvasMenu', () => {
       `Duplicate${MOD}D`,
       IS_MAC ? 'Wrap in section⌥⌘G' : 'Wrap in sectionCtrlAltG',
       'RenameF2',
-      IS_MAC ? 'Fit height⌥⇧⌘R' : 'Fit heightCtrlAltShiftR',
+      IS_MAC ? 'Resize to fit⌥⇧⌘R' : 'Resize to fitCtrlAltShiftR',
       'Compare with before',
       'Add a noteN',
       IS_MAC ? 'Hide⇧⌘H' : 'HideCtrlShiftH',
@@ -361,11 +361,11 @@ describe('CanvasMenu', () => {
     ).toBeInTheDocument()
   })
 
-  it('offers Fit height on an unlocked frame and greys it on a locked one', async () => {
+  it('offers Resize to fit on an unlocked frame and greys it on a locked one', async () => {
     render(<Board page={PAGE} />)
     rightClick(centerOf(A.ref))
     const open = within(await screen.findByRole('menu')).getByRole('menuitem', {
-      name: 'Fit height',
+      name: 'Resize to fit',
     })
     expect(open).not.toHaveAttribute('aria-disabled', 'true')
     await userEvent.keyboard('{Escape}')
@@ -375,7 +375,7 @@ describe('CanvasMenu', () => {
 
     expect(
       within(await screen.findByRole('menu')).getByRole('menuitem', {
-        name: 'Fit height',
+        name: 'Resize to fit',
       }),
     ).toHaveAttribute('aria-disabled', 'true')
   })

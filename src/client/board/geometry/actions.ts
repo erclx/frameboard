@@ -109,8 +109,8 @@ export interface GeometryContext {
   /** Draws boxes a run of nudges has not sent yet. */
   hold: typeof holdBoxes
   write: typeof writeBoxes
-  /** Sets how frames hold their height, `fit` measuring each on the server's browser. */
-  height: Structure['setHeightMode']
+  /** Hugs frames on both axes, measured on the server's browser. */
+  fit: Structure['fitFrames']
   /** A frame's tree as the server last answered it, which Select all reads an element's siblings from. */
   treeOf?: typeof treeOf
 }
@@ -278,18 +278,19 @@ export function geometryActions(context: GeometryContext): Action[] {
       },
     ]),
     {
-      id: 'frame.fitHeight',
-      label: 'Fit height',
+      id: 'frame.fit',
+      label: 'Resize to fit',
       group: 'frame',
-      command: { label: 'Fit height to content' },
+      command: { label: 'Resize to fit content' },
       // Resize to fit's key, which a selected element takes first.
       keys: ['$mod+Alt+Shift+KeyR'],
       enabled: () => movable(1)() && chosen().length === 1,
       run: () => {
         const [frame] = chosen()
         if (!frame) return
+        // A shown device keeps its screen's width, which the server leaves.
         context
-          .height([frame.ref], 'fit', { [frame.ref]: frame.box })
+          .fit([frame.ref], { [frame.ref]: frame.box })
           .catch(reportRefusal(`Couldn't fit ${frame.name} to its content`))
       },
     },
@@ -335,7 +336,7 @@ export function useGeometryActions(
         live: liveStore,
         hold: holdBoxes,
         write: writeBoxes,
-        height: structure.setHeightMode,
+        fit: structure.fitFrames,
       }),
     )
     const unsubscribe = [
