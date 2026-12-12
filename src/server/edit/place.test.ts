@@ -200,83 +200,16 @@ describe('placeElement', () => {
     })
   })
 
-  describe('back in flow releasing what an older placement froze', () => {
+  describe('back in flow beside what an older placement froze', () => {
     const FROZEN =
       '<body><div style="display: flex; position: relative; width: 274.77px; height: 161px"><p style="position: absolute; left: 0px; top: 0px; white-space: nowrap">Hi</p><b>x</b></div></body>'
 
-    it('drops each parent size the hug lays out at, with nothing remembered', () => {
-      const placed = placeElement(
-        FROZEN,
-        4,
-        null,
-        factsFor(FROZEN),
-        [],
-        {},
-        {
-          width: 274.6,
-          height: 161,
-        },
-      )
-
-      expect(placed).toMatchObject({
-        ok: true,
-        html: '<body><div style="display: flex; position: relative"><p>Hi</p><b>x</b></div></body>',
-      })
-    })
-
-    it('keeps a parent size the hug lays out apart from', () => {
-      const placed = placeElement(
-        FROZEN,
-        4,
-        null,
-        factsFor(FROZEN),
-        [],
-        {},
-        {
-          width: 200,
-          height: 161,
-        },
-      )
+    it('keeps the parent sizes with nothing remembered, as a picked Fixed size is kept', () => {
+      const placed = placeElement(FROZEN, 4, null, factsFor(FROZEN))
 
       expect(placed.ok && placed.html).toContain(
-        '<div style="display: flex; position: relative; width: 274.77px">',
+        '<div style="display: flex; position: relative; width: 274.77px; height: 161px">',
       )
-    })
-
-    it('keeps a parent size stated in another unit', () => {
-      const source = FROZEN.replace('width: 274.77px', 'width: 50%')
-
-      const placed = placeElement(
-        source,
-        4,
-        null,
-        factsFor(source),
-        [],
-        {},
-        {
-          width: 274.77,
-        },
-      )
-
-      expect(placed.ok && placed.html).toContain('width: 50%')
-    })
-
-    it('records the parent then the element for one undo', () => {
-      const placed = placeElement(
-        FROZEN,
-        4,
-        null,
-        factsFor(FROZEN),
-        [],
-        {},
-        {
-          width: 274.77,
-        },
-      )
-
-      expect(placed.ok && placed.spans.map((span) => span.index)).toEqual([
-        3, 4,
-      ])
     })
 
     it('still drops a frozen size a release names while the file states it', () => {
@@ -289,12 +222,14 @@ describe('placeElement', () => {
       )
     })
 
-    it('leaves the parent alone with nothing measured', () => {
-      const placed = placeElement(FROZEN, 4, null, factsFor(FROZEN))
+    it('keeps a parent size changed since a release named it', () => {
+      const source = FROZEN.replace('width: 274.77px', 'width: 300px')
 
-      expect(placed.ok && placed.html).toContain(
-        'width: 274.77px; height: 161px',
-      )
+      const placed = placeElement(source, 4, null, factsFor(source), [], {
+        parent: { width: '274.77px' },
+      })
+
+      expect(placed.ok && placed.html).toContain('width: 300px')
     })
   })
 

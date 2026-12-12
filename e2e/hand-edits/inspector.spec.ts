@@ -768,7 +768,7 @@ test.describe('setting the flow of one row a shared rule styles', () => {
   })
 })
 
-test.describe('putting a child back in the flow of a container an older placement froze', () => {
+test.describe('placing a hugging card’s child and putting it back across a reload', () => {
   // canon-allow-embedded: the frame this spec drives, kept beside the element names the test reads
   const CARD = `<!doctype html>
 <html lang="en">
@@ -807,32 +807,10 @@ test.describe('putting a child back in the flow of a container an older placemen
     board.cleanup()
   })
 
-  test('In flow after a reload lets the card hug again and the label wrap', async ({
-    page,
-  }) => {
-    const card = frame(page).locator('[data-name="Card"]')
-    await expect(card).toBeVisible()
-    // The sizes 0.69.0 froze, being the card's own while the label sat in its flow.
-    const held = await card.evaluate((element) => {
-      const computed = getComputedStyle(element)
-      const px = (value: string) =>
-        `${Math.round(parseFloat(value) * 100) / 100}px`
-      return { width: px(computed.width), height: px(computed.height) }
-    })
-    const frozen = CARD.replace(
-      '<div class="card" data-name="Card">',
-      `<div class="card" data-name="Card" style="position: relative; width: ${held.width}; height: ${held.height}">`,
-    ).replace(
-      '<p data-name="Label" style="margin: 0">',
-      '<p data-name="Label" style="margin: 0; position: absolute; left: 12px; top: 12px; white-space: nowrap">',
-    )
-    writeFileSync(path(), frozen)
-    await page.reload()
+  /** Cmd-clicks the label until its Position switch shows. */
+  async function selectLabel(page: Page): Promise<void> {
     const label = frame(page).locator('[data-name="Label"]')
-    await expect(label).toHaveCSS('position', 'absolute')
-    const inFlow = page
-      .getByRole('group', { name: 'Placement' })
-      .getByRole('button', { name: 'In flow', exact: true })
+    await expect(label).toBeVisible()
     // Retried, since the canvas refits once frames load and moves the label.
     await expect(async () => {
       const box = await label.boundingBox()
@@ -840,10 +818,35 @@ test.describe('putting a child back in the flow of a container an older placemen
       await page.keyboard.down('ControlOrMeta')
       await page.mouse.click(box.x + 4, box.y + box.height / 2)
       await page.keyboard.up('ControlOrMeta')
-      await expect(inFlow).toBeVisible({ timeout: 1000 })
+      await expect(placement(page)).toBeVisible({ timeout: 1000 })
     }).toPass({ timeout: 10_000 })
+  }
 
-    await inFlow.click()
+  const placement = (page: Page) =>
+    page.getByRole('group', { name: 'Placement' })
+
+  test('Absolute keeps the card hugging, and In flow after a reload leaves it as it was', async ({
+    page,
+  }) => {
+    await selectLabel(page)
+    await placement(page)
+      .getByRole('button', { name: 'Absolute', exact: true })
+      .click()
+    await expect
+      .poll(read)
+      .toContain(
+        '<div class="card" data-name="Card" style="position: relative">',
+      )
+    await page.reload()
+    await expect(frame(page).locator('[data-name="Label"]')).toHaveCSS(
+      'position',
+      'absolute',
+    )
+    await selectLabel(page)
+
+    await placement(page)
+      .getByRole('button', { name: 'In flow', exact: true })
+      .click()
 
     await expect
       .poll(read)

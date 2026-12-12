@@ -1193,7 +1193,6 @@ describe('flowOffInPlace', () => {
     wordsLeft: null,
     lines: null,
     parentHeld: { width: held, height: null },
-    parentHug: { width: null, height: null },
   })
   const BLOCK = [
     { property: 'display', value: 'block' },
@@ -1332,24 +1331,6 @@ describe('placeFree', () => {
     })
 
     expect(sent).toEqual([{ ref: HERO.ref, hash: HASH, index: 4, spot: null }])
-  })
-
-  it('sends back in flow each parent size the frame measured it would hug at', async () => {
-    const { sent, send } = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 4, hash: ANSWERED, sized: [] },
-    })
-
-    await placeFree('studio/home', KEY, null, {
-      selection: createSelectionStore(),
-      live: createLiveStore(),
-      send,
-      hug: { width: 74, height: null },
-    })
-
-    expect(sent).toEqual([
-      { ref: HERO.ref, hash: HASH, index: 4, spot: null, hug: { width: 74 } },
-    ])
   })
 
   it('drops back in flow a size the placement wrote while the element still holds it', async () => {

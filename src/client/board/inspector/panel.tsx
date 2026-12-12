@@ -440,10 +440,7 @@ function ElementDesign({ page, element }: ElementProps) {
   const writeModel: WriteStaged = (changes) =>
     writeStaged(page, element, changes)
   const place = (spot: FreeSpot | null) =>
-    placeFree(page, element, spot, {
-      inline: live.placement.inline,
-      hug: live.placement.parentHug,
-    })
+    placeFree(page, element, spot, { inline: live.placement.inline })
   const own = styles?.element
   return (
     <>

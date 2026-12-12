@@ -32,7 +32,6 @@ import {
 import type { Crossed } from './move'
 import { type PartChange, writePartRule } from './part-rule'
 import {
-  type Hug,
   type Placed,
   type PlacedSize,
   placeElement,
@@ -668,20 +667,11 @@ export function placeFrameFile(
   facts: readonly PlaceFacts[],
   drop: readonly PlacedSize[] = [],
   release: Release = {},
-  hug: Hug = {},
 ): FrameFilePlace {
   const read = readSource(path)
   if (!read.ok) return read
   if (read.hash !== hash) return stale(path)
-  const placed = placeElement(
-    read.source,
-    index,
-    spot,
-    facts,
-    drop,
-    release,
-    hug,
-  )
+  const placed = placeElement(read.source, index, spot, facts, drop, release)
   if (!placed.ok) return placed
   if (!replaceFile(path, hash, placed.html)) return stale(path)
   return {
@@ -699,10 +689,8 @@ export interface ElementPlace {
   readonly spot: Spot | null
   /** Back in flow, the sizes to drop. */
   readonly drop?: readonly PlacedSize[]
-  /** Back in flow, what the placement froze on the parent and set on text, deprecated for `hug`. */
+  /** Back in flow, what the placement froze on the parent and set on text. */
   readonly release?: Release
-  /** Back in flow, the parent's size on each axis it would hug at, measured in the frame. */
-  readonly hug?: Hug
 }
 
 export type FrameFilePlaceAll =
@@ -752,7 +740,7 @@ export function placeFrameFileAll(
   }
   const sized = new Map<ElementPlace, readonly PlacedSize[]>()
   for (const place of places.toSorted((a, b) => a.index - b.index)) {
-    const { index, spot, drop, release, hug } = place
+    const { index, spot, drop, release } = place
     const placed = placeElement(
       html,
       index,
@@ -760,7 +748,6 @@ export function placeFrameFileAll(
       factsOf(html),
       drop ?? [],
       release,
-      hug,
     )
     if (!placed.ok) return placed
     html = placed.html

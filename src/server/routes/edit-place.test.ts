@@ -321,7 +321,7 @@ describe('editRoutes place', () => {
       expect([answered.data.sized, read()]).toEqual([['width'], original])
     })
 
-    it('releases the size an older placement froze back in flow, at the hug the frame measured', async () => {
+    it('keeps the sizes an older placement froze back in flow, which a pick of Hug clears', async () => {
       agentWrites(
         read().replace(
           '<p data-name="Caption">',
@@ -330,14 +330,10 @@ describe('editRoutes place', () => {
       )
       await place(commandAt())
 
-      await place({
-        ...commandAt(),
-        spot: null,
-        hug: { width: 274.77, height: 161 },
-      })
+      await place({ ...commandAt(), spot: null })
 
       expect(read()).toContain(
-        '<p data-name="Caption" style="position: relative">',
+        '<p data-name="Caption" style="position: relative; width: 274.77px; height: 161px">',
       )
     })
 

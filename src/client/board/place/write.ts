@@ -1321,7 +1321,7 @@ const sizesWritten = new Map<string, Partial<InlineSize>>()
 
 /**
  * Back in flow, what a placement froze on the parent and set on text. Deprecated
- * for the measured hug, and removed with `releasesWritten` next release.
+ * now that nothing freezes, and removed with `releasesWritten` next release.
  */
 interface Release {
   parent?: { width?: string; height?: string }
@@ -1356,15 +1356,6 @@ function rememberRelease(slot: string, spot: FreeSpot | null) {
   const release = spot && releaseOf(spot)
   if (release) releasesWritten.set(slot, release)
   else releasesWritten.delete(slot)
-}
-
-/** The parent's hug sizes a back in flow sends, each axis the frame measured. */
-function hugSent(hug: Placement['parentHug'] | undefined) {
-  const sent = {
-    ...(hug?.width == null ? {} : { width: hug.width }),
-    ...(hug?.height == null ? {} : { height: hug.height }),
-  }
-  return Object.keys(sent).length > 0 ? { hug: sent } : {}
 }
 
 function sizeSlot({ frame, index }: Pick<ElementKey, 'frame' | 'index'>) {
@@ -1403,12 +1394,9 @@ export async function placeFree(
     send = fetch,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
     inline,
-    hug,
   }: Omit<PlaceDeps, 'mode' | 'size'> & {
     /** The element's own sizes as it renders, read back in flow. */
     inline?: InlineSize
-    /** The parent's sizes with the element back in its flow, read back in flow. */
-    hug?: Placement['parentHug']
   } = {},
 ): Promise<boolean> {
   const ref = key.frame
@@ -1448,7 +1436,6 @@ export async function placeFree(
           spot,
           ...(drop.length > 0 ? { drop } : {}),
           ...(release ? { release } : {}),
-          ...(spot ? {} : hugSent(hug)),
         },
         'POST',
         send,
@@ -1580,8 +1567,6 @@ export interface FreePlace {
   key: ElementKey
   spot: FreeSpot | null
   inline?: InlineSize
-  /** The parent's sizes with the element back in its flow, read back in flow. */
-  hug?: Placement['parentHug']
 }
 
 /**
@@ -1626,7 +1611,7 @@ export async function placeFreeAll(
     const done = awaitHash(ref)
     rememberHash(ref, from)
     try {
-      const sent = places.map(({ key: at, spot, inline, hug }) => {
+      const sent = places.map(({ key: at, spot, inline }) => {
         const written = sizesWritten.get(sizeSlot(at)) ?? {}
         const drop = spot
           ? []
@@ -1640,7 +1625,6 @@ export async function placeFreeAll(
           spot,
           ...(drop.length > 0 ? { drop } : {}),
           ...(release ? { release } : {}),
-          ...(spot ? {} : hugSent(hug)),
         }
       })
       const restyled = styles && {
