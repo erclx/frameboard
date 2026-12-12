@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { createLiveStore } from '@/client/live/store'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
 
 import { createSelectionStore } from '../selection'
-import { copyElement, copyGroup, copyPlaced } from './write'
+import {
+  copyElement,
+  copyGroup,
+  copyPlaced,
+  duplicateElements,
+  forgetDuplicate,
+} from './write'
 import { ANSWERED, COLUMN, HASH, HERO, mount, server } from './write-harness'
 
 describe('copying an element on an Alt drag', () => {
@@ -245,6 +251,146 @@ describe('copying an element on an Alt drag', () => {
 
       expect(copied).toBeNull()
       expect(told).toEqual(['Nothing duplicated', 'The element is locked.'])
+    })
+  })
+})
+
+describe('duplicating elements on Ctrl+D', () => {
+  const FIRST = { frame: HERO.ref, index: 4, hash: HASH }
+  const SECOND = { ...FIRST, index: 5 }
+  const MOVED = 'b'.repeat(64)
+
+  afterEach(() => forgetDuplicate())
+
+  /** Answers each insert with copies at `indexes`, and each later one at the next indexes along. */
+  function copies(...answers: number[][]) {
+    const sent: unknown[] = []
+    const send: typeof fetch = async (_url, init) => {
+      sent.push(JSON.parse(String(init?.body)))
+      const indexes = answers[sent.length - 1] ?? []
+      return Response.json({
+        ok: true,
+        data: { ref: HERO.ref, index: indexes.at(-1), indexes, hash: ANSWERED },
+      })
+    }
+    return { sent, send }
+  }
+
+  const deps = (send: typeof fetch) => ({
+    selection: createSelectionStore(),
+    live: createLiveStore(),
+    send,
+  })
+
+  it('lands an in-flow copy after its original and a placed one at its own offsets, in one request', async () => {
+    const { sent, send } = copies([6, 7])
+
+    const copied = await duplicateElements(
+      'studio/home',
+      [
+        { key: FIRST, placed: { left: 10, top: 20 } },
+        { key: SECOND, placed: null },
+      ],
+      deps(send),
+    )
+
+    expect(sent).toEqual([
+      {
+        ref: HERO.ref,
+        hash: HASH,
+        element: {
+          kind: 'copies',
+          items: [{ index: 4, at: { left: 10, top: 20 } }, { index: 5 }],
+        },
+      },
+    ])
+    expect(copied).toEqual([
+      { frame: HERO.ref, index: 6, hash: ANSWERED },
+      { frame: HERO.ref, index: 7, hash: ANSWERED },
+    ])
+  })
+
+  it('selects the copies it landed', async () => {
+    const { send } = copies([6])
+    const selection = createSelectionStore()
+
+    await duplicateElements(
+      'studio/home',
+      [{ key: FIRST, placed: { left: 10, top: 20 } }],
+      { ...deps(send), selection },
+    )
+
+    expect(selection.getState().element).toEqual({
+      frame: HERO.ref,
+      index: 6,
+      hash: ANSWERED,
+    })
+  })
+
+  it('repeats the offset the copy was moved by on the next Ctrl+D', async () => {
+    const { sent, send } = copies([6], [7])
+    await duplicateElements(
+      'studio/home',
+      [{ key: FIRST, placed: { left: 10, top: 20 } }],
+      deps(send),
+    )
+
+    await duplicateElements(
+      'studio/home',
+      [
+        {
+          key: { ...FIRST, index: 6, hash: MOVED },
+          placed: { left: 40, top: 25 },
+        },
+      ],
+      deps(send),
+    )
+
+    expect(sent[1]).toMatchObject({
+      element: { items: [{ index: 6, at: { left: 70, top: 30 } }] },
+    })
+  })
+
+  it('keeps repeating that offset while the copies stay put', async () => {
+    const { sent, send } = copies([6], [7], [8])
+    await duplicateElements(
+      'studio/home',
+      [{ key: FIRST, placed: { left: 10, top: 20 } }],
+      deps(send),
+    )
+    await duplicateElements(
+      'studio/home',
+      [{ key: { ...FIRST, index: 6 }, placed: { left: 40, top: 25 } }],
+      deps(send),
+    )
+
+    await duplicateElements(
+      'studio/home',
+      [{ key: { ...FIRST, index: 7 }, placed: { left: 70, top: 30 } }],
+      deps(send),
+    )
+
+    expect(sent[2]).toMatchObject({
+      element: { items: [{ index: 7, at: { left: 100, top: 35 } }] },
+    })
+  })
+
+  it('lands at the own offsets again once the selection is not the last copies', async () => {
+    const { sent, send } = copies([6], [7])
+    await duplicateElements(
+      'studio/home',
+      [{ key: FIRST, placed: { left: 10, top: 20 } }],
+      deps(send),
+    )
+
+    await duplicateElements(
+      'studio/home',
+      [{ key: SECOND, placed: { left: 40, top: 25 } }],
+      deps(send),
+    )
+
+    expect(sent[1]).toMatchObject({
+      element: { items: [{ index: 5, at: { left: 40, top: 25 } }] },
     })
   })
 })

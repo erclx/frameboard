@@ -719,6 +719,92 @@ export async function copyGroup(
   return answer && keysOf(answer)
 }
 
+/** A selected element Ctrl+D copies, with the `left` and `top` it holds when placed out of the flow. */
+export interface DuplicatedElement {
+  key: ElementKey
+  placed: { left: number; top: number } | null
+}
+
+/**
+ * The copies the last Ctrl+D landed, where each placed one landed, and how far
+ * from its original, kept in this tab alone.
+ */
+let lastDuplicate: {
+  frame: string
+  landed: ReadonlyMap<number, { left: number; top: number } | null>
+  step: { dx: number; dy: number }
+} | null = null
+
+/** Drops the remembered copies, so the next Ctrl+D lands at its originals' own offsets. */
+export function forgetDuplicate(): void {
+  lastDuplicate = null
+}
+
+/**
+ * How far past the selection the next copies land: none for a fresh selection,
+ * and for the copies the last Ctrl+D landed, the step it took plus however far
+ * the copies were moved since.
+ */
+function repeatStep(elements: readonly DuplicatedElement[]): {
+  dx: number
+  dy: number
+} {
+  const last = lastDuplicate
+  const same =
+    last !== null &&
+    elements.length === last.landed.size &&
+    elements.every(
+      ({ key }) => key.frame === last.frame && last.landed.has(key.index),
+    )
+  if (!same) return { dx: 0, dy: 0 }
+  for (const { key, placed } of elements) {
+    const landed = last.landed.get(key.index)
+    if (placed && landed) {
+      return {
+        dx: last.step.dx + placed.left - landed.left,
+        dy: last.step.dy + placed.top - landed.top,
+      }
+    }
+  }
+  return last.step
+}
+
+/**
+ * Lands one copy of each selected element as one write and one undo step, an
+ * in-flow one right after its original and a placed one at its own offsets,
+ * stacked above. Pressed again on the copies once they moved, it lands the
+ * next copies as far past them again.
+ */
+export async function duplicateElements(
+  page: string,
+  elements: readonly DuplicatedElement[],
+  deps: Omit<CopyDeps, 'tree'> = {},
+): Promise<ElementKey[] | null> {
+  const step = repeatStep(elements)
+  // In document order, which the server answers the copies' indexes in.
+  const items = elements
+    .toSorted((a, b) => a.key.index - b.key.index)
+    .map(({ key, placed }) => ({
+      key,
+      ...(placed
+        ? { at: { left: placed.left + step.dx, top: placed.top + step.dy } }
+        : {}),
+    }))
+  const copied = await copyGroup(page, items, deps)
+  const [first] = items
+  lastDuplicate =
+    copied && first && copied.length === items.length
+      ? {
+          frame: first.key.frame,
+          landed: new Map(
+            copied.map((key, at) => [key.index, items[at]?.at ?? null]),
+          ),
+          step,
+        }
+      : null
+  return copied
+}
+
 /**
  * The frame a release makes of an element drawn at `box`, named as the server
  * names it, with no name while the tree held is of other bytes.

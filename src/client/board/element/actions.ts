@@ -2,6 +2,7 @@ import {
   ArrowDown,
   ArrowUp,
   BringToFront,
+  CopyPlus,
   EyeOff,
   Lock,
   SendToBack,
@@ -28,6 +29,8 @@ import { notesUi } from '../notes/tool'
 import { guessFlow } from '../place/flow-guess'
 import {
   deleteElements,
+  type DuplicatedElement,
+  duplicateElements,
   moveElementTo,
   unwrapElement,
   type WrapRequest,
@@ -83,6 +86,8 @@ export interface ElementContext {
   writable: () => boolean
   /** Deletes the selected elements, which `deleteElements` does on the board. */
   remove: (page: string, keys: readonly ElementKey[]) => void
+  /** Lands a copy of each element beside its original, which `duplicateElements` does on the board. */
+  duplicate: (page: string, elements: readonly DuplicatedElement[]) => void
   /** Moves an element to the place `to` maps its own to among its siblings, which `moveElementTo` does on the board. */
   move: (
     page: string,
@@ -572,6 +577,30 @@ export function elementActions(context: ElementContext): Action[] {
         if (state.page && keys.length > 0) context.remove(state.page, keys)
       },
     },
+    {
+      id: 'element.duplicate',
+      label: 'Duplicate',
+      group: 'selection',
+      command: { label: 'Duplicate element', icon: CopyPlus },
+      // The frame duplicate holds the same key and stands aside while an element is selected.
+      keys: ['$mod+KeyD'],
+      enabled: () => elementSelected() && context.writable(),
+      run: () => {
+        const state = selection.getState()
+        const keys = selectedElements(state)
+        if (!state.page || keys.length === 0) return
+        const members = context.group(keys)
+        context.duplicate(
+          state.page,
+          keys.map((key) => ({
+            key,
+            placed:
+              members?.find((member) => member.index === key.index)?.placed ??
+              null,
+          })),
+        )
+      },
+    },
     // Ahead of the frame's own, which hold the same keys.
     {
       id: 'element.hide',
@@ -686,6 +715,7 @@ export function useElementActions(
         boardFocused: focusOnBoard,
         writable: () => liveStore.getState().canWrite,
         remove: (at, keys) => void deleteElements(at, keys),
+        duplicate: (at, elements) => void duplicateElements(at, elements),
         move: (at, key, to) => void moveElementTo(at, key, to),
         group: (keys) => shownGroup(document, keys),
         editGroup: startGroupEdit,

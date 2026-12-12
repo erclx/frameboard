@@ -101,6 +101,8 @@ function setup({
   const selection = createSelectionStore()
   const mode = createModeStore(1280)
   const deleted: unknown[][] = []
+  /** Each duplicate asked for, with the elements and offsets it carried. */
+  const duplicated: unknown[][] = []
   /** Each move asked for, with the place it lands an element holding place 1 of 3 on. */
   const moved: unknown[][] = []
   /** Each wrap asked for, with the keys and the request it carried. */
@@ -128,6 +130,7 @@ function setup({
     boardFocused,
     writable: () => writable,
     remove: (...args) => void deleted.push(args),
+    duplicate: (...args) => void duplicated.push(args),
     move: (at, key, to) => void moved.push([at, key, to(1, 3)]),
     group: () => members,
     wrap: (...args) => void wraps.push(args),
@@ -169,6 +172,7 @@ function setup({
     at,
     actions,
     deleted,
+    duplicated,
     moved,
     edits,
     wraps,
@@ -558,6 +562,73 @@ describe('element.delete', () => {
     mode.setState({ mode: 'play' })
 
     expect(action('element.delete').enabled?.()).toBe(false)
+  })
+})
+
+describe('element.duplicate', () => {
+  const H1 = { frame: HERO, index: 7, hash: HASH }
+  const P = { frame: HERO, index: 8, hash: HASH }
+  const member = (
+    index: number,
+    { placed }: Pick<GroupMember, 'placed'>,
+  ): GroupMember => ({
+    index,
+    box: { x: 0, y: 0, width: 10, height: 10 },
+    placed,
+    read: null,
+  })
+
+  it('binds Ctrl+D, which the frame duplicate also holds', () => {
+    const { action } = setup()
+
+    expect(action('element.duplicate').keys).toEqual(['$mod+KeyD'])
+  })
+
+  it('duplicates every selected element with the offsets a placed one holds', () => {
+    const { action, selection, duplicated } = setup({
+      members: [
+        member(7, { placed: { left: 10, top: 20 } }),
+        member(8, { placed: null }),
+      ],
+    })
+    selectElements(selection, PAGE, [H1, P])
+
+    action('element.duplicate').run()
+
+    expect(duplicated).toEqual([
+      [
+        PAGE,
+        [
+          { key: H1, placed: { left: 10, top: 20 } },
+          { key: P, placed: null },
+        ],
+      ],
+    ])
+  })
+
+  it('duplicates in the flow when the frame draws no element to measure', () => {
+    const { action, at, duplicated } = setup({ members: null })
+    at(7)
+
+    action('element.duplicate').run()
+
+    expect(duplicated).toEqual([[PAGE, [{ key: H1, placed: null }]]])
+  })
+
+  it('stands aside with a frame selected, so the frame duplicate runs', () => {
+    const { selection, action } = setup()
+
+    select(selection, PAGE, [HERO])
+
+    expect(action('element.duplicate').enabled?.()).toBe(false)
+  })
+
+  it('stands aside while the tab may not write', () => {
+    const { action, at } = setup({ writable: false })
+
+    at(7)
+
+    expect(action('element.duplicate').enabled?.()).toBe(false)
   })
 })
 
