@@ -26,6 +26,7 @@ import {
 } from '../selection'
 import { heldOutline, holdOutline } from './held'
 import { ElementGhosts, ElementOverlay } from './overlay'
+import { rotatingStore } from './rotate'
 import { editingTextStore, newTextStore } from './text-in-place'
 
 const HASH = 'c'.repeat(64)
@@ -336,6 +337,17 @@ describe('ElementOverlay', () => {
       const drawn = await selecting('<h1>Hello, world</h1>')
 
       expect(marks(drawn)).toBe(4)
+      expect(chip(drawn)).toHaveTextContent(/^248 × Hug$/)
+    })
+
+    it('shows the angle a canvas turn draws in the chip until the turn ends', async () => {
+      const drawn = await selecting('<h1>Hello, world</h1>')
+      const key = { frame: HERO.ref, index: 3, hash: HASH }
+
+      act(() => rotatingStore.setState({ key, degrees: -45 }))
+      expect(chip(drawn)).toHaveTextContent(/^-45°$/)
+
+      act(() => rotatingStore.setState(null))
       expect(chip(drawn)).toHaveTextContent(/^248 × Hug$/)
     })
 
