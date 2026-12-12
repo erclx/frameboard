@@ -2,6 +2,23 @@ import type { Rotation } from '@/shared/frame-bridge/live-element'
 
 import { isTilted, parseTilt } from './tilt-value'
 
+/** An angle in degrees as the field shows it, in (-180, 180]. */
+export function normalized(degrees: number): number {
+  const turn = ((degrees % 360) + 360) % 360
+  return Math.round((turn > 180 ? turn - 360 : turn) * 100) / 100
+}
+
+/**
+ * The `rotate` value writing `degrees`, empty to drop the element's own
+ * declaration where the angle a rule gives under it is the one asked for.
+ */
+export function rotateValue(
+  degrees: number,
+  { rotate }: Rotation['own'],
+): string {
+  return rotate === degrees ? '' : `${degrees}deg`
+}
+
 /**
  * The `scale` flipping each axis `flip` names, as an x and y pair keeping a
  * rule's uniform scale, or empty where the rule beneath gives the flip.

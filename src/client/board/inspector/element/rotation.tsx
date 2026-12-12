@@ -10,7 +10,12 @@ import type { Rotation } from '@/shared/frame-bridge/live-element'
 
 import { ActionTooltip } from '../../chrome/action-tooltip'
 import { NumberField } from '../number-field'
-import { flippedScale, rotationLock } from './rotation-value'
+import {
+  flippedScale,
+  normalized,
+  rotateValue,
+  rotationLock,
+} from './rotation-value'
 import type { PreviewStyle, WriteElement } from './write'
 
 const DEGREES: Intl.NumberFormatOptions = {
@@ -18,20 +23,6 @@ const DEGREES: Intl.NumberFormatOptions = {
   unit: 'degree',
   unitDisplay: 'narrow',
   maximumFractionDigits: 2,
-}
-
-/** An angle in degrees as the field shows it, in (-180, 180]. */
-function normalized(degrees: number): number {
-  const turn = ((degrees % 360) + 360) % 360
-  return Math.round((turn > 180 ? turn - 360 : turn) * 100) / 100
-}
-
-/**
- * The `rotate` value writing `degrees`, empty to drop the element's own
- * declaration where the angle a rule gives under it is the one asked for.
- */
-function rotateValue(degrees: number, { rotate }: Rotation['own']): string {
-  return rotate === degrees ? '' : `${degrees}deg`
 }
 
 function AngleIcon() {
