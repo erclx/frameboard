@@ -67,9 +67,13 @@ export function shownResize(
   return heldHandles(container, key)?.read ?? null
 }
 
-/** Whether the element `key` names takes a canvas turn, a rotated one included, which takes no resize. */
+/**
+ * Whether the element `key` names takes a canvas turn, a rotated one
+ * included, though it takes no resize, and inline text never, which no
+ * `rotate` turns.
+ */
 export function shownTurn(container: ParentNode, key: ElementKey): boolean {
-  return heldHandles(container, key) !== null
+  return heldHandles(container, key)?.turns === true
 }
 
 /** The size a corner or edge drag makes, and each axis it carried past the side it pins. */

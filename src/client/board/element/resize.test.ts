@@ -574,6 +574,13 @@ describe('a live element', () => {
       expect(shownTurn(shown, KEY)).toBe(false)
     })
 
+    it('reads inline text as taking none, since no rotate turns it', async () => {
+      const shown = await mount('<span>Words</span>')
+      await measure(shown, [KEY])
+
+      expect(shownTurn(shown, KEY)).toBe(false)
+    })
+
     it('reads a placed Text open for typing as taking none', async () => {
       const shown = await mount('<p>Words</p>')
       await measure(shown, [KEY])

@@ -53,6 +53,27 @@ function laysOutInline(element: Element): boolean {
   return display === 'inline' || display.startsWith('inline-')
 }
 
+/** Elements whose own content a transform turns even laid out inline. */
+const REPLACED = new Set([
+  'img',
+  'video',
+  'canvas',
+  'iframe',
+  'svg',
+  'object',
+  'embed',
+])
+
+/**
+ * Whether a `rotate` renders on the element, which CSS skips on a
+ * non-replaced inline box and on `display: contents`.
+ */
+export function takesTurn(element: Element): boolean {
+  const { display } = getComputedStyle(element)
+  if (display === 'contents' || display === 'none') return false
+  return display !== 'inline' || REPLACED.has(element.localName)
+}
+
 /**
  * How a live element takes a corner resize, null for one its `rotate` turns
  * or its transform tilts in 3D, whose outline corners are not its own, and
@@ -200,6 +221,7 @@ function measured(
     index: indexes[at] ?? 0,
     box: rounded(element),
     read: readResize(element),
+    ...(takesTurn(element) ? { turns: true } : {}),
     placed: placedIn(element, []),
     nested: elements.some(
       (other) => other !== element && other.contains(element),
