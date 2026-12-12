@@ -141,6 +141,15 @@ Check that the first Ctrl+D wrote one rectangle more at the original's own offse
 
 Check that the paste wrote the text into the second frame's body looking as it did in `signup`, and that `signup.html` still holds it.
 
+## 17. Handles
+
+1. Draw a rectangle, drag its south-east corner past its north-west corner and release, then press Ctrl+Z.
+2. Double-click the rectangle's right edge.
+3. Press just outside one of its corners and drag around it with Shift held.
+4. Select `signup` and press Ctrl+Alt+Shift+R.
+
+Check that the corner drag wrote `scale: -1 -1` beside a size larger than 1 px and that one undo restored both. Check that the double-click dropped the fixed width and kept the height, and that the turn wrote a `rotate` on a 15 degree step. Check that `signup` hugs both axes in the page's `layout.json`, or keeps its width while its device shows.
+
 ## Recording a run
 
 The drive log takes one `pass` entry naming the steps that passed, and one finding per step that failed.
