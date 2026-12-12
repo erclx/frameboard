@@ -131,6 +131,16 @@ Check that Shift-click and the marquee each selected three, that all three share
 
 Check that the drop moved the three copies into `signup` looking as they did, with no outline or picture left behind, and that one undo moved all three back. Check that Delete took out what was selected and one undo returned it.
 
+## 16. Element keys
+
+1. In the second phone frame, select one rectangle and press Ctrl+D. Drag the copy to the right and press Ctrl+D again.
+2. Select two rectangles together and press Ctrl+D, then Ctrl+Z.
+3. In `signup`, select the text, press Ctrl+C, select the second phone frame by its label, and press Ctrl+V.
+
+Check that the first Ctrl+D wrote one rectangle more at the original's own offsets, and that the second landed as far past the moved copy as the drag carried it. Check that Ctrl+D on two added two in one step, which one undo took back.
+
+Check that the paste wrote the text into the second frame's body looking as it did in `signup`, and that `signup.html` still holds it.
+
 ## Recording a run
 
 The drive log takes one `pass` entry naming the steps that passed, and one finding per step that failed.
