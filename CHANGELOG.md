@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.70.0](https://github.com/erclx/frameboard/compare/v0.69.0...v0.70.0) (2026-12-12)
+
+
+### Features
+
+* **canvas:** drag shapes into another frame and preview copies live ([#591](https://github.com/erclx/frameboard/issues/591)) ([6641196](https://github.com/erclx/frameboard/commit/66411961ddd2821759ec2beb588c4c2ba213dd9c))
+* **canvas:** duplicate, copy, cut, and paste a selected element ([#596](https://github.com/erclx/frameboard/issues/596)) ([8762349](https://github.com/erclx/frameboard/commit/87623497ffc0197ad03868e77ecc1432366603f7))
+* **canvas:** remove a container on Ctrl+Backspace too ([#598](https://github.com/erclx/frameboard/issues/598)) ([7302ece](https://github.com/erclx/frameboard/commit/7302ece775165d79ba63befab375b7154e900d96))
+
+
+### Bug Fixes
+
+* **canvas:** toast when an arrange press moves no shape ([#593](https://github.com/erclx/frameboard/issues/593)) ([05c3b39](https://github.com/erclx/frameboard/commit/05c3b39e14730b81f15e37e0175e6026b73f39ac))
+
 ## [0.69.0](https://github.com/erclx/frameboard/compare/v0.68.0...v0.69.0) (2026-12-11)
 
 
