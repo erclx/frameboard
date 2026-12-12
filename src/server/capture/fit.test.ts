@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -13,8 +13,11 @@ import {
 } from '../../../test/support/headless-shell'
 import { type TempBoard, writeBoard } from '../../../test/support/temp-board'
 import { readFrame } from '../board/frames'
-import { fitFrame, measureContent } from './fit'
+import { checkLayout } from '../checks/browser/layout'
+import { launchCaptureBrowser, MEASURE_ARGS } from './browser'
+import { fitFrame, measureAcross, measureContent } from './fit'
 import { type FrameHost, startFrameHost } from './host'
+import { openFrame } from './render'
 
 const shell = await launchShellOrNull()
 
@@ -282,6 +285,92 @@ describe.skipIf(shell === null)(
   },
 )
 
+// Geist hints wider than it lays out unhinted at 15 px, wrapping this line at 306 px.
+const GEIST = readFileSync(
+  new URL(
+    '../../../test/fixtures/boards/capture/studio/assets/geist.woff2',
+    import.meta.url,
+  ),
+).toString('base64')
+const fox = (style: string) =>
+  page(
+    '<p>The quick brown fox jumps over the lazy dog</p>',
+    `@font-face { font-family: Geist; src: url(data:font/woff2;base64,${GEIST}) } p { margin: 0; font: 15px/20px Geist; ${style} }`,
+  )
+
+describe.skipIf(shell === null)(
+  'measureAcross',
+  { timeout: SHELL_TEST_TIMEOUT_MS },
+  () => {
+    let hinted: Browser
+    let unhinted: Browser
+    let host: FrameHost
+    let board: TempBoard
+    let faces: string
+
+    beforeAll(async () => {
+      hinted = requireShell(shell)
+      unhinted = await launchCaptureBrowser({
+        purpose: 'measure',
+        args: MEASURE_ARGS,
+      })
+      faces = mkdtempSync(join(tmpdir(), 'frameboard-faces-'))
+      board = writeBoard({
+        'studio/home/narrow.html': fox('width: 306px'),
+        'studio/home/line.html': fox(''),
+      })
+      host = await startFrameHost({ root: board.root, facesDir: faces })
+    }, SHELL_HOOK_TIMEOUT_MS)
+
+    afterAll(async () => {
+      await unhinted.close()
+      await host.close()
+      board.cleanup()
+      rmSync(faces, { recursive: true, force: true })
+    }, SHELL_HOOK_TIMEOUT_MS)
+
+    const measure = (name: string, hugWidth: boolean) =>
+      measureAcross([hinted, unhinted], {
+        baseUrl: host.url,
+        ref: `studio/home/${name}`,
+        box: { width: 1440, height: 900 },
+        hugWidth,
+      })
+
+    it('hugs a height to the line count the hinted layout wraps to', async () => {
+      const size = await measure('narrow', false)
+
+      expect(size.height).toBe(40)
+    })
+
+    it('hugs a width to the wider of the hinted and unhinted layouts', async () => {
+      const size = await measure('line', true)
+
+      expect([size.width, size.height]).toEqual([314, 20])
+    })
+
+    it('leaves the hinted layout check no clipped finding at the hugged box', async () => {
+      const size = await measure('narrow', false)
+      const opened = await openFrame(hinted, {
+        baseUrl: host.url,
+        ref: 'studio/home/narrow',
+        box: { width: size.width, height: size.height },
+        theme: 'light',
+      })
+
+      const findings = await checkLayout(opened.page, {
+        ref: 'studio/home/narrow',
+        path: 'studio/home/narrow.html',
+        box: { width: size.width, height: size.height },
+        scroll: false,
+        hugHeight: true,
+      }).finally(() => opened.close())
+
+      expect(findings.map((finding) => finding.rule)).not.toContain('clipped')
+    })
+  },
+)
+
 describe.skipIf(shell === null)(
   'fitFrame',
   { timeout: SHELL_TEST_TIMEOUT_MS },
@@ -369,7 +458,7 @@ describe.skipIf(shell === null)(
         cwd: board.root,
       })
 
-      const fit = await fitFrame(browser, {
+      const fit = await fitFrame([browser], {
         root: board.root,
         cwd: board.root,
         baseUrl: host.url,
@@ -390,7 +479,7 @@ describe.skipIf(shell === null)(
         cwd: board.root,
       })
 
-      const fit = await fitFrame(browser, {
+      const fit = await fitFrame([browser], {
         root: board.root,
         cwd: board.root,
         baseUrl: host.url,
@@ -405,7 +494,7 @@ describe.skipIf(shell === null)(
         cwd: board.root,
       })
 
-      const fit = await fitFrame(browser, {
+      const fit = await fitFrame([browser], {
         root: board.root,
         cwd: board.root,
         baseUrl: host.url,
@@ -423,7 +512,7 @@ describe.skipIf(shell === null)(
         cwd: board.root,
       })
 
-      const fit = await fitFrame(browser, {
+      const fit = await fitFrame([browser], {
         root: board.root,
         cwd: board.root,
         baseUrl: host.url,

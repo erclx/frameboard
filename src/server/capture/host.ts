@@ -64,18 +64,17 @@ export async function startFrameHost({
 }
 
 /**
- * Runs `run` with a capture browser launched with `args` and a frame host over
- * a board, closing both however it ends, `purpose` naming the verb on a refusal.
+ * Runs `run` with a capture browser and a frame host over a board, closing
+ * both however it ends. `purpose` names the verb in a `browser-not-found`.
  */
 export async function withFrameHost<T>(
   board: FrameHostOptions,
   purpose: string,
   run: (browser: Browser, baseUrl: string) => Promise<T>,
-  { args }: { args?: readonly string[] } = {},
 ): Promise<T> {
   const host = await startFrameHost(board)
   try {
-    const browser = await launchCaptureBrowser({ purpose, args })
+    const browser = await launchCaptureBrowser({ purpose })
     try {
       return await run(browser, host.url)
     } finally {

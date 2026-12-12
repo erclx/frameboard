@@ -103,6 +103,39 @@ export async function measureContent(
 }
 
 /**
+ * Measures in each browser and keeps the larger box, so content fits both the
+ * hinted layout capture and the checks read and the unhinted one Chrome draws.
+ */
+export async function measureAcross(
+  browsers: readonly Browser[],
+  options: Parameters<typeof measureContent>[1],
+): Promise<ContentSize> {
+  const sizes = await Promise.all(
+    browsers.map((browser) => measureContent(browser, options)),
+  )
+  const width = Math.max(...sizes.map((size) => size.width))
+  // Each layout reads its height again at the width they settled on together.
+  const settled =
+    options.hugWidth && sizes.some((size) => size.width !== width)
+      ? await Promise.all(
+          browsers.map((browser) =>
+            measureContent(browser, {
+              ...options,
+              box: { width, height: options.box.height },
+              hugWidth: false,
+            }),
+          ),
+        )
+      : sizes
+  return {
+    width,
+    height: Math.max(...settled.map((size) => size.height)),
+    contentWidth: Math.max(...settled.map((size) => size.contentWidth)),
+    empty: settled.every((size) => size.empty),
+  }
+}
+
+/**
  * Reads content in a fresh page at `box` under `fonts: 'wait'`, since the
  * first open already refused a missing face and `require` would wait twice.
  */
@@ -132,7 +165,7 @@ async function readFreshAt(
  * width too, reporting the width and never changing it.
  */
 export async function fitFrame(
-  browser: Browser,
+  browsers: readonly Browser[],
   {
     baseUrl,
     frame,
@@ -141,7 +174,7 @@ export async function fitFrame(
 ): Promise<FitResult> {
   // A phone's page stands inside its status bar or side strips, so the box holds the page and both.
   const page = pageBox(frame.box, frame.device, frame.turn)
-  const measured = await measureContent(browser, {
+  const measured = await measureAcross(browsers, {
     baseUrl,
     ref: frame.ref,
     box: page,
@@ -150,7 +183,7 @@ export async function fitFrame(
   const widths: LinkedWidth[] = []
   for (const { width } of frame.widths) {
     const bar = linkedBar(frame, width)
-    const linked = await measureContent(browser, {
+    const linked = await measureAcross(browsers, {
       baseUrl,
       ref: frame.ref,
       box: { width, height: referenceHeight(width) - bar },

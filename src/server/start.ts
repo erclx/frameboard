@@ -24,7 +24,7 @@ import {
   type Launcher,
   MEASURE_ARGS,
 } from './capture/browser'
-import { measureContent } from './capture/fit'
+import { measureAcross } from './capture/fit'
 import { createWarmFilmstripRenderer } from './capture/images'
 import { createWarmBrowser, createWarmRenderer } from './capture/render'
 import { createThumbnailStore, type ThumbnailStore } from './capture/thumbnails'
@@ -485,7 +485,7 @@ async function listen({
       }
     },
   })
-  // Its own browser, since a fit reads text as desktop Chrome lays it out.
+  // A second browser, since a fit holds text as the checks and desktop Chrome lay it out.
   const measureBrowser = createWarmBrowser(() =>
     launchCaptureBrowser({
       purpose: 'Frame fits and hugs',
@@ -494,7 +494,7 @@ async function listen({
     }),
   )
   const measure: MeasureFrame = async (frame, box) =>
-    measureContent(await measureBrowser.get(), {
+    measureAcross([await browser.get(), await measureBrowser.get()], {
       baseUrl: baseUrl(),
       ref: frame.ref,
       box: box ?? frame.box,
