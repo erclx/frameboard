@@ -39,5 +39,5 @@ The same guide says "An object with Ignore auto layout enabled is excluded from 
 
 [Frames in Figma Design](https://help.figma.com/hc/en-us/articles/360041539473-Frames-in-Figma-Design) says "To ungroup a frame, select the frame and press", naming Command Shift G or Command Delete on Mac, and Control Shift G or Control Backspace on Windows.
 
-- Frameboard: Remove container on Ctrl+Shift+G, Cmd on macOS, leaves the children in the container's parent, shipped in #580
-- Gap: Ctrl+Backspace does not remove a container, and no row carries it
+- Frameboard: Remove container on Ctrl+Shift+G or Ctrl+Backspace, Cmd on macOS, leaves the children in the container's parent, shipped in #580 and #598
+- Gap: none
