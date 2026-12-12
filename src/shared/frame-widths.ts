@@ -148,3 +148,33 @@ export function xPast(
   const body = bezelBox({ x: 0, y: 0, width, height: 0 }, device, 'upright')
   return edge + FRAME_GAP - body.x
 }
+
+/**
+ * The box slid right until its drawn extent, linked widths and device bodies
+ * included, overlaps no taken extent, each step standing the gap past the
+ * furthest one it hit. A box already clear stays where it is.
+ */
+export function clearOf(
+  box: Box,
+  taken: readonly Box[],
+  widths: readonly LinkedWidth[] = [],
+  shown: ShownDevice = {},
+): Box {
+  let at = box
+  for (;;) {
+    const extent = drawnExtent(at, widths, shown)
+    const hit = taken.filter((other) => overlaps(extent, other))
+    if (hit.length === 0) return at
+    const edge = Math.max(...hit.map(rightOf))
+    at = { ...at, x: at.x + edge + FRAME_GAP - extent.x }
+  }
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return (
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height
+  )
+}
