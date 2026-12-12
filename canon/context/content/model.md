@@ -29,7 +29,7 @@ Owns reading, watching, and writing the board folder, `.frameboard/`, a folder h
 - Frame order is stacking order, so a reorder in the layers panel changes what draws on top and leaves positions alone
 - `fileProjects` in `projects.ts` writes `group` and `archived` under each lock and restores modified times, so a filing never moves a project's Edited time
 - `retitleProject` moves the folder to `titledFolder`, journaling the title first so the undo moves the folder back before it restores the file
-- `placeNext`, `duplicateFrame`, `paste.ts`, and `editing.ts` read `drawnExtent` and add the new frame's own body through `xPast`, so none lands under a device
+- `placeNext`, `duplicateFrame`, `paste.ts`, and `editing.ts` read `drawnExtent` and clear it through `xPast` or the shared `clearOf`, so none lands under a device or a frame
 
 ### `src/server/edit/`
 
