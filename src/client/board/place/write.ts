@@ -728,17 +728,31 @@ export interface DuplicatedElement {
 
 /**
  * The copies the last Ctrl+D landed, where each placed one landed, and how far
- * from its original, kept in this tab alone.
+ * from its original, kept in this tab while the selection stays on them.
  */
 let lastDuplicate: {
   frame: string
   landed: ReadonlyMap<number, { left: number; top: number } | null>
   step: { dx: number; dy: number }
+  stop: () => void
 } | null = null
 
 /** Drops the remembered copies, so the next Ctrl+D lands at its originals' own offsets. */
 export function forgetDuplicate(): void {
+  lastDuplicate?.stop()
   lastDuplicate = null
+}
+
+/** Whether the keys name exactly the remembered copies, at whatever bytes a move of them left. */
+function onCopies(keys: readonly ElementKey[]): boolean {
+  const last = lastDuplicate
+  return (
+    last !== null &&
+    keys.length === last.landed.size &&
+    keys.every(
+      ({ frame, index }) => frame === last.frame && last.landed.has(index),
+    )
+  )
 }
 
 /**
@@ -751,13 +765,8 @@ function repeatStep(elements: readonly DuplicatedElement[]): {
   dy: number
 } {
   const last = lastDuplicate
-  const same =
-    last !== null &&
-    elements.length === last.landed.size &&
-    elements.every(
-      ({ key }) => key.frame === last.frame && last.landed.has(key.index),
-    )
-  if (!same) return { dx: 0, dy: 0 }
+  if (!last || !onCopies(elements.map(({ key }) => key)))
+    return { dx: 0, dy: 0 }
   for (const { key, placed } of elements) {
     const landed = last.landed.get(key.index)
     if (placed && landed) {
@@ -791,17 +800,22 @@ export async function duplicateElements(
         : {}),
     }))
   const copied = await copyGroup(page, items, deps)
+  forgetDuplicate()
   const [first] = items
-  lastDuplicate =
-    copied && first && copied.length === items.length
-      ? {
-          frame: first.key.frame,
-          landed: new Map(
-            copied.map((key, at) => [key.index, items[at]?.at ?? null]),
-          ),
-          step,
-        }
-      : null
+  if (!copied || !first || copied.length !== items.length) return copied
+  const { selection = selectionStore } = deps
+  // A delete, an undo, or another insert moves the selection off the copies, and with it the indices they held.
+  const stop = selection.subscribe((state) => {
+    if (!onCopies(selectedElements(state))) forgetDuplicate()
+  })
+  lastDuplicate = {
+    frame: first.key.frame,
+    landed: new Map(
+      copied.map((key, at) => [key.index, items[at]?.at ?? null]),
+    ),
+    step,
+    stop,
+  }
   return copied
 }
 

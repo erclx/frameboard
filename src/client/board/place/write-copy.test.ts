@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createLiveStore } from '@/client/live/store'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
 
-import { createSelectionStore } from '../selection'
+import { createSelectionStore, select, selectElement } from '../selection'
 import {
   copyElement,
   copyGroup,
@@ -374,6 +374,60 @@ describe('duplicating elements on Ctrl+D', () => {
 
     expect(sent[2]).toMatchObject({
       element: { items: [{ index: 7, at: { left: 100, top: 35 } }] },
+    })
+  })
+
+  it('forgets the offset once the selection leaves the copies, so a later element at their index lands at its own', async () => {
+    const { sent, send } = copies([6], [7])
+    const selection = createSelectionStore()
+    await duplicateElements(
+      'studio/home',
+      [{ key: FIRST, placed: { left: 10, top: 20 } }],
+      { ...deps(send), selection },
+    )
+    // A delete selects the frame, and an Alt drag of another element lands its copy at 6.
+    select(selection, 'studio/home', [HERO.ref])
+    selectElement(selection, 'studio/home', { ...FIRST, index: 6, hash: MOVED })
+
+    await duplicateElements(
+      'studio/home',
+      [
+        {
+          key: { ...FIRST, index: 6, hash: MOVED },
+          placed: { left: 90, top: 60 },
+        },
+      ],
+      { ...deps(send), selection },
+    )
+
+    expect(sent[1]).toMatchObject({
+      element: { items: [{ index: 6, at: { left: 90, top: 60 } }] },
+    })
+  })
+
+  it('keeps the offset through a move of the copies, which leaves them selected at new bytes', async () => {
+    const { sent, send } = copies([6], [7])
+    const selection = createSelectionStore()
+    await duplicateElements(
+      'studio/home',
+      [{ key: FIRST, placed: { left: 10, top: 20 } }],
+      { ...deps(send), selection },
+    )
+    selectElement(selection, 'studio/home', { ...FIRST, index: 6, hash: MOVED })
+
+    await duplicateElements(
+      'studio/home',
+      [
+        {
+          key: { ...FIRST, index: 6, hash: MOVED },
+          placed: { left: 40, top: 25 },
+        },
+      ],
+      { ...deps(send), selection },
+    )
+
+    expect(sent[1]).toMatchObject({
+      element: { items: [{ index: 6, at: { left: 70, top: 30 } }] },
     })
   })
 
