@@ -30,7 +30,7 @@ Every row sits on the two field columns and trailing icon column of `layout-grid
 - A wrapping row reads as Horizontal with Wrap on, since `flowOf` names the direction alone, and a pick to Vertical drops the wrap
 - Wrap stays focusable off Horizontal to say why it is locked, unless a file wraps a column, which it turns off
 - Resize to fit hugs both axes through `fitDeclarations`, its button from the sections' own reads and its key `element.fit` from a fresh read of the frame
-- The key over a selected frame runs `frame.fitHeight`, which leaves the width, since a frame's width is its screen size
+- The key over a selected frame runs `frame.fit`, which hugs both axes through `POST /api/frame/fit` and leaves the width of a frame showing its device
 - W and H show their mode trigger as a chevron alone under a 92px field, with the mode in its accessible name and tooltip, so a four-digit size reads whole in a narrow inspector
 
 ### `src/client/board/inspector/element/position.tsx`
