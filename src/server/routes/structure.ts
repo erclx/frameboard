@@ -476,7 +476,7 @@ export function structureRoutes(
     if (!measure) {
       throw new FrameboardError(
         'browser-not-found',
-        "Fit height needs the board server's browser, and none runs here.",
+        "Fitting a frame needs the board server's browser, and none runs here.",
       )
     }
     for (const target of targets) {
