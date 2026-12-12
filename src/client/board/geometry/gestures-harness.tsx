@@ -12,6 +12,7 @@ import { BRIDGE } from '@/test/frame-bridge'
 
 import type { GroupMember, MemberEdit } from '../element/group'
 import type { PlacedOffsets } from '../element/resize'
+import type { Axis } from '../inspector/element/size-declarations'
 import { createModeStore } from '../mode'
 import type { CrossingElement } from '../place/cross'
 import type { CopiedElement } from '../place/write'
@@ -174,6 +175,8 @@ export function setup(
     at?: Point
     offsets?: PlacedOffsets
   }[] = []
+  /** Each axis an edge's double-click hugged. */
+  const fits: { page: string; key: ElementKey; axis: Axis }[] = []
   const resizes: {
     page: string
     key: ElementKey
@@ -411,6 +414,9 @@ export function setup(
         bare(at) ? Promise.resolve(true) : false,
       elementsIn: async () => () => inner,
       resizeOf: () => (shape === undefined ? null : resizeRead),
+      fitElement: (page, key, axis) => {
+        fits.push({ page, key, axis })
+      },
       placedOffsets: () => placed ?? null,
       groupOf: () => group?.members ?? null,
       editGroup: (page, keys) => {
@@ -493,6 +499,7 @@ export function setup(
     copies,
     groupCopies,
     resizes,
+    fits,
     placedMoves,
     groupEdits,
     part,

@@ -1655,6 +1655,75 @@ describe('attachGestures', () => {
         ])
       })
 
+      describe('double-clicked on a handle', () => {
+        /** Two clicks in place, the second carrying the browser's click count. */
+        function doubleClick(
+          canvas: ReturnType<typeof setupWithShape>,
+          x: number,
+          y: number,
+        ) {
+          canvas.pointer.down(x, y, { detail: 1 })
+          canvas.pointer.up(x, y, { detail: 1 })
+          canvas.pointer.down(x, y, { detail: 2 })
+          canvas.pointer.up(x, y, { detail: 2 })
+        }
+
+        it('hugs the width on its east or west edge', () => {
+          const canvas = setupWithShape()
+
+          doubleClick(canvas, 251, 175)
+          doubleClick(canvas, 149, 175)
+
+          expect(canvas.fits).toEqual([
+            { page: PAGE, key: ELEMENT, axis: 'width' },
+            { page: PAGE, key: ELEMENT, axis: 'width' },
+          ])
+          expect(canvas.resizes).toEqual([])
+        })
+
+        it('hugs the height on its north or south edge', () => {
+          const canvas = setupWithShape()
+
+          doubleClick(canvas, 200, 201)
+          doubleClick(canvas, 200, 149)
+
+          expect(canvas.fits).toEqual([
+            { page: PAGE, key: ELEMENT, axis: 'height' },
+            { page: PAGE, key: ELEMENT, axis: 'height' },
+          ])
+        })
+
+        it('hugs nothing on a corner', () => {
+          const canvas = setupWithShape()
+
+          doubleClick(canvas, 250, 200)
+
+          expect(canvas.fits).toEqual([])
+        })
+
+        it('hugs nothing on a single click of an edge', () => {
+          const canvas = setupWithShape()
+
+          canvas.pointer.click(251, 175)
+
+          expect(canvas.fits).toEqual([])
+        })
+
+        it('hugs nothing while the tab may not write', () => {
+          const canvas = setup(undefined, {
+            elementBox: ELEMENT_BOX,
+            shape: 'free',
+            canWrite: false,
+          })
+          detach = canvas.detach
+          act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+          doubleClick(canvas, 251, 175)
+
+          expect(canvas.fits).toEqual([])
+        })
+      })
+
       it('shows the resize cursor along the axis of the edge under the pointer', () => {
         const canvas = setupWithShape()
 

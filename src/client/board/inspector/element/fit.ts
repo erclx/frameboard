@@ -3,14 +3,18 @@ import { toast } from '@/client/components/ui/toast'
 import { request } from '../../bridge/channel'
 import { liveIframe } from '../../frame-dom'
 import type { ElementKey } from '../../selection'
-import { fitDeclarations } from './size-declarations'
+import { type Axis, fitDeclarations } from './size-declarations'
 import { fetchStyles } from './styles'
 import { writeElements } from './write'
 
-/** Hugs both axes of each element, all in one frame, as one write and one undo step. */
+/**
+ * Hugs each element, all in one frame, on `axis` alone or else both axes, as
+ * one write and one undo step.
+ */
 export async function fitElements(
   page: string,
   keys: readonly ElementKey[],
+  axis?: Axis,
 ): Promise<void> {
   const [first] = keys
   const iframe = first ? liveIframe(first.frame) : null
@@ -32,7 +36,14 @@ export async function fitElements(
     const layout = live?.[at]?.layout
     const size = styles[at]?.element?.flow?.size
     return layout && size
-      ? { key, declarations: fitDeclarations(layout, size) }
+      ? {
+          key,
+          declarations: fitDeclarations(
+            layout,
+            size,
+            axis ? [axis] : undefined,
+          ),
+        }
       : null
   })
   if (edits.includes(null)) {

@@ -69,12 +69,13 @@ export function sizeDeclarations(
   return declarations
 }
 
-/** The declarations hugging both axes, leaving alone one that hugs already. */
+/** The declarations hugging each of `axes`, both by default, leaving alone one that hugs already. */
 export function fitDeclarations(
   layout: LiveLayout,
   size: Record<Axis, SizeMode | null>,
+  axes: readonly Axis[] = ['width', 'height'],
 ): Declarations {
-  return (['width', 'height'] as const).flatMap((axis) =>
+  return axes.flatMap((axis) =>
     size[axis] === 'hug'
       ? []
       : sizeDeclarations(layout, axis, size[axis], 'hug'),

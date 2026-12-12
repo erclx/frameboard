@@ -47,6 +47,8 @@ import {
 import { readTree, treeOf } from '../element/tree'
 import { openFindings } from '../findings/open'
 import { holdHover } from '../hover'
+import { fitElements } from '../inspector/element/fit'
+import type { Axis } from '../inspector/element/size-declarations'
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import { frameUnder } from '../notes/pick'
@@ -167,6 +169,8 @@ export interface GestureStores {
   resizeOf: typeof shownResize
   /** Starts a corner drag of the selected element, null when its frame is held. */
   resizeElement: typeof startElementResize
+  /** Hugs one axis of the selected element, a double-click on one of its edges. */
+  fitElement: (page: string, key: ElementKey, axis: Axis) => void
   /** The offsets the selected element holds when it is placed, else null. */
   placedOffsets: typeof placedOffsets
   /** Starts a drag of the selected placed element, null when its frame is held. */
@@ -225,6 +229,7 @@ const STORES: GestureStores = {
   copyGroup,
   resizeOf: shownResize,
   resizeElement: startElementResize,
+  fitElement: (page, key, axis) => void fitElements(page, [key], axis),
   placedOffsets,
   movePlaced: startPlacedMove,
   groupOf: shownGroup,
@@ -1496,6 +1501,15 @@ export function attachGestures(
         stores.openFindings(gesture.ref)
       } else if (gesture.kind === 'control') {
         gesture.element.click()
+      } else if (
+        gesture.kind === 'corner' &&
+        event.detail === 2 &&
+        gesture.corner.length === 1 &&
+        stores.canWrite()
+      ) {
+        // An edge's second click hugs its axis, as a corner's never does.
+        const across = gesture.corner === 'e' || gesture.corner === 'w'
+        stores.fitElement(target.page, gesture.key, across ? 'width' : 'height')
       } else if (
         (gesture.kind === 'press' || gesture.kind === 'element') &&
         gesture.shift &&
