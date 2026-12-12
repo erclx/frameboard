@@ -25,7 +25,7 @@ describe('paste', () => {
   const layout = (page: string) =>
     JSON.parse(file(`${page}/layout.json`)).frames
 
-  it('pastes onto its own page beside the source, offset by its width and the gap', async () => {
+  it('pastes onto its own page beside the source, slid past the frame in that slot', async () => {
     const held = await holdFrames(board.root, ['webapp/home/hero'], {
       cwd: board.root,
     })
@@ -36,7 +36,7 @@ describe('paste', () => {
 
     expect(pasted).toMatchObject({
       ref: 'webapp/home/hero-2',
-      box: { x: 1520, y: 0, width: 1440, height: 900 },
+      box: { x: 1990, y: 0, width: 1440, height: 900 },
       order: 2,
     })
     expect(file('webapp/home/hero-2.html')).toBe(file('webapp/home/hero.html'))
@@ -85,6 +85,7 @@ describe('paste', () => {
   it('pastes a laptop frame onto its own page with its body 80 clear of the source', async () => {
     const page = JSON.parse(file('webapp/home/layout.json'))
     page.frames.hero.showDevice = true
+    page.frames.about.x = 9000
     writeFileSync(
       join(board.root, 'webapp/home/layout.json'),
       JSON.stringify(page),
@@ -114,6 +115,48 @@ describe('paste', () => {
       box: { x: 1520, y: 0, width: 390, height: 844 },
       order: 1,
     })
+  })
+
+  it('slides a group pasted onto its own page as one, past the sources', async () => {
+    const held = await holdFrames(
+      board.root,
+      ['webapp/home/hero', 'webapp/home/about'],
+      { cwd: board.root },
+    )
+
+    const pasted = await pasteFrames(board.root, 'webapp/home', held, {
+      cwd: board.root,
+    })
+
+    expect(pasted.map((frame) => frame.box)).toEqual([
+      { x: 1990, y: 0, width: 1440, height: 900 },
+      { x: 3510, y: 0, width: 390, height: 844 },
+    ])
+  })
+
+  it('slides a paste onto another page off the frame standing in its copied box', async () => {
+    const held = await holdFrames(board.root, ['webapp/home/hero'], {
+      cwd: board.root,
+    })
+
+    const [pasted] = await pasteFrames(board.root, 'marketing/launch', held, {
+      cwd: board.root,
+    })
+
+    expect(pasted?.box).toEqual({ x: 1520, y: 0, width: 1440, height: 900 })
+  })
+
+  it('keeps a pasted point over a frame, as the developer chose it', async () => {
+    const held = await holdFrames(board.root, ['webapp/home/hero'], {
+      cwd: board.root,
+    })
+
+    const [pasted] = await pasteFrames(board.root, 'webapp/home', held, {
+      cwd: board.root,
+      at: { x: 1520, y: 0 },
+    })
+
+    expect(pasted?.box).toMatchObject({ x: 1520, y: 0 })
   })
 
   it("places the group's top left at a point, keeping each frame's offset within it", async () => {

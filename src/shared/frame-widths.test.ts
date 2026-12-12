@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  clearOf,
   drawnExtent,
   linkedBar,
   linkedBoxes,
@@ -176,5 +177,46 @@ describe('xPast', () => {
     ['no device, at the frame', 1440, null, 1600],
   ] as const)('places %s 80 clear of the edge', (_, width, device, x) => {
     expect(xPast(1520, width, device)).toBe(x)
+  })
+})
+
+describe('clearOf', () => {
+  const taken = { x: 1520, y: 0, width: 390, height: 844 }
+
+  it('slides a box past the one it overlaps, the gap clear of it', () => {
+    expect(
+      clearOf({ x: 1500, y: 0, width: 1440, height: 900 }, [taken]),
+    ).toEqual({ x: 1990, y: 0, width: 1440, height: 900 })
+  })
+
+  it('slides on past a chain of boxes standing in the next slot', () => {
+    const next = { x: 1990, y: 100, width: 600, height: 400 }
+
+    expect(
+      clearOf({ x: 1500, y: 0, width: 1440, height: 900 }, [taken, next]),
+    ).toMatchObject({ x: 2670 })
+  })
+
+  it('clears a taken box with its device body, not its bare box', () => {
+    expect(
+      clearOf(phone, [{ x: 0, y: 0, width: 90, height: 900 }], [], {
+        device: 'phone',
+        showDevice: true,
+      }),
+    ).toMatchObject({ x: 190 })
+  })
+
+  it('clears with each linked width the box draws', () => {
+    expect(
+      clearOf(
+        { x: 0, y: 0, width: 1440, height: 900 },
+        [{ x: 1700, y: 0, width: 100, height: 100 }],
+        [{ width: 390, height: 844 }],
+      ),
+    ).toMatchObject({ x: 1880 })
+  })
+
+  it('leaves a box overlapping nothing where it is', () => {
+    expect(clearOf(frame, [{ ...taken, x: 1620 }])).toEqual(frame)
   })
 })

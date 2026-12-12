@@ -33,6 +33,7 @@ import {
   referenceHeight,
 } from '@/shared/frame-sizes'
 import {
+  clearOf,
   drawnExtent,
   type LinkedWidth,
   widthsOf,
@@ -279,8 +280,9 @@ export async function addFrame(
 }
 
 /**
- * Copies the frame byte for byte beside its source or into `--to`, an `offset`
- * placing it that far away, as an Alt-drag drops it.
+ * Copies the frame byte for byte beside its source or into `--to`, slid right
+ * clear of every frame on the page, or an `offset` that far away, as an
+ * Alt-drag drops it, wherever that lands.
  */
 export async function duplicateFrame(
   root: string,
@@ -315,9 +317,14 @@ export async function duplicateFrame(
             x: placement.box.x + offset.x,
             y: placement.box.y + offset.y,
           }
-        : into === from
-          ? { ...placement.box, x: pastExtent(placement) }
-          : placement.box
+        : clearOf(
+            into === from
+              ? { ...placement.box, x: pastExtent(placement) }
+              : placement.box,
+            targetLayout.extents(),
+            placement.widths,
+            placement,
+          )
       const copyPath = join(into, `${copyName}${FRAME_EXTENSION}`)
       await copyFile(source.path, copyPath, constants.COPYFILE_EXCL)
       await journal?.created(copyPath)
@@ -635,7 +642,7 @@ export function linkedWidths(
 }
 
 /** The x a copy placed beside a frame takes, its own body clear of the frame's device and linked widths. */
-export function pastExtent(placement: Placement): number {
+function pastExtent(placement: Placement): number {
   const { box, widths, device } = placement
   const extent = drawnExtent(box, widths, placement)
   return xPast(extent.x + extent.width, box.width, device)
@@ -1433,6 +1440,13 @@ class PageLayout {
       .map(([name, { order }]) => ({ name, order }))
       .sort(byStacking)
       .map(({ name }) => name)
+  }
+
+  /** Every frame's drawn extent where `list` shows it, a hidden frame's included, so a copy lands over none. */
+  extents(): Box[] {
+    return [...placeFrames(this.file.frames, this.names).values()].map(
+      (placement) => drawnExtent(placement.box, placement.widths, placement),
+    )
   }
 
   topOrder(): number {

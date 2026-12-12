@@ -4,7 +4,7 @@ import { type Held, type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
 import type { Placement } from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
-import { drawnExtent, xPast } from '@/shared/frame-widths'
+import { clearOf, drawnExtent } from '@/shared/frame-widths'
 import { elementFrameName, NAME_MAX_LENGTH, nextFreeName } from '@/shared/names'
 import type {
   ExtractResult,
@@ -307,21 +307,6 @@ export function fileFrameBox(natural: AssetSize | null, at: BoardPoint): Box {
   }
 }
 
-/**
- * The box slid right past each taken box it overlaps until it overlaps none,
- * as `frame add` lands past a frame on the server.
- */
-export function clearOf(box: Box, taken: readonly Box[]): Box {
-  let x = box.x
-  for (;;) {
-    const at = { ...box, x }
-    const hit = taken.filter((extent) => overlaps(at, extent))
-    if (hit.length === 0) return at
-    const edge = Math.max(...hit.map((extent) => extent.x + extent.width))
-    x = xPast(edge, box.width)
-  }
-}
-
 /** What a page's canvas draws: each frame's drawn extent and each reserved frame's box. */
 function takenOn(page: string, live: LiveStore): Box[] {
   const frames = pageFrames(page, live)
@@ -331,15 +316,6 @@ function takenOn(page: string, live: LiveStore): Box[] {
       ({ claim }) => claim.box,
     ),
   ]
-}
-
-function overlaps(a: Box, b: Box): boolean {
-  return (
-    a.x < b.x + b.width &&
-    b.x < a.x + a.width &&
-    a.y < b.y + b.height &&
-    b.y < a.y + a.height
-  )
 }
 
 /** What `placeFileFrame` reads and writes through, the app's own by default. */
