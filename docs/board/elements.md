@@ -14,6 +14,8 @@ The Text and Shape tools drop a paragraph, rectangle, ellipse, or divider where 
 Drag an element to move it. Press Delete to take it out, or double-click or press Enter on selected text to retype it, a click inside it moving the caret and Enter adding a line. A click anywhere else ends the edit. Alt+Shift+ArrowUp and ArrowDown step it among its siblings.
 
 - Hold Alt as you drag to leave the element where it is and drop the copy that follows the pointer, which works for several at once
+- Cmd+D copies the selected elements beside where they stand, and after you move the copy, Cmd+D again lands the next one as far along
+- Cmd+C or Cmd+X, then Cmd+V with an element or a frame of the same project selected, pastes them after that element or at the end of that frame, each keeping its look
 - Hold Shift as you drag an Absolute element to keep it on one axis or at 45 degrees
 - Text beside another element, such as words around a `code`, retypes only the run you double-clicked, and Enter adds a line there only where the element already keeps its breaks
 
