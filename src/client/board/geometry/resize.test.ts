@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { anchorBox, resizeBox, scaleBoxes } from './resize'
+import { anchorBox, flipResizeBox, resizeBox, scaleBoxes } from './resize'
 
 describe('scaleBoxes', () => {
   it('keeps each box its share of the bounds', () => {
@@ -153,6 +153,69 @@ describe('anchorBox', () => {
       y: 100,
       width: 100,
       height: 100,
+    })
+  })
+})
+
+describe('anchorBox past the pinned side', () => {
+  const START = { x: 100, y: 100, width: 200, height: 100 }
+
+  it('sets a crossed box on the far side of the side it pins', () => {
+    expect(
+      anchorBox(START, 'se', { width: 40, height: 20 }, false, {
+        x: true,
+        y: true,
+      }),
+    ).toEqual({ x: 60, y: 80, width: 40, height: 20 })
+    expect(
+      anchorBox(START, 'nw', { width: 40, height: 20 }, false, {
+        x: true,
+        y: false,
+      }),
+    ).toEqual({ x: 300, y: 180, width: 40, height: 20 })
+  })
+})
+
+describe('flipResizeBox', () => {
+  const START = { x: 100, y: 100, width: 200, height: 100 }
+  const NONE = { x: false, y: false }
+
+  it('sizes as resizeBox while the drag stays short of the pinned side', () => {
+    expect(flipResizeBox(START, 'se', 40, 20)).toEqual({
+      box: resizeBox(START, 'se', 40, 20),
+      crossed: NONE,
+    })
+    expect(flipResizeBox(START, 'nw', -10, -10, true)).toEqual({
+      box: resizeBox(START, 'nw', -10, -10, true),
+      crossed: NONE,
+    })
+  })
+
+  it('flips a corner dragged past the opposite one onto its far side', () => {
+    expect(flipResizeBox(START, 'se', -260, -140)).toEqual({
+      box: { x: 40, y: 60, width: 60, height: 40 },
+      crossed: { x: true, y: true },
+    })
+  })
+
+  it('flips the west edge past the east one on that axis alone', () => {
+    expect(flipResizeBox(START, 'w', 250, 90)).toEqual({
+      box: { x: 300, y: 100, width: 50, height: 100 },
+      crossed: { x: true, y: false },
+    })
+  })
+
+  it('holds 1 px at the pinned side, flipping nothing', () => {
+    expect(flipResizeBox(START, 'e', -200, 0)).toEqual({
+      box: { x: 100, y: 100, width: 1, height: 100 },
+      crossed: NONE,
+    })
+  })
+
+  it('flips past the center from the center', () => {
+    expect(flipResizeBox(START, 'e', -130, 0, true)).toEqual({
+      box: { x: 170, y: 100, width: 60, height: 100 },
+      crossed: { x: true, y: false },
     })
   })
 })
