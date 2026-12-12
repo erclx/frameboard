@@ -499,7 +499,8 @@ export function elementActions(context: ElementContext): Action[] {
         label: 'Remove container',
         keywords: ['unwrap', 'ungroup', 'container', 'flatten'],
       },
-      keys: ['$mod+Shift+KeyG'],
+      // Figma's two ungroup keys, the first printing in the menu and the palette.
+      keys: ['$mod+Shift+KeyG', '$mod+Backspace'],
       enabled: () => unwrappable() !== null,
       run: () => {
         const found = unwrappable()

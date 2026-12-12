@@ -1199,6 +1199,15 @@ describe('removing a container', () => {
     ],
   })
 
+  it('binds Figma ungroup keys, printing the first', () => {
+    const { action } = setup()
+
+    expect(action('element.unwrap').keys).toEqual([
+      '$mod+Shift+KeyG',
+      '$mod+Backspace',
+    ])
+  })
+
   it('removes the selected element holding children', () => {
     const { action, at, unwraps } = setup()
     at(6)
