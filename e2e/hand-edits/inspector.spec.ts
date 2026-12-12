@@ -767,3 +767,91 @@ test.describe('setting the flow of one row a shared rule styles', () => {
     await expect.poll(read).toBe(ROWS)
   })
 })
+
+test.describe('putting a child back in the flow of a container an older placement froze', () => {
+  // canon-allow-embedded: the frame this spec drives, kept beside the element names the test reads
+  const CARD = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>about</title>
+    <style>
+      .card { display: inline-flex; flex-direction: column; gap: 8px; padding: 12px; font: 16px/20px sans-serif }
+      .dot { width: 12px; height: 12px; background: currentColor }
+    </style>
+  </head>
+  <body>
+    <div class="card" data-name="Card"><p data-name="Label" style="margin: 0">Label text</p><div class="dot" data-name="Dot"></div></div>
+  </body>
+</html>
+`
+  const ABOUT = 'webapp/home/about'
+  let board: FixtureBoard
+  let server: BoardServer
+
+  const path = () => join(board.root, `${ABOUT}.html`)
+  const read = () => readFileSync(path(), 'utf8')
+  const frame = (page: Page) =>
+    page.frameLocator(`[data-frame="${ABOUT}"] iframe`)
+
+  test.beforeEach(async ({ page }) => {
+    board = copyFixtureBoard('basic')
+    writeFileSync(path(), CARD)
+    server = await serveBoard(board.root)
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+  })
+
+  test.afterEach(async () => {
+    await server.stop()
+    board.cleanup()
+  })
+
+  test('In flow after a reload lets the card hug again and the label wrap', async ({
+    page,
+  }) => {
+    const card = frame(page).locator('[data-name="Card"]')
+    await expect(card).toBeVisible()
+    // The sizes 0.69.0 froze, being the card's own while the label sat in its flow.
+    const held = await card.evaluate((element) => {
+      const computed = getComputedStyle(element)
+      const px = (value: string) =>
+        `${Math.round(parseFloat(value) * 100) / 100}px`
+      return { width: px(computed.width), height: px(computed.height) }
+    })
+    const frozen = CARD.replace(
+      '<div class="card" data-name="Card">',
+      `<div class="card" data-name="Card" style="position: relative; width: ${held.width}; height: ${held.height}">`,
+    ).replace(
+      '<p data-name="Label" style="margin: 0">',
+      '<p data-name="Label" style="margin: 0; position: absolute; left: 12px; top: 12px; white-space: nowrap">',
+    )
+    writeFileSync(path(), frozen)
+    await page.reload()
+    const label = frame(page).locator('[data-name="Label"]')
+    await expect(label).toHaveCSS('position', 'absolute')
+    const inFlow = page
+      .getByRole('group', { name: 'Placement' })
+      .getByRole('button', { name: 'In flow', exact: true })
+    // Retried, since the canvas refits once frames load and moves the label.
+    await expect(async () => {
+      const box = await label.boundingBox()
+      if (!box) throw new Error('the label has no box on screen')
+      await page.keyboard.down('ControlOrMeta')
+      await page.mouse.click(box.x + 4, box.y + box.height / 2)
+      await page.keyboard.up('ControlOrMeta')
+      await expect(inFlow).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 10_000 })
+
+    await inFlow.click()
+
+    await expect
+      .poll(read)
+      .toBe(
+        CARD.replace(
+          '<div class="card" data-name="Card">',
+          '<div class="card" data-name="Card" style="position: relative">',
+        ),
+      )
+  })
+})
