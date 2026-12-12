@@ -81,6 +81,22 @@ describe.skipIf(shell === null)(
         'studio/home/sized-on-resize.html': page(
           '<div id="spacer"></div><script>const size = () => { spacer.style.height = `${innerHeight + 1000}px` }; size(); addEventListener("resize", size)</script>',
         ),
+        'studio/home/free.html': page(
+          '<p class="flow">Flow</p><div class="free"></div>',
+          'body { position: relative } .flow { width: 300px; margin: 0 } .free { position: absolute; left: 600px; top: 0; width: 100px; height: 40px }',
+        ),
+        'studio/home/pinned-right.html': page(
+          '<div class="flow"></div><div class="pin"></div>',
+          '.flow { width: 300px; height: 40px } .pin { position: absolute; right: 0; top: 0; width: 100px; height: 40px }',
+        ),
+        'studio/home/cropped-free.html': page(
+          '<div class="crop"><div class="free"></div></div>',
+          '.crop { position: relative; width: 300px; height: 40px; overflow: hidden } .free { position: absolute; left: 600px; top: 0; width: 100px; height: 40px }',
+        ),
+        'studio/home/far-free.html': page(
+          '<div class="flow"></div><div class="free"></div>',
+          '.flow { width: 300px; height: 40px } .free { position: absolute; left: 1400px; top: 0; width: 200px; height: 40px }',
+        ),
         'studio/home/spill.html': page(
           '<p>one two three four</p>',
           'p { width: 1px; height: 20px; margin: 0; line-height: 30px }',
@@ -138,6 +154,30 @@ describe.skipIf(shell === null)(
 
     it('caps a hugging width at desktop width and reports the overflow', async () => {
       const size = await measure('banner', true)
+
+      expect([size.width, size.contentWidth]).toEqual([1440, 1600])
+    })
+
+    it('widens a hugging width to a free child past the flow', async () => {
+      const size = await measure('free', true)
+
+      expect(size.width).toBe(700)
+    })
+
+    it('keeps a hugging width under a child pinned to the right edge', async () => {
+      const size = await measure('pinned-right', true)
+
+      expect(size.width).toBe(300)
+    })
+
+    it('keeps a hugging width under a free child its cropping ancestor anchors', async () => {
+      const size = await measure('cropped-free', true)
+
+      expect(size.width).toBe(300)
+    })
+
+    it('caps a hugging width at desktop width for a free child past it and reports the overflow', async () => {
+      const size = await measure('far-free', true)
 
       expect([size.width, size.contentWidth]).toEqual([1440, 1600])
     })
