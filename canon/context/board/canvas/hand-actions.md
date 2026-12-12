@@ -43,7 +43,7 @@ Owns the frame structure actions, being rename, duplicate, delete, hide, lock, c
 - A cut is a copy and a delete in one undo step
 - A paste lands on the page on the canvas, keeping each frame's box or sitting beside its source, and takes the next free name rather than writing over one
 
-### Element duplicate and clipboard
+### `src/client/board/element/actions.ts`
 
 Ctrl+D, C, X, and V on a selected element run `element.duplicate`, `element.copy`, `element.cut`, and `element.paste` from `element/actions.ts`, each sharing its key with the frame action that stands aside. One clipboard holds frames or elements, each copy or cut replacing the other kind, so Ctrl+V pastes what was copied last.
 
