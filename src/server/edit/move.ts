@@ -48,6 +48,20 @@ export interface CrossingFrames {
   readonly sheets: Sheet[]
 }
 
+/** Where elements landed in the frame they were written into. */
+export interface LandedAcross {
+  readonly html: string
+  /** The elements written in, in the order taken out again. */
+  readonly spans: readonly InsertedSpan[]
+  /** The start tags a placement wrote on elements already there. */
+  readonly tags: readonly ElementSpan[]
+  /** Each element's index in `html`, in file order. */
+  readonly indexes: readonly number[]
+  /** Whether a model brought the viewer's script with it. */
+  readonly scripted: boolean
+  readonly remap: (index: number) => number
+}
+
 export type Crossed =
   | {
       readonly ok: true
@@ -57,20 +71,14 @@ export type Crossed =
         readonly spans: readonly InsertedSpan[]
         readonly remap: (index: number) => number | null
       }
-      readonly target: {
-        readonly html: string
-        /** The elements written in, in the order taken out again. */
-        readonly spans: readonly InsertedSpan[]
-        /** The start tags a placement wrote on elements already there. */
-        readonly tags: readonly ElementSpan[]
-        /** Each element's index in `html`, in file order. */
-        readonly indexes: readonly number[]
-        /** Whether a moved model brought the viewer's script with it. */
-        readonly scripted: boolean
-        readonly remap: (index: number) => number
-      }
+      readonly target: LandedAcross
     }
   | EditRefused
+
+/** An element of another frame written into this one, read as its own frame drew it. */
+export interface CarriedElement extends CrossingItem {
+  readonly markup: string
+}
 
 /**
  * Moves elements out of one frame's source into a gap of another's, a placed
@@ -86,18 +94,51 @@ export function moveAcross(
 ): Crossed {
   const named = new Map(items.map((item) => [item.index, item]))
   const indexes = outermost(source, [...named.keys()])
-  const { elements } = parseFrame(source)
-  const before = plainLook(frames.source)
-  const shared = frames.sheets
-  const landings: Landing[] = []
+  const carried: CarriedElement[] = []
   for (const index of indexes) {
     const read = unlockedMarkup(source, index)
     if (!read.ok) return read
-    const spot = named.get(index)?.at
+    const at = named.get(index)?.at
+    carried.push({ index, markup: read.markup, ...(at ? { at } : {}) })
+  }
+
+  let left = source
+  const spans: InsertedSpan[] = []
+  for (const index of indexes.toReversed()) {
+    const taken = takeElement(left, index)
+    if (!taken.ok) return taken
+    left = taken.html
+    spans.push(taken.span)
+  }
+
+  const landed = landAcross(target, carried, gap, frames)
+  if (!landed.ok) return landed
+  return {
+    ok: true,
+    source: { html: left, spans, remap: withoutThem(source, indexes) },
+    target: landed.target,
+  }
+}
+
+/**
+ * Writes elements `frames.source` drew into a gap of `target`, a placed one at
+ * its offsets, each pinned to the look its own frame's sheets gave it.
+ */
+export function landAcross(
+  target: string,
+  carried: readonly CarriedElement[],
+  gap: Placement,
+  frames: CrossingFrames,
+): { readonly ok: true; readonly target: LandedAcross } | EditRefused {
+  const { elements } = parseFrame(frames.source.html)
+  const before = plainLook(frames.source)
+  const shared = frames.sheets
+  const landings: Landing[] = []
+  for (const { index, markup, at: spot } of carried) {
     const pin = (html: string, landed: number) =>
       pinned(html, landed, before, index, frames.target(html), shared)
     const inFlow: Landing = {
-      markup: read.markup,
+      markup,
       placement: gap,
       finish: (html, landed) => {
         const kept = pin(html, landed)
@@ -113,7 +154,7 @@ export function moveAcross(
     landings.push(
       spot
         ? {
-            markup: read.markup,
+            markup,
             // Last in its parent, so it stacks over what is already there.
             placement: { parent: gap.parent, before: null },
             finish: (html, landed) => {
@@ -132,16 +173,7 @@ export function moveAcross(
     )
   }
 
-  let left = source
-  const spans: InsertedSpan[] = []
-  for (const index of indexes.toReversed()) {
-    const taken = takeElement(left, index)
-    if (!taken.ok) return taken
-    left = taken.html
-    spans.push(taken.span)
-  }
-
-  const models = indexes.some((index) => {
+  const models = carried.some(({ index }) => {
     const element = elements[index]
     return element !== undefined && holdsModel(element)
   })
@@ -160,7 +192,6 @@ export function moveAcross(
   if (!landed.ok) return landed
   return {
     ok: true,
-    source: { html: left, spans, remap: withoutThem(source, indexes) },
     target: {
       html: landed.html,
       spans: landed.spans,
