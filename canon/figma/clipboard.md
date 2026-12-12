@@ -5,21 +5,21 @@ description: Figma's Duplicate, copy, cut, paste, Paste over selection, and Past
 
 # Clipboard
 
-Each Figma behavior quotes its help page, read on 2026-12-12, and each Frameboard behavior was read at `66411961d`.
+Each Figma behavior quotes its help page, read on 2026-12-12, and each Frameboard behavior was read at `66411961d`, but for the element keys under Duplicate and Copy, cut, and paste, which landed after it.
 
 ## Duplicate
 
 [Copy and paste objects](https://help.figma.com/hc/en-us/articles/4409078832791-Copy-and-paste-objects) says "You can duplicate a selected layer by using the keyboard shortcut", Command D on Mac and Control D on Windows. On a repeat it says "Figma will continue the same distance between objects as you create the duplicate objects."
 
-- Frameboard: Ctrl+D duplicates a selected frame, and a selected element takes no key
-- Gap: Ctrl+D on an element and its repeated offset, carried by `v55.0-element-keys`
+- Frameboard: Ctrl+D duplicates a selected frame or the selected elements, and on copies moved since the last one it lands the next as far again
+- Gap: none
 
 ## Copy, cut, and paste
 
 The same page says "Copy using the keyboard shortcut" and "Paste using the keyboard shortcut", Command or Control with C and V. It does not cover cut.
 
-- Frameboard: Ctrl+C, Ctrl+X, and Ctrl+V act on selected frames alone, and the server holds the clipboard in memory
-- Gap: the three keys on a selected element, carried by `v55.0-element-keys`
+- Frameboard: Ctrl+C, Ctrl+X, and Ctrl+V act on selected frames or elements, the server holding whichever was copied last in memory
+- Gap: none
 
 ## Paste over selection and Paste to replace
 

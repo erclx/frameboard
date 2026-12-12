@@ -186,7 +186,17 @@ export function createApp({
     accessRoutes(actions.access, tickets, { openRoute, editButton }),
   )
   app.route('/', apiRoutes(root, actions, frames.look, history))
-  app.route('/', structureRoutes(root, actions.access, history, measure, given))
+  app.route(
+    '/',
+    structureRoutes(
+      root,
+      actions.access,
+      history,
+      measure,
+      given,
+      frames.look.sheets,
+    ),
+  )
   app.route('/', historyRoutes(actions.access, history))
   app.route('/', notesRoutes(root, actions.access, delivery, dispatch))
   app.route(

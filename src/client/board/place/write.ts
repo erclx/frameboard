@@ -1,6 +1,6 @@
 import { toast } from '@/client/components/ui/toast'
 import { type LiveStore, liveStore } from '@/client/live/store'
-import { type Structure, structure } from '@/client/live/structure'
+import { type Held, type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
 import type { Placement } from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
@@ -546,6 +546,7 @@ type CopyDeps = Omit<PlaceDeps, 'mode' | 'size'> & {
 }
 
 const NOT_COPIED = 'Nothing duplicated'
+const NOT_PASTED = 'Nothing pasted'
 
 /**
  * The element's row and its frame's tree, or why no copy is made of it: a
@@ -714,6 +715,194 @@ export async function copyGroup(
       },
     }),
     (copied) => selectElements(selection, page, keysOf(copied)),
+    { live, send, notify },
+  )
+  return answer && keysOf(answer)
+}
+
+/** A selected element Ctrl+D copies, with the `left` and `top` it holds when placed out of the flow. */
+export interface DuplicatedElement {
+  key: ElementKey
+  placed: { left: number; top: number } | null
+}
+
+/**
+ * The copies the last Ctrl+D landed, where each placed one landed, and how far
+ * from its original, kept in this tab while the selection stays on them.
+ */
+let lastDuplicate: {
+  frame: string
+  landed: ReadonlyMap<number, { left: number; top: number } | null>
+  step: { dx: number; dy: number }
+  stop: () => void
+} | null = null
+
+/** Drops the remembered copies, so the next Ctrl+D lands at its originals' own offsets. */
+export function forgetDuplicate(): void {
+  lastDuplicate?.stop()
+  lastDuplicate = null
+}
+
+/** Whether the keys name exactly the remembered copies, at whatever bytes a move of them left. */
+function onCopies(keys: readonly ElementKey[]): boolean {
+  const last = lastDuplicate
+  return (
+    last !== null &&
+    keys.length === last.landed.size &&
+    keys.every(
+      ({ frame, index }) => frame === last.frame && last.landed.has(index),
+    )
+  )
+}
+
+/**
+ * How far past the selection the next copies land: none for a fresh selection,
+ * and for the copies the last Ctrl+D landed, the step it took plus however far
+ * the copies were moved since.
+ */
+function repeatStep(elements: readonly DuplicatedElement[]): {
+  dx: number
+  dy: number
+} {
+  const last = lastDuplicate
+  if (!last || !onCopies(elements.map(({ key }) => key)))
+    return { dx: 0, dy: 0 }
+  for (const { key, placed } of elements) {
+    const landed = last.landed.get(key.index)
+    if (placed && landed) {
+      return {
+        dx: last.step.dx + placed.left - landed.left,
+        dy: last.step.dy + placed.top - landed.top,
+      }
+    }
+  }
+  return last.step
+}
+
+/**
+ * Lands one copy of each selected element as one undo step, an in-flow one
+ * after its original and a placed one at its own offsets, stacked above, or
+ * as far past moved copies as `repeatStep` reads.
+ */
+export async function duplicateElements(
+  page: string,
+  elements: readonly DuplicatedElement[],
+  deps: Omit<CopyDeps, 'tree'> = {},
+): Promise<ElementKey[] | null> {
+  const step = repeatStep(elements)
+  // In document order, which the server answers the copies' indexes in.
+  const items = elements
+    .toSorted((a, b) => a.key.index - b.key.index)
+    .map(({ key, placed }) => ({
+      key,
+      ...(placed
+        ? { at: { left: placed.left + step.dx, top: placed.top + step.dy } }
+        : {}),
+    }))
+  const copied = await copyGroup(page, items, deps)
+  forgetDuplicate()
+  const [first] = items
+  if (!copied || !first || copied.length !== items.length) return copied
+  const { selection = selectionStore } = deps
+  // A delete, an undo, or another insert moves the selection off the copies, and with it the indices they held.
+  const stop = selection.subscribe((state) => {
+    if (!onCopies(selectedElements(state))) forgetDuplicate()
+  })
+  lastDuplicate = {
+    frame: first.key.frame,
+    landed: new Map(
+      copied.map((key, at) => [key.index, items[at]?.at ?? null]),
+    ),
+    step,
+    stop,
+  }
+  return copied
+}
+
+/** What a cut of elements answers: what the clipboard holds, and the frame's hash once they are out. */
+type CutAnswer = Held & { ref: string; hash: string }
+
+/**
+ * Cuts the selected elements of one frame onto the board clipboard in the
+ * frame's turn, as one undo step, then selects the frame they left.
+ */
+export async function cutElements(
+  page: string,
+  keys: readonly ElementKey[],
+  {
+    selection = selectionStore,
+    live = liveStore,
+    send = fetch,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+  }: Omit<CopyDeps, 'tree'> = {},
+): Promise<Held | null> {
+  const [first] = keys
+  if (!first) return null
+  return writeShifting<CutAnswer>(
+    first.frame,
+    first.hash,
+    'Nothing cut',
+    (from) => ({
+      url: '/api/clipboard/cut',
+      body: {
+        elements: keys.map(({ index }) => ({
+          ref: first.frame,
+          hash: from,
+          index,
+        })),
+      },
+    }),
+    () => select(selection, page, [first.frame]),
+    { live, send, notify },
+  )
+}
+
+/**
+ * Pastes the held elements in the frame's turn, right after the selected
+ * element in its parent, or last in the selected frame's body at the bytes it
+ * holds now, a placed one at its own offsets, then selects them.
+ */
+export async function pasteHeldElements(
+  page: string,
+  { frame, element }: { frame: string; element: ElementKey | null },
+  {
+    tree = treeAtHash,
+    selection = selectionStore,
+    live = liveStore,
+    send = fetch,
+    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
+  }: CopyDeps = {},
+): Promise<ElementKey[] | null> {
+  const read = element
+    ? await tree(frame, element.hash)
+    : await fetchTree(frame, send).catch(() => null)
+  const gap = !read
+    ? undefined
+    : element
+      ? gapAfter(read.elements, element.index, read.body)
+      : {
+          parent: read.body ?? (read.elements[0]?.index ?? 0) - 1,
+          before: null,
+        }
+  if (!read || !gap) {
+    notify({
+      title: NOT_PASTED,
+      description:
+        'The frame changed since it was read, so nothing was written.',
+    })
+    return null
+  }
+  const keysOf = ({ indexes = [], hash }: InsertResult) =>
+    indexes.map((index) => ({ frame, index, hash }))
+  const answer = await writeShifting<InsertResult>(
+    frame,
+    read.hash,
+    NOT_PASTED,
+    (from) => ({
+      url: '/api/clipboard/paste',
+      body: { into: { ref: frame, hash: from, ...gap } },
+    }),
+    (pasted) => selectElements(selection, page, keysOf(pasted)),
     { live, send, notify },
   )
   return answer && keysOf(answer)

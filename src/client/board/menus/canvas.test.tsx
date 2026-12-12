@@ -140,7 +140,7 @@ describe('CanvasMenu', () => {
   afterEach(() => {
     cleanup()
     clear(selectionStore)
-    clipboardStore.setState({ held: 0 })
+    clipboardStore.setState({ held: 0, kind: null })
     themeStore.setState({ choice: 'light', flipped: new Set() })
     modeStore.setState({ mode: 'edit', tool: 'move', hideUi: false })
     notesUi.setState({ open: null, drafts: {} })
@@ -441,7 +441,7 @@ describe('CanvasMenu', () => {
 
   it('lists the empty canvas items with the keys they stand in for', async () => {
     render(<Board page={PAGE} />)
-    clipboardStore.setState({ held: 1 })
+    clipboardStore.setState({ held: 1, kind: 'frames' })
 
     rightClick(emptyPoint())
 

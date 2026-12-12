@@ -37,8 +37,8 @@ function fakeCalls() {
     duplicateFrames: answer('duplicateFrames', copies),
     deleteFrames: answer('deleteFrames', []),
     flagFrames: answer('flagFrames', []),
-    copyFrames: answer('copyFrames', { held: 2 }),
-    cutFrames: answer('cutFrames', { held: 1 }),
+    copyFrames: answer('copyFrames', { held: 2, kind: 'frames' }),
+    cutFrames: answer('cutFrames', { held: 1, kind: 'frames' }),
     pasteFrames: answer('pasteFrames', copies),
   } as unknown as Structure
   return { sent, calls, copies }
@@ -235,9 +235,18 @@ describe('structureActions', () => {
     expect(enabled('frame.paste')).toBe(true)
   })
 
+  it('stands paste aside while the clipboard holds elements, so the element paste runs', () => {
+    const { selection, clipboard, enabled } = setup()
+    select(selection, PAGE, [A.ref])
+
+    clipboard.setState({ held: 2, kind: 'elements' })
+
+    expect(enabled('frame.paste')).toBe(false)
+  })
+
   it('pastes onto the page on the canvas and selects what it pasted', async () => {
     const { selection, clipboard, sent, copies, action } = setup()
-    clipboard.setState({ held: 2 })
+    clipboard.setState({ held: 2, kind: 'frames' })
 
     action('frame.paste').run()
     await settle()

@@ -9,6 +9,7 @@ import {
   registerActions,
 } from '@/client/actions/registry'
 import { toast } from '@/client/components/ui/toast'
+import { Toaster } from '@/client/components/ui/toast'
 import { CommandPalette } from '@/client/palette/commands'
 import { openOverlay } from '@/client/palette/overlay'
 import type { ElementTree } from '@/shared/records/elements'
@@ -21,7 +22,8 @@ import {
   selectElement,
   selectElements,
 } from '../selection'
-import { elementActions, focusOnBoard } from './actions'
+import { createClipboardStore } from '../structure/actions'
+import { cutToClipboard, elementActions, focusOnBoard } from './actions'
 import type { GroupMember, MemberEdit } from './group'
 
 const PAGE = 'studio/home'
@@ -97,10 +99,15 @@ function setup({
   members = null as readonly GroupMember[] | null,
   held = false,
   write = async (): Promise<boolean> => true,
+  holdsElements = false,
 } = {}) {
   const selection = createSelectionStore()
   const mode = createModeStore(1280)
   const deleted: unknown[][] = []
+  /** Each duplicate asked for, with the elements and offsets it carried. */
+  const duplicated: unknown[][] = []
+  /** Each copy, cut, and paste asked for, by its verb and what it named. */
+  const clipboard: unknown[][] = []
   /** Each move asked for, with the place it lands an element holding place 1 of 3 on. */
   const moved: unknown[][] = []
   /** Each wrap asked for, with the keys and the request it carried. */
@@ -128,6 +135,11 @@ function setup({
     boardFocused,
     writable: () => writable,
     remove: (...args) => void deleted.push(args),
+    duplicate: (...args) => void duplicated.push(args),
+    copy: (...args) => void clipboard.push(['copy', ...args]),
+    cut: (...args) => void clipboard.push(['cut', ...args]),
+    paste: (...args) => void clipboard.push(['paste', ...args]),
+    holdsElements: () => holdsElements,
     move: (at, key, to) => void moved.push([at, key, to(1, 3)]),
     group: () => members,
     wrap: (...args) => void wraps.push(args),
@@ -169,6 +181,8 @@ function setup({
     at,
     actions,
     deleted,
+    duplicated,
+    clipboard,
     moved,
     edits,
     wraps,
@@ -559,6 +573,162 @@ describe('element.delete', () => {
 
     expect(action('element.delete').enabled?.()).toBe(false)
   })
+})
+
+describe('element.duplicate', () => {
+  const H1 = { frame: HERO, index: 7, hash: HASH }
+  const P = { frame: HERO, index: 8, hash: HASH }
+  const member = (
+    index: number,
+    { placed }: Pick<GroupMember, 'placed'>,
+  ): GroupMember => ({
+    index,
+    box: { x: 0, y: 0, width: 10, height: 10 },
+    placed,
+    read: null,
+  })
+
+  it('binds Ctrl+D, which the frame duplicate also holds', () => {
+    const { action } = setup()
+
+    expect(action('element.duplicate').keys).toEqual(['$mod+KeyD'])
+  })
+
+  it('duplicates every selected element with the offsets a placed one holds', () => {
+    const { action, selection, duplicated } = setup({
+      members: [
+        member(7, { placed: { left: 10, top: 20 } }),
+        member(8, { placed: null }),
+      ],
+    })
+    selectElements(selection, PAGE, [H1, P])
+
+    action('element.duplicate').run()
+
+    expect(duplicated).toEqual([
+      [
+        PAGE,
+        [
+          { key: H1, placed: { left: 10, top: 20 } },
+          { key: P, placed: null },
+        ],
+      ],
+    ])
+  })
+
+  it('duplicates in the flow when the frame draws no element to measure', () => {
+    const { action, at, duplicated } = setup({ members: null })
+    at(7)
+
+    action('element.duplicate').run()
+
+    expect(duplicated).toEqual([[PAGE, [{ key: H1, placed: null }]]])
+  })
+
+  it('stands aside with a frame selected, so the frame duplicate runs', () => {
+    const { selection, action } = setup()
+
+    select(selection, PAGE, [HERO])
+
+    expect(action('element.duplicate').enabled?.()).toBe(false)
+  })
+
+  it('stands aside while the tab may not write', () => {
+    const { action, at } = setup({ writable: false })
+
+    at(7)
+
+    expect(action('element.duplicate').enabled?.()).toBe(false)
+  })
+})
+
+describe('element.copy, element.cut, and element.paste', () => {
+  const H1 = { frame: HERO, index: 7, hash: HASH }
+  const P = { frame: HERO, index: 8, hash: HASH }
+
+  it('binds Ctrl+C, Ctrl+X, and Ctrl+V, which the frame actions also hold', () => {
+    const { action } = setup()
+
+    expect(
+      ['element.copy', 'element.cut', 'element.paste'].map(
+        (id) => action(id).keys,
+      ),
+    ).toEqual([['$mod+KeyC'], ['$mod+KeyX'], ['$mod+KeyV']])
+  })
+
+  it.each([
+    ['copy', 'element.copy'],
+    ['cut', 'element.cut'],
+  ])('%ss every selected element', (verb, id) => {
+    const { action, selection, clipboard } = setup()
+    selectElements(selection, PAGE, [H1, P])
+
+    action(id).run()
+
+    expect(clipboard).toEqual([[verb, PAGE, [H1, P]]])
+  })
+
+  it.each(['element.copy', 'element.cut'])(
+    '%s stands aside with a frame selected, so the frame action runs',
+    (id) => {
+      const { selection, action } = setup()
+
+      select(selection, PAGE, [HERO])
+
+      expect(action(id).enabled?.()).toBe(false)
+    },
+  )
+
+  it('pastes right after the selected element', () => {
+    const { action, at, clipboard } = setup({ holdsElements: true })
+    at(7)
+
+    action('element.paste').run()
+
+    expect(clipboard).toEqual([['paste', PAGE, { frame: HERO, element: H1 }]])
+  })
+
+  it('pastes into the one selected frame', () => {
+    const { action, selection, clipboard } = setup({ holdsElements: true })
+    select(selection, PAGE, [HERO])
+
+    action('element.paste').run()
+
+    expect(clipboard).toEqual([['paste', PAGE, { frame: HERO, element: null }]])
+  })
+
+  it('stands paste aside while the clipboard holds frames, so the frame paste runs', () => {
+    const { action, at } = setup({ holdsElements: false })
+
+    at(7)
+
+    expect(action('element.paste').enabled?.()).toBe(false)
+  })
+
+  it('stands paste aside with nothing selected to paste into', () => {
+    const { action } = setup({ holdsElements: true })
+
+    expect(action('element.paste').enabled?.()).toBe(false)
+  })
+
+  it('stands paste aside with several frames selected', () => {
+    const { action, selection } = setup({ holdsElements: true })
+
+    select(selection, PAGE, [HERO, 'studio/home/mobile'])
+
+    expect(action('element.paste').enabled?.()).toBe(false)
+  })
+
+  it.each(['element.copy', 'element.cut', 'element.paste'])(
+    '%s stands aside while the tab may not write',
+    (id) => {
+      const { action, at } = setup({ writable: false, holdsElements: true })
+
+      at(7)
+
+      expect(action(id).enabled?.()).toBe(false)
+    },
+  )
 })
 
 describe('element.moveUp and element.moveDown', () => {
@@ -1257,5 +1427,25 @@ describe('removing a container', () => {
     at(6)
 
     expect(action('element.unwrap').enabled?.()).toBe(false)
+  })
+})
+
+describe('cutToClipboard', () => {
+  it('names the cut element as it stood before the cut took it out', async () => {
+    render(createElement(Toaster))
+    let tree: ElementTree | null = TREE
+    const clipboard = createClipboardStore()
+
+    await cutToClipboard(PAGE, [{ frame: HERO, index: 8, hash: HASH }], {
+      clipboard,
+      read: () => tree,
+      cut: async () => {
+        tree = null
+        return { held: 1, kind: 'elements' }
+      },
+    })
+
+    expect(await screen.findByText('Cut x')).toBeVisible()
+    expect(clipboard.getState()).toEqual({ held: 1, kind: 'elements' })
   })
 })

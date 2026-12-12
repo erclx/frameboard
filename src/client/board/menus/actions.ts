@@ -23,7 +23,11 @@ import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import { notesUi } from '../notes/tool'
 import { select, type SelectionStore, selectionStore } from '../selection'
-import { type ClipboardStore, clipboardStore } from '../structure/actions'
+import {
+  type ClipboardStore,
+  clipboardStore,
+  holds,
+} from '../structure/actions'
 import { placeFrame, type PresetStore, presetStore } from '../structure/tool'
 
 /** Where the open canvas menu was opened: the board point and the frame under it, null while none is open. */
@@ -109,7 +113,7 @@ export function menuActions(context: MenuContext): Action[] {
       palette: false,
       enabled: () =>
         writable() &&
-        clipboard.getState().held > 0 &&
+        holds(clipboard, 'frames') &&
         place.getState().at !== null,
       run: () => {
         const { at } = place.getState()

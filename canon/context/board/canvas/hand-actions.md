@@ -43,6 +43,16 @@ Owns the frame structure actions, being rename, duplicate, delete, hide, lock, c
 - A cut is a copy and a delete in one undo step
 - A paste lands on the page on the canvas, keeping each frame's box or sitting beside its source, and takes the next free name rather than writing over one
 
+### `src/client/board/element/actions.ts`
+
+Ctrl+D, C, X, and V on a selected element run `element.duplicate`, `element.copy`, `element.cut`, and `element.paste` from `element/actions.ts`, each sharing its key with the frame action that stands aside. One clipboard holds frames or elements, each copy or cut replacing the other kind, so Ctrl+V pastes what was copied last.
+
+- Ctrl+D lands the copies in one undo step, an in-flow one right after its original and a placed one at its own offsets, stacked last in the parent
+- `duplicateElements` in `place/write.ts` keeps the last copies in tab memory, so Ctrl+D on moved copies repeats the step, and a selection off them, as a delete or an insert leaves, drops it
+- Ctrl+V lands after the selected element or last in the one selected frame's body, pinning the look the frame held at the copy gave each element
+- A cut is a hold and a delete in one undo step, and a paste into a claimed frame refuses with the claim toast
+- Every write refuses a locked element or a part of a component copy, and the paste a frame of another project
+
 ### `src/client/board/geometry/`
 
 Owns turning pointer and keys into frame boxes apart from pan and zoom, with `gestures.ts` binding `d3-drag`, `draw.ts` drawing the overlay, pure `snap.ts`, `resize.ts`, and `hit.ts`, and `write.ts` sending every box through `POST /api/frames/boxes`. A press while an inspector field has focus blurs and applies it.

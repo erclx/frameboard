@@ -2,8 +2,12 @@ import {
   ArrowDown,
   ArrowUp,
   BringToFront,
+  ClipboardPaste,
+  Copy,
+  CopyPlus,
   EyeOff,
   Lock,
+  Scissors,
   SendToBack,
   Trash2,
 } from 'lucide-react'
@@ -16,6 +20,7 @@ import {
 } from '@/client/actions/registry'
 import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
+import { structure } from '@/client/live/structure'
 import { align, distribute } from '@/shared/arrange'
 import { isComponentName } from '@/shared/components'
 import type { ElementTree } from '@/shared/records/elements'
@@ -23,12 +28,17 @@ import type { ElementTree } from '@/shared/records/elements'
 import { ALIGNMENTS, DISTRIBUTIONS, NUDGE_REST_MS } from '../geometry/actions'
 import type { Box } from '../geometry/box'
 import { fitElements } from '../inspector/element/fit'
+import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import { notesUi } from '../notes/tool'
 import { guessFlow } from '../place/flow-guess'
 import {
+  cutElements,
   deleteElements,
+  type DuplicatedElement,
+  duplicateElements,
   moveElementTo,
+  pasteHeldElements,
   unwrapElement,
   type WrapRequest,
   wrapSelection,
@@ -41,6 +51,12 @@ import {
   type SelectionStore,
   selectionStore,
 } from '../selection'
+import {
+  type ClipboardStore,
+  clipboardStore,
+  holds,
+  showHeld,
+} from '../structure/actions'
 import { type ElementFlag, flagElements } from './flags'
 import { arrangeMembers, type GroupMember, moveMembers } from './group'
 import { type GroupEdit, shownGroup, startGroupEdit } from './resize'
@@ -83,6 +99,19 @@ export interface ElementContext {
   writable: () => boolean
   /** Deletes the selected elements, which `deleteElements` does on the board. */
   remove: (page: string, keys: readonly ElementKey[]) => void
+  /** Lands a copy of each element beside its original, which `duplicateElements` does on the board. */
+  duplicate: (page: string, elements: readonly DuplicatedElement[]) => void
+  /** Holds the elements on the board clipboard, which `copyElements` does on the board. */
+  copy: (page: string, keys: readonly ElementKey[]) => void
+  /** Holds the elements and takes them out of their frame, which `cutElements` does on the board. */
+  cut: (page: string, keys: readonly ElementKey[]) => void
+  /** Lands the held elements right after `element`, or last in the frame with none, which `pasteHeldElements` does on the board. */
+  paste: (
+    page: string,
+    target: { frame: string; element: ElementKey | null },
+  ) => void
+  /** True while the board clipboard holds elements rather than frames or nothing. */
+  holdsElements: () => boolean
   /** Moves an element to the place `to` maps its own to among its siblings, which `moveElementTo` does on the board. */
   move: (
     page: string,
@@ -377,6 +406,25 @@ export function elementActions(context: ElementContext): Action[] {
     }
     return { page: state.page, key }
   }
+  // The selected element, or the one selected frame, on the page the canvas shows.
+  const pasteTarget = () => {
+    const { page, frames, element } = selection.getState()
+    const [frame] = frames
+    if (
+      mode.getState().mode !== 'edit' ||
+      !context.writable() ||
+      !context.holdsElements() ||
+      page !== context.page() ||
+      !page ||
+      !frame ||
+      (!element && frames.length !== 1)
+    ) {
+      return null
+    }
+    return element
+      ? { page, frame: element.frame, element }
+      : { page, frame, element: null }
+  }
   // Each flag turns off only once every selected element holds it, as the frames' lock does.
   const flagged = (flag: ElementFlag) => {
     const held = () => {
@@ -572,6 +620,71 @@ export function elementActions(context: ElementContext): Action[] {
         if (state.page && keys.length > 0) context.remove(state.page, keys)
       },
     },
+    {
+      id: 'element.duplicate',
+      label: 'Duplicate',
+      group: 'selection',
+      command: { label: 'Duplicate element', icon: CopyPlus },
+      // The frame duplicate holds the same key and stands aside while an element is selected.
+      keys: ['$mod+KeyD'],
+      enabled: () => elementSelected() && context.writable(),
+      run: () => {
+        const state = selection.getState()
+        const keys = selectedElements(state)
+        if (!state.page || keys.length === 0) return
+        const members = context.group(keys)
+        context.duplicate(
+          state.page,
+          keys.map((key) => ({
+            key,
+            placed:
+              members?.find((member) => member.index === key.index)?.placed ??
+              null,
+          })),
+        )
+      },
+    },
+    // The frame copy, cut, and paste hold the same keys, standing aside while an element is selected or elements are held.
+    {
+      id: 'element.copy',
+      label: 'Copy',
+      group: 'selection',
+      command: { label: 'Copy element', icon: Copy },
+      keys: ['$mod+KeyC'],
+      enabled: () => elementSelected() && context.writable(),
+      run: () => {
+        const state = selection.getState()
+        const keys = selectedElements(state)
+        if (state.page && keys.length > 0) context.copy(state.page, keys)
+      },
+    },
+    {
+      id: 'element.cut',
+      label: 'Cut',
+      group: 'selection',
+      command: { label: 'Cut element', icon: Scissors },
+      keys: ['$mod+KeyX'],
+      enabled: () => elementSelected() && context.writable(),
+      run: () => {
+        const state = selection.getState()
+        const keys = selectedElements(state)
+        if (state.page && keys.length > 0) context.cut(state.page, keys)
+      },
+    },
+    {
+      id: 'element.paste',
+      label: 'Paste',
+      group: 'selection',
+      command: { label: 'Paste elements', icon: ClipboardPaste },
+      keys: ['$mod+KeyV'],
+      enabled: () => pasteTarget() !== null,
+      run: () => {
+        const target = pasteTarget()
+        if (!target) return
+        const { page, ...into } = target
+        context.paste(page, into)
+      },
+    },
     // Ahead of the frame's own, which hold the same keys.
     {
       id: 'element.hide',
@@ -686,6 +799,11 @@ export function useElementActions(
         boardFocused: focusOnBoard,
         writable: () => liveStore.getState().canWrite,
         remove: (at, keys) => void deleteElements(at, keys),
+        duplicate: (at, elements) => void duplicateElements(at, elements),
+        copy: (_at, keys) => copyElements(keys),
+        cut: (at, keys) => void cutToClipboard(at, keys),
+        paste: (at, target) => void pasteHeldElements(at, target),
+        holdsElements: () => holds(clipboardStore, 'elements'),
         move: (at, key, to) => void moveElementTo(at, key, to),
         group: (keys) => shownGroup(document, keys),
         editGroup: startGroupEdit,
@@ -714,12 +832,60 @@ export function useElementActions(
       }),
       notesUi.subscribe(refreshActions),
       trees.store.subscribe(refreshActions),
+      clipboardStore.subscribe(refreshActions),
     ]
     return () => {
       for (const stop of unsubscribe) stop()
       unregister()
     }
   }, [page, openText])
+}
+
+/** One element by the name its Layers row shows, or how many. */
+function named(
+  keys: readonly ElementKey[],
+  read: typeof treeOf = treeOf,
+): string {
+  const [key] = keys
+  if (keys.length !== 1 || !key) return `${keys.length} elements`
+  const row = read(key.frame)?.elements.find(
+    (element) => element.index === key.index,
+  )
+  return row?.name ?? 'the element'
+}
+
+/**
+ * Cuts the elements onto the board clipboard and toasts what it holds, named
+ * from the tree before the cut, whose reload no longer holds them.
+ */
+export async function cutToClipboard(
+  page: string,
+  keys: readonly ElementKey[],
+  {
+    cut = cutElements,
+    clipboard = clipboardStore,
+    read = treeOf,
+  }: {
+    cut?: typeof cutElements
+    clipboard?: ClipboardStore
+    read?: typeof treeOf
+  } = {},
+): Promise<void> {
+  const title = `Cut ${named(keys, read)}`
+  const held = await cut(page, keys)
+  if (held) showHeld(clipboard, held, title)
+}
+
+/** Holds the elements on the board clipboard, toasting what it holds, since nothing on the canvas shows it. */
+function copyElements(keys: readonly ElementKey[]): void {
+  structure
+    .copyElements(
+      keys.map(({ frame, hash, index }) => ({ ref: frame, hash, index })),
+    )
+    .then(
+      (held) => showHeld(clipboardStore, held, `Copied ${named(keys)}`),
+      reportRefusal(`Couldn't copy ${named(keys)}`),
+    )
 }
 
 /** The id an element's align or distribute takes beside the frames' `arrange.<name>`. */

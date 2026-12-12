@@ -23,6 +23,21 @@ export type FrameFlag = 'hidden' | 'locked' | 'showOverflow'
 /** How a frame holds its height: at a size, at its content's, or at a screen the page scrolls past. */
 export type HeightMode = 'fixed' | 'fit' | 'scroll'
 
+/** What the board clipboard holds once a copy or a cut lands, each kind replacing the other. */
+export type HeldKind = 'frames' | 'elements'
+
+export interface Held {
+  held: number
+  kind: HeldKind | null
+}
+
+/** One element a copy names, at the bytes its frame rendered when it was selected. */
+export interface NamedElement {
+  ref: string
+  hash: string
+  index: number
+}
+
 /** What an undo or redo answers: the page to show, or null to stay, and the frames it touched. */
 export interface StepAnswer {
   page: string | null
@@ -165,9 +180,12 @@ export function createStructure(send: typeof fetch = fetch) {
     deleteFrames: (refs: readonly string[]) =>
       held<string[]>(refs, 'delete', '/api/frame/delete', { refs }),
     copyFrames: (refs: readonly string[]) =>
-      post<{ held: number }>('/api/clipboard/copy', { refs }),
+      post<Held>('/api/clipboard/copy', { refs }),
     cutFrames: (refs: readonly string[]) =>
-      held<{ held: number }>(refs, 'cut', '/api/clipboard/cut', { refs }),
+      held<Held>(refs, 'cut', '/api/clipboard/cut', { refs }),
+    /** Holds elements of one frame in place of frames, refused once the frame left the bytes they were named in. */
+    copyElements: (elements: readonly NamedElement[]) =>
+      post<Held>('/api/clipboard/copy', { elements }),
     /** Pastes onto a page, with the group's top left at `at` when given and beside its source otherwise. */
     pasteFrames: (page: string, at?: { x: number; y: number }) =>
       post<FrameRecord[]>('/api/clipboard/paste', { ref: page, at }),

@@ -20,18 +20,46 @@ import {
 } from '@/client/actions/registry'
 import { toast } from '@/client/components/ui/toast'
 import { type LiveStore, liveStore } from '@/client/live/store'
-import { type Structure, structure } from '@/client/live/structure'
+import {
+  type Held,
+  type HeldKind,
+  type Structure,
+  structure,
+} from '@/client/live/structure'
 import type { FrameRecord } from '@/shared/records/list'
 
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore, panelShown } from '../mode'
 import { select, type SelectionStore, selectionStore } from '../selection'
 
-/** How many frames the server holds to paste, zero until a copy or cut and again once the socket drops. */
-export type ClipboardStore = StoreApi<{ held: number }>
+/** How many frames or elements the server holds to paste, zero until a copy or cut and again once the socket drops. */
+export type ClipboardStore = StoreApi<Held>
 
 export function createClipboardStore(): ClipboardStore {
-  return createStore<{ held: number }>()(() => ({ held: 0 }))
+  return createStore<Held>()(() => ({ held: 0, kind: null }))
+}
+
+/** Whether the clipboard holds what a paste of `kind` lands, since a copy of either kind replaces the other. */
+export function holds(clipboard: ClipboardStore, kind: HeldKind): boolean {
+  const state = clipboard.getState()
+  return state.kind === kind && state.held > 0
+}
+
+/** Mirrors what the server holds after a copy or a cut, and toasts it, since nothing on the canvas shows it. */
+export function showHeld(
+  clipboard: ClipboardStore,
+  held: Held,
+  title: string,
+): void {
+  clipboard.setState({ held: held.held, kind: held.kind })
+  toast.add({
+    title,
+    description:
+      held.kind === 'elements'
+        ? `Paste with ${keyLabel('$mod+KeyV')} into any frame of this project.`
+        : `Paste with ${keyLabel('$mod+KeyV')} on any page.`,
+    type: 'success',
+  })
 }
 
 export const clipboardStore = createClipboardStore()
@@ -128,16 +156,8 @@ export function structureActions(context: StructureContext): Action[] {
   const named = (frames: readonly FrameRecord[]) =>
     frames.length === 1 ? (frames[0]?.name ?? '') : `${frames.length} frames`
   /** Nothing on the canvas shows a copy or a cut, so each toasts once the server holds it. */
-  const hold =
-    (verb: string, frames: readonly FrameRecord[]) =>
-    (held: { held: number }) => {
-      clipboard.setState(held)
-      toast.add({
-        title: `${verb} ${named(frames)}`,
-        description: `Paste with ${keyLabel('$mod+KeyV')} on any page.`,
-        type: 'success',
-      })
-    }
+  const hold = (verb: string, frames: readonly FrameRecord[]) => (held: Held) =>
+    showHeld(clipboard, held, `${verb} ${named(frames)}`)
 
   return [
     {
@@ -264,7 +284,7 @@ export function structureActions(context: StructureContext): Action[] {
       group: 'frame',
       command: { label: 'Paste frames', icon: ClipboardPaste },
       keys: ['$mod+KeyV'],
-      enabled: () => writable() && clipboard.getState().held > 0,
+      enabled: () => writable() && holds(clipboard, 'frames'),
       run: () => {
         calls
           .pasteFrames(context.page())
@@ -306,7 +326,7 @@ export function useStructureActions(
       clipboardStore.subscribe(refreshActions),
       liveStore.subscribe((state, previous) => {
         if (!state.connected && previous.connected) {
-          clipboardStore.setState({ held: 0 })
+          clipboardStore.setState({ held: 0, kind: null })
         }
         refreshActions()
       }),
