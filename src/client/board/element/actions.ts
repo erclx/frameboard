@@ -14,6 +14,7 @@ import {
   refreshActions,
   registerActions,
 } from '@/client/actions/registry'
+import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import { align, distribute } from '@/shared/arrange'
 import { isComponentName } from '@/shared/components'
@@ -298,6 +299,8 @@ export function elementActions(context: ElementContext): Action[] {
       timer = setTimeout(flush, NUDGE_REST_MS)
     },
   })
+  const unmoved = (description: string) =>
+    toast.add({ title: 'Nothing moved', description, type: 'warning' })
   // A flow member disables it, since its place is its container's alignment.
   const arrange = (
     least: number,
@@ -320,8 +323,17 @@ export function elementActions(context: ElementContext): Action[] {
         const found = ready()
         if (!found) return
         const edits = arrangeMembers(found.members, arranged)
-        if (edits.length === 0) return
-        void context.editGroup(found.page, found.keys)?.commit(edits)
+        // An enabled press is never silent: a refused write already toasts, so only these two cases are left to name.
+        if (edits.length === 0) {
+          unmoved('These shapes already line up.')
+          return
+        }
+        context
+          .editGroup(found.page, found.keys)
+          ?.commit(edits)
+          .catch((error: unknown) =>
+            unmoved(error instanceof Error ? error.message : String(error)),
+          )
       },
     }
   }
