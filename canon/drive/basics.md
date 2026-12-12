@@ -48,9 +48,12 @@ Check that the click selected the container, the first double-click the text wit
 
 1. Switch the container to Horizontal, turn Wrap on, then switch it to Vertical.
 2. Set the box's width to Fill.
-3. Switch the text to Absolute from Position, then back to In flow.
+3. Switch the text to Absolute from Position, reload the board, then switch it back to In flow.
+4. Click bare canvas and hover the container, then select the box and hover the text holding Alt.
 
-Check that the Wrap toggle wrote `flex-wrap: wrap` under Horizontal and stands disabled under Vertical. Check that the box carries `align-self: stretch`, that the text ends back in the flow, and that the container reads Hug again with no `width` or `height` the placement froze.
+Check that the Wrap toggle wrote `flex-wrap: wrap` under Horizontal and stands disabled under Vertical. Check that the box carries `align-self: stretch`, that Absolute wrote only `position: relative` on the container, and that the text ends back in the flow with no `white-space: nowrap`.
+
+Check that the hover drew the container's solid line with a dotted one on the text and the box, and that Alt drew a line and a px number for each gap between the box and the text, gone once Alt is let go.
 
 ## 6. History
 
