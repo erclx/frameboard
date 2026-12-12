@@ -574,6 +574,7 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
         data-element-selection
         data-element-locked={locked || undefined}
         data-element-editing={typed || undefined}
+        data-element-turning={turned !== null || undefined}
         className="pointer-events-none absolute"
         style={{
           left: box.x,

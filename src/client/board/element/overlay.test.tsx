@@ -346,6 +346,7 @@ describe('ElementOverlay', () => {
 
       act(() => rotatingStore.setState({ key, degrees: -45 }))
       expect(chip(drawn)).toHaveTextContent(/^-45°$/)
+      expect(outline(drawn)).toHaveAttribute('data-element-turning')
 
       act(() => rotatingStore.setState(null))
       expect(chip(drawn)).toHaveTextContent(/^248 × Hug$/)
