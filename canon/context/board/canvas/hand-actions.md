@@ -15,7 +15,7 @@ A gesture change reads `canon/figma/index.md` first, the record of Figma's docum
 
 ### `src/client/board/element/`
 
-Owns picking, walking, and outlining elements. A click picks the frame's own child or a held element's sibling, Ctrl-click (Cmd on macOS) the deepest, a double-click one level below, and Shift-click or a marquee several. Selecting writes nothing, and a hover dots the hovered element's children and with Alt shows its gaps to the selection.
+Owns picking, walking, and outlining elements, with the board's `selection.ts`. A click picks the frame's own child or a held element's sibling, Ctrl-click (Cmd on macOS) the deepest, a double-click one level below, and Shift-click or a marquee several. Selecting writes nothing, and it draws the media bar, binding links, ghosts, and hover line.
 
 - A selection holds the hash the frame rendered, and a reload showing other bytes drops it to the frame unless the board's own edit or undo left those bytes or is still in flight
 - An undo or redo keeps the element only while the tree at the answered hash matches the picked one in each index, parent, tag, and every name but its own

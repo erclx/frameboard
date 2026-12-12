@@ -21,7 +21,7 @@ Owns an element's sections, from a kit's modifier chips, Position with rotation,
 - Fill opacity below 100 percent writes `color-mix(in srgb, var(--token) N%, transparent)` over a token and an 8-digit hex over a raw hex, so children keep their own opacity
 - Colors and shadows read from the static cascade the checks use, and only a token sheet's name reads as a token, a frame's own reading as its chain's first
 - Family lists no face from a project's `assets/` folder, since nothing reads the `@font-face` rules there
-- Absolute writes only `position: relative` on a static parent, refused as `reanchors-descendant` where that would move another anchored element, and In flow drops a parent size at its hug
+- Absolute writes only `position: relative` on a static parent, refused as `reanchors-descendant` where that moves another anchored element, and In flow drops `nowrap` on text alone, an agent's too
 
 ### `src/client/board/inspector/element/layout.tsx`
 
