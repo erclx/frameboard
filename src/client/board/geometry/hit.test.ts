@@ -11,6 +11,8 @@ import {
   handleAt,
   handleCursor,
   onOutline,
+  ROTATE_CURSOR,
+  rotateAt,
   selectedElementBox,
   selectedElementBoxes,
   selectedGroupBox,
@@ -98,6 +100,41 @@ describe('cornerAt', () => {
 
   it('keeps the reach its screen size when zoomed out', () => {
     expect(cornerAt(BOUNDS, { x: 120, y: 80 }, 0.25)).toBe('nw')
+  })
+})
+
+describe('rotateAt', () => {
+  const BOUNDS = { x: 100, y: 100, width: 200, height: 100 }
+
+  it.each([
+    [{ x: 90, y: 90 }, 'nw'],
+    [{ x: 315, y: 85 }, 'ne'],
+    [{ x: 85, y: 210 }, 'sw'],
+    [{ x: 308, y: 220 }, 'se'],
+    [{ x: 290, y: 88 }, 'ne'],
+  ] as const)('takes the corner a turn starts from at %o', (point, corner) => {
+    expect(rotateAt(BOUNDS, point, 1)).toBe(corner)
+  })
+
+  it('answers nothing within the resize reach or past 20 px', () => {
+    expect(rotateAt(BOUNDS, { x: 304, y: 204 }, 1)).toBeNull()
+    expect(rotateAt(BOUNDS, { x: 325, y: 200 }, 1)).toBeNull()
+    expect(rotateAt(BOUNDS, { x: 200, y: 90 }, 1)).toBeNull()
+  })
+
+  it('answers nothing inside the box', () => {
+    expect(rotateAt(BOUNDS, { x: 290, y: 190 }, 1)).toBeNull()
+  })
+
+  it('reads its reach in screen pixels', () => {
+    expect(rotateAt(BOUNDS, { x: 311, y: 211 }, 2)).toBeNull()
+    expect(rotateAt(BOUNDS, { x: 305, y: 205 }, 2)).toBe('se')
+  })
+
+  it('draws a cursor the browser can fall back from', () => {
+    expect(ROTATE_CURSOR).toMatch(
+      /^url\("data:image\/svg\+xml,.+"\) 12 12, crosshair$/,
+    )
   })
 })
 
