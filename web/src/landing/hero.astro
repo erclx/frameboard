@@ -17,18 +17,39 @@ import InstallCommand from './install-command.astro'
     <div class="shot group relative mt-9 sm:mt-14" data-film>
       <picture>
         <source
-          media="(prefers-color-scheme: dark)"
+          media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)"
           srcset="/hero-still-dark.png"
+          data-dark-media="(prefers-reduced-motion: reduce)"
+        />
+        <source
+          media="(prefers-reduced-motion: reduce)"
+          srcset="/hero-still.png"
+        />
+        <source
+          media="(prefers-color-scheme: dark)"
+          srcset="/hero-loop-dark.webp"
           data-dark-media="all"
+          data-loop
+          data-still="/hero-still-dark.png"
         />
         <img
           class="aspect-[880/587] object-cover"
-          src="/hero-still.png"
+          src="/hero-loop.webp"
           width="880"
           height="587"
-          alt="The Frameboard board in Play, showing the House at Kerry Head render beside its 3D model and a sun slider at 17:00"
+          alt="An architect pins a client's question, the agent builds a 3D model, and it turns to the deck side"
+          data-loop
+          data-still="/hero-still.png"
         />
       </picture>
+      <button
+        type="button"
+        class="pause absolute right-[18px] bottom-[18px] h-[30px] cursor-pointer rounded-md border border-line bg-panel px-3 font-sans text-[13px] text-fg opacity-100 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 motion-reduce:hidden aria-pressed:opacity-100 [@media(hover:hover)]:opacity-0"
+        hidden
+        aria-pressed="false"
+      >
+        Pause
+      </button>
       <a
         class="absolute top-1/2 left-1/2 flex size-14 -translate-1/2 items-center justify-center rounded-full bg-accent text-on-accent focus-visible:outline-fg sm:size-[72px]"
         href="/film.mp4"
@@ -52,6 +73,8 @@ import InstallCommand from './install-command.astro'
 
 <script>
   import { wireFilmPlayer } from './film-player'
+  import { wireHeroPause } from './hero-pause'
 
+  wireHeroPause()
   wireFilmPlayer()
 </script>
