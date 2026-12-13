@@ -105,7 +105,7 @@ On Windows and the AppImage, the app downloads a new version in the background a
         <img src=".github/readme-themes/hand-edits.webp" alt="Three room cards wrapped in a row with auto layout, the gap stepped down, then one card filled with a color token" width="420">
       </picture>
       <br><b>Hand edits</b><br>
-      Wrap several elements in a row, set its gap and fills by hand, and export any of it as a PNG.
+      Wrap several elements in a row with auto layout, then set the gap and fills by hand.
     </td>
   </tr>
 </table>
