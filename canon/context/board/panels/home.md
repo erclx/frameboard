@@ -13,7 +13,7 @@ Owns where the developer picks a project or another board, being the home view, 
 
 ### `src/client/home/`
 
-Owns the home view, every project a card or a list row, under a header with the layout switch, New project and New folder, the theme toggle, and Sort. A title renames through `POST /api/project/title`. Shift-click, Shift+Enter, and Ctrl+A select within one list, which a filter, layout, or folder change clears.
+Owns the home view, every project a card or a list row, under a header with the layout switch, New project and New folder, the theme toggle, and Sort. A title renames through `POST /api/project/title`. Shift-click, Shift+Enter, Ctrl+A, and a card's checkbox or Space select within one list, which a filter, layout, or folder change clears.
 
 - `thumbnails.ts` asks for the shown theme's stamps on mount, a theme flip, a reconnect, and a changed frame, and a card's box pulses grey until its capture loads, held still without one
 - An `invalid-name` refusal stays inline under the rename field, and a board's New project goes home first, since leaving the board clears the state the add opens
