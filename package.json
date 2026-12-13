@@ -104,12 +104,12 @@
     "eslint-plugin-check-file": "^3.3.2",
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "fast-check": "^4.10.2",
-    "hono": "^4.13.13",
+    "hono": "^5.0.1",
     "husky": "^9.1.7",
     "jsdom": "^31.0.0",
     "lucide-react": "^1.57.0",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
     "parse5": "^8.1.1",
     "parse5-htmlparser2-tree-adapter": "^8.0.2",
     "playwright": "^1.64.1",
@@ -135,7 +135,7 @@
     "playwright-core": "1.65.2"
   },
   "peerDependencies": {
-    "oxfmt": "0.81.0"
+    "oxfmt": "0.82.0"
   },
   "peerDependenciesMeta": {
     "oxfmt": {
