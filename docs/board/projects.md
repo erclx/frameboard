@@ -24,6 +24,12 @@ A card names its project and holds its quickest actions.
 - A project's name can hold spaces and any other characters. Its folder takes a safe name made from it, which the rename field shows under what you type.
 - Hover a card for Rename, Pin, and More on its corner, More opening the same menu a right-click does
 
+Several projects can be selected and acted on together.
+
+- Shift-click two projects to select those between them, or press Ctrl+A for every project shown
+- The right-click menu and Delete then move, archive, pin, or delete the whole selection, and one Undo brings a deleted set back
+- Escape or a press on empty space clears it, and Ctrl or Cmd-click still opens a project in a new tab
+
 ## Board rail
 
 The rail beside home lists the boards served on this machine, so you switch between boards without a terminal. A board under the temp folder or a Claude job's `tmp/` never lists, since agents and tests make those, and a tab that only reads shows no rail.
