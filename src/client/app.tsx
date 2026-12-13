@@ -20,6 +20,7 @@ import { HomeLoading } from './home/loading'
 import { useLive } from './live/store'
 import { CommandPalette } from './palette/commands'
 import { ShortcutsSheet } from './palette/shortcuts'
+import { ICON_STROKE, SHELL_BOX } from './shell/frame'
 import { useTabTitle } from './title/use-tab-title'
 
 /** The toasts that draw their own body in the one stack. */
@@ -27,9 +28,6 @@ const TOAST_BODIES = {
   [CHANGE_TOAST]: ChangeToastBody,
   [SHOW_OFFER]: ShowOfferBody,
 }
-
-/** Every icon at the one stroke weight the references draw. */
-const ICON_STROKE = 1.6
 
 /** The board's routes over the live store, which `main.tsx` connects to the server. */
 export function App() {
@@ -53,7 +51,7 @@ function Shell() {
   useEffect(() => watchExpiredLink(), [])
 
   return (
-    <div className="relative h-svh overflow-auto bg-background text-foreground">
+    <div className={SHELL_BOX}>
       <TabTitle />
       {loaded ? (
         <Switch>
