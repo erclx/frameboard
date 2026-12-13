@@ -22,8 +22,10 @@ import {
   renameProject,
   selectRange,
   stopProjectRename,
+  toggleProject,
   useProjectSelected,
   useRenamingProject,
+  useSelecting,
 } from '@/client/projects/actions'
 import { titledFolder } from '@/shared/names'
 import type { ProjectRecord } from '@/shared/records/list'
@@ -74,13 +76,9 @@ export function ProjectCard({
   captures,
 }: ProjectItemProps & { captures: Captures }) {
   const renaming = useRenamingProject(project.name) !== null
-  const selected = useProjectSelected(project.name)
   return (
     // The radius is the card's, since a drop over the card rings this wrapper.
     <div className="group/project relative rounded-xl">
-      {selected ? (
-        <SelectedMark className="absolute top-3 left-3 z-10" />
-      ) : null}
       <ProjectLink
         project={project}
         tabbable={tabbable}
@@ -112,6 +110,8 @@ export function ProjectCard({
       {renaming ? null : (
         <ProjectCorner project={project} pinned={pinned} calls={calls} />
       )}
+      {/* Over the well's corner, where #606's check sat, the box's 16px at 12px in. */}
+      <SelectBox project={project} className="absolute top-2 left-2" />
     </div>
   )
 }
@@ -184,31 +184,60 @@ export function ProjectRow({
   now,
   className,
 }: ProjectItemProps & { className?: string }) {
-  const selected = useProjectSelected(project.name)
+  const canWrite = useLive((state) => state.canWrite)
+  const selecting = useSelecting()
   return (
-    <ProjectLink
-      project={project}
-      tabbable={tabbable}
-      calls={calls}
-      className={cn(ROW, ROW_COLUMNS, className)}
-    >
-      {selected ? <SelectedMark /> : <Mini project={project} />}
-      <ProjectName
+    <div className="group/project relative">
+      <ProjectLink
         project={project}
+        tabbable={tabbable}
         calls={calls}
-        type="font-medium"
-        unseen={unseen}
-        pinned={pinned}
-        className="pr-4"
-      />
-      {/* Below sm the row keeps its name, so a narrow window never scrolls sideways. */}
-      <span className="hidden truncate sm:block">
-        <Edited project={project} now={now} prefix="" />
+        // On the wrapper's hover, so pointing at the box beside the link keeps the tint.
+        className={cn(
+          ROW,
+          ROW_COLUMNS,
+          'group-hover/project:bg-accent',
+          className,
+        )}
+      >
+        <Mini
+          project={project}
+          // The box stands in the thumbnail's cell whenever it shows.
+          className={
+            !canWrite
+              ? undefined
+              : selecting
+                ? 'invisible'
+                : 'group-hover/project:invisible group-has-focus-visible/project:invisible pointer-coarse:invisible'
+          }
+        />
+        <ProjectName
+          project={project}
+          calls={calls}
+          type="font-medium"
+          unseen={unseen}
+          pinned={pinned}
+          className="pr-4"
+        />
+        {/* Below sm the row keeps its name, so a narrow window never scrolls sideways. */}
+        <span className="hidden truncate sm:block">
+          <Edited project={project} now={now} prefix="" />
+        </span>
+        <span className="hidden sm:block">
+          <Created project={project} />
+        </span>
+      </ProjectLink>
+      {/* The row's own grid laid over it, so the box lands on the thumbnail cell at any indent. */}
+      <span
+        className={cn(
+          'pointer-events-none absolute inset-0 grid items-center px-4',
+          ROW_COLUMNS,
+          className,
+        )}
+      >
+        <SelectBox project={project} className="pointer-events-auto ml-1" />
       </span>
-      <span className="hidden sm:block">
-        <Created project={project} />
-      </span>
-    </ProjectLink>
+    </div>
   )
 }
 
@@ -233,6 +262,7 @@ function ProjectLink({
 }: ProjectLinkProps) {
   const renaming = useRenamingProject(project.name) !== null
   const selected = useProjectSelected(project.name)
+  const canWrite = useLive((state) => state.canWrite)
   if (renaming) return <div className={className}>{children}</div>
   return (
     <ProjectMenu
@@ -260,6 +290,12 @@ function ProjectLink({
             clearSelection(project.name)
           }}
           onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
+            if (event.key === ' ' && !modified(event) && canWrite) {
+              // Held back, since Space on a link scrolls the page.
+              event.preventDefault()
+              toggleProject(project.name)
+              return
+            }
             if (event.key === 'Enter' && event.shiftKey) {
               event.preventDefault()
               selectRange(shownProjects(event.currentTarget), project.name)
@@ -282,19 +318,57 @@ function ProjectLink({
   )
 }
 
-/** The check a selected card or row shows, so the ring is not the selection's only mark. */
-function SelectedMark({ className }: { className?: string }) {
+/**
+ * Adds a project to the selection or drops it, beside the link rather than in
+ * it. Out of the tab sequence, since Space on the card toggles it.
+ */
+function SelectBox({
+  project,
+  className,
+}: {
+  project: ProjectRecord
+  className?: string
+}) {
+  const canWrite = useLive((state) => state.canWrite)
+  const selected = useProjectSelected(project.name)
+  const selecting = useSelecting()
+  if (!canWrite) return null
   return (
-    <span
-      aria-hidden
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={selected}
+      aria-label={`Select ${projectLabel(project)}`}
+      tabIndex={-1}
+      // Home clears the selection on a press outside the cards, which this marker exempts.
+      data-project-corner
+      onClick={() => toggleProject(project.name)}
       className={cn(
-        'pointer-events-none grid size-4 place-items-center rounded bg-primary text-primary-foreground',
+        // 24px to press, drawing a 16px box, and 44px under a touch pointer.
+        'group/box relative grid size-6 place-items-center rounded-md outline-none before:absolute before:inset-0 pointer-coarse:before:-inset-2.5 focus-visible:ring-2 focus-visible:ring-ring/50',
+        selecting
+          ? 'opacity-100'
+          : 'opacity-0 group-hover/project:opacity-100 group-has-focus-visible/project:opacity-100 pointer-coarse:opacity-100',
         className,
       )}
     >
-      <Check className="size-3" strokeWidth={3} />
-    </span>
+      <span
+        aria-hidden
+        className={cn(
+          'grid size-4 place-items-center rounded',
+          selected
+            ? 'bg-primary text-primary-foreground'
+            : 'border-[1.5px] border-muted-foreground bg-card group-hover/box:border-foreground',
+        )}
+      >
+        {selected ? <Check className="size-3" strokeWidth={3} /> : null}
+      </span>
+    </button>
   )
+}
+
+function modified(event: KeyboardEvent): boolean {
+  return event.shiftKey || event.ctrlKey || event.metaKey || event.altKey
 }
 
 /** The actions a key runs on the focused card, Enter opening it as a link does. */
@@ -421,11 +495,20 @@ function TitleField({
 }
 
 /** The row's small mark, being the card's skeleton at the size of a list row. */
-function Mini({ project }: { project: ProjectRecord }) {
+function Mini({
+  project,
+  className,
+}: {
+  project: ProjectRecord
+  className?: string
+}) {
   return (
     <span
       aria-hidden
-      className="block h-[22px] w-8 overflow-hidden rounded bg-background p-[5px]"
+      className={cn(
+        'block h-[22px] w-8 overflow-hidden rounded bg-background p-[5px]',
+        className,
+      )}
     >
       <FrameSkeleton project={project} className="size-full" />
     </span>

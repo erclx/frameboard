@@ -272,6 +272,97 @@ describe('a selection of projects', () => {
     expect(projectStore.getState().selected).toEqual([])
   })
 
+  describe('its checkbox', () => {
+    const box = (name: string) =>
+      screen.getByRole('checkbox', { name: `Select ${name}` })
+
+    it('adds a project apart from the selection and drops it again', async () => {
+      const home = renderLive(FOUR, server().calls)
+
+      await userEvent.click(box('beta'))
+      await userEvent.click(box('delta'))
+
+      expect(selected()).toEqual(['beta', 'delta'])
+      expect(box('delta')).toBeChecked()
+      expect(box('gamma')).not.toBeChecked()
+
+      await userEvent.click(box('beta'))
+
+      expect(selected()).toEqual(['delta'])
+      expect(home.memory.history).toEqual(['/'])
+    })
+
+    it('keeps the selection when pressed', async () => {
+      renderLive(FOUR, server().calls)
+      await shiftClick('alpha', 'beta')
+
+      await userEvent.click(box('delta'))
+
+      expect(selected()).toEqual(['alpha', 'beta', 'delta'])
+    })
+
+    it('spans a later Shift-click from the toggled project', async () => {
+      renderLive(FOUR, server().calls)
+      await userEvent.click(box('beta'))
+
+      await shiftClick('delta')
+
+      expect(selected()).toEqual(['beta', 'gamma', 'delta'])
+    })
+
+    it('toggles in a list row', async () => {
+      const home = renderLive(FOUR, server().calls, 'list')
+
+      await userEvent.click(box('gamma'))
+
+      expect(selected()).toEqual(['gamma'])
+      expect(home.memory.history).toEqual(['/'])
+    })
+
+    it('toggles the focused project on Space without scrolling', async () => {
+      renderLive(FOUR, server().calls)
+      let held: boolean | null = null
+      document.addEventListener(
+        'keydown',
+        (event) => {
+          held = event.defaultPrevented
+        },
+        { once: true },
+      )
+      link('gamma').focus()
+
+      await userEvent.keyboard(' ')
+
+      expect(held).toBe(true)
+      expect(selected()).toEqual(['gamma'])
+
+      await userEvent.keyboard(' ')
+
+      expect(selected()).toEqual([])
+    })
+
+    it('draws no box on a folder card', () => {
+      renderLive(
+        [
+          FOUR[0] as ProjectRecord,
+          { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
+        ],
+        server().calls,
+      )
+
+      expect(
+        screen.getAllByRole('checkbox').map((each) => each.ariaLabel),
+      ).toEqual(['Select alpha'])
+    })
+
+    it('draws no box in a tab that may not write', () => {
+      renderLive(FOUR, server().calls)
+      act(() => liveStore.setState({ canWrite: false }))
+
+      expect(screen.queryAllByRole('checkbox')).toEqual([])
+    })
+  })
+
   describe('its menu', () => {
     const FILED = [...FOUR, project('kept', '2026-10-11T09:00:00.000Z')].map(
       (record) =>
