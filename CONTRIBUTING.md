@@ -4,7 +4,7 @@ This page covers getting a working checkout, where things live, how to test a ch
 
 ## Setup
 
-You need [Bun](https://bun.sh), Node 22 or later, and the `canon` CLI, since the pre-commit hook runs `canon indexes regen` on staged markdown.
+You need [Bun](https://bun.sh), Node 22.18 or later, which runs the build's TypeScript step without a flag, and the `canon` CLI, since the pre-commit hook runs `canon indexes regen` on staged markdown.
 
 ```bash
 bun add -g @erclx/canon

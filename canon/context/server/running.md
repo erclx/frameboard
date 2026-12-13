@@ -45,4 +45,4 @@ Holds the tab's calls to its own server, which lists the other boards, opens or 
 - The running-boards list leaves out the board's own server and the rail's list marks it `self`, while `frameboard servers` lists it marked `self`
 - The CLI's `io.env` picks the state folder, and the CLI tests, e2e servers, and evidence capture set `XDG_STATE_HOME` and `LOCALAPPDATA` to a temp one, so no run writes the developer's own
 - A test whose boards sit under the OS temp folder passes `recordBoard`, `forgetBoard`, and `boardsRoutes` a `temps` list leaving it out, or its own rows read as scratch and vanish
-- A switch also carries the choices and rail list `src/shared/switch-carry.ts` names, and `index.html` stores the choices from its own copy of their keys, so a new carried choice needs a line there too
+- A switch carries the choices and rail list `src/shared/switch-carry.ts` names, and `src/client/shell/fill.ts` stores them under its own `SHELL_KEYS`, so a new choice needs a key there too
