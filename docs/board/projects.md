@@ -32,7 +32,13 @@ The rail beside home lists every board served on this machine, so you switch bet
 - A board you switch to opens on its home, never its setup guide, and a hover on a row shows the board's full folder path
 - The toggle beside the board's name narrows the rail to a strip of initials, a hover naming each board and its full folder path
 - Open folder opens a folder as a board, and asks a name for a new board folder inside one that holds other files. In the desktop app, it and New board open the system folder picker.
-- New board makes a board in a new folder you name, and a row's More menu removes a board from the list without touching its folder
+- New board makes a board in a new folder you name
+
+Each board other than the open one carries a menu, and a board whose folder is gone stays listed until you remove it.
+
+- Right-click a row or an initial, press Shift+F10 on it, or use a row's More menu for Open, Open in new tab, Stop on a running board, Copy path, and Remove from list, which never touches the folder
+- A board whose folder was deleted reads Folder not found and never starts, so a click cannot recreate it empty, and its menu offers Remove from list alone
+- Shift-click or Shift+Enter selects a range of rows, the menu then removes them together, and Escape or a plain click clears the selection
 
 ## Rules turned off
 
