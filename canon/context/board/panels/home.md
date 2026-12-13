@@ -27,8 +27,8 @@ Owns folders, filing projects one level deep by the `group` key in `project.json
 
 - `entries.ts` stands a folder where its first member would, sorting through that member and rising with the pinned when pinned itself or holding a pinned member
 - Two groups differing only in case or trailing space read as one folder, and a rename refuses a name another folder holds in any case, since writing it would merge the two
-- A grid folder card opens `panel.tsx` focused on its first card and a list row opens in place, and Move to folder, `new-folder-dialog.tsx`, or a card dropped through `drop.ts` files a project
-- `title-click.ts` holds a click on a folder's name 300ms, so a double click renames in place without opening the folder first
+- A grid folder card opens `panel.tsx` focused on its first card and a list row opens in place, after `title-click.ts` holds a click on the name 300ms so a double click renames instead
+- Move to folder, `new-folder-dialog.tsx`, or a card dropped through `drop.ts` files a project, the drop hint sitting in a card's well clear of its name and below `sm` read by assistive tech alone
 - A folder selects beside projects, standing for its members in every set act and in the menu's count, and its own Delete sends them as one `refs` call whose toast names it
 
 ### `src/client/home/rail/`
