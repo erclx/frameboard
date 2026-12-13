@@ -194,6 +194,11 @@ function recordsOf(names: readonly string[]): ProjectRecord[] {
 
 const isArchived = (project: ProjectRecord) => project.archived
 
+/** `3 projects`, the hint an act on a selection names, or null for one project. */
+function countHint(count: number): string | null {
+  return count > 1 ? `${count} projects` : null
+}
+
 /** The projects filed under the folder `key`. */
 export function folderMembers(key: string): ProjectRecord[] {
   return boardProjects().filter(
@@ -423,6 +428,7 @@ export function useFolderActions(calls: Structure = structure): void {
     const folderHint = () => folder()?.name ?? ''
     const acted = () => actedOn(project()?.name ?? null)
     const actedRecords = () => recordsOf(acted())
+    const setHint = () => countHint(acted().length) ?? projectHint()
     const unregister = registerActions([
       {
         id: 'project.group',
@@ -431,7 +437,7 @@ export function useFolderActions(calls: Structure = structure): void {
         command: {
           label: 'Move project to a new folder',
           icon: FolderPlus,
-          hint: projectHint,
+          hint: setHint,
         },
         enabled: () => writable() && project() !== undefined,
         run: () => {
@@ -469,7 +475,7 @@ export function useFolderActions(calls: Structure = structure): void {
         id: 'project.archive',
         label: 'Archive',
         group: 'project',
-        command: { label: 'Archive project', icon: Archive, hint: projectHint },
+        command: { label: 'Archive project', icon: Archive, hint: setHint },
         enabled: () => writable() && !actedRecords().every(isArchived),
         run: () => {
           const names = acted()
@@ -485,7 +491,7 @@ export function useFolderActions(calls: Structure = structure): void {
         command: {
           label: 'Restore archived project',
           icon: ArchiveRestore,
-          hint: projectHint,
+          hint: setHint,
         },
         enabled: () => writable() && actedRecords().every(isArchived),
         run: () => {
@@ -716,6 +722,7 @@ export function useProjectActions(
       return target ? projectLabel(target) : ''
     }
     const acted = () => recordsOf(actedOn(focused()?.name ?? null))
+    const setHint = () => countHint(acted().length) ?? hint()
 
     const actions: Action[] = [
       {
@@ -773,7 +780,7 @@ export function useProjectActions(
         id: 'project.pin',
         label: 'Pin',
         group: 'project',
-        command: { label: 'Pin project', icon: Pin, hint },
+        command: { label: 'Pin project', icon: Pin, hint: setHint },
         enabled: () => focused() !== undefined,
         checked: () => {
           const projects = acted()
@@ -797,7 +804,7 @@ export function useProjectActions(
         id: 'project.delete',
         label: 'Delete',
         group: 'project',
-        command: { label: 'Delete project', icon: Trash2, hint },
+        command: { label: 'Delete project', icon: Trash2, hint: setHint },
         enabled: onProject,
         run: () => {
           const projects = acted()

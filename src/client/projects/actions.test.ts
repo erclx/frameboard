@@ -516,6 +516,20 @@ describe('a selection', () => {
       ])
   })
 
+  it('names the count as the hint of an act on the selection', () => {
+    renderHook(() =>
+      useProjectActions(focusedProject, { calls: server().calls }),
+    )
+    selectProjects(['studio', 'brand', 'docs'])
+    focusProject('docs')
+
+    expect(
+      ['project.delete', 'project.pin', 'project.rename'].map((id) =>
+        findAction(id)?.command?.hint?.(),
+      ),
+    ).toEqual(['3 projects', '3 projects', 'docs'])
+  })
+
   it('acts on the focused project alone when it sits outside the selection', async () => {
     const { sent, calls } = server()
     renderHook(() => useProjectActions(focusedProject, { calls }))
