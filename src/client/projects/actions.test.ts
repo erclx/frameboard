@@ -569,6 +569,17 @@ describe('a selection', () => {
     expect([...pinnedProjects()]).toEqual([])
   })
 
+  it('offers neither Archive nor Restore with no project focused', () => {
+    renderHook(() => useFolderActions(server().calls))
+
+    expect(
+      ['project.archive', 'project.restore'].map((id) => {
+        const action = findAction(id)
+        return action ? isEnabled(action) : null
+      }),
+    ).toEqual([false, false])
+  })
+
   it('archives the selection in one call', async () => {
     const { sent, calls } = server([])
     renderHook(() => useFolderActions(calls))

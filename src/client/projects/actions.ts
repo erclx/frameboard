@@ -493,7 +493,11 @@ export function useFolderActions(calls: Structure = structure): void {
           icon: ArchiveRestore,
           hint: setHint,
         },
-        enabled: () => writable() && actedRecords().every(isArchived),
+        enabled: () => {
+          // An empty set would read as all archived, so Restore needs a project.
+          const records = actedRecords()
+          return writable() && records.length > 0 && records.every(isArchived)
+        },
         run: () => {
           const names = acted()
           if (names.length === 0) return
