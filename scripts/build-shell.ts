@@ -10,7 +10,7 @@ import { build, type Rolldown } from 'vite'
 
 import type { ShellPieces } from '../src/client/shell/fill'
 
-/** Where `src/client/index.html` asks for the shell, after `#root`. */
+/** Where `src/client/index.html` asks for the shell, in the head ahead of the stylesheet Vite adds, so no sheet holds it. */
 const SLOT = '<!-- frameboard:shell -->'
 
 const repo = fileURLToPath(new URL('..', import.meta.url))

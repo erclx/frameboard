@@ -7,6 +7,8 @@
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Holds the first frame until #root is parsed, which the shell below draws into at once. -->
+    <link rel="expect" href="#root" blocking="render" />
     <script>
       // Sets the chrome's theme before the first paint, as the theme store
       // does once the app loads, so a dark board never paints light first.
@@ -28,10 +30,10 @@
             matchMedia('(prefers-color-scheme: dark)').matches),
       )
     </script>
+    <!-- frameboard:shell -->
   </head>
   <body>
     <div id="root"></div>
-    <!-- frameboard:shell -->
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

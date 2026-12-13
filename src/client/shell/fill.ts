@@ -70,8 +70,8 @@ export const MARKS = {
 export type ShellPieces = Readonly<Record<ShellPiece, string>>
 
 /**
- * Stores the choices a switch carried, then draws the home shell into an empty
- * `#root` from the build's pieces, on `/` alone and never in a published copy.
+ * Stores the choices a switch carried, then draws the home shell into `#root`
+ * as the parser inserts it, in the same task, on `/` alone and outside a published copy.
  */
 export function fillShell(
   doc: Document,
@@ -80,7 +80,22 @@ export function fillShell(
 ): void {
   const url = new URL(href)
   storeCarried(url.searchParams)
-  draw(doc, url, pieces)
+  if (url.pathname !== '/' || isPublishedCopy(doc)) return
+  const root = doc.getElementById('root')
+  if (root !== null) {
+    draw(doc, root, url, pieces)
+    return
+  }
+  const watch = new MutationObserver(() => {
+    const inserted = doc.getElementById('root')
+    if (inserted === null) return
+    watch.disconnect()
+    draw(doc, inserted, url, pieces)
+  })
+  watch.observe(doc, { childList: true, subtree: true })
+  doc.addEventListener('DOMContentLoaded', () => watch.disconnect(), {
+    once: true,
+  })
 }
 
 function storeCarried(params: URLSearchParams): void {
@@ -100,10 +115,13 @@ function storeCarried(params: URLSearchParams): void {
   }
 }
 
-function draw(doc: Document, url: URL, pieces: ShellPieces): void {
-  if (url.pathname !== '/' || isPublishedCopy(doc)) return
-  const root = doc.getElementById('root')
-  if (root === null || root.hasChildNodes()) return
+function draw(
+  doc: Document,
+  root: HTMLElement,
+  url: URL,
+  pieces: ShellPieces,
+): void {
+  if (root.hasChildNodes()) return
   // Parsed here rather than as templates in the page, so no frame paints while the parser reads them.
   const parsed = new Map<ShellPiece, HTMLTemplateElement>()
   const piece = (name: ShellPiece): DocumentFragment => {

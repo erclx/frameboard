@@ -74,8 +74,8 @@ Owns what a tab shows about its write access, mirroring `src/server/access/`.
 
 Owns the home shell a built page paints before its script runs, so a board switch lands on the rail and header rather than an empty page.
 
-- `render.tsx` draws the loading home's pieces from its own components, and `scripts/build-shell.ts` writes them as data into one inline script right after `#root`, leaving the parser no gap to paint in
-- `fill.ts` runs inline after `#root`, on `/` outside a published copy, picking the rail or strip, the layout, the count, and the sort, and filling the rows and board name from the carried list
+- `render.tsx` draws the loading home's pieces from its own components, and `scripts/build-shell.ts` writes them as data into one inline script in the head, ahead of the stylesheet
+- `fill.ts` draws as the parser inserts `#root`, on `/` outside a published copy, picking the rail or strip, layout, count, and sort, and filling the rows from the carried list
 - It also stores the carried rail, layout, and single-key choices before any module reads them, while the head script keeps the theme alone
 - `frame.ts` holds the app's outer box and icon stroke, which the shell and `app.tsx` both draw
 - The dev server serves the source page, which holds only the slot, so neither the shell nor the carried choices land there

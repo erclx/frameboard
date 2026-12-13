@@ -235,6 +235,16 @@ describe('the static home shell', () => {
     expect(root().childNodes).toHaveLength(0)
   })
 
+  it('draws into #root once the page inserts it, ahead of any frame', async () => {
+    page.replaceChildren()
+
+    fillShell(document, `${ORIGIN}/`, pieces)
+    page.innerHTML = '<div id="root"></div>'
+    await Promise.resolve()
+
+    expect(placeholders()).toHaveLength(4)
+  })
+
   it('draws over nothing React already drew', () => {
     root().textContent = 'drawn'
 
