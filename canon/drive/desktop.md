@@ -5,7 +5,7 @@ description: The packaged desktop app's scenarios a drive runs the same way each
 
 # Desktop drive
 
-Every desktop drive runs these scenarios on the unpacked binary the target's `launch` leaves in `desktop/dist/`, with its own `HOME`, state, config, and user data folders.
+Every desktop drive runs these scenarios on the unpacked binary the target's `launch` leaves in `desktop/dist/`, with its own `HOME`, state, config, and user data folders, and with `FRAMEBOARD_UPDATES=off` so a build behind the latest release never downloads or installs an update on quit.
 
 The first six match `e2e/desktop/app.spec.ts`, so an agent drives them through Playwright's Electron launch with `chromiumSandbox: true`, and `canon/context/development/desktop.md` names the route on each platform.
 
