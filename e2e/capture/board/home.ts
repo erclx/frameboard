@@ -182,58 +182,79 @@ function onHomeCard(act: 'menu' | 'rename'): (page: Page) => Promise<void> {
 }
 
 /**
- * Waits for writes, then Shift-clicks the `marketing` and `webapp` cards or
- * rows into a selection, and with `menu` opens the menu on `webapp` over it.
+ * Waits for writes, then Shift-clicks the `marketing` and `webapp` cards into
+ * a selection and opens the menu on `webapp` over it.
  */
-function selectBoth(menu: boolean): (page: Page) => Promise<void> {
-  return async (page) => {
-    await page.addInitScript(
-      ({ menu, frames }) => {
-        let left = frames
-        const link = (name: string) =>
-          document.querySelector<HTMLElement>(
-            `main [data-project-link][data-project="${name}"]`,
-          )
-        const run = () => {
-          const add = document.querySelector(
-            'button[aria-label="New project"]:not([aria-disabled])',
-          )
-          const from = link('marketing')
-          const to = link('webapp')
-          if (!add || !from || !to) {
-            if (--left > 0) requestAnimationFrame(run)
-            else console.error('The home view never granted writes')
-            return
-          }
-          for (const each of [from, to]) {
-            each.dispatchEvent(
-              new MouseEvent('click', {
-                bubbles: true,
-                cancelable: true,
-                button: 0,
-                shiftKey: true,
-              }),
-            )
-          }
-          if (!menu) return
-          const box = to.getBoundingClientRect()
-          to.dispatchEvent(
-            new MouseEvent('contextmenu', {
-              bubbles: true,
-              cancelable: true,
-              button: 2,
-              clientX: box.left + box.width * 0.53,
-              clientY: box.top + 30,
-            }),
-          )
-        }
-        document.addEventListener('DOMContentLoaded', () =>
-          requestAnimationFrame(run),
+async function menuOverBoth(page: Page): Promise<void> {
+  await page.addInitScript((frames) => {
+    let left = frames
+    const link = (name: string) =>
+      document.querySelector<HTMLElement>(
+        `main [data-project-link][data-project="${name}"]`,
+      )
+    const run = () => {
+      const add = document.querySelector(
+        'button[aria-label="New project"]:not([aria-disabled])',
+      )
+      const from = link('marketing')
+      const to = link('webapp')
+      if (!add || !from || !to) {
+        if (--left > 0) requestAnimationFrame(run)
+        else console.error('The home view never granted writes')
+        return
+      }
+      for (const each of [from, to]) {
+        each.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            shiftKey: true,
+          }),
         )
-      },
-      { menu, frames: ROW_FRAMES },
+      }
+      const box = to.getBoundingClientRect()
+      to.dispatchEvent(
+        new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          button: 2,
+          clientX: box.left + box.width * 0.53,
+          clientY: box.top + 30,
+        }),
+      )
+    }
+    document.addEventListener('DOMContentLoaded', () =>
+      requestAnimationFrame(run),
     )
-  }
+  }, ROW_FRAMES)
+}
+
+/**
+ * Waits for New project to light, then ticks `webapp`'s checkbox alone, so
+ * `marketing` draws the empty box every project shows while one is selected.
+ */
+async function tickWebapp(page: Page): Promise<void> {
+  await page.addInitScript((frames) => {
+    let left = frames
+    const run = () => {
+      const add = document.querySelector(
+        'button[aria-label="New project"]:not([aria-disabled])',
+      )
+      const box = document.querySelector<HTMLElement>(
+        'main button[role="checkbox"][aria-label="Select webapp"]',
+      )
+      if (!add || !box) {
+        if (--left > 0) requestAnimationFrame(run)
+        else console.error('The home view never granted writes')
+        return
+      }
+      box.click()
+    }
+    document.addEventListener('DOMContentLoaded', () =>
+      requestAnimationFrame(run),
+    )
+  }, ROW_FRAMES)
 }
 
 /**
@@ -962,7 +983,7 @@ export function homeCases(): CaptureCase[] {
         setup: both(
           chosenTheme(theme),
           asWriter,
-          selectBoth(false),
+          tickWebapp,
           readyWhen('main [data-selected]', CARD_UNCAPTURED),
         ),
       },
@@ -976,7 +997,7 @@ export function homeCases(): CaptureCase[] {
           chosenTheme(theme),
           asWriter,
           homeStored('frameboard.home.layout', 'list'),
-          selectBoth(false),
+          tickWebapp,
           readyWhen('main [data-selected]'),
         ),
       },
@@ -989,7 +1010,7 @@ export function homeCases(): CaptureCase[] {
         setup: both(
           chosenTheme(theme),
           asWriter,
-          selectBoth(true),
+          menuOverBoth,
           readyWhen('[data-slot="context-menu-content"]', CARD_UNCAPTURED),
         ),
       },
