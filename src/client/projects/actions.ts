@@ -126,6 +126,28 @@ export function selectRange(shown: readonly string[], project: string): void {
   refreshActions()
 }
 
+/**
+ * Adds `project` to the selection or drops it, making it the next range's
+ * start. A reading tab selects nothing, as with a range.
+ */
+export function toggleProject(project: string): void {
+  if (!liveStore.getState().canWrite) return
+  const { selected } = projectStore.getState()
+  projectStore.setState({
+    selected: selected.includes(project)
+      ? selected.filter((name) => name !== project)
+      : [...selected, project],
+    anchor: project,
+  })
+  focusProject(project)
+  refreshActions()
+}
+
+/** Whether home's selection holds any project, which shows every card's checkbox. */
+export function useSelecting(): boolean {
+  return useStore(projectStore, (state) => state.selected.length > 0)
+}
+
 /** Empties the selection, a plain press making `anchor` the next range's start. */
 export function clearSelection(anchor: string | null = null): void {
   const state = projectStore.getState()

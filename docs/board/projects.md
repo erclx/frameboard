@@ -27,6 +27,7 @@ A card names its project and holds its quickest actions.
 Several projects can be selected and acted on together.
 
 - Shift-click two projects to select those between them, or press Ctrl+A for every project shown
+- Click the box in a project's corner, shown on hover, or press Space on a focused card, to add or drop that one project
 - The right-click menu and Delete then move, archive, pin, or delete the whole selection, and one Undo brings a deleted set back
 - Escape or a press on empty space clears it, and Ctrl or Cmd-click still opens a project in a new tab
 
