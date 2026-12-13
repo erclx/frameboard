@@ -118,7 +118,8 @@ export function selectRange(shown: readonly string[], project: string): void {
   const { anchor } = projectStore.getState()
   const span = spanTo(shown, anchor ?? undefined, project)
   projectStore.setState({
-    selected: span ?? [project],
+    // In the order shown, since `spanTo` ends a span on its anchor.
+    selected: span ? shown.filter((name) => span.includes(name)) : [project],
     anchor: span ? anchor : project,
   })
   focusProject(project)

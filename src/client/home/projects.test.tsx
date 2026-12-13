@@ -1969,3 +1969,185 @@ describe('the Archived section', () => {
     ).toEqual(['old-site', 'older-site'])
   })
 })
+
+describe('a selection of projects', () => {
+  const FOUR = [
+    project('alpha', '2026-10-15T09:00:00.000Z'),
+    project('beta', '2026-10-14T09:00:00.000Z'),
+    project('gamma', '2026-10-13T09:00:00.000Z'),
+    project('delta', '2026-10-12T09:00:00.000Z'),
+  ]
+  const link = (name: string) =>
+    screen.getByRole('link', { name: new RegExp(`^${name}`) })
+  const selected = () =>
+    [...document.querySelectorAll<HTMLElement>('[data-selected]')].map(
+      (each) => each.dataset.project,
+    )
+
+  afterEach(() => {
+    cleanup()
+    liveStore.setState({ canWrite: false, board: null })
+    projectStore.setState({
+      focused: null,
+      selected: [],
+      anchor: null,
+      openFolder: null,
+    })
+  })
+
+  /** Shift-clicks each project named, in turn. */
+  const shiftClick = async (...names: string[]) => {
+    const user = userEvent.setup()
+    await user.keyboard('{Shift>}')
+    for (const name of names) await user.click(link(name))
+    await user.keyboard('{/Shift}')
+  }
+
+  it('selects the range between two Shift-clicks and rings each', async () => {
+    const home = renderLive(FOUR, server().calls)
+
+    await shiftClick('beta', 'delta')
+
+    expect(selected()).toEqual(['beta', 'gamma', 'delta'])
+    expect(link('gamma')).toHaveAccessibleName(/selected$/)
+    expect(home.memory.history).toEqual(['/'])
+  })
+
+  it('starts a range at the clicked project alone when there is no anchor', async () => {
+    renderLive(FOUR, server().calls)
+
+    await shiftClick('gamma')
+
+    expect(selected()).toEqual(['gamma'])
+  })
+
+  it('selects every shown project on Ctrl+A', async () => {
+    renderLive(FOUR, server().calls)
+    link('alpha').focus()
+
+    await userEvent.keyboard('{Control>}a{/Control}')
+
+    expect(selected()).toEqual(['alpha', 'beta', 'gamma', 'delta'])
+  })
+
+  it('leaves Ctrl+A to the filter field', async () => {
+    renderLive(FOUR, server().calls)
+    await userEvent.click(screen.getByRole('searchbox'))
+
+    await userEvent.keyboard('{Control>}a{/Control}')
+
+    expect(selected()).toEqual([])
+  })
+
+  it('opens a Ctrl-clicked project the browser way and selects nothing', async () => {
+    const home = renderLive(FOUR, server().calls)
+    // Reads whether home held the browser back, then holds it, so the test page stays.
+    let held: boolean | null = null
+    document.addEventListener(
+      'click',
+      (event) => {
+        held = event.defaultPrevented
+        event.preventDefault()
+      },
+      { once: true },
+    )
+
+    const user = userEvent.setup()
+    await user.keyboard('{Control>}')
+    await user.click(link('beta'))
+    await user.keyboard('{/Control}')
+
+    expect(held).toBe(false)
+    expect(selected()).toEqual([])
+    expect(home.memory.history).toEqual(['/'])
+  })
+
+  it('clears the selection on Escape', async () => {
+    renderLive(FOUR, server().calls)
+    await shiftClick('alpha', 'gamma')
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(selected()).toEqual([])
+  })
+
+  it('clears the selection on a plain press outside the cards', async () => {
+    renderLive(FOUR, server().calls)
+    await shiftClick('alpha', 'gamma')
+
+    await userEvent.click(screen.getByRole('heading', { name: 'Projects' }))
+
+    expect(selected()).toEqual([])
+  })
+
+  it('skips a folder card in a range', async () => {
+    renderLive(
+      [
+        FOUR[0] as ProjectRecord,
+        { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
+        FOUR[2] as ProjectRecord,
+      ],
+      server().calls,
+    )
+
+    await shiftClick('alpha', 'gamma')
+
+    expect(selected()).toEqual(['alpha', 'gamma'])
+  })
+
+  it('selects nothing in a tab that may not write', async () => {
+    renderLive(FOUR, server().calls)
+    act(() => liveStore.setState({ canWrite: false }))
+
+    await shiftClick('alpha', 'gamma')
+
+    expect(selected()).toEqual([])
+  })
+
+  it('selects a range by Shift+Enter', async () => {
+    renderLive(FOUR, server().calls)
+    link('alpha').focus()
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}')
+    link('gamma').focus()
+
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}')
+
+    expect(selected()).toEqual(['alpha', 'beta', 'gamma'])
+  })
+
+  it('deletes the selection on the Delete key in one call', async () => {
+    const { sent, calls } = server()
+    renderLive(FOUR, calls)
+    await shiftClick('alpha', 'gamma')
+    link('beta').focus()
+
+    await userEvent.keyboard('{Delete}')
+
+    await expect
+      .poll(() => sent)
+      .toEqual([
+        {
+          path: '/api/project/delete',
+          body: { refs: ['alpha', 'beta', 'gamma'] },
+        },
+      ])
+  })
+
+  it('clears the selection when a list folder row closes', async () => {
+    renderLive(
+      [
+        { ...(FOUR[0] as ProjectRecord), group: 'Kept' },
+        { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
+      ],
+      server().calls,
+      'list',
+    )
+    const row = screen.getByRole('button', { name: /^Kept/ })
+    await userEvent.click(row)
+    await shiftClick('alpha', 'beta')
+
+    await userEvent.click(row)
+
+    expect(projectStore.getState().selected).toEqual([])
+  })
+})

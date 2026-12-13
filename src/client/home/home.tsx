@@ -6,7 +6,10 @@ import { useGuideLanding } from '@/client/board/guide/state'
 import { liveStore } from '@/client/live/store'
 import type { Structure } from '@/client/live/structure'
 import {
+  clearSelection,
   focusedProject,
+  projectStore,
+  selectProjects,
   useFolderActions,
   useNewProjectAction,
   useProjectActions,
@@ -22,6 +25,7 @@ import { useHomeLayout } from './layout'
 import { usePins } from './pins'
 import { Projects } from './projects'
 import { BoardRail } from './rail/rail'
+import { shownProjects } from './rove'
 import { orderProjects, splitArchived, useHomeSort } from './sort'
 import { useThumbnails } from './thumbnails'
 
@@ -50,7 +54,10 @@ export function Home({ projects, calls, boards }: HomeProps) {
   useProjectActions(focusedProject, { calls })
   useFolderActions(calls)
   useCardKeys()
+  useSelectionKeys()
   useThumbnails()
+  // A selection holds only what is shown, so a new filter or layout starts it over.
+  useEffect(() => clearSelection(), [filter, layout])
   // The rail lists folders on disk and starts servers, so a reading tab goes without.
   const canWrite = useStore(liveStore, (state) => state.canWrite)
   if (holding) return null
@@ -137,5 +144,71 @@ function useCardKeys(): void {
         run: land((links) => links.at(-1)),
       },
     ])
+  }, [])
+}
+
+/** Whether a key or press lands in text entry, where Ctrl+A selects the text. */
+function inField(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target.matches('input, select, textarea, [contenteditable]'))
+  )
+}
+
+/**
+ * Listens on the document rather than through the action registry, which
+ * stands down inside a dialog, so Ctrl+A reaches an open folder's panel too.
+ * Ctrl or Cmd+A selects every project shown, Escape clears the selection, and
+ * a plain press outside the cards and their menu clears it.
+ */
+function useSelectionKeys(): void {
+  useEffect(() => {
+    const selecting = () => projectStore.getState().selected.length > 0
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || inField(event.target)) return
+      if (event.key === 'Escape') {
+        // A menu's Escape closes the menu alone, one layer per press.
+        const inMenu =
+          event.target instanceof Element &&
+          event.target.closest('[role="menu"]') !== null
+        if (selecting() && !inMenu) clearSelection()
+        return
+      }
+      const all =
+        event.code === 'KeyA' &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey
+      if (!all || !liveStore.getState().canWrite) return
+      const panel = document.querySelector(
+        '[data-slot="dialog-content"][data-open]',
+      )
+      const link = (panel ?? document.querySelector('main'))?.querySelector(
+        '[data-project-link]',
+      )
+      if (!link) return
+      event.preventDefault()
+      selectProjects(shownProjects(link))
+    }
+    const onPress = (event: PointerEvent) => {
+      if (event.button !== 0 || !selecting()) return
+      if (event.shiftKey || event.ctrlKey || event.metaKey) return
+      const target = event.target
+      if (
+        target instanceof Element &&
+        target.closest(
+          '[data-project-link], [data-project-corner], [role="menu"]',
+        )
+      )
+        return
+      clearSelection()
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPress)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPress)
+    }
   }, [])
 }

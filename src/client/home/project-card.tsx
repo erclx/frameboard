@@ -1,7 +1,8 @@
-import { PencilLine, Pin } from 'lucide-react'
+import { Check, PencilLine, Pin } from 'lucide-react'
 import {
   type ComponentProps,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   useState,
 } from 'react'
@@ -14,17 +15,21 @@ import { cn } from '@/client/lib/cn'
 import { useLive } from '@/client/live/store'
 import type { Structure } from '@/client/live/structure'
 import {
+  clearSelection,
   focusProject,
   projectHref,
   projectLabel,
   renameProject,
+  selectRange,
   stopProjectRename,
+  useProjectSelected,
   useRenamingProject,
 } from '@/client/projects/actions'
 import { titledFolder } from '@/shared/names'
 import type { ProjectRecord } from '@/shared/records/list'
 
 import { ProjectMenu, ProjectMore } from './project-menu'
+import { shownProjects } from './rove'
 import { FrameSkeleton } from './skeleton'
 
 /** The thumbnail stamps a card's well draws in the theme shown. */
@@ -45,7 +50,7 @@ interface ProjectItemProps {
 
 /** The frame a project card and a folder card share. */
 export const CARD =
-  'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground outline-none hover:border-transparent hover:ring-2 hover:ring-primary focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-primary data-popup-open:border-transparent data-popup-open:ring-2 data-popup-open:ring-primary in-data-drop-over:border-transparent'
+  'block overflow-hidden rounded-xl border border-border bg-card text-card-foreground outline-none hover:border-transparent hover:ring-2 hover:ring-primary focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-primary data-popup-open:border-transparent data-popup-open:ring-2 data-popup-open:ring-primary data-selected:border-transparent data-selected:ring-2 data-selected:ring-primary in-data-drop-over:border-transparent'
 
 /** The columns a list row and the list's header share. */
 export const ROW_COLUMNS =
@@ -53,7 +58,7 @@ export const ROW_COLUMNS =
 
 /** The look a list row takes, a project's or a folder's. */
 export const ROW =
-  'grid h-12 items-center px-4 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-popup-open:ring-2 data-popup-open:ring-primary data-popup-open:ring-inset'
+  'grid h-12 items-center px-4 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-popup-open:ring-2 data-popup-open:ring-primary data-popup-open:ring-inset data-selected:ring-2 data-selected:ring-primary data-selected:ring-inset'
 
 /**
  * A project's card in the grid, with its corner buttons per
@@ -69,9 +74,13 @@ export function ProjectCard({
   captures,
 }: ProjectItemProps & { captures: Captures }) {
   const renaming = useRenamingProject(project.name) !== null
+  const selected = useProjectSelected(project.name)
   return (
     // The radius is the card's, since a drop over the card rings this wrapper.
     <div className="group/project relative rounded-xl">
+      {selected ? (
+        <SelectedMark className="absolute top-3 left-3 z-10" />
+      ) : null}
       <ProjectLink
         project={project}
         tabbable={tabbable}
@@ -130,7 +139,10 @@ function ProjectCorner({ project, pinned, calls }: ProjectCornerProps) {
     if (action && isEnabled(action)) action.run()
   }
   return (
-    <span className="absolute top-3 right-3 flex gap-[3px] opacity-0 group-hover/project:opacity-100 group-has-focus-visible/project:opacity-100 has-data-popup-open:opacity-100">
+    <span
+      data-project-corner
+      className="absolute top-3 right-3 flex gap-[3px] opacity-0 group-hover/project:opacity-100 group-has-focus-visible/project:opacity-100 has-data-popup-open:opacity-100"
+    >
       {canWrite ? (
         <button
           type="button"
@@ -172,6 +184,7 @@ export function ProjectRow({
   now,
   className,
 }: ProjectItemProps & { className?: string }) {
+  const selected = useProjectSelected(project.name)
   return (
     <ProjectLink
       project={project}
@@ -179,7 +192,7 @@ export function ProjectRow({
       calls={calls}
       className={cn(ROW, ROW_COLUMNS, className)}
     >
-      <Mini project={project} />
+      {selected ? <SelectedMark /> : <Mini project={project} />}
       <ProjectName
         project={project}
         calls={calls}
@@ -219,6 +232,7 @@ function ProjectLink({
   children,
 }: ProjectLinkProps) {
   const renaming = useRenamingProject(project.name) !== null
+  const selected = useProjectSelected(project.name)
   if (renaming) return <div className={className}>{children}</div>
   return (
     <ProjectMenu
@@ -228,10 +242,29 @@ function ProjectLink({
         <Link
           href={projectHref(project)}
           data-project-link
+          data-project={project.name}
+          data-selected={selected || undefined}
           // One card sits in the tab sequence, so Tab leaves the set in one press.
           tabIndex={tabbable ? 0 : -1}
           onFocus={() => focusProject(project.name)}
-          onKeyDown={(event: KeyboardEvent) => {
+          // In capture, since the link's own handler returns on any modifier before calling ours.
+          onClickCapture={(event: MouseEvent<HTMLElement>) => {
+            if (event.button !== 0 || event.altKey) return
+            if (event.ctrlKey || event.metaKey) return
+            if (event.shiftKey) {
+              // Chromium opens a Shift-clicked link in a new window.
+              event.preventDefault()
+              selectRange(shownProjects(event.currentTarget), project.name)
+              return
+            }
+            clearSelection(project.name)
+          }}
+          onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
+            if (event.key === 'Enter' && event.shiftKey) {
+              event.preventDefault()
+              selectRange(shownProjects(event.currentTarget), project.name)
+              return
+            }
             const id = CARD_KEYS[event.key]
             if (!id) return
             focusProject(project.name)
@@ -242,9 +275,25 @@ function ProjectLink({
           className={className}
         >
           {children}
+          {selected ? <span className="sr-only">, selected</span> : null}
         </Link>
       }
     />
+  )
+}
+
+/** The check a selected card or row shows, so the ring is not the selection's only mark. */
+function SelectedMark({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'pointer-events-none grid size-4 place-items-center rounded bg-primary text-primary-foreground',
+        className,
+      )}
+    >
+      <Check className="size-3" strokeWidth={3} />
+    </span>
   )
 }
 
