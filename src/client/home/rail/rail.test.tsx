@@ -29,6 +29,7 @@ import { contrastOnPage } from '@/test/contrast'
 
 import { Home } from '../home'
 import { RAIL_KEY, railStore } from './collapse'
+import { BoardRail } from './rail'
 import { railSelection, recentStore } from './recent'
 import { initialsOf } from './recent'
 
@@ -202,6 +203,28 @@ describe('board rail', () => {
   afterEach(() => {
     cleanup()
     act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  it('reads the list once when the home rail takes over from the loading one', async () => {
+    const server = boardServer({ boards: [SELF, CLIENT] })
+    const mount = () =>
+      render(
+        <TooltipProvider>
+          <Router hook={memoryLocation({ path: '/' }).hook}>
+            <BoardRail calls={server.calls} />
+          </Router>
+        </TooltipProvider>,
+      )
+    const loading = mount()
+    await waitFor(() => expect(recentStore.getState().boards).toHaveLength(2))
+
+    loading.unmount()
+    mount()
+    await act(async () => {})
+
+    expect(
+      server.sent.filter((each) => each.path === '/api/boards/list'),
+    ).toHaveLength(1)
   })
 
   it('lists every recorded board with the open one marked', async () => {

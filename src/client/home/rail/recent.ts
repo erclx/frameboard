@@ -76,6 +76,23 @@ export async function loadRecent(calls: Servers = servers): Promise<void> {
   }
 }
 
+/** How long a mount reuses the last read, covering the swap from the loading rail to home's. */
+const MOUNT_REUSE_MS = 2000
+
+/** Each caller's read a rail mount reuses while it runs or for a moment after. */
+const mountReads = new WeakMap<Servers, Promise<void>>()
+
+/** Reads the list as a rail mounts, unless a read for `calls` is running or just answered. */
+export function loadRecentOnMount(calls: Servers = servers): Promise<void> {
+  const held = mountReads.get(calls)
+  if (held) return held
+  const read = loadRecent(calls).finally(() => {
+    setTimeout(() => mountReads.delete(calls), MOUNT_REUSE_MS)
+  })
+  mountReads.set(calls, read)
+  return read
+}
+
 /** What a rail row or strip initial does, shared by both views. */
 export interface BoardPicks {
   /** The root whose server is starting, null while none is. */
