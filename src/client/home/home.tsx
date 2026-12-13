@@ -24,6 +24,7 @@ import { HomeHeader } from './header'
 import { useHomeLayout } from './layout'
 import { usePins } from './pins'
 import { Projects } from './projects'
+import { expectsRail } from './rail/expect'
 import { BoardRail } from './rail/rail'
 import { shownCards } from './rove'
 import { orderProjects, splitArchived, useHomeSort } from './sort'
@@ -58,14 +59,17 @@ export function Home({ projects, calls, boards }: HomeProps) {
   useThumbnails()
   // A selection holds only what is shown, so a new filter or layout starts it over.
   useEffect(() => clearSelection(), [filter, layout])
-  // The rail lists folders on disk and starts servers, so a reading tab goes without.
-  const canWrite = useStore(liveStore, (state) => state.canWrite)
+  // A reading tab goes without the rail, which until access answers follows the loading shell's guess.
+  const rail = useStore(
+    liveStore,
+    (state) => state.canWrite || (!state.accessKnown && expectsRail()),
+  )
   if (holding) return null
   return (
     <div className="flex min-h-full text-body">
-      {canWrite ? <BoardRail calls={boards} /> : null}
+      {rail ? <BoardRail calls={boards} /> : null}
       <div className="flex min-w-0 flex-1 flex-col">
-        <HomeHeader hasProjects={projects.length > 0} rail={canWrite} />
+        <HomeHeader hasProjects={projects.length > 0} rail={rail} />
         {projects.length === 0 ? (
           <EmptyHome />
         ) : (

@@ -49,6 +49,34 @@ async function aboutAtTabletWidth(page: Page): Promise<void> {
  * Holds the live socket open with no server behind it, so no board ever
  * arrives and the page stays on its loading shell.
  */
+/** The rail rows a switch landing carries, the open board first. */
+const SWITCH_ROWS = [
+  {
+    root: '/home/ada/basic',
+    name: 'basic',
+    folder: '~',
+    running: true,
+    self: true,
+    missing: false,
+  },
+  {
+    root: '/home/ada/compass',
+    name: 'compass',
+    folder: '~/repos',
+    running: true,
+    self: false,
+    missing: false,
+  },
+  {
+    root: '/home/ada/sketches',
+    name: 'sketches',
+    folder: '~/Desktop',
+    running: false,
+    self: false,
+    missing: false,
+  },
+]
+
 /** Stores the count of entries home drew on its last visit, before the page loads. */
 function rememberedCount(count: number) {
   return async (page: Page): Promise<void> => {
@@ -1269,6 +1297,18 @@ export function homeCases(): CaptureCase[] {
           chosenTheme(theme),
           neverConnects,
           readyWhen('main li[data-placeholder]'),
+        ),
+      },
+      {
+        // A switch landing, which draws the rail and its carried rows beside the placeholders.
+        section: 'home-loading-switch',
+        theme,
+        route: `/?landing=home&boards=${encodeURIComponent(JSON.stringify(SWITCH_ROWS))}`,
+        evidence: true,
+        setup: both(
+          chosenTheme(theme),
+          neverConnects,
+          readyWhen('nav[aria-label="Boards"] li'),
         ),
       },
       {

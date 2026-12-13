@@ -65,3 +65,4 @@ Owns the `project.*` actions, which act on home's focused card or the selection 
 
 - wouter's `Link` returns on any modified click before calling `onClick`, so a card's Shift-click range lives in `onClickCapture`
 - The action registry stands down inside a dialog, so home's Ctrl+A and Escape listen on the document to reach an open folder panel
+- `HomeLoading` draws the rail before access answers when `rail/expect.ts` guesses the tab writes, so a tab whose key cookie was cleared shows the rail until access says it reads

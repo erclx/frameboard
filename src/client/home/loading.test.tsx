@@ -5,12 +5,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 
+import { TooltipProvider } from '@/client/components/ui/tooltip'
+
 import { HomeLoading } from './loading'
+import { noteArrival } from './rail/expect'
 
 function renderLoading() {
   const { container } = render(
     <Router hook={memoryLocation({ path: '/' }).hook}>
-      <HomeLoading />
+      <TooltipProvider>
+        <HomeLoading />
+      </TooltipProvider>
     </Router>,
   )
   return container.querySelectorAll<HTMLElement>('[data-placeholder]')
@@ -19,10 +24,12 @@ function renderLoading() {
 // A home rendered by an earlier file on this browser worker leaves its count behind.
 beforeEach(() => {
   localStorage.clear()
+  noteArrival('')
 })
 
 afterEach(() => {
   localStorage.clear()
+  noteArrival('')
 })
 
 describe('HomeLoading', () => {
@@ -57,5 +64,21 @@ describe('HomeLoading', () => {
     for (const block of blocks) {
       expect(getComputedStyle(block).animationName).toBe('frame-loading')
     }
+  })
+  it('draws the rail and the open board header on a switch landing', () => {
+    noteArrival('?landing=home')
+
+    renderLoading()
+
+    expect(document.querySelector('nav[aria-label="Boards"]')).not.toBeNull()
+    expect(document.querySelector('header')?.textContent).not.toContain(
+      'Frameboard',
+    )
+  })
+
+  it('draws no rail in a tab no switch landed and no write was remembered for', () => {
+    renderLoading()
+
+    expect(document.querySelector('nav[aria-label="Boards"]')).toBeNull()
   })
 })

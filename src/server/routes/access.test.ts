@@ -100,6 +100,36 @@ describe('accessRoutes', () => {
       expect(response.headers.get('location')).toBe('/')
     })
 
+    it("carries a switch's viewer choices and rail list on", async () => {
+      const { routes, tickets } = setup()
+      const boards = JSON.stringify([{ root: '/a' }])
+      const carry = `rail=strip&layout=list&keys=off&boards=${encodeURIComponent(boards)}`
+
+      const response = await routes.request(
+        `${BASE}/api/access/redeem?ticket=${tickets.mint().ticket}&landing=home&${carry}`,
+      )
+
+      const location = new URL(response.headers.get('location') ?? '', BASE)
+        .searchParams
+      expect([...location]).toEqual([
+        ['landing', 'home'],
+        ['rail', 'strip'],
+        ['layout', 'list'],
+        ['keys', 'off'],
+        ['boards', boards],
+      ])
+    })
+
+    it('carries no choice outside its values on', async () => {
+      const { routes, tickets } = setup()
+
+      const response = await routes.request(
+        `${BASE}/api/access/redeem?ticket=${tickets.mint().ticket}&rail=/evil&layout=grid`,
+      )
+
+      expect(response.headers.get('location')).toBe('/?layout=grid')
+    })
+
     it('carries no other landing value on', async () => {
       const { routes, tickets } = setup()
 

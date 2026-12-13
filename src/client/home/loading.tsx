@@ -8,6 +8,8 @@ import { FilterField } from './filter-field'
 import { HomeHeader } from './header'
 import { readLayout } from './layout'
 import { ROW_COLUMNS } from './project-card'
+import { expectsRail } from './rail/expect'
+import { BoardRail } from './rail/rail'
 import { MOST_PLACEHOLDERS, readShownCount } from './shown-count'
 import { type HomeSort, readOrder } from './sort'
 
@@ -29,40 +31,48 @@ const SORT_LABELS: Readonly<Record<HomeSort, string>> = {
 /**
  * Home while the board loads, reading the remembered layout without
  * registering its actions, so the controls stay disabled until `Home` takes over.
+ * The rail draws where home will draw it, so the cards never move sideways.
  */
 export function HomeLoading() {
   const [layout] = useState(readLayout)
   const [order] = useState(readOrder)
   const [slots] = useState(() => SLOTS.slice(0, readShownCount()))
+  const [rail] = useState(expectsRail)
   return (
-    <div className="flex min-h-full flex-col text-body">
-      <HomeHeader hasProjects />
-      <main className="px-4 py-8 sm:px-12">
-        <div className="mb-5 flex flex-wrap items-center gap-3">
-          <h1 className="mr-auto text-title">Projects</h1>
-          <FilterField />
-          <button
-            type="button"
-            aria-disabled
-            className="flex h-7 cursor-not-allowed items-center gap-1.5 rounded-lg pr-2 pl-2.5 font-medium text-foreground opacity-50 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            <ArrowUpDown
-              aria-hidden
-              className="size-3.5 text-muted-foreground"
-            />
-            Sort: {SORT_LABELS[order.by]}
-            <ChevronDown aria-hidden className="size-3 text-muted-foreground" />
-          </button>
-        </div>
-        {layout === 'grid' ? (
-          <GridLoading slots={slots} />
-        ) : (
-          <ListLoading slots={slots} />
-        )}
-      </main>
-      <p role="status" className="sr-only">
-        Connecting to the board
-      </p>
+    <div className="flex min-h-full text-body">
+      {rail ? <BoardRail /> : null}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <HomeHeader hasProjects rail={rail} />
+        <main className="px-4 py-8 sm:px-12">
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <h1 className="mr-auto text-title">Projects</h1>
+            <FilterField />
+            <button
+              type="button"
+              aria-disabled
+              className="flex h-7 cursor-not-allowed items-center gap-1.5 rounded-lg pr-2 pl-2.5 font-medium text-foreground opacity-50 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <ArrowUpDown
+                aria-hidden
+                className="size-3.5 text-muted-foreground"
+              />
+              Sort: {SORT_LABELS[order.by]}
+              <ChevronDown
+                aria-hidden
+                className="size-3 text-muted-foreground"
+              />
+            </button>
+          </div>
+          {layout === 'grid' ? (
+            <GridLoading slots={slots} />
+          ) : (
+            <ListLoading slots={slots} />
+          )}
+        </main>
+        <p role="status" className="sr-only">
+          Connecting to the board
+        </p>
+      </div>
     </div>
   )
 }

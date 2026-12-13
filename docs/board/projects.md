@@ -37,7 +37,7 @@ Several projects and folders can be selected and acted on together.
 The rail beside home lists the boards served on this machine, so you switch between boards without a terminal. A board under the temp folder or a Claude job's `tmp/` never lists, since agents and tests make those, and a tab that only reads shows no rail.
 
 - The open board is marked, a filled dot marks a running board and a hollow one a stopped board, and a press on a stopped one starts it
-- A board you switch to opens on its home, never its setup guide, and a hover on a row shows the board's full folder path
+- A board you switch to opens on its home, never its setup guide, with your theme, rail or strip, layout, and single-key setting, and a hover on a row shows its full folder path
 - The toggle beside the board's name narrows the rail to a strip of initials, a hover naming each board and its full folder path
 - Open folder opens a folder as a board, and asks a name for a new board folder inside one that holds other files. In the desktop app, it and New board open the system folder picker.
 - New board makes a board in a new folder you name

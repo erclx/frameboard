@@ -24,6 +24,7 @@ import {
   clearRailSelection,
   extendRailSelection,
   loadRecent,
+  loadRecentOnMount,
   opensNewTab,
   pickOnNewTabKey,
   recentStore,
@@ -45,7 +46,7 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
   const [dialog, setDialog] = useState<FolderDialogMode | null>(null)
 
   useEffect(() => {
-    void loadRecent(calls)
+    void loadRecentOnMount(calls)
     // Another tab may have started or stopped a board since the last read.
     const reread = () => {
       if (document.visibilityState === 'visible') void loadRecent(calls)

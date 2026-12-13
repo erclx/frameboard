@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { toast } from '@/client/components/ui/toast'
+import { recentStore } from '@/client/home/rail/recent'
 import { chooseTheme } from '@/client/theme/store'
 
 import { createServers, type RunningBoard } from './servers'
@@ -16,8 +17,10 @@ const COMPASS: RunningBoard = {
 }
 
 const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
-/** The link a switch to another board follows, landing on its home under this tab's theme choice. */
-const SWITCH = `${LINK}&landing=home&theme=system`
+/** The viewer's choices a switch carries, at their defaults, with no rail list read yet. */
+const CHOICES = 'rail=rail&layout=grid&keys=on'
+/** The link a switch to another board follows, landing on its home under this tab's theme and choices. */
+const SWITCH = `${LINK}&landing=home&theme=system&${CHOICES}`
 
 /** A server answering every request with `body`, recording each path and body sent. */
 function answering(body: unknown, status = 200) {
@@ -81,7 +84,7 @@ describe('servers', () => {
       chooseTheme('system')
     }
 
-    expect(went).toEqual([`here ${LINK}&landing=home&theme=dark`])
+    expect(went).toEqual([`here ${LINK}&landing=home&theme=dark&${CHOICES}`])
   })
 
   it('opens a board here through its own link', async () => {
@@ -174,6 +177,35 @@ describe('board rail calls', () => {
       { path: '/api/boards/start', body: { root: CANON.root } },
     ])
     expect(went).toEqual([`new tab ${SWITCH}`])
+  })
+
+  it('carries the rail list with the started board marked open', async () => {
+    const { send } = answering({
+      ok: true,
+      data: { root: CANON.root, url: LINK },
+    })
+    const { went, go } = navigation()
+    const there = {
+      ...CANON,
+      folder: '~/repos/canon',
+      running: false,
+      self: false,
+      missing: false,
+    }
+    const here = { ...there, root: '/home/ada/here', running: true, self: true }
+    recentStore.setState({ boards: [here, there] })
+
+    try {
+      await createServers(send, go).start(CANON)
+    } finally {
+      recentStore.setState({ boards: null })
+    }
+
+    const carried = new URL(went[0]?.replace(/^here /, '') ?? '').searchParams
+    expect(JSON.parse(carried.get('boards') ?? 'null')).toEqual([
+      { ...here, self: false },
+      { ...there, running: true, self: true },
+    ])
   })
 
   it('raises a toast and opens nothing when a start is refused', async () => {

@@ -111,6 +111,32 @@ describe('useThumbnails', () => {
     })
   })
 
+  it('asks at once for the first board, with no wait', async () => {
+    receiveBoard(liveStore, boardOf(frameAt('hero')))
+    liveStore.setState({ connected: true })
+    const route = server()
+
+    renderHook(() => useThumbnails(route.send))
+    await act(async () => {})
+
+    expect(route.asked).toEqual(['/api/thumbnails?theme=light'])
+  })
+
+  it('folds changes after the first ask into one', async () => {
+    receiveBoard(liveStore, boardOf(frameAt('hero')))
+    liveStore.setState({ connected: true })
+    const route = server()
+    renderHook(() => useThumbnails(route.send))
+    await settle()
+
+    act(() => receiveBoard(liveStore, boardOf(frameAt('hero', 500))))
+    await act(async () => {})
+    act(() => receiveBoard(liveStore, boardOf(frameAt('hero', 600))))
+    await settle()
+
+    expect(route.asked).toHaveLength(2)
+  })
+
   it('asks nothing in a published copy, whose snapshot already holds the stamps', async () => {
     const marker = document.createElement('meta')
     marker.name = 'frameboard-static'
