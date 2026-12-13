@@ -62,9 +62,18 @@ export function shellPieces(doc: Document): Record<ShellPiece, string> {
     pieces[`sort-${by}`] = found(drawn, 'main button').textContent ?? ''
   }
 
-  const header = parse(doc, <HomeHeader hasProjects rail />)
+  const header = found(parse(doc, <HomeHeader hasProjects rail />), 'header')
   found(header, '[data-board-name]').textContent = token('board')
-  pieces['head-rail'] = header.innerHTML
+  const title = found(header, ':scope > :first-child')
+  // The fill swaps the title alone, so the rest of the two headers must match.
+  const swapped = found(frame, 'header').cloneNode(true) as Element
+  swapped.firstElementChild?.replaceWith(title.cloneNode(true))
+  if (withoutIds(swapped.outerHTML) !== withoutIds(header.outerHTML)) {
+    throw new Error(
+      'The rail header differs from the wordmark one past its title',
+    )
+  }
+  pieces['title-rail'] = title.outerHTML
 
   for (const collapsed of [false, true]) {
     const rail = parse(
@@ -96,6 +105,11 @@ export function shellPieces(doc: Document): Record<ShellPiece, string> {
   pieces.hint = found(lone, 'nav > ul + p').outerHTML
 
   return pieces as Record<ShellPiece, string>
+}
+
+/** Markup with each id React's `useId` made blanked, since two renders number them apart. */
+function withoutIds(html: string): string {
+  return html.replaceAll(/_R_\w+_/g, '_R_')
 }
 
 function order(by: HomeSort) {

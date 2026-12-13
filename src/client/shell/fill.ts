@@ -46,7 +46,7 @@ export function token(name: ShellToken): string {
 /** Each piece the build writes as a `<template data-shell="…">` for the fill to clone. */
 export type ShellPiece =
   | 'frame'
-  | 'head-rail'
+  | 'title-rail'
   | 'rail-rail'
   | 'rail-strip'
   | 'hint'
@@ -132,8 +132,11 @@ function draw(doc: Document, url: URL): void {
     if (boards !== null && boards.length <= 1) rows.after(piece('hint'))
     const header = mark(frame, 'header')
     header.parentElement?.before(rail)
+    // The rail's header differs from the wordmark's in its title alone.
     const name = boards?.find((board) => board.self)?.name ?? ''
-    header.replaceWith(filled(piece('head-rail'), { board: name }))
+    mark(header, ':scope > :first-child').replaceWith(
+      filled(piece('title-rail'), { board: name }),
+    )
   }
 
   const layout = stored(SHELL_KEYS.layout) === 'list' ? 'list' : 'grid'
