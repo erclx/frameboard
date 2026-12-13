@@ -2,17 +2,63 @@ import type { KeyboardEvent } from 'react'
 
 import { characterKeysOn } from '@/client/actions/character-keys'
 import { findAction, isEnabled } from '@/client/actions/registry'
-import { focusFolder } from '@/client/projects/actions'
+import { liveStore } from '@/client/live/store'
+import {
+  focusFolder,
+  folderCard,
+  projectStore,
+  toggleFolder,
+} from '@/client/projects/actions'
 
 import type { HomeLayout } from './layout'
 
-/** Runs the folder action a key names on a focused folder card or row, F2 renaming it. */
+/**
+ * Runs the folder action a key names on a focused folder card or row, F2
+ * renaming it, Delete deleting a selection it sits in, and Space adding it to
+ * the selection in a tab that can write.
+ */
 export function runFolderKey(event: KeyboardEvent, key: string): void {
-  if (event.key !== 'F2') return
+  if (isSelectSpace(event)) {
+    // Held back, since Space on the button would open the folder.
+    event.preventDefault()
+    toggleFolder(key)
+    return
+  }
+  const id = folderKeyAction(event.key, key)
+  if (id === null) return
   focusFolder(key)
-  const action = findAction('folder.rename')
+  const action = findAction(id)
   if (action && isEnabled(action)) action.run()
   event.preventDefault()
+}
+
+/** The action a key runs on the folder `key`, or null for a key it leaves alone. */
+function folderKeyAction(pressed: string, key: string): string | null {
+  if (pressed === 'F2') return 'folder.rename'
+  // Delete takes a folder only inside a selection, where it stands for its projects.
+  const inSet = projectStore.getState().selectedFolders.includes(key)
+  if ((pressed === 'Delete' || pressed === 'Backspace') && inSet)
+    return 'project.delete'
+  return null
+}
+
+/**
+ * Holds back the release of a Space that toggled a folder, since a button
+ * clicks on Space's keyup.
+ */
+export function holdSelectSpace(event: KeyboardEvent): void {
+  if (isSelectSpace(event)) event.preventDefault()
+}
+
+function isSelectSpace(event: KeyboardEvent): boolean {
+  return (
+    event.key === ' ' &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    liveStore.getState().canWrite
+  )
 }
 
 /**
@@ -97,13 +143,16 @@ function rowStep(
 export const LINK = '[data-project-link]'
 
 /**
- * The projects shown in the list `link` sits in, in the order drawn: an open
- * folder's panel, or else home's page. Folder cards carry no project and drop out.
+ * The cards shown in the list `link` sits in, in the order drawn, each named
+ * as a range reads it: an open folder's panel, or else home's page, whose
+ * folder cards and rows join their projects.
  */
-export function shownProjects(link: Element): string[] {
+export function shownCards(link: Element): string[] {
   const list = link.closest('[role="dialog"]') ?? link.closest('main')
   if (!list) return []
-  return [...list.querySelectorAll<HTMLElement>(LINK)].flatMap((each) =>
-    each.dataset.project ? [each.dataset.project] : [],
-  )
+  return [...list.querySelectorAll<HTMLElement>(LINK)].flatMap((each) => {
+    if (each.dataset.project) return [each.dataset.project]
+    if (each.dataset.folder) return [folderCard(each.dataset.folder)]
+    return []
+  })
 }

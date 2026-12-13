@@ -2,11 +2,21 @@ import { ChevronRight, Folder } from 'lucide-react'
 import type { KeyboardEvent, ReactNode } from 'react'
 
 import { cn } from '@/client/lib/cn'
+import { useLive } from '@/client/live/store'
 import type { Structure } from '@/client/live/structure'
-import { focusFolder, useRenamingFolder } from '@/client/projects/actions'
+import {
+  clearSelection,
+  focusFolder,
+  folderCard,
+  selectRange,
+  toggleFolder,
+  useFolderSelected,
+  useRenamingFolder,
+  useSelecting,
+} from '@/client/projects/actions'
 
-import { Edited, ROW, ROW_COLUMNS } from '../project-card'
-import { runFolderKey } from '../rove'
+import { Edited, ROW, ROW_COLUMNS, SelectBox } from '../project-card'
+import { holdSelectSpace, runFolderKey, shownCards } from '../rove'
 import type { HomeFolder } from './entries'
 import { FolderMenu } from './menu'
 import { FolderName } from './name'
@@ -44,6 +54,9 @@ export function FolderRow({
   children,
 }: FolderRowProps) {
   const renaming = useRenamingFolder(folder.key) !== null
+  const selected = useFolderSelected(folder.key)
+  const selecting = useSelecting()
+  const canWrite = useLive((state) => state.canWrite)
   const titleClick = useTitleClick(onToggle)
   const cells = (
     <>
@@ -57,7 +70,15 @@ export function FolderRow({
         />
         <Folder
           aria-hidden
-          className="size-[22px] shrink-0"
+          className={cn(
+            'size-[22px] shrink-0',
+            // The box stands in the icon's place whenever it shows, leaving the chevron.
+            !renaming &&
+              canWrite &&
+              (selecting
+                ? 'invisible'
+                : 'group-hover/folder:invisible group-has-focus-visible/folder:invisible pointer-coarse:invisible'),
+          )}
           strokeWidth={1.6}
         />
       </span>
@@ -89,39 +110,73 @@ export function FolderRow({
       {renaming ? (
         <div className={className}>{cells}</div>
       ) : (
-        <FolderMenu
-          folder={folder}
-          onOpen={onToggle}
-          withOpen={!open}
-          withNew
-          trigger={
-            <button
-              type="button"
-              data-project-link
-              aria-expanded={open}
-              tabIndex={tabbable ? 0 : -1}
-              onFocus={() => focusFolder(folder.key)}
-              onClick={(event) => {
-                if (!titleClick(event)) onToggle()
-              }}
-              onKeyDown={(event: KeyboardEvent) => {
-                if (
-                  (event.key === 'ArrowRight' && !open) ||
-                  (event.key === 'ArrowLeft' && open)
-                ) {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  onToggle()
-                  return
-                }
-                runFolderKey(event, folder.key)
-              }}
-              className={className}
-            >
-              {cells}
-            </button>
-          }
-        />
+        <div className="group/folder relative">
+          <FolderMenu
+            folder={folder}
+            calls={calls}
+            onOpen={onToggle}
+            withOpen={!open}
+            withNew
+            trigger={
+              <button
+                type="button"
+                data-project-link
+                data-folder={folder.key}
+                data-selected={selected || undefined}
+                aria-expanded={open}
+                tabIndex={tabbable ? 0 : -1}
+                onFocus={() => focusFolder(folder.key)}
+                onClick={(event) => {
+                  if (event.shiftKey) {
+                    selectRange(
+                      shownCards(event.currentTarget),
+                      folderCard(folder.key),
+                    )
+                    return
+                  }
+                  clearSelection(folderCard(folder.key))
+                  if (!titleClick(event)) onToggle()
+                }}
+                onKeyUp={holdSelectSpace}
+                onKeyDown={(event: KeyboardEvent) => {
+                  if (
+                    (event.key === 'ArrowRight' && !open) ||
+                    (event.key === 'ArrowLeft' && open)
+                  ) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    onToggle()
+                    return
+                  }
+                  runFolderKey(event, folder.key)
+                }}
+                // Tint and drop ring read past the wrapper, so the box beside the button keeps both.
+                className={cn(
+                  className,
+                  'group-hover/folder:bg-accent [[data-drop-over]>div>&]:ring-2 [[data-drop-over]>div>&]:ring-primary [[data-drop-over]>div>&]:ring-inset',
+                )}
+              >
+                {cells}
+                {selected ? <span className="sr-only">, selected</span> : null}
+              </button>
+            }
+          />
+          {/* The row's own grid laid over it, so the box lands on the icon. */}
+          <span
+            className={cn(
+              'pointer-events-none absolute inset-0 grid items-center px-4',
+              ROW_COLUMNS,
+            )}
+          >
+            <SelectBox
+              label={folder.name}
+              selected={selected}
+              onToggle={() => toggleFolder(folder.key)}
+              reveal="folder"
+              className="pointer-events-auto ml-5"
+            />
+          </span>
+        </div>
       )}
       {open ? (
         <ul

@@ -9,7 +9,7 @@ import {
   clearSelection,
   focusedProject,
   projectStore,
-  selectProjects,
+  selectCards,
   useFolderActions,
   useNewProjectAction,
   useProjectActions,
@@ -25,7 +25,7 @@ import { useHomeLayout } from './layout'
 import { usePins } from './pins'
 import { Projects } from './projects'
 import { BoardRail } from './rail/rail'
-import { shownProjects } from './rove'
+import { shownCards } from './rove'
 import { orderProjects, splitArchived, useHomeSort } from './sort'
 import { useThumbnails } from './thumbnails'
 
@@ -157,12 +157,15 @@ function inField(target: EventTarget | null): boolean {
 }
 
 /**
- * Ctrl+A selects every project shown, and Escape or a plain press clears them,
+ * Ctrl+A selects every card shown, and Escape or a plain press clears them,
  * on the document since the action registry stands down inside a folder panel.
  */
 function useSelectionKeys(): void {
   useEffect(() => {
-    const selecting = () => projectStore.getState().selected.length > 0
+    const selecting = () => {
+      const state = projectStore.getState()
+      return state.selected.length + state.selectedFolders.length > 0
+    }
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || inField(event.target)) return
       if (event.key === 'Escape') {
@@ -187,7 +190,7 @@ function useSelectionKeys(): void {
       )
       if (!link) return
       event.preventDefault()
-      selectProjects(shownProjects(link))
+      selectCards(shownCards(link))
     }
     const onPress = (event: PointerEvent) => {
       if (event.button !== 0 || !selecting()) return

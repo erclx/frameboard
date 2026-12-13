@@ -258,6 +258,61 @@ async function tickWebapp(page: Page): Promise<void> {
 }
 
 /**
+ * Waits for New project to light, then ticks the boxes named, a folder's by
+ * its name, and opens the menu on the `menuOn` project's card over them.
+ */
+function tickBoxes(
+  names: readonly string[],
+  menuOn?: string,
+): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.addInitScript(
+      ({ names, menuOn, frames }) => {
+        let left = frames
+        const box = (name: string) =>
+          document.querySelector<HTMLElement>(
+            `main button[role="checkbox"][aria-label="Select ${name}"]`,
+          )
+        const run = () => {
+          const add = document.querySelector(
+            'button[aria-label="New project"]:not([aria-disabled])',
+          )
+          const boxes = names.map(box)
+          if (!add || boxes.some((each) => !each)) {
+            if (--left > 0) requestAnimationFrame(run)
+            else console.error(`No boxes for ${names.join(', ')}`)
+            return
+          }
+          for (const each of boxes) each?.click()
+          if (!menuOn) return
+          const link = document.querySelector<HTMLElement>(
+            `main [data-project-link][data-project="${menuOn}"]`,
+          )
+          if (!link) {
+            console.error(`No card for ${menuOn}`)
+            return
+          }
+          const at = link.getBoundingClientRect()
+          link.dispatchEvent(
+            new MouseEvent('contextmenu', {
+              bubbles: true,
+              cancelable: true,
+              button: 2,
+              clientX: at.left + at.width * 0.53,
+              clientY: at.top + 30,
+            }),
+          )
+        }
+        document.addEventListener('DOMContentLoaded', () =>
+          requestAnimationFrame(run),
+        )
+      },
+      { names, menuOn, frames: ROW_FRAMES },
+    )
+  }
+}
+
+/**
  * Waits for New project to light, then picks up the `marketing` card or row
  * and holds it over the `webapp` one, never dropped, until the target raises
  * its hint. Both are found by name, since the fixture's order can change.
@@ -545,6 +600,35 @@ export const HOME_BUNDLE_CASES: CaptureCase[] = (['light', 'dark'] as const)
         readyWhen(
           '[role="dialog"] button[aria-label="Rename folder"]:focus-visible',
         ),
+      ),
+    },
+    {
+      section: 'home-selected-folder-menu',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        tickBoxes(['Client A', 'marketing'], 'marketing'),
+        readyWhen('[data-slot="context-menu-content"]'),
+      ),
+    },
+    {
+      section: 'home-selected-folder-list',
+      theme,
+      route: '/',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      setup: both(
+        chosenTheme(theme),
+        asWriter,
+        filedBoard(),
+        homeStored('frameboard.home.layout', 'list'),
+        tickBoxes(['Client A']),
+        readyWhen('main [data-selected][data-folder]'),
       ),
     },
     {

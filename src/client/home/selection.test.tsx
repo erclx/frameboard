@@ -100,9 +100,14 @@ describe('a selection of projects', () => {
   ]
   const link = (name: string) =>
     screen.getByRole('link', { name: new RegExp(`^${name}`) })
+  const folderLink = (name: string) =>
+    within(screen.getByRole('main')).getAllByRole('button', {
+      name: new RegExp(`^${name}`),
+    })[0] as HTMLElement
+  /** Each ringed card in the order drawn, a folder's read as `folder <key>`. */
   const selected = () =>
     [...document.querySelectorAll<HTMLElement>('[data-selected]')].map(
-      (each) => each.dataset.project,
+      (each) => each.dataset.project ?? `folder ${each.dataset.folder}`,
     )
 
   afterEach(() => {
@@ -110,7 +115,9 @@ describe('a selection of projects', () => {
     liveStore.setState({ canWrite: false, board: null })
     projectStore.setState({
       focused: null,
+      folder: null,
       selected: [],
+      selectedFolders: [],
       anchor: null,
       openFolder: null,
     })
@@ -201,7 +208,7 @@ describe('a selection of projects', () => {
     expect(selected()).toEqual([])
   })
 
-  it('skips a folder card in a range', async () => {
+  it('spans a folder card in a range', async () => {
     renderLive(
       [
         FOUR[0] as ProjectRecord,
@@ -213,7 +220,59 @@ describe('a selection of projects', () => {
 
     await shiftClick('alpha', 'gamma')
 
-    expect(selected()).toEqual(['alpha', 'gamma'])
+    expect(selected()).toEqual(['alpha', 'folder kept', 'gamma'])
+    expect(folderLink('Kept')).toHaveAccessibleName(/selected$/)
+  })
+
+  it('starts a range on a folder card without opening it', async () => {
+    renderLive(
+      [
+        { ...(FOUR[0] as ProjectRecord), group: 'Kept' },
+        FOUR[1] as ProjectRecord,
+        FOUR[2] as ProjectRecord,
+      ],
+      server().calls,
+    )
+    const user = userEvent.setup()
+    await user.keyboard('{Shift>}')
+    await user.click(folderLink('Kept'))
+    await user.click(link('gamma'))
+    await user.keyboard('{/Shift}')
+
+    expect(selected()).toEqual(['folder kept', 'beta', 'gamma'])
+    expect(projectStore.getState().openFolder).toBeNull()
+  })
+
+  it('selects every shown card on Ctrl+A, folders as well', async () => {
+    renderLive(
+      [
+        FOUR[0] as ProjectRecord,
+        { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
+        FOUR[2] as ProjectRecord,
+      ],
+      server().calls,
+    )
+    link('alpha').focus()
+
+    await userEvent.keyboard('{Control>}a{/Control}')
+
+    expect(selected()).toEqual(['alpha', 'folder kept', 'gamma'])
+  })
+
+  it('spans a folder row in a list range', async () => {
+    renderLive(
+      [
+        FOUR[0] as ProjectRecord,
+        { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
+        FOUR[2] as ProjectRecord,
+      ],
+      server().calls,
+      'list',
+    )
+
+    await shiftClick('alpha', 'gamma')
+
+    expect(selected()).toEqual(['alpha', 'folder kept', 'gamma'])
   })
 
   it('selects nothing in a tab that may not write', async () => {
@@ -341,18 +400,53 @@ describe('a selection of projects', () => {
       expect(selected()).toEqual([])
     })
 
-    it('draws no box on a folder card', () => {
-      renderLive(
-        [
-          FOUR[0] as ProjectRecord,
-          { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
-        ],
-        server().calls,
-      )
+    const FILED: ProjectRecord[] = [
+      FOUR[0] as ProjectRecord,
+      { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
+      FOUR[2] as ProjectRecord,
+    ]
 
-      expect(
-        screen.getAllByRole('checkbox').map((each) => each.ariaLabel),
-      ).toEqual(['Select alpha'])
+    it('toggles a folder card without opening it', async () => {
+      renderLive(FILED, server().calls)
+
+      await userEvent.click(box('Kept'))
+      await userEvent.click(box('gamma'))
+
+      expect(selected()).toEqual(['folder kept', 'gamma'])
+      expect(box('Kept')).toBeChecked()
+      expect(projectStore.getState().openFolder).toBeNull()
+
+      await userEvent.click(box('Kept'))
+
+      expect(selected()).toEqual(['gamma'])
+    })
+
+    it('toggles a folder row without expanding it', async () => {
+      renderLive(FILED, server().calls, 'list')
+
+      await userEvent.click(box('Kept'))
+
+      expect(selected()).toEqual(['folder kept'])
+      expect(folderLink('Kept')).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it('toggles the focused folder card on Space without opening it', async () => {
+      renderLive(FILED, server().calls)
+      folderLink('Kept').focus()
+
+      await userEvent.keyboard(' ')
+
+      expect(selected()).toEqual(['folder kept'])
+      expect(projectStore.getState().openFolder).toBeNull()
+    })
+
+    it('spans a Shift-click from a toggled folder', async () => {
+      renderLive(FILED, server().calls)
+      await userEvent.click(box('Kept'))
+
+      await shiftClick('gamma')
+
+      expect(selected()).toEqual(['folder kept', 'gamma'])
     })
 
     it('draws no box in a tab that may not write', () => {
@@ -454,6 +548,250 @@ describe('a selection of projects', () => {
       expect(
         JSON.parse(localStorage.getItem('frameboard.home.pins') ?? '[]'),
       ).toEqual(expect.arrayContaining(['alpha', 'beta']))
+    })
+
+    describe('holding a folder', () => {
+      /** alpha and beta loose, Kept holding gamma and delta, Old holding kept. */
+      const MIXED: ProjectRecord[] = FOUR.map((record) =>
+        record.name === 'gamma' || record.name === 'delta'
+          ? { ...record, group: 'Kept' }
+          : record,
+      ).concat({
+        ...project('kept', '2026-10-11T09:00:00.000Z'),
+        group: 'Old',
+      })
+      const box = (name: string) =>
+        screen.getByRole('checkbox', { name: `Select ${name}` })
+      const items = (menu: HTMLElement) =>
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((each) => each.textContent)
+
+      it('counts the folders, the projects, and the projects reached', async () => {
+        renderLive(MIXED, server().calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('alpha'))
+
+        const menu = await openMenu(/^alpha/)
+
+        expect(
+          within(menu).getByText('1 folder, 1 project · 3 projects'),
+        ).toBeInTheDocument()
+        expect(items(menu)).toEqual([
+          'Move to folder',
+          'Ungroup',
+          'Archive',
+          'Pin',
+          'Delete 3 projects⌫',
+        ])
+      })
+
+      it('shows the selection menu on the selected folder', async () => {
+        renderLive(MIXED, server().calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('Old'))
+
+        await userEvent.pointer({
+          keys: '[MouseRight]',
+          target: folderLink('Kept'),
+        })
+        const menu = await screen.findByRole('menu')
+
+        expect(
+          within(menu).getByText('2 folders · 3 projects'),
+        ).toBeInTheDocument()
+        expect(projectStore.getState().selectedFolders).toEqual(['kept', 'old'])
+      })
+
+      it('deletes every reached project in one call', async () => {
+        const { sent, calls } = server()
+        renderLive(MIXED, calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('alpha'))
+
+        const menu = await openMenu(/^alpha/)
+        await userEvent.click(
+          within(menu).getByRole('menuitem', { name: 'Delete 3 projects' }),
+        )
+
+        expect(sent).toEqual([
+          {
+            path: '/api/project/delete',
+            body: { refs: ['alpha', 'gamma', 'delta'] },
+          },
+        ])
+      })
+
+      it('names the emptied folder in the Deleted toast', async () => {
+        renderLive(MIXED, server().calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('alpha'))
+
+        const menu = await openMenu(/^alpha/)
+        await userEvent.click(
+          within(menu).getByRole('menuitem', { name: 'Delete 3 projects' }),
+        )
+
+        expect(
+          await screen.findByText('Deleted Kept and 1 project'),
+        ).toBeInTheDocument()
+      })
+
+      it('names every emptied folder when only folders are selected', async () => {
+        renderLive(MIXED, server().calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('Old'))
+        folderLink('Kept').focus()
+
+        await userEvent.keyboard('{Delete}')
+
+        expect(
+          await screen.findByText('Deleted Kept and Old'),
+        ).toBeInTheDocument()
+      })
+
+      it('deletes the selection on the Delete key from a selected folder', async () => {
+        const { sent, calls } = server()
+        renderLive(MIXED, calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('beta'))
+        folderLink('Kept').focus()
+
+        await userEvent.keyboard('{Delete}')
+
+        await expect
+          .poll(() => sent)
+          .toEqual([
+            {
+              path: '/api/project/delete',
+              body: { refs: ['beta', 'gamma', 'delta'] },
+            },
+          ])
+      })
+
+      it('leaves out an archived project filed in a selected folder', async () => {
+        const { sent, calls } = server()
+        renderLive(
+          MIXED.concat({
+            ...project('stored', '2026-10-10T09:00:00.000Z'),
+            group: 'Kept',
+            archived: true,
+          }),
+          calls,
+        )
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('alpha'))
+
+        const menu = await openMenu(/^alpha/)
+
+        expect(
+          within(menu).getByText('1 folder, 1 project · 3 projects'),
+        ).toBeInTheDocument()
+        await userEvent.click(
+          within(menu).getByRole('menuitem', { name: 'Delete 3 projects' }),
+        )
+        expect(sent).toEqual([
+          {
+            path: '/api/project/delete',
+            body: { refs: ['alpha', 'gamma', 'delta'] },
+          },
+        ])
+      })
+
+      it('reaches a project in a selected folder once', async () => {
+        renderLive(MIXED, server().calls, 'list')
+        await userEvent.click(folderLink('Kept'))
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('gamma'))
+
+        const menu = await openMenu(/^gamma/)
+
+        expect(
+          within(menu).getByText('1 folder, 1 project · 2 projects'),
+        ).toBeInTheDocument()
+      })
+
+      it('moves every reached project to a folder in one call', async () => {
+        const { sent, calls } = server(() =>
+          Response.json({ ok: true, data: [] }),
+        )
+        renderLive(MIXED, calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('alpha'))
+
+        const menu = await openMenu(/^alpha/)
+        await userEvent.click(
+          within(menu).getByRole('menuitem', { name: 'Move to folder' }),
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', { name: 'Old' }),
+        )
+
+        expect(sent).toEqual([
+          {
+            path: '/api/project/group',
+            body: { refs: ['alpha', 'gamma', 'delta'], group: 'Old' },
+          },
+        ])
+      })
+
+      it('ungroups every selected folder in one call', async () => {
+        const { sent, calls } = server(() =>
+          Response.json({ ok: true, data: [] }),
+        )
+        renderLive(MIXED, calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('Old'))
+
+        await userEvent.pointer({
+          keys: '[MouseRight]',
+          target: folderLink('Old'),
+        })
+        await userEvent.click(
+          await screen.findByRole('menuitem', { name: 'Ungroup' }),
+        )
+
+        expect(sent).toEqual([
+          {
+            path: '/api/project/group',
+            body: { refs: ['gamma', 'delta', 'kept'], group: null },
+          },
+        ])
+      })
+
+      it('pins a selected folder as a folder', async () => {
+        renderLive(MIXED, server().calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('alpha'))
+
+        const menu = await openMenu(/^alpha/)
+        await userEvent.click(
+          within(menu).getByRole('menuitem', { name: 'Pin' }),
+        )
+
+        expect(
+          JSON.parse(
+            localStorage.getItem('frameboard.home.pins') ?? '[]',
+          ).sort(),
+        ).toEqual(['alpha', 'folder:kept'])
+      })
+
+      it('drops a folder from the selection once it holds no project', async () => {
+        renderLive(MIXED, server().calls)
+        await userEvent.click(box('Old'))
+        await userEvent.click(box('alpha'))
+
+        act(() =>
+          liveStore.setState({
+            board: {
+              root: '/board',
+              projects: MIXED.filter((record) => record.name !== 'kept'),
+            },
+          }),
+        )
+
+        expect(projectStore.getState().selectedFolders).toEqual([])
+      })
     })
 
     it('clears the selection and acts alone on a project outside it', async () => {
