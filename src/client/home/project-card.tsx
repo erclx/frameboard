@@ -192,11 +192,11 @@ export function ProjectRow({
         project={project}
         tabbable={tabbable}
         calls={calls}
-        // On the wrapper's hover, so pointing at the box beside the link keeps the tint.
+        // Tint and drop ring read past the wrapper, so the box beside the link keeps both.
         className={cn(
           ROW,
           ROW_COLUMNS,
-          'group-hover/project:bg-accent',
+          'group-hover/project:bg-accent [[data-drop-over]>div>&]:ring-2 [[data-drop-over]>div>&]:ring-primary [[data-drop-over]>div>&]:ring-inset',
           className,
         )}
       >
