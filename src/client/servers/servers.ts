@@ -11,6 +11,8 @@ import { openOverlay } from '@/client/palette/overlay'
 import { themeStore } from '@/client/theme/store'
 import { type DesktopPickKind, desktopPickPath } from '@/shared/desktop-pick'
 
+import { carryFor } from './carry'
+
 /** Another board running on this machine, as `POST /api/servers/list` answers it. */
 export interface RunningBoard {
   url: string
@@ -102,8 +104,8 @@ export function createServers(
           'POST',
           send,
         )
-        if (newTab) go.newTab(switchLink(url))
-        else go.here(switchLink(url))
+        if (newTab) go.newTab(switchLink(url, board.root))
+        else go.here(switchLink(url, board.root))
       } catch (error) {
         refused(`Couldn't open ${board.name}`, error)
       }
@@ -132,8 +134,8 @@ export function createServers(
           'POST',
           send,
         )
-        if (newTab) go.newTab(switchLink(url))
-        else go.here(switchLink(url))
+        if (newTab) go.newTab(switchLink(url, board.root))
+        else go.here(switchLink(url, board.root))
         return true
       } catch (error) {
         refused(`Couldn't open ${board.name}`, error)
@@ -208,14 +210,16 @@ export type Servers = ReturnType<typeof createServers>
 export const servers = createServers()
 
 /**
- * A board's write link as a switch follows it, flagged so the board lands on
- * its home rather than its setup guide, under this tab's theme choice. A folder
- * just opened sends no flag.
+ * A board's write link as a switch to `target` follows it, landing on its home
+ * rather than its setup guide, under this tab's theme and carried choices. A
+ * folder just opened sends no flag.
  */
-function switchLink(url: string): string {
+function switchLink(url: string, target: string): string {
   const link = new URL(url)
   link.searchParams.set('landing', 'home')
   link.searchParams.set('theme', themeStore.getState().choice)
+  for (const [name, value] of carryFor(target))
+    link.searchParams.set(name, value)
   return link.toString()
 }
 

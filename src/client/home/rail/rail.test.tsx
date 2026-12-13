@@ -24,6 +24,7 @@ import {
   type RecentBoard,
 } from '@/client/servers/servers'
 import type { ProjectRecord } from '@/shared/records/list'
+import { BOARDS_PARAM, CARRIED_CHOICES } from '@/shared/switch-carry'
 import { contrastOnPage } from '@/test/contrast'
 
 import { Home } from '../home'
@@ -67,6 +68,17 @@ const SKETCHES: RecentBoard = {
 
 const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
 const SWITCH = `${LINK}&landing=home&theme=system`
+
+/** Each opened link without what the switch carries beside the theme, which `carry.test.ts` covers. */
+function withoutCarry(went: readonly string[]): string[] {
+  return went.map((entry) => {
+    const [how, url] = entry.split(/ (?=http)/)
+    const link = new URL(url ?? '')
+    for (const name of [...Object.keys(CARRIED_CHOICES), BOARDS_PARAM])
+      link.searchParams.delete(name)
+    return `${how} ${link}`
+  })
+}
 /** The kit's tooltip popup. */
 const TOOLTIP = '[data-slot="tooltip-content"]'
 
@@ -249,7 +261,7 @@ describe('board rail', () => {
       await within(rail()).findByRole('button', { name: /^Portfolio,/ }),
     )
 
-    await waitFor(() => expect(went).toEqual([`here ${SWITCH}`]))
+    await waitFor(() => expect(withoutCarry(went)).toEqual([`here ${SWITCH}`]))
     expect(sent).toContainEqual({
       path: '/api/boards/start',
       body: { root: PORTFOLIO.root },
@@ -267,7 +279,9 @@ describe('board rail', () => {
     await user.click(row)
     await user.keyboard('{/Control}')
 
-    await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
+    await waitFor(() =>
+      expect(withoutCarry(went)).toEqual([`new tab ${SWITCH}`]),
+    )
   })
 
   it('opens a board from the keyboard on Enter', async () => {
@@ -279,7 +293,7 @@ describe('board rail', () => {
     row.focus()
     await userEvent.keyboard('{Enter}')
 
-    await waitFor(() => expect(went).toEqual([`here ${SWITCH}`]))
+    await waitFor(() => expect(withoutCarry(went)).toEqual([`here ${SWITCH}`]))
   })
 
   it.each([
@@ -295,7 +309,9 @@ describe('board rail', () => {
 
       fireEvent.keyDown(row, { key: 'Enter', ...modifier })
 
-      await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
+      await waitFor(() =>
+        expect(withoutCarry(went)).toEqual([`new tab ${SWITCH}`]),
+      )
     },
   )
 
@@ -308,7 +324,9 @@ describe('board rail', () => {
 
     fireEvent.keyDown(initial, { key: 'Enter', ctrlKey: true })
 
-    await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
+    await waitFor(() =>
+      expect(withoutCarry(went)).toEqual([`new tab ${SWITCH}`]),
+    )
   })
 
   it("shows a row's full board folder on hover", async () => {
@@ -497,7 +515,9 @@ describe('the board menu', () => {
       await screen.findByRole('menuitem', { name: 'Open in new tab' }),
     )
 
-    await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
+    await waitFor(() =>
+      expect(withoutCarry(went)).toEqual([`new tab ${SWITCH}`]),
+    )
   })
 
   it('stops a running board and reads the list again', async () => {
@@ -724,7 +744,7 @@ describe('selecting several boards', () => {
     await user.click(await row('Portfolio'))
 
     expect(railSelection.getState().roots).toEqual([])
-    await waitFor(() => expect(went).toEqual([`here ${SWITCH}`]))
+    await waitFor(() => expect(withoutCarry(went)).toEqual([`here ${SWITCH}`]))
   })
 
   it('opens a new tab on Ctrl and a press, selecting nothing', async () => {
@@ -736,7 +756,9 @@ describe('selecting several boards', () => {
     await user.keyboard('{/Control}')
 
     expect(railSelection.getState().roots).toEqual([])
-    await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
+    await waitFor(() =>
+      expect(withoutCarry(went)).toEqual([`new tab ${SWITCH}`]),
+    )
   })
 
   it('starts the range fresh when its anchor left the list', async () => {
