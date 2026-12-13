@@ -7,8 +7,9 @@ import { cardFrames } from '@/shared/card-frames'
 import type { Theme } from '@/shared/theme'
 
 /**
- * How long the hook waits after a change before asking, so a batch's board,
- * reloads, and stale stamps, which arrive as separate messages, ask once.
+ * How long the hook waits after a change following the first ask, so a
+ * batch's board, reloads, and stale stamps, which arrive as separate
+ * messages, ask once.
  */
 const ASK_DELAY_MS = 100
 
@@ -41,10 +42,16 @@ export function useThumbnails(send: typeof fetch = fetch): void {
     )
     const due = [...wanted].some(([ref, key]) => asked.current.get(ref) !== key)
     if (!due) return
-    const timer = setTimeout(() => {
+    const ask = () => {
       for (const [ref, key] of wanted) asked.current.set(ref, key)
       void askStamps(send, theme)
-    }, ASK_DELAY_MS)
+    }
+    // Nothing is in flight to fold on the first ask, so home draws its captures without the wait.
+    if (asked.current.size === 0) {
+      ask()
+      return
+    }
+    const timer = setTimeout(ask, ASK_DELAY_MS)
     return () => clearTimeout(timer)
   }, [send, theme, connected, board, reloads])
 }
