@@ -14,7 +14,7 @@ The home view lists the board's projects and files them in folders.
   - Sort orders projects by last edited, created, or name, in either direction
   - The arrow beside New project opens New folder, which names a folder and files the projects you tick
 - A delete happens at once and leaves a toast with Undo, and pinned projects sit under a Pinned label above the rest
-- Drag one project onto another, or pick Move to folder from its menu, to file it in a folder, which its card's tab or its row's folder glyph marks. A folder's menu opens, renames, ungroups, or pins it.
+- Drag one project onto another, or pick Move to folder from its menu, to file it in a folder, marked by its card's tab or row glyph. A folder's menu opens, renames, ungroups, pins, or deletes it.
 - An open folder's header has its own Sort, kept per folder apart from home's, and its own New project button, which adds a project already filed there, and a list row's folder menu offers the same
 - A double click on a folder's name renames it, as does the pen beside the name in an open folder
 - Cmd+F filters home by name, and Archive moves a project into a collapsed Archived section
@@ -24,11 +24,12 @@ A card names its project and holds its quickest actions.
 - A project's name can hold spaces and any other characters. Its folder takes a safe name made from it, which the rename field shows under what you type.
 - Hover a card for Rename, Pin, and More on its corner, More opening the same menu a right-click does
 
-Several projects can be selected and acted on together.
+Several projects and folders can be selected and acted on together.
 
-- Shift-click two projects to select those between them, or press Ctrl+A for every project shown
-- Click the box in a project's corner, shown on hover, or press Space on a focused card, to add or drop that one project
-- The right-click menu and Delete then move, archive, pin, or delete the whole selection, and one Undo brings a deleted set back
+- Shift-click two cards to select those between them, folders included, or press Ctrl+A for every card shown
+- Click the box in a card's corner, shown on hover, or press Space on a focused card, to add or drop that one project or folder
+- The right-click menu and Delete then move, archive, pin, or delete the whole selection, a selected folder standing for every project in it, and one Undo brings a deleted set or folder back
+- The menu counts what you picked and the projects it reaches, offers Ungroup when a folder is selected, and Pin pins each card as shown
 - Escape or a press on empty space clears it, and Ctrl or Cmd-click still opens a project in a new tab
 
 ## Board rail
