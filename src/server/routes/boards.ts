@@ -14,7 +14,12 @@ import { type Access, requireWriter } from '../access/guard'
 import { findLiveServer } from '../address'
 import { isCode } from '../board/json-record'
 import { openFolderTarget, strayEntries } from '../board/root'
-import { forgetBoard, isScratchRoot, readRecentBoards } from '../servers/recent'
+import {
+  forgetBoard,
+  isScratchRoot,
+  readRecentBoards,
+  tempFolders,
+} from '../servers/recent'
 import { type FindLive, listServers } from '../servers/registry'
 import { type CliEntry, type SpawnBoard, spawnBoard } from '../servers/spawn'
 import { answerRefusal, parseBody } from './envelope'
@@ -68,6 +73,8 @@ export interface BoardsRouteOptions {
    * replaces it.
    */
   exists?: (path: string) => Promise<boolean>
+  /** The temp folders whose boards stay off the rail, `tempFolders(env)` unless a test names its own. */
+  temps?: readonly string[]
 }
 
 const RootBody = z.object({ root: z.string().min(1) })
@@ -99,6 +106,7 @@ export function boardsRoutes(
           })
       : undefined,
     exists = fileExists,
+    temps,
   }: BoardsRouteOptions = {},
 ): Hono {
   const app = new Hono()
@@ -108,12 +116,15 @@ export function boardsRoutes(
   const home = env.HOME || homedir()
   /** Starts in flight by root, so two picks of one board spawn one server. */
   const starting = new Map<string, Promise<AddressFile | null>>()
+  /** Read once, since the env's temp folder holds for the server's life. */
+  const scratchTemps = temps ? Promise.resolve(temps) : tempFolders(env)
 
   // POSTs throughout, since a same-origin GET carries no Origin and the guard needs one.
   app.post('/api/boards/list', async (c) => {
-    const [recent, running] = await Promise.all([
+    const [recent, running, folders] = await Promise.all([
       readRecentBoards(env),
       listServers({ env, find }),
+      scratchTemps,
     ])
     const live = new Set([root, ...running.map((entry) => entry.root)])
     // A scratch copy stays off the rail, recorded by an older build or running, and the palette still lists it.
@@ -121,7 +132,7 @@ export function boardsRoutes(
       ...new Set(
         [...recent, ...running]
           .map((entry) => entry.root)
-          .filter((each) => !isScratchRoot(each)),
+          .filter((each) => !isScratchRoot(each, folders)),
       ),
     ]
     if (!roots.includes(root)) roots.unshift(root)
@@ -170,7 +181,9 @@ export function boardsRoutes(
 
   app.post('/api/boards/forget', async (c) => {
     const { root: wanted } = await parseBody(c.req.raw, RootBody)
-    const forgotten = await forgetBoard(wanted, env)
+    const forgotten = await forgetBoard(wanted, env, {
+      temps: await scratchTemps,
+    })
     return c.json({ ok: true, data: { root: wanted, forgotten } })
   })
 

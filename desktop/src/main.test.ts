@@ -39,7 +39,11 @@ async function record(...names: string[]): Promise<Record<string, string>> {
   for (const [index, name] of names.entries()) {
     const root = join(home, name)
     await mkdir(root, { recursive: true })
-    await recordBoard(root, env, new Date(Date.UTC(2026, 11, 9, 0, index)))
+    await recordBoard(root, env, {
+      now: new Date(Date.UTC(2026, 11, 9, 0, index)),
+      // Leaves out the OS temp folder this test's boards sit in.
+      temps: [],
+    })
     roots[name] = root
   }
   return roots
