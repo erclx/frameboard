@@ -23,13 +23,15 @@ Owns the home view, every project a card or a list row, under a header with the 
 
 ### `src/client/home/folders/`
 
-Owns folders, filing projects one level deep by the `group` key in `project.json`, so a folder is board state an agent reads in `list --json`. A folder card draws a tab into the row gap, and `menu.tsx` offers Open, Rename, Ungroup, and Pin through the `folder.*` actions, and a list row's menu adds New project.
+Owns folders, filing projects one level deep by the `group` key in `project.json`, so a folder is board state an agent reads in `list --json`. A folder card draws a tab into the row gap, and `menu.tsx` offers Open, Rename, Ungroup, Pin, and Delete through the `folder.*` actions, and a list row's menu adds New project.
 
 - `entries.ts` stands a folder where its first member would, sorting through that member and rising with the pinned when pinned itself or holding a pinned member
 - Two groups differing only in case or trailing space read as one folder, and a rename refuses a name another folder holds in any case, since writing it would merge the two
 - A grid folder card opens `panel.tsx` focused on its first card and a list row opens in place, and Move to folder, `new-folder-dialog.tsx`, or a card dropped through `drop.ts` files a project
 - `title-click.ts` holds a click on a folder's name 300ms, so a double click renames in place without opening the folder first
 - A drop hint sits in a card's well clear of its name, and below `sm` a row hides it from sight while its status text stays for assistive tech
+
+A folder card or row selects beside projects and stands for its members in every set act, so the menu heads with what was picked and what it reaches, such as `1 folder, 1 project · 5 projects`. Its own Delete sends the members as one `refs` call, one undo step whose toast names the folder.
 
 ### `src/client/home/rail/`
 
