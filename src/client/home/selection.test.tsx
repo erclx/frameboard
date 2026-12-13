@@ -622,6 +622,34 @@ describe('a selection of projects', () => {
         ])
       })
 
+      it('names the emptied folder in the Deleted toast', async () => {
+        renderLive(MIXED, server().calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('alpha'))
+
+        const menu = await openMenu(/^alpha/)
+        await userEvent.click(
+          within(menu).getByRole('menuitem', { name: 'Delete 3 projects' }),
+        )
+
+        expect(
+          await screen.findByText('Deleted Kept and 1 project'),
+        ).toBeInTheDocument()
+      })
+
+      it('names every emptied folder when only folders are selected', async () => {
+        renderLive(MIXED, server().calls)
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('Old'))
+        folderLink('Kept').focus()
+
+        await userEvent.keyboard('{Delete}')
+
+        expect(
+          await screen.findByText('Deleted Kept and Old'),
+        ).toBeInTheDocument()
+      })
+
       it('deletes the selection on the Delete key from a selected folder', async () => {
         const { sent, calls } = server()
         renderLive(MIXED, calls)

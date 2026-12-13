@@ -1017,9 +1017,11 @@ export function useProjectActions(
           if (!first) return
           const names = projects.map((project) => project.name)
           // A selected folder empties, so its pin goes with its projects.
-          const emptied = inSelection(focused()?.name ?? null)
-            ? projectStore.getState().selectedFolders.map(folderPin)
+          const folders = inSelection(focused()?.name ?? null)
+            ? projectStore.getState().selectedFolders
             : []
+          const emptied = folders.map(folderPin)
+          const title = emptiedTitle(folders, names)
           const pinned = [...names, ...emptied].filter((name) =>
             pinnedProjects().has(name),
           )
@@ -1033,7 +1035,7 @@ export function useProjectActions(
             () => {
               for (const name of [...names, ...emptied]) dropPin(name)
               if (projects.length > 1 || emptied.length > 0) clearSelection()
-              deleted.show(projects, pinned)
+              deleted.show(projects, pinned, title)
               onDeleted?.()
             },
             (error: unknown) => {
@@ -1068,6 +1070,29 @@ export function useProjectActions(
       })
     }
   }, [calls, navigate, target, onDeleted])
+}
+
+/**
+ * The Deleted toast's title once a delete empties selected folders, naming
+ * each and counting the projects outside them, such as `Deleted Kept and 1
+ * project`, or undefined when no folder empties.
+ */
+function emptiedTitle(
+  folders: readonly string[],
+  names: readonly string[],
+): string | undefined {
+  const members = folders.map(folderMembers)
+  const shown = members.flatMap(([first]) =>
+    first?.group ? [first.group] : [],
+  )
+  if (shown.length === 0) return undefined
+  const inside = new Set(members.flat().map((project) => project.name))
+  const loose = names.filter((name) => !inside.has(name)).length
+  const parts =
+    loose === 0
+      ? shown
+      : [...shown, `${loose} ${loose === 1 ? 'project' : 'projects'}`]
+  return `Deleted ${new Intl.ListFormat('en', { type: 'conjunction' }).format(parts)}`
 }
 
 /**
