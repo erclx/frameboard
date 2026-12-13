@@ -157,10 +157,8 @@ function inField(target: EventTarget | null): boolean {
 }
 
 /**
- * Listens on the document rather than through the action registry, which
- * stands down inside a dialog, so Ctrl+A reaches an open folder's panel too.
- * Ctrl or Cmd+A selects every project shown, Escape clears the selection, and
- * a plain press outside the cards and their menu clears it.
+ * Ctrl+A selects every project shown, and Escape or a plain press clears them,
+ * on the document since the action registry stands down inside a folder panel.
  */
 function useSelectionKeys(): void {
   useEffect(() => {
