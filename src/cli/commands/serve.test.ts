@@ -21,14 +21,17 @@ import { resolveCliEntry } from './serve'
 
 // A test holds `recordBoard` open here, keeping a started server between its
 // address file and the end of its start, the gap a spawner's poll can land in.
+// It also names no temp folder, so a board served from the OS one is recorded.
 const recording = vi.hoisted(() => ({ held: Promise.resolve() }))
 vi.mock('@/server/servers/recent', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/server/servers/recent')>()
   return {
     ...real,
-    recordBoard: async (...args: Parameters<typeof real.recordBoard>) => {
+    recordBoard: async (
+      ...[root, env, options]: Parameters<typeof real.recordBoard>
+    ) => {
       await recording.held
-      return real.recordBoard(...args)
+      return real.recordBoard(root, env, { temps: [], ...options })
     },
   }
 })

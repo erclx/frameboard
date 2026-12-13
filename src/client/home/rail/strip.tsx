@@ -10,6 +10,7 @@ import { cn } from '@/client/lib/cn'
 import type { RecentBoard } from '@/client/servers/servers'
 
 import { Mark } from '../mark'
+import { type BoardActs, BoardMenu } from './board-menu'
 import {
   type BoardPicks,
   initialsOf,
@@ -21,6 +22,7 @@ import {
 interface BoardStripProps {
   boards: readonly RecentBoard[]
   picks: BoardPicks
+  acts: BoardActs
   onOpenFolder: () => void
   onNewBoard: () => void
   className?: string
@@ -34,6 +36,7 @@ interface BoardStripProps {
 export function BoardStrip({
   boards,
   picks,
+  acts,
   onOpenFolder,
   onNewBoard,
   className,
@@ -50,11 +53,24 @@ export function BoardStrip({
         <Mark />
       </span>
       <ul className="grid min-h-0 content-start justify-items-center gap-2.5 overflow-y-auto p-1">
-        {boards.map((board) => (
-          <li key={board.root}>
-            <Initial board={board} picks={picks} />
-          </li>
-        ))}
+        {boards.map((board) =>
+          board.self ? (
+            <li key={board.root}>
+              <Initial board={board} picks={picks} />
+            </li>
+          ) : (
+            <BoardMenu
+              key={board.root}
+              board={board}
+              acts={acts}
+              trigger={
+                <li>
+                  <Initial board={board} picks={picks} />
+                </li>
+              }
+            />
+          ),
+        )}
       </ul>
       <div className="mt-auto grid justify-items-center gap-1">
         <StripButton label="Open folder…" onClick={onOpenFolder}>
@@ -90,6 +106,8 @@ function Initial({ board, picks }: { board: RecentBoard; picks: BoardPicks }) {
               'relative grid size-9 place-items-center rounded-lg bg-input text-xs font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50',
               board.self &&
                 'cursor-default bg-accent text-foreground shadow-[inset_0_0_0_1.5px_var(--ring)]',
+              board.missing &&
+                'cursor-default bg-transparent font-medium shadow-[inset_0_0_0_1px_var(--border)] hover:text-muted-foreground',
             )}
           />
         }

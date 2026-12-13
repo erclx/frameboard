@@ -1,4 +1,5 @@
 import { mkdir, realpath } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
 import { z } from 'zod'
@@ -21,12 +22,15 @@ const recentBoardSchema = z.looseObject({
 const recentFileSchema = z.looseObject({
   version: z.literal(1),
   boards: z.array(recentBoardSchema),
-  /** Set once the scratch prune has run, so it never runs again. */
-  scratchPruned: z.boolean().optional(),
 })
 
 export type RecentBoard = z.infer<typeof recentBoardSchema>
 type RecentFile = z.infer<typeof recentFileSchema>
+
+export interface RecentOptions {
+  /** The temp folders a throwaway board sits under, `tempFolders(env)` unless a test names its own. */
+  temps?: readonly string[]
+}
 
 /** `recent.json` beside the `servers/` folder, so both machine-wide records share one state folder. */
 export function recentPath(env: NodeJS.ProcessEnv = process.env): string {
@@ -47,11 +51,11 @@ export async function readRecentBoards(
 export async function recordBoard(
   root: string,
   env: NodeJS.ProcessEnv = process.env,
-  now: Date = new Date(),
+  { now = new Date(), ...options }: RecentOptions & { now?: Date } = {},
 ): Promise<void> {
   const real = await realOf(root)
-  await change(env, (boards) =>
-    isScratchRoot(real)
+  await change(env, options, (boards, temps) =>
+    isScratchRoot(real, temps)
       ? boards
       : [
           { root: real, openedAt: now.toISOString() },
@@ -64,10 +68,11 @@ export async function recordBoard(
 export async function forgetBoard(
   root: string,
   env: NodeJS.ProcessEnv = process.env,
+  options: RecentOptions = {},
 ): Promise<boolean> {
   const real = await realOf(root)
   let listed = false
-  await change(env, (boards) => {
+  await change(env, options, (boards) => {
     listed = boards.some((entry) => entry.root === real || entry.root === root)
     return boards.filter((entry) => entry.root !== real && entry.root !== root)
   })
@@ -75,33 +80,61 @@ export async function forgetBoard(
 }
 
 /**
- * Whether a root is a review, capture, drive, or dev copy, read off folder
- * names, so a person's own board stays wherever it lives, `/tmp` included.
+ * Whether a root is a throwaway board: a review, capture, drive, or dev copy
+ * read off folder names, or any board under a temp folder or a Claude job's
+ * `tmp/`, since agents and tests make those and a person never does.
  */
-export function isScratchRoot(root: string): boolean {
-  const path = segments(root).join('/')
-  return /(^|\/)(\.canon\/tmp|\.claude\/worktrees|test\/fixtures\/boards)\//.test(
-    path,
+export function isScratchRoot(root: string, temps: readonly string[]): boolean {
+  const path = segments(root)
+  return (
+    /(^|\/)(\.canon\/tmp|\.claude\/worktrees|\.claude\/jobs\/[^/]+\/tmp|test\/fixtures\/boards)\//.test(
+      `${path.join('/')}/`,
+    ) || temps.some((temp) => isUnder(path, segments(temp)))
   )
+}
+
+/**
+ * The folders a throwaway board sits under: the env's `TMPDIR`, `TEMP`, or
+ * `TMP`, else the OS default, plus `/tmp` and `/private/tmp` off Windows.
+ * Each is realpathed, since a recorded root is one and macOS links `/tmp`.
+ */
+export async function tempFolders(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): Promise<string[]> {
+  const named = env.TMPDIR || env.TEMP || env.TMP || tmpdir()
+  const posix = platform === 'win32' ? [] : ['/tmp', '/private/tmp']
+  return [...new Set(await Promise.all([named, ...posix].map(realOf)))]
 }
 
 async function change(
   env: NodeJS.ProcessEnv,
-  next: (boards: RecentBoard[]) => RecentBoard[],
+  options: RecentOptions,
+  next: (boards: RecentBoard[], temps: readonly string[]) => RecentBoard[],
 ): Promise<void> {
   const path = recentPath(env)
+  const temps = options.temps ?? (await tempFolders(env))
   await mkdir(dirname(path), { recursive: true })
   await withLocks([path], async () => {
     const current = await readFile(path)
-    // Copies served before they took a state folder of their own, dropped once.
-    const kept = current.scratchPruned
-      ? current.boards
-      : current.boards.filter((entry) => !isScratchRoot(entry.root))
+    // A board recorded before it counted as scratch leaves on the next write.
+    const kept = current.boards.filter(
+      (entry) => !isScratchRoot(entry.root, temps),
+    )
     await writeRecord(path, {
       ...current,
-      scratchPruned: true,
-      boards: next(kept).slice(0, RECENT_CAP),
+      boards: next(kept, temps).slice(0, RECENT_CAP),
     })
+  })
+}
+
+/** Whether a path's folder names start with a folder's, case aside on a Windows drive. */
+function isUnder(path: string[], folder: string[]): boolean {
+  if (folder.length === 0 || path.length <= folder.length) return false
+  const fold = /^[A-Za-z]:$/.test(folder[0] ?? '')
+  return folder.every((name, index) => {
+    const own = path[index] ?? ''
+    return fold ? own.toLowerCase() === name.toLowerCase() : own === name
   })
 }
 

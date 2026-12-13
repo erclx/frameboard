@@ -8,7 +8,7 @@ import {
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -19,6 +19,9 @@ import { newAddress } from '../address'
 import { readRecentBoards, recentPath, recordBoard } from '../servers/recent'
 import { writeServerEntry } from '../servers/registry'
 import { type BoardsRouteOptions, boardsRoutes, BROWSE_LIMIT } from './boards'
+
+/** A temp list leaving out the OS temp folder each test's boards sit in. */
+const temps = [join(sep, 'elsewhere', 'tmp')]
 
 const TOKEN = 'a'.repeat(64)
 const KEY = 'b'.repeat(64)
@@ -120,6 +123,7 @@ describe('boards routes', () => {
   function routes(options: BoardsRouteOptions = {}) {
     return boardsRoutes(own, access, {
       env,
+      temps,
       find: async (root) => live.find((each) => each.root === root) ?? null,
       spawn: async (root) => {
         spawned.push(root)
@@ -148,9 +152,18 @@ describe('boards routes', () => {
 
   describe('POST /api/boards/list', () => {
     it('lists the recorded boards newest first, marking the running ones and this one', async () => {
-      await recordBoard(canon, env, new Date('2026-12-09T09:00:00.000Z'))
-      await recordBoard(compass, env, new Date('2026-12-09T10:00:00.000Z'))
-      await recordBoard(own, env, new Date('2026-12-09T11:00:00.000Z'))
+      await recordBoard(canon, env, {
+        now: new Date('2026-12-09T09:00:00.000Z'),
+        temps,
+      })
+      await recordBoard(compass, env, {
+        now: new Date('2026-12-09T10:00:00.000Z'),
+        temps,
+      })
+      await recordBoard(own, env, {
+        now: new Date('2026-12-09T11:00:00.000Z'),
+        temps,
+      })
       await runningBoard(own)
       await runningBoard(compass)
 
@@ -166,6 +179,7 @@ describe('boards routes', () => {
               folder: join('~', 'repos', 'frameboard'),
               running: true,
               self: true,
+              missing: false,
             },
             {
               root: compass,
@@ -173,6 +187,7 @@ describe('boards routes', () => {
               folder: join('~', 'repos', 'compass'),
               running: true,
               self: false,
+              missing: false,
             },
             {
               root: canon,
@@ -180,6 +195,7 @@ describe('boards routes', () => {
               folder: join('~', 'repos', 'canon'),
               running: false,
               self: false,
+              missing: false,
             },
           ],
         },
@@ -198,6 +214,43 @@ describe('boards routes', () => {
       ])
     })
 
+    it('marks a stopped board whose folder lost its board.json as missing', async () => {
+      await recordBoard(canon, env, { temps })
+      await recordBoard(compass, env, { temps })
+      rmSync(canon, { recursive: true })
+
+      const response = await post('/api/boards/list')
+
+      const { data } = await response.json()
+      expect(
+        data.boards.map(
+          ({ root, missing }: { root: string; missing: boolean }) => [
+            root,
+            missing,
+          ],
+        ),
+      ).toEqual([
+        [own, false],
+        [compass, false],
+        [canon, true],
+      ])
+    })
+
+    it('never marks a running board missing, since its server answers for it', async () => {
+      await recordBoard(compass, env, { temps })
+      await runningBoard(compass)
+      rmSync(join(compass, 'board.json'))
+
+      const response = await post('/api/boards/list')
+
+      const { data } = await response.json()
+      expect(data.boards[1]).toMatchObject({
+        root: compass,
+        running: true,
+        missing: false,
+      })
+    })
+
     it('leaves out a running scratch copy, which the palette still lists', async () => {
       const copy = folder('home', 'repos', 'app', '.canon', 'tmp', 'pr', 'b')
       writeFileSync(join(copy, 'board.json'), '{ "version": 1 }\n')
@@ -205,6 +258,29 @@ describe('boards routes', () => {
       await runningBoard(compass)
 
       const response = await post('/api/boards/list')
+
+      const { data } = await response.json()
+      expect(data.boards.map((board: { root: string }) => board.root)).toEqual([
+        own,
+        compass,
+      ])
+    })
+
+    it('leaves out a board running under a temp folder', async () => {
+      const throwaway = folder(
+        'scratch-temp',
+        'frameboard-e2e-1',
+        '.frameboard',
+      )
+      writeFileSync(join(throwaway, 'board.json'), '{ "version": 1 }\n')
+      await runningBoard(throwaway)
+      await runningBoard(compass)
+
+      const response = await post(
+        '/api/boards/list',
+        {},
+        { temps: [join(dir, 'scratch-temp')] },
+      )
 
       const { data } = await response.json()
       expect(data.boards.map((board: { root: string }) => board.root)).toEqual([
@@ -224,7 +300,7 @@ describe('boards routes', () => {
           boards: [{ root: copy, openedAt: '2026-12-09T09:00:00.000Z' }],
         }),
       )
-      await recordBoard(compass, env)
+      await recordBoard(compass, env, { temps })
 
       const response = await post('/api/boards/list')
 
@@ -238,8 +314,8 @@ describe('boards routes', () => {
     it('names a board by its own folder under a dot-named folder further up', async () => {
       const deep = folder('home', '.local', 'boards', 'Portfolio')
       const repo = folder('home', '.local', 'repos', 'site', '.frameboard')
-      await recordBoard(deep, env)
-      await recordBoard(repo, env)
+      await recordBoard(deep, env, { temps })
+      await recordBoard(repo, env, { temps })
 
       const response = await post('/api/boards/list')
 
@@ -267,7 +343,7 @@ describe('boards routes', () => {
 
   describe('POST /api/boards/start', () => {
     it('starts a stopped recorded board and answers its single-use link', async () => {
-      await recordBoard(canon, env)
+      await recordBoard(canon, env, { temps })
 
       const response = await post('/api/boards/start', { root: canon })
 
@@ -280,7 +356,7 @@ describe('boards routes', () => {
     })
 
     it('answers with the live server rather than spawning twice', async () => {
-      await recordBoard(compass, env)
+      await recordBoard(compass, env, { temps })
       const running = await runningBoard(compass)
 
       const response = await post('/api/boards/start', { root: compass })
@@ -292,7 +368,7 @@ describe('boards routes', () => {
     })
 
     it('spawns one server for two picks of one board at once', async () => {
-      await recordBoard(canon, env)
+      await recordBoard(canon, env, { temps })
       const app = routes()
       const pick = () =>
         app.request('/api/boards/start', {
@@ -328,8 +404,21 @@ describe('boards routes', () => {
       expect(spawned).toEqual([])
     })
 
+    it('refuses a recorded board whose folder is gone and spawns nothing', async () => {
+      await recordBoard(canon, env, { temps })
+      rmSync(canon, { recursive: true })
+
+      const response = await post('/api/boards/start', { root: canon })
+
+      expect(response.status).toBe(404)
+      expect(await response.json()).toMatchObject({
+        error: { code: 'board-not-found', details: { root: canon } },
+      })
+      expect(spawned).toEqual([])
+    })
+
     it('refuses with server-not-running when the server never answers', async () => {
-      await recordBoard(canon, env)
+      await recordBoard(canon, env, { temps })
 
       const response = await post(
         '/api/boards/start',
@@ -344,8 +433,12 @@ describe('boards routes', () => {
     })
 
     it('refuses with server-not-running where this server cannot start one', async () => {
-      await recordBoard(canon, env)
-      const app = boardsRoutes(own, access, { env, find: async () => null })
+      await recordBoard(canon, env, { temps })
+      const app = boardsRoutes(own, access, {
+        env,
+        temps,
+        find: async () => null,
+      })
 
       const response = await app.request('/api/boards/start', {
         method: 'POST',
@@ -358,7 +451,7 @@ describe('boards routes', () => {
     })
 
     it('refuses a reading tab and starts nothing', async () => {
-      await recordBoard(canon, env)
+      await recordBoard(canon, env, { temps })
 
       const response = await post(
         '/api/boards/start',
@@ -537,8 +630,8 @@ describe('boards routes', () => {
 
   describe('POST /api/boards/forget', () => {
     it('drops a board from the record and leaves its folder', async () => {
-      await recordBoard(canon, env)
-      await recordBoard(compass, env)
+      await recordBoard(canon, env, { temps })
+      await recordBoard(compass, env, { temps })
 
       const response = await post('/api/boards/forget', { root: canon })
 

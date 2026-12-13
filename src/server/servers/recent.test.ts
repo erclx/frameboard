@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -8,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, sep } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -19,7 +20,13 @@ import {
   RECENT_CAP,
   recentPath,
   recordBoard,
+  tempFolders,
 } from './recent'
+
+/** A temp folder no test's sandbox sits in, resolved so it carries the drive a Windows root does. */
+const elsewhere = resolve(sep, 'elsewhere', 'tmp')
+/** A temp list leaving out the OS temp folder each test's sandbox sits in. */
+const temps = [elsewhere]
 
 describe('recent boards', () => {
   let state: string
@@ -57,8 +64,14 @@ describe('recent boards', () => {
   })
 
   it('records each served root, newest first', async () => {
-    await recordBoard(board('a'), env, new Date('2026-12-09T10:00:00.000Z'))
-    await recordBoard(board('b'), env, new Date('2026-12-09T11:00:00.000Z'))
+    await recordBoard(board('a'), env, {
+      now: new Date('2026-12-09T10:00:00.000Z'),
+      temps,
+    })
+    await recordBoard(board('b'), env, {
+      now: new Date('2026-12-09T11:00:00.000Z'),
+      temps,
+    })
 
     expect(await readRecentBoards(env)).toEqual([
       { root: join(boards, 'b'), openedAt: '2026-12-09T11:00:00.000Z' },
@@ -67,25 +80,25 @@ describe('recent boards', () => {
   })
 
   it('moves a root served again to the top rather than listing it twice', async () => {
-    await recordBoard(board('a'), env)
-    await recordBoard(board('b'), env)
-    await recordBoard(join(boards, 'a'), env)
+    await recordBoard(board('a'), env, { temps })
+    await recordBoard(board('b'), env, { temps })
+    await recordBoard(join(boards, 'a'), env, { temps })
 
     expect(await roots()).toEqual([join(boards, 'a'), join(boards, 'b')])
   })
 
   it('matches a root by realpath, through a symlink or a trailing slash', async () => {
-    await recordBoard(board('a'), env)
+    await recordBoard(board('a'), env, { temps })
     symlinkSync(join(boards, 'a'), join(boards, 'link'), 'junction')
-    await recordBoard(join(boards, 'link'), env)
-    await recordBoard(`${join(boards, 'a')}${sep}`, env)
+    await recordBoard(join(boards, 'link'), env, { temps })
+    await recordBoard(`${join(boards, 'a')}${sep}`, env, { temps })
 
     expect(await roots()).toEqual([join(boards, 'a')])
   })
 
   it(`keeps the ${RECENT_CAP} newest`, async () => {
     for (let index = 0; index <= RECENT_CAP; index++) {
-      await recordBoard(board(`b${index}`), env)
+      await recordBoard(board(`b${index}`), env, { temps })
     }
 
     const listed = await roots()
@@ -95,11 +108,11 @@ describe('recent boards', () => {
   })
 
   it('forgets a root and leaves its folder', async () => {
-    await recordBoard(board('a'), env)
-    await recordBoard(board('b'), env)
+    await recordBoard(board('a'), env, { temps })
+    await recordBoard(board('b'), env, { temps })
 
-    expect(await forgetBoard(join(boards, 'a'), env)).toBe(true)
-    expect(await forgetBoard(join(boards, 'gone'), env)).toBe(false)
+    expect(await forgetBoard(join(boards, 'a'), env, { temps })).toBe(true)
+    expect(await forgetBoard(join(boards, 'gone'), env, { temps })).toBe(false)
 
     expect(await roots()).toEqual([join(boards, 'b')])
     expect(realpathSync(join(boards, 'a'))).toBe(join(boards, 'a'))
@@ -114,7 +127,7 @@ describe('recent boards', () => {
     writeFileSync(recentPath(env), '{ not json')
 
     expect(await readRecentBoards(env)).toEqual([])
-    await recordBoard(board('a'), env)
+    await recordBoard(board('a'), env, { temps })
     expect(await roots()).toEqual([join(boards, 'a')])
   })
 
@@ -131,48 +144,38 @@ describe('recent boards', () => {
       }),
     )
 
-    await recordBoard(board('b'), env)
+    await recordBoard(board('b'), env, { temps })
 
     const written = JSON.parse(readFileSync(recentPath(env), 'utf8'))
     expect(written.pinned).toEqual(['x'])
-    expect(written.boards[1]).toMatchObject({ root: join(boards, 'a'), tag: 1 })
+    expect(written.boards[1]).toMatchObject({
+      root: join(boards, 'a'),
+      tag: 1,
+    })
   })
 
   describe('the scratch prune', () => {
     const temp = join(sep, 'tmp')
+    const scratchTemps = [temp]
     const kept = [
       join(sep, 'home', 'me', 'boards', 'site'),
-      join(temp, 'my-board'),
       join(sep, 'home', 'me', 'app', '.canon', 'board'),
+      join(sep, 'home', 'me', 'tmp', 'board'),
+      join(sep, 'tmpfiles', 'board'),
+      join(sep, 'home', 'me', '.claude', 'jobs', 'j1', 'notes', 'board'),
     ]
     const scratch = [
       join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'pr', 'review-ui', 'b'),
       join(sep, 'home', 'me', 'app', '.claude', 'worktrees', 'wt', 'b'),
-      join(
-        temp,
-        'frameboard-dev-Y7bu1h',
-        'test',
-        'fixtures',
-        'boards',
-        'basic',
-      ),
-      join(
-        temp,
-        'tmp.atpQwtwEGc',
-        'app',
-        'test',
-        'fixtures',
-        'boards',
-        'basic',
-      ),
+      join(temp, 'my-board'),
+      join(temp, 'frameboard-e2e-Ab12', '.frameboard'),
+      join(sep, 'home', 'me', '.claude', 'jobs', '11b45ba6', 'tmp', 'board'),
       join(
         sep,
         'home',
         'me',
-        '.claude',
-        'jobs',
-        'j1',
-        'tmp',
+        'repos',
+        'app',
         'test',
         'fixtures',
         'boards',
@@ -181,11 +184,22 @@ describe('recent boards', () => {
     ]
 
     it.each(scratch)('reads %s as a scratch copy', (root) => {
-      expect(isScratchRoot(root)).toBe(true)
+      expect(isScratchRoot(root, scratchTemps)).toBe(true)
     })
 
     it.each(kept)('keeps %s', (root) => {
-      expect(isScratchRoot(root)).toBe(false)
+      expect(isScratchRoot(root, scratchTemps)).toBe(false)
+    })
+
+    it('matches a Windows temp folder whatever its case', () => {
+      const windowsTemp = 'C:\\Users\\Me\\AppData\\Local\\Temp'
+
+      expect(
+        isScratchRoot('c:\\users\\me\\appdata\\local\\temp\\b', [windowsTemp]),
+      ).toBe(true)
+      expect(isScratchRoot('C:\\Users\\Me\\Boards\\b', [windowsTemp])).toBe(
+        false,
+      )
     })
 
     function seed(roots: string[], extra: object = {}) {
@@ -203,33 +217,74 @@ describe('recent boards', () => {
       )
     }
 
-    it('records no scratch root a review, drive, or dev copy serves', async () => {
+    it('records no scratch root a review, drive, test, or agent copy serves', async () => {
       const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'pr', 'b')
-      seed([], { scratchPruned: true })
+      const throwaway = join(elsewhere, 'frameboard-e2e-1')
 
-      await recordBoard(copy, env)
-      await recordBoard(board('a'), env)
+      await recordBoard(copy, env, { temps })
+      await recordBoard(throwaway, env, { temps })
+      await recordBoard(board('a'), env, { temps })
 
       expect(await roots()).toEqual([join(boards, 'a')])
     })
 
-    it('drops a scratch root and keeps a project root on the first write', async () => {
+    it('drops a recorded scratch root on every write, a file marked pruned included', async () => {
       const project = join(sep, 'home', 'me', 'boards', 'site')
       const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'b')
-      seed([copy, project])
+      const throwaway = join(elsewhere, 'frameboard-e2e-2')
+      seed([copy, throwaway, project], { scratchPruned: true })
 
-      await recordBoard(board('a'), env)
+      await recordBoard(board('a'), env, { temps })
 
       expect(await roots()).toEqual([join(boards, 'a'), project])
     })
 
-    it('skips a file already marked pruned', async () => {
-      const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'b')
-      seed([copy], { scratchPruned: true })
+    it('drops a recorded scratch root when a forget writes', async () => {
+      const project = join(sep, 'home', 'me', 'boards', 'site')
+      const throwaway = join(elsewhere, 'frameboard-e2e-3')
+      seed([throwaway, project, join(sep, 'home', 'me', 'boards', 'old')])
 
-      await recordBoard(board('a'), env)
+      await forgetBoard(join(sep, 'home', 'me', 'boards', 'old'), env, {
+        temps,
+      })
 
-      expect(await roots()).toContain(copy)
+      expect(await roots()).toEqual([project])
+    })
+  })
+
+  describe('the temp folders', () => {
+    it('lists the env temp folder and the POSIX ones, each realpathed', async () => {
+      const named = join(state, 'named-temp')
+      mkdirSync(named)
+      symlinkSync(named, join(state, 'temp-link'), 'junction')
+
+      const listed = await tempFolders(
+        { TMPDIR: join(state, 'temp-link') },
+        'linux',
+      )
+
+      expect(listed[0]).toBe(named)
+      // A Windows runner has no /tmp, which the list then holds resolved onto its drive.
+      expect(listed).toContain(
+        existsSync('/tmp') ? realpathSync('/tmp') : resolve('/tmp'),
+      )
+      expect(listed).toContain(resolve(sep, 'private', 'tmp'))
+      expect(new Set(listed).size).toBe(listed.length)
+    })
+
+    it('reads TEMP, then TMP, when TMPDIR is unset', async () => {
+      expect(await tempFolders({ TEMP: join(state, 'a') }, 'win32')).toEqual([
+        join(state, 'a'),
+      ])
+      expect(await tempFolders({ TMP: join(state, 'b') }, 'win32')).toEqual([
+        join(state, 'b'),
+      ])
+    })
+
+    it('falls back to the OS temp folder when the env names none', async () => {
+      expect(await tempFolders({}, 'win32')).toEqual([
+        realpathSync.native(tmpdir()),
+      ])
     })
   })
 })

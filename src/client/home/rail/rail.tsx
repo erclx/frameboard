@@ -1,14 +1,7 @@
-import { Ellipsis } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useStore } from 'zustand'
 
-import { ChromeMenuContent, MENU_ROW } from '@/client/board/chrome/menu'
 import { Button } from '@/client/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/client/components/ui/dropdown-menu'
 import {
   Tooltip,
   TooltipContent,
@@ -23,15 +16,19 @@ import {
 import { DESKTOP_AGENT_TOKEN } from '@/shared/desktop-pick'
 
 import { Mark } from '../mark'
+import { type BoardActs, BoardMenu, BoardMore } from './board-menu'
 import { useRailCollapsed } from './collapse'
 import { type FolderDialogMode, OpenFolderDialog } from './open-folder-dialog'
 import {
   type BoardPicks,
+  clearRailSelection,
+  extendRailSelection,
   loadRecent,
   opensNewTab,
   pickOnNewTabKey,
   recentStore,
   statusOf,
+  useRailSelection,
 } from './recent'
 import { BoardStrip, RunningDot } from './strip'
 
@@ -43,6 +40,7 @@ import { BoardStrip, RunningDot } from './strip'
 export function BoardRail({ calls = servers }: { calls?: Servers }) {
   const collapsed = useRailCollapsed()
   const boards = useStore(recentStore, (state) => state.boards)
+  const selection = useRailSelection()
   const [starting, setStarting] = useState<string | null>(null)
   const [dialog, setDialog] = useState<FolderDialogMode | null>(null)
 
@@ -63,7 +61,8 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
   const picks: BoardPicks = {
     starting,
     pick: (board, newTab) => {
-      if (board.self || starting !== null) return
+      // A deleted folder would come back as an empty board, so its row starts nothing.
+      if (board.self || board.missing || starting !== null) return
       setStarting(board.root)
       void calls.start(board, { newTab }).then((opened) => {
         setStarting(null)
@@ -72,15 +71,41 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
       })
     },
   }
-  const forget = async (board: RecentBoard) => {
-    if (await calls.forget(board)) await loadRecent(calls)
+  const acts: BoardActs = {
+    open: (board, newTab) => picks.pick(board, newTab),
+    stop: async (board) => {
+      await calls.stop(board)
+      // A board another tab already stopped refuses, and the reread drops its dot either way.
+      await loadRecent(calls)
+    },
+    forget: async (board) => {
+      if (await calls.forget(board)) await loadRecent(calls)
+    },
+    forgetAll: async (group) => {
+      for (const board of group) await calls.forget(board)
+      clearRailSelection()
+      await loadRecent(calls)
+    },
   }
+
+  useEffect(() => {
+    if (selection.length === 0) return
+    const clear = (event: KeyboardEvent) => {
+      // An open menu takes its own Escape first.
+      const inMenu =
+        event.target instanceof Element && event.target.closest('[role="menu"]')
+      if (event.key === 'Escape' && !inMenu) clearRailSelection()
+    }
+    document.addEventListener('keydown', clear)
+    return () => document.removeEventListener('keydown', clear)
+  }, [selection.length])
   // The app picks with its own system picker, which a web page cannot open.
   const inApp = navigator.userAgent.includes(DESKTOP_AGENT_TOKEN)
   const pickFolder = (mode: FolderDialogMode) =>
     inApp ? calls.systemPicker(mode) : setDialog(mode)
   const shown = boards ?? []
   const starter = shown.find((board) => board.root === starting)
+  const group = shown.filter((board) => selection.includes(board.root))
 
   return (
     <>
@@ -104,7 +129,8 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
               key={board.root}
               board={board}
               picks={picks}
-              onForget={forget}
+              acts={acts}
+              group={selection.includes(board.root) ? group : undefined}
             />
           ))}
         </ul>
@@ -130,12 +156,17 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
       <BoardStrip
         boards={shown}
         picks={picks}
+        acts={acts}
         onOpenFolder={() => pickFolder('open')}
         onNewBoard={() => pickFolder('new')}
         className={collapsed ? 'flex' : 'flex md:hidden'}
       />
       <p role="status" className="sr-only">
-        {starter ? `Starting ${starter.name}` : ''}
+        {starter
+          ? `Starting ${starter.name}`
+          : group.length > 1
+            ? `${group.length} boards selected`
+            : ''}
       </p>
       <OpenFolderDialog
         mode={dialog}
@@ -153,17 +184,25 @@ const SELF_ROW_TIP_OFFSET = 12
 interface BoardRowProps {
   board: RecentBoard
   picks: BoardPicks
-  onForget: (board: RecentBoard) => void
+  acts: BoardActs
+  /** The Shift selection this row is in, absent while it is out of it. */
+  group?: readonly RecentBoard[]
 }
 
-/** One board in the full rail, opening on a press and leaving the list from its menu. */
-function BoardRow({ board, picks, onForget }: BoardRowProps) {
+/**
+ * One board in the full rail, opening on a press, joining the selection on
+ * Shift, and acting from its menu.
+ */
+function BoardRow({ board, picks, acts, group }: BoardRowProps) {
   const starting = picks.starting === board.root
-  return (
+  const selected = group !== undefined
+  const row = (
     <li
       className={cn(
         'group/row flex items-center gap-1 rounded-md hover:bg-accent has-[button:focus-visible]:bg-accent',
         board.self && 'bg-accent',
+        selected &&
+          'bg-primary/12 shadow-[inset_0_0_0_1px_var(--primary)] hover:bg-primary/16 has-[button:focus-visible]:bg-primary/16',
       )}
     >
       <Tooltip>
@@ -173,32 +212,56 @@ function BoardRow({ board, picks, onForget }: BoardRowProps) {
               type="button"
               aria-current={board.self ? 'true' : undefined}
               aria-busy={starting || undefined}
-              aria-label={`${board.name}, ${board.folder}, ${statusOf(board, starting)}`}
-              onClick={(event) => picks.pick(board, opensNewTab(event))}
-              onKeyDown={(event) =>
+              aria-label={`${board.name}, ${board.folder}, ${statusOf(board, starting, selected)}`}
+              onClick={(event) => {
+                if (event.shiftKey) {
+                  extendRailSelection(board)
+                  return
+                }
+                const newTab = opensNewTab(event)
+                if (!newTab) clearRailSelection()
+                picks.pick(board, newTab)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && event.shiftKey) {
+                  event.preventDefault()
+                  extendRailSelection(board)
+                  return
+                }
                 pickOnNewTabKey(event, () => picks.pick(board, true))
-              }
+              }}
               onAuxClick={(event) => {
                 if (event.button === 1) picks.pick(board, true)
               }}
               className={cn(
                 'flex min-w-0 flex-1 items-center gap-2.5 rounded-md py-[7px] pr-1 pl-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                board.self && 'cursor-default',
+                (board.self || board.missing) && 'cursor-default',
               )}
             />
           }
         >
           <RunningDot running={board.running} starting={starting} />
           <span className="grid min-w-0 flex-1">
-            <span className="truncate font-medium">{board.name}</span>
+            <span
+              className={cn(
+                'truncate font-medium',
+                board.missing && 'font-normal text-muted-foreground',
+              )}
+            >
+              {board.name}
+            </span>
             {/* The muted ink falls under 4.5:1 on the selected fill, so a marked or hovered row deepens it. */}
             <span
               className={cn(
                 'truncate text-label font-normal text-muted-foreground group-hover/row:text-foreground/70 group-has-[button:focus-visible]/row:text-foreground/70',
-                board.self && 'text-foreground/70',
+                (board.self || selected) && 'text-foreground/70',
               )}
             >
-              {starting ? 'Starting…' : board.folder}
+              {starting
+                ? 'Starting…'
+                : board.missing
+                  ? 'Folder not found'
+                  : board.folder}
             </span>
           </span>
         </TooltipTrigger>
@@ -212,23 +275,13 @@ function BoardRow({ board, picks, onForget }: BoardRowProps) {
         </TooltipContent>
       </Tooltip>
       {board.self ? null : (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={`More for ${board.name}`}
-            className="mr-1 grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 outline-none group-hover/row:opacity-100 hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"
-          >
-            <Ellipsis aria-hidden className="size-3.5" />
-          </DropdownMenuTrigger>
-          <ChromeMenuContent align="start" className="w-[190px]">
-            <DropdownMenuItem
-              className={MENU_ROW}
-              onClick={() => onForget(board)}
-            >
-              Remove from list
-            </DropdownMenuItem>
-          </ChromeMenuContent>
-        </DropdownMenu>
+        <BoardMore board={board} group={group} acts={acts} />
       )}
     </li>
+  )
+  return board.self ? (
+    row
+  ) : (
+    <BoardMenu board={board} group={group} acts={acts} trigger={row} />
   )
 }

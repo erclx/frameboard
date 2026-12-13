@@ -1,12 +1,5 @@
 import { spawn } from 'node:child_process'
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -34,10 +27,9 @@ interface Sandbox {
 }
 
 // Every folder the app or its servers read sits in one throwaway sandbox per
-// drive, so no launch reads or writes the developer's recent boards, profile,
-// or lock, and a repeated drive starts from an empty one each time.
-function newSandbox(): Sandbox {
-  const root = mkdtempSync(join(tmpdir(), 'frameboard-desktop-'))
+// drive, kept out of the OS temp folder so the rail still lists its boards,
+// and away from the developer's recent boards, profile, and lock.
+function newSandbox(root: string): Sandbox {
   const home = join(root, 'home')
   const state = join(root, 'state')
   const sandbox = {
@@ -58,7 +50,7 @@ function newSandbox(): Sandbox {
     // The single-instance lock keys on this folder, so every launch passes the same one.
     args: [`--user-data-dir=${join(root, 'user-data')}`],
   }
-  for (const folder of [home, state, sandbox.alpha, sandbox.beta])
+  for (const folder of [root, home, state, sandbox.alpha, sandbox.beta])
     mkdirSync(folder, { recursive: true })
   return sandbox
 }
@@ -195,7 +187,7 @@ test.beforeAll(() => {
 })
 
 test.beforeEach(() => {
-  box = newSandbox()
+  box = newSandbox(test.info().outputPath('sandbox'))
   seen.clear()
 })
 

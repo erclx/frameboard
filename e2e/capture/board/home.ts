@@ -85,6 +85,55 @@ async function pressHeldCaret(page: Page): Promise<void> {
 }
 
 /**
+ * Opens the menu of the full rail's row for `board` by a right click once the
+ * list draws, as a developer acting on a board would.
+ */
+function railRowMenu(
+  board: string,
+  /** Rows Shift-clicked first, in order, so the menu opens on their selection. */
+  shifted: readonly string[] = [],
+): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.addInitScript(
+      ({ board, shifted, frames }) => {
+        let left = frames
+        const find = (name: string) =>
+          document.querySelector<HTMLElement>(
+            `nav[aria-label="Boards"] li button[aria-label^="${name},"]`,
+          )
+        const run = () => {
+          const row = find(board)
+          if (!row || row.getBoundingClientRect().width === 0) {
+            if (--left > 0) requestAnimationFrame(run)
+            else console.error(`No rail row for ${board}`)
+            return
+          }
+          for (const name of shifted) {
+            find(name)?.dispatchEvent(
+              new MouseEvent('click', { bubbles: true, shiftKey: true }),
+            )
+          }
+          const box = row.getBoundingClientRect()
+          row.dispatchEvent(
+            new MouseEvent('contextmenu', {
+              bubbles: true,
+              cancelable: true,
+              button: 2,
+              clientX: box.left + box.width * 0.6,
+              clientY: box.top + box.height / 2,
+            }),
+          )
+        }
+        document.addEventListener('DOMContentLoaded', () =>
+          requestAnimationFrame(run),
+        )
+      },
+      { board, shifted, frames: ROW_FRAMES },
+    )
+  }
+}
+
+/**
  * Waits for writes, then opens the `webapp` card's menu by a right click on
  * its well, clear of the masked edited time, or its rename with F2.
  */
@@ -769,6 +818,45 @@ export function homeCases(): CaptureCase[] {
           asWriter,
           pressOnLoad('More for Portfolio'),
           readyWhen('[data-slot="dropdown-menu-content"]'),
+        ),
+      },
+      {
+        section: 'home-rail-row-context-menu',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          railRowMenu('client-site'),
+          readyWhen('[data-slot="context-menu-content"]'),
+        ),
+      },
+      {
+        section: 'home-rail-missing-menu',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          railRowMenu('sketches'),
+          readyWhen('[data-slot="context-menu-content"]'),
+        ),
+      },
+      {
+        section: 'home-rail-selection-menu',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          railRowMenu('sketches', ['Portfolio', 'sketches']),
+          readyWhen('[data-slot="context-menu-content"]'),
         ),
       },
       {

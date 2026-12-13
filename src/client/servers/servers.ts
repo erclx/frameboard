@@ -32,6 +32,8 @@ export interface RecentBoard {
   running: boolean
   /** The board this tab shows. */
   self: boolean
+  /** Stopped, and its folder holds no board any more, so it cannot start. */
+  missing: boolean
 }
 
 /** One folder Open folder lists. */
@@ -181,7 +183,7 @@ export function createServers(
       }
     },
 
-    async stop(board: RunningBoard): Promise<void> {
+    async stop(board: Pick<RunningBoard, 'root' | 'name'>): Promise<void> {
       try {
         await writeBoard(
           '/api/servers/stop',
