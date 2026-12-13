@@ -70,6 +70,16 @@ Owns what a tab shows about its write access, mirroring `src/server/access/`.
 - Where the server offers it, both hold an Edit button in place of the command, and `edit-access.tsx` confirms once, posts the grant, and reloads the tab
 - `expired-link.ts` reads the redeem route's `link=expired` flag, strips it once access is answered, and raises a toast that stays until dismissed in a reading tab, with that button if offered
 
+### `src/client/shell/`
+
+Owns the home shell a built page paints before its script runs, so a board switch lands on the rail and header rather than an empty page.
+
+- `render.tsx` draws the loading home's pieces from the components `HomeLoading` uses, each storage read handed in as a prop, and `scripts/build-shell.ts` writes them into `dist/client/index.html` as templates
+- `fill.ts` runs inline after `#root`, on `/` outside a published copy, picking the rail or strip, the layout, the count, and the sort, and filling the rows and board name from the carried list
+- It also stores the carried rail, layout, and single-key choices before any module reads them, while the head script keeps the theme alone
+- `frame.ts` holds the app's outer box and icon stroke, which the shell and `app.tsx` both draw
+- The dev server serves the source page, which holds only the slot, so neither the shell nor the carried choices land there
+
 ### Other folders
 
 The favicon files sit beside the app.
