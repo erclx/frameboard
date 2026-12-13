@@ -7,6 +7,7 @@ import { recentStore } from '@/client/home/rail/recent'
 import {
   BOARDS_MAX_LENGTH,
   BOARDS_PARAM,
+  CARRIED_CHOICES,
   type CarriedChoice,
 } from '@/shared/switch-carry'
 
@@ -60,4 +61,18 @@ export function takeCarriedBoards(raw: string | null): RecentBoard[] | null {
   } catch {
     return null
   }
+}
+
+/**
+ * Seeds the rail with the list a switch carried and returns `href` without
+ * the carry, or null when it carried nothing. `index.html` already stored the choices.
+ */
+export function landCarry(href: string): string | null {
+  const url = new URL(href)
+  const boards = takeCarriedBoards(url.searchParams.get(BOARDS_PARAM))
+  if (boards !== null) recentStore.setState({ boards })
+  const names = [...Object.keys(CARRIED_CHOICES), BOARDS_PARAM]
+  if (!names.some((name) => url.searchParams.has(name))) return null
+  for (const name of names) url.searchParams.delete(name)
+  return url.toString()
 }

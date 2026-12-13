@@ -483,3 +483,53 @@ function distance(a: readonly number[], b: readonly number[]): number {
     ...a.map((channel, index) => Math.abs(channel - (b[index] ?? 0))),
   )
 }
+
+test.describe('a board switch landing', () => {
+  let board: FixtureBoard
+  let server: BoardServer
+
+  test.beforeEach(async () => {
+    board = copyFixtureBoard('basic')
+    server = await serveBoard(board.root)
+  })
+
+  test.afterEach(async () => {
+    await server.stop()
+    board.cleanup()
+  })
+
+  test('takes the carried strip, list layout, single keys, and rail rows before the rail reads its own', async ({
+    page,
+  }) => {
+    // Held, so every row shown came from the link.
+    await page.route('**/api/boards/list', () => {})
+    const carried = {
+      root: '/home/ada/elsewhere',
+      name: 'elsewhere',
+      folder: '~',
+      running: true,
+      self: false,
+      missing: false,
+    }
+    const link = new URL(await server.ticketUrl())
+    link.searchParams.set('landing', 'home')
+    link.searchParams.set('rail', 'strip')
+    link.searchParams.set('layout', 'list')
+    link.searchParams.set('keys', 'off')
+    link.searchParams.set('boards', JSON.stringify([carried]))
+
+    await page.goto(link.toString())
+
+    const strip = page.getByRole('navigation', { name: 'Boards' })
+    await expect(
+      strip.getByRole('button', { name: /^elsewhere,/ }),
+    ).toBeVisible()
+    await expect(page.getByText('Name', { exact: true })).toBeVisible()
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem('frameboard.characterKeys'),
+      ),
+    ).toBe('off')
+    expect(new URL(page.url()).search).toBe('')
+  })
+})

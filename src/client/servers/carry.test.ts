@@ -5,7 +5,7 @@ import { railStore } from '@/client/home/rail/collapse'
 import { recentStore } from '@/client/home/rail/recent'
 import { BOARDS_MAX_LENGTH } from '@/shared/switch-carry'
 
-import { carryFor, takeCarriedBoards } from './carry'
+import { carryFor, landCarry, takeCarriedBoards } from './carry'
 import type { RecentBoard } from './servers'
 
 const HERE: RecentBoard = {
@@ -94,5 +94,30 @@ describe('takeCarriedBoards', () => {
     ],
   ])('drops a list that is %s', (_, raw) => {
     expect(takeCarriedBoards(raw)).toBeNull()
+  })
+})
+
+describe('landCarry', () => {
+  beforeEach(() => recentStore.setState({ boards: null }))
+
+  it('seeds the rail with the carried list and drops the carry from the address', () => {
+    const href = `http://127.0.0.1:4174/?landing=home&theme=dark&rail=strip&boards=${encodeURIComponent(JSON.stringify([THERE]))}`
+
+    expect(landCarry(href)).toBe(
+      'http://127.0.0.1:4174/?landing=home&theme=dark',
+    )
+    expect(recentStore.getState().boards).toEqual([THERE])
+  })
+
+  it('leaves an address with no carry alone', () => {
+    expect(landCarry('http://127.0.0.1:4174/?landing=home')).toBeNull()
+    expect(recentStore.getState().boards).toBeNull()
+  })
+
+  it('drops an unreadable list without seeding the rail', () => {
+    expect(landCarry('http://127.0.0.1:4174/?boards=%7B')).toBe(
+      'http://127.0.0.1:4174/',
+    )
+    expect(recentStore.getState().boards).toBeNull()
   })
 })
