@@ -13,37 +13,37 @@ const STEPS = [
     title: 'Every frame is a plain HTML file',
     body: 'The moment your agent writes one, it is on the board, so it draws with the tools it already has.',
     still: writes,
-    alt: 'The agent drawing the plant screen, its outline marking the frame it holds',
+    alt: 'The agent drawing the 3D model frame, its outline marking the frame it holds',
   },
   {
     title: 'Break a rule, and the agent hears at once',
     body: 'Clipped text, a missing font, or a color set for one theme only is flagged on the frame and reported to the agent that wrote it.',
     still: checks,
-    alt: 'A finding badge on the home frame the agent is still editing',
+    alt: 'A finding badge on the room schedule frame the agent is still editing',
   },
   {
     title: 'Small things, you just fix',
     body: 'Change text, color, and type by hand, picking colors from your own tokens. Only what you touch changes.',
     still: tweak,
-    alt: 'The inspector open on a selected element, its fill picked from a token',
+    alt: 'The inspector open on the selected Bedroom card, its fill set to the sunlit token',
   },
   {
     title: 'Bigger things, you ask',
     body: 'Pin a note on a frame or an element, and it reaches your agent straight away. Its reply lands in the thread.',
     still: note,
-    alt: "A note thread on the landing's illustration, with the agent's reply under the request",
+    alt: "A note thread on the model frame, with the agent's reply under the client's request",
   },
   {
     title: 'See exactly what it changed',
     body: 'Compare a frame with the version before the agent touched it.',
     still: compare,
-    alt: 'The plant frame split between its version before and now',
+    alt: "The model frame split between its version before and after the agent's edit",
   },
   {
     title: 'Every frame, in light and dark',
     body: 'Flip one frame or the whole board, and capture either theme as a PNG.',
     still: themes,
-    alt: 'The landing, plant, and home frames shown in dark',
+    alt: 'The render, model, and interior frames shown in dark, the render at night',
   },
 ]
 
@@ -56,7 +56,7 @@ const SIZES = '(min-width: 1024px) 680px, 100vw'
       <div class="data-pin:sticky" data-pinned>
         <h2>From a file to a screen you signed off</h2>
         <p class="lead hidden sm:block">
-          One take per step, playing beside the step you are reading.
+          One take per step, beside the step you are reading.
         </p>
         <div
           class="group mt-8 grid grid-cols-1 gap-7 lg:mt-12 lg:grid-cols-[5fr_7fr] lg:gap-16"

@@ -22,7 +22,7 @@ const THEMES = [
     title: 'Slides',
     body: 'Present a page as slides, with transitions, steps, speaker notes, and a presenter view in a second window.',
     label:
-      'A page presenting as slides: the slide grid, a step, then the presenter view with notes',
+      "A client deck presenting the slide grid, a slide's points stepping in, then the presenter view with notes",
     poster: slides,
     docs: { href: SLIDES_DOCS_URL, text: 'How slides work' },
   },
@@ -31,7 +31,7 @@ const THEMES = [
     title: 'Devices',
     body: 'Put a frame in a phone, tablet, or foldable, turn it landscape, and open the project on your own phone.',
     label:
-      'A phone frame turned landscape, a foldable opened, then the project on a real phone',
+      'A phone frame turned landscape, then the published page opened on a phone',
     poster: devices,
     docs: { href: DEVICES_DOCS_URL, text: 'How devices work' },
   },
@@ -40,7 +40,7 @@ const THEMES = [
     title: 'Play',
     body: 'Click through a frame like the real app, tune the sliders your agent drew, and keep the values.',
     label:
-      'Three sliders on a photo tuned in Play, the values kept, then back in Edit',
+      'The sun slider moved to evening in Play, the value kept, then back in Edit',
     poster: play,
     docs: { href: PLAY_DOCS_URL, text: 'How Play works' },
   },
@@ -49,7 +49,7 @@ const THEMES = [
     title: 'Images and 3D',
     body: 'Find openly licensed images and 3D models, or generate them on your machine, each saved with its license.',
     label:
-      'A potted plant found on Poly Haven, dropped into a frame and turned, then a generated image saved with its license',
+      'A scale model picture generated with its license, then a 3D model made from it and turned',
     poster: images3d,
     docs: { href: MEDIA_DOCS_URL, text: 'How images and models work' },
   },
@@ -57,17 +57,16 @@ const THEMES = [
     stem: 'kits',
     title: 'Design kits',
     body: 'Start a project from a kit you can preview, then give any frame a kit of its own.',
-    label:
-      'A kit added in the Theme tab, then one frame alone restyled with it',
+    label: 'A kit added in the Theme dialog, then one frame restyled with it',
     poster: kits,
     docs: { href: KITS_DOCS_URL, text: 'How kits work' },
   },
   {
     stem: 'hand-edits',
     title: 'Hand edits',
-    body: 'Wrap several elements in a row, set its gap and fills by hand, and export any of it as a PNG.',
+    body: 'Wrap several elements in a row with auto layout, then set the gap and fills by hand.',
     label:
-      'Three cards wrapped in a row, the gap scrubbed, a card filled, then exported as PNGs',
+      'Three room cards wrapped in a row with auto layout, the gap stepped down, then one card filled with a color token',
     poster: handEdits,
     docs: { href: INSPECTOR_DOCS_URL, text: 'How the inspector works' },
   },
