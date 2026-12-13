@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.73.0](https://github.com/erclx/frameboard/compare/v0.72.0...v0.73.0) (2026-12-13)
+
+
+### Features
+
+* **home:** keep the rail in place and carry viewer choices on a switch ([#609](https://github.com/erclx/frameboard/issues/609)) ([2da7ad0](https://github.com/erclx/frameboard/commit/2da7ad02c84a086d6a145c100cc17c3dab8c9dd7))
+* **home:** paint the home shell in a board switch's first frame ([#612](https://github.com/erclx/frameboard/issues/612)) ([c4b562f](https://github.com/erclx/frameboard/commit/c4b562f4905c0c1c8b4c2f8ccdef7783994da5e5))
+
 ## [0.72.0](https://github.com/erclx/frameboard/compare/v0.71.0...v0.72.0) (2026-12-13)
 
 
