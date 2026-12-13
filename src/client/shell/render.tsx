@@ -48,6 +48,7 @@ export function shellPieces(doc: Document): Record<ShellPiece, string> {
   )
   pieces['slot-grid'] = takePlaceholder(frame)
   markSort(frame)
+  enableThemeToggle(frame)
   pieces.frame = frame.innerHTML
 
   const list = parse(doc, <HomeLoading rail={false} layout="list" count={1} />)
@@ -64,6 +65,7 @@ export function shellPieces(doc: Document): Record<ShellPiece, string> {
 
   const header = found(parse(doc, <HomeHeader hasProjects rail />), 'header')
   found(header, '[data-board-name]').textContent = token('board')
+  enableThemeToggle(header)
   const title = found(header, ':scope > :first-child')
   // The fill swaps the title alone, so the rest of the two headers must match.
   const swapped = found(frame, 'header').cloneNode(true) as Element
@@ -141,6 +143,16 @@ function takePlaceholder(drawn: HTMLElement): string {
   block.setAttribute(MARKS.block, '')
   placeholder.remove()
   return placeholder.outerHTML
+}
+
+/**
+ * Draws the theme toggle live, as `main.tsx` registers it before React's first
+ * frame, which a server render reads the action registry too early to see.
+ */
+function enableThemeToggle(drawn: Element): void {
+  found(drawn, 'header > button[aria-label="Theme"]').removeAttribute(
+    'aria-disabled',
+  )
 }
 
 /** Swaps the sort's label for its token, so one frame names every order. */

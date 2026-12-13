@@ -1,0 +1,86 @@
+// Writes the home loading shell into the built page after `vite build`, being
+// the pieces `render.tsx` draws as templates and `fill.ts` as the inline script
+// assembling them, so a board switch paints the rail in its first frame.
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import { JSDOM } from 'jsdom'
+import { build, type Rolldown } from 'vite'
+
+/** Where `src/client/index.html` asks for the shell, after `#root`. */
+const SLOT = '<!-- frameboard:shell -->'
+
+const repo = fileURLToPath(new URL('..', import.meta.url))
+const configFile = join(repo, 'vite.config.ts')
+const page = join(repo, 'dist/client/index.html')
+// Inside the repository, so the render's bare imports resolve from its node_modules.
+const scratch = join(repo, 'dist/.shell')
+
+rmSync(scratch, { recursive: true, force: true })
+mkdirSync(scratch, { recursive: true })
+try {
+  const html = readFileSync(page, 'utf8')
+  if (!html.includes(SLOT)) {
+    throw new Error(`${page} holds no ${SLOT} for the shell`)
+  }
+  const shell = `${await renderPieces()}<script>${await fillScript()}</script>`
+  writeFileSync(page, html.replace(SLOT, shell))
+  console.log(`Wrote the home shell into ${page}, ${shell.length} bytes`)
+} finally {
+  rmSync(scratch, { recursive: true, force: true })
+}
+
+/** The pieces as templates, from the components rendered through Vite's SSR build. */
+async function renderPieces(): Promise<string> {
+  const outDir = join(scratch, 'render')
+  await build({
+    configFile,
+    logLevel: 'warn',
+    build: {
+      ssr: join(repo, 'src/client/shell/render.tsx'),
+      outDir,
+      emptyOutDir: true,
+      copyPublicDir: false,
+    },
+  })
+  let shell: typeof import('../src/client/shell/render')
+  try {
+    shell = await import(pathToFileURL(join(outDir, 'render.js')).href)
+  } catch (error) {
+    throw new Error(
+      'The shell render failed to load, likely a module it imports touching the browser at load',
+      { cause: error },
+    )
+  }
+  return shell.renderShell(new JSDOM('').window.document)
+}
+
+/** The fill as one classic script, which runs as the page parses, ahead of the module script. */
+async function fillScript(): Promise<string> {
+  const entry = join(scratch, 'fill.ts')
+  const fill = join(repo, 'src/client/shell/fill.ts')
+  writeFileSync(
+    entry,
+    `import { fillShell } from ${JSON.stringify(fill)}\nfillShell(document, location.href)\n`,
+  )
+  const output = (await build({
+    configFile,
+    logLevel: 'warn',
+    build: {
+      lib: { entry, formats: ['iife'], name: 'frameboardShell' },
+      outDir: join(scratch, 'fill'),
+      write: false,
+      copyPublicDir: false,
+      minify: true,
+    },
+  })) as Rolldown.RolldownOutput | Rolldown.RolldownOutput[]
+  const [chunk] = (Array.isArray(output) ? output : [output]).flatMap(
+    (each) => each.output,
+  )
+  if (chunk?.type !== 'chunk') throw new Error('The fill built no script')
+  if (chunk.code.includes('</script')) {
+    throw new Error('The fill script holds a closing script tag')
+  }
+  return chunk.code.trim()
+}

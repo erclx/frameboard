@@ -21,25 +21,6 @@
       if (carried === 'light' || carried === 'dark' || carried === 'system') {
         saved = carried
       }
-      // A rail switch's carried choices win over the stored ones too, written
-      // before any module reads them. The keys and values mirror
-      // src/shared/switch-carry.ts and the stores that read each key.
-      var choices = {
-        rail: ['frameboard.home.rail', 'rail', 'strip'],
-        layout: ['frameboard.home.layout', 'grid', 'list'],
-        keys: ['frameboard.characterKeys', 'on', 'off'],
-      }
-      var params = new URLSearchParams(location.search)
-      for (var name in choices) {
-        var value = params.get(name)
-        if (choices[name].indexOf(value) > 0) {
-          try {
-            localStorage.setItem(choices[name][0], value)
-          } catch (error) {
-            // A browser refusing storage lands with its own choices.
-          }
-        }
-      }
       document.documentElement.classList.toggle(
         'dark',
         saved === 'dark' ||
@@ -50,6 +31,7 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- frameboard:shell -->
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>
