@@ -41,6 +41,16 @@ The start card is the one page the app draws and the one page given a preload br
 - An open marks the pressed control as waiting and disables every button, while `#status` stays a visually hidden live region that shows only a failure, so the card keeps its size
 - The card's colors copy `src/client/styles.css` by hand, so a token change there needs the same change in `desktop/src/start/index.html`
 
+### `desktop/src/updates.ts`
+
+Picks how a copy updates. Windows and an AppImage, read off `APPIMAGE`, download through `electron-updater` in the background, while macOS updates only a signed app and a deb update asks for a password, so both link the release through `release-check.ts`.
+
+- Each new version shows in the Help menu and in one native notification, noted in `update-notice.json` under the user data folder so a relaunch stays quiet
+- A downloaded update installs on quit, or on Restart to Update, only after `stopStarted` resolves
+- `FRAMEBOARD_UPDATES=off` turns it all off, and the drive's sandbox sets it so a packaged Windows drive never runs an installer
+- `publish` names the GitHub provider, so a build writes `app-update.yml` into the app and `latest.yml` or `latest-linux.yml` beside the installers, which the tag job uploads with the Windows blockmap
+- An unsigned Windows build carries no publisher name, so its updates install unchecked, the trust a hand download from the release page gives, and a signed build turns the check on
+
 ### `desktop/build/`
 
 Holds electron-builder's build resources, which never ship, rendered once from `src/client/public/icon.svg` in its light palette and committed.
@@ -69,7 +79,6 @@ A dispatch setting `windows_drive_repeat` builds Windows alone and drives it tha
 - The Windows build is unsigned, so SmartScreen warns once, and electron-builder's one-click NSIS defaults install it per user with no admin prompt
 - A hand-written entitlements file would drop the built-in `disable-library-validation`, which an ad-hoc build needs to launch
 - `desktop/package.json` versions with the package through `release-please-config.json`
-- The app never updates itself, and `desktop/src/release-check.ts` links a newer GitHub release from the Help menu at most once a day
 
 ## Gotchas
 
