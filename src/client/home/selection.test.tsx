@@ -400,18 +400,53 @@ describe('a selection of projects', () => {
       expect(selected()).toEqual([])
     })
 
-    it('draws no box on a folder card', () => {
-      renderLive(
-        [
-          FOUR[0] as ProjectRecord,
-          { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
-        ],
-        server().calls,
-      )
+    const FILED: ProjectRecord[] = [
+      FOUR[0] as ProjectRecord,
+      { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
+      FOUR[2] as ProjectRecord,
+    ]
 
-      expect(
-        screen.getAllByRole('checkbox').map((each) => each.ariaLabel),
-      ).toEqual(['Select alpha'])
+    it('toggles a folder card without opening it', async () => {
+      renderLive(FILED, server().calls)
+
+      await userEvent.click(box('Kept'))
+      await userEvent.click(box('gamma'))
+
+      expect(selected()).toEqual(['folder kept', 'gamma'])
+      expect(box('Kept')).toBeChecked()
+      expect(projectStore.getState().openFolder).toBeNull()
+
+      await userEvent.click(box('Kept'))
+
+      expect(selected()).toEqual(['gamma'])
+    })
+
+    it('toggles a folder row without expanding it', async () => {
+      renderLive(FILED, server().calls, 'list')
+
+      await userEvent.click(box('Kept'))
+
+      expect(selected()).toEqual(['folder kept'])
+      expect(folderLink('Kept')).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    it('toggles the focused folder card on Space without opening it', async () => {
+      renderLive(FILED, server().calls)
+      folderLink('Kept').focus()
+
+      await userEvent.keyboard(' ')
+
+      expect(selected()).toEqual(['folder kept'])
+      expect(projectStore.getState().openFolder).toBeNull()
+    })
+
+    it('spans a Shift-click from a toggled folder', async () => {
+      renderLive(FILED, server().calls)
+      await userEvent.click(box('Kept'))
+
+      await shiftClick('gamma')
+
+      expect(selected()).toEqual(['folder kept', 'gamma'])
     })
 
     it('draws no box in a tab that may not write', () => {

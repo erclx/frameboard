@@ -111,7 +111,7 @@ export function ProjectCard({
         <ProjectCorner project={project} pinned={pinned} calls={calls} />
       )}
       {/* Over the well's corner, where #606's check sat, the box's 16px at 12px in. */}
-      <SelectBox project={project} className="absolute top-2 left-2" />
+      <ProjectBox project={project} className="absolute top-2 left-2" />
     </div>
   )
 }
@@ -235,7 +235,7 @@ export function ProjectRow({
           className,
         )}
       >
-        <SelectBox project={project} className="pointer-events-auto ml-1" />
+        <ProjectBox project={project} className="pointer-events-auto ml-1" />
       </span>
     </div>
   )
@@ -318,19 +318,36 @@ function ProjectLink({
   )
 }
 
-/**
- * Adds a project to the selection or drops it, beside the link rather than in
- * it. Out of the tab sequence, since Space on the card toggles it.
- */
-function SelectBox({
-  project,
-  className,
-}: {
-  project: ProjectRecord
+/** Where a box shows before anything is selected, per the card group it sits in. */
+const BOX_REVEAL = {
+  project:
+    'opacity-0 group-hover/project:opacity-100 group-has-focus-visible/project:opacity-100 pointer-coarse:opacity-100',
+  folder:
+    'opacity-0 group-hover/folder:opacity-100 group-has-focus-visible/folder:opacity-100 pointer-coarse:opacity-100',
+} as const
+
+interface SelectBoxProps {
+  /** The name a screen reader hears after Select, the card's title. */
+  label: string
+  selected: boolean
+  onToggle: () => void
+  /** The card group whose hover and focus reveal the box. */
+  reveal: keyof typeof BOX_REVEAL
   className?: string
-}) {
+}
+
+/**
+ * Adds a project or a folder to the selection or drops it, beside the card
+ * rather than in it. Out of the tab sequence, since Space on the card toggles it.
+ */
+export function SelectBox({
+  label,
+  selected,
+  onToggle,
+  reveal,
+  className,
+}: SelectBoxProps) {
   const canWrite = useLive((state) => state.canWrite)
-  const selected = useProjectSelected(project.name)
   const selecting = useSelecting()
   if (!canWrite) return null
   return (
@@ -338,17 +355,15 @@ function SelectBox({
       type="button"
       role="checkbox"
       aria-checked={selected}
-      aria-label={`Select ${projectLabel(project)}`}
+      aria-label={`Select ${label}`}
       tabIndex={-1}
       // Home clears the selection on a press outside the cards, which this marker exempts.
       data-project-corner
-      onClick={() => toggleProject(project.name)}
+      onClick={onToggle}
       className={cn(
         // 24px to press, drawing a 16px box, and 44px under a touch pointer.
         'group/box relative grid size-6 place-items-center rounded-md outline-none before:absolute before:inset-0 pointer-coarse:before:-inset-2.5 focus-visible:ring-2 focus-visible:ring-ring/50',
-        selecting
-          ? 'opacity-100'
-          : 'opacity-0 group-hover/project:opacity-100 group-has-focus-visible/project:opacity-100 pointer-coarse:opacity-100',
+        selecting ? 'opacity-100' : BOX_REVEAL[reveal],
         className,
       )}
     >
@@ -364,6 +379,26 @@ function SelectBox({
         {selected ? <Check className="size-3" strokeWidth={3} /> : null}
       </span>
     </button>
+  )
+}
+
+/** A project's box, toggling the project. */
+function ProjectBox({
+  project,
+  className,
+}: {
+  project: ProjectRecord
+  className?: string
+}) {
+  const selected = useProjectSelected(project.name)
+  return (
+    <SelectBox
+      label={projectLabel(project)}
+      selected={selected}
+      onToggle={() => toggleProject(project.name)}
+      reveal="project"
+      className={className}
+    />
   )
 }
 

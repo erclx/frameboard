@@ -9,12 +9,13 @@ import {
   folderCard,
   projectStore,
   selectRange,
+  toggleFolder,
   useFolderSelected,
   useRenamingFolder,
 } from '@/client/projects/actions'
 
-import { type Captures, CARD } from '../project-card'
-import { runFolderKey, shownCards } from '../rove'
+import { type Captures, CARD, SelectBox } from '../project-card'
+import { holdSelectSpace, runFolderKey, shownCards } from '../rove'
 import { FrameSkeleton } from '../skeleton'
 import { countOf } from './entries'
 import { FolderMenu, FolderMore } from './menu'
@@ -46,7 +47,7 @@ const FOLDER_CARD = cn(
  * covering the card's border under the tab. At rest the fill stops short of the right line to keep the foot's corner.
  */
 const FOLDER_TAB =
-  'pointer-events-none absolute -top-[9px] left-0 z-10 h-2.5 w-[74px] rounded-tl-[7px] rounded-tr-[9px] bg-card after:absolute after:top-[9px] after:right-px after:left-px after:h-[5px] after:bg-card group-hover/folder:after:inset-x-0 group-has-focus-visible/folder:after:inset-x-0 group-has-data-popup-open/folder:after:inset-x-0 in-data-drop-over:after:inset-x-0 shadow-[inset_0_1px_0_0_var(--color-border),inset_1px_0_0_0_var(--color-border),inset_-1px_0_0_0_var(--color-border)] group-hover/folder:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)] group-has-focus-visible/folder:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)] group-has-data-popup-open/folder:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)] in-data-drop-over:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)]'
+  'pointer-events-none absolute -top-[9px] left-0 z-10 h-2.5 w-[74px] rounded-tl-[7px] rounded-tr-[9px] bg-card after:absolute after:top-[9px] after:right-px after:left-px after:h-[5px] after:bg-card group-hover/folder:after:inset-x-0 group-has-focus-visible/folder:after:inset-x-0 group-has-data-popup-open/folder:after:inset-x-0 group-has-data-selected/folder:after:inset-x-0 in-data-drop-over:after:inset-x-0 shadow-[inset_0_1px_0_0_var(--color-border),inset_1px_0_0_0_var(--color-border),inset_-1px_0_0_0_var(--color-border)] group-hover/folder:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)] group-has-focus-visible/folder:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)] group-has-data-popup-open/folder:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)] group-has-data-selected/folder:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)] in-data-drop-over:shadow-[0_-2px_0_0_var(--color-primary),-2px_0_0_0_var(--color-primary),2px_0_0_0_var(--color-primary)]'
 
 /**
  * A folder's card per `22-fix.png`, its open state held in the project store,
@@ -144,6 +145,7 @@ export function FolderCard({
               onKeyDown={(event: KeyboardEvent) =>
                 runFolderKey(event, folder.key)
               }
+              onKeyUp={holdSelectSpace}
               className={cn(FOLDER_CARD, 'w-full text-left')}
             >
               {body}
@@ -155,6 +157,13 @@ export function FolderCard({
           folder={folder}
           // Keyboard focus alone reveals it, since a pointer closing the menu hands focus back to the ⋯ and focus-within would pin it on.
           className="absolute top-3 right-3 opacity-0 group-hover/folder:opacity-100 group-has-focus-visible/folder:opacity-100 data-popup-open:opacity-100"
+        />
+        <SelectBox
+          label={folder.name}
+          selected={selected}
+          onToggle={() => toggleFolder(folder.key)}
+          reveal="folder"
+          className="absolute top-2 left-2"
         />
       </div>
       <FolderPanel folder={folder} {...panel} />

@@ -2,17 +2,50 @@ import type { KeyboardEvent } from 'react'
 
 import { characterKeysOn } from '@/client/actions/character-keys'
 import { findAction, isEnabled } from '@/client/actions/registry'
-import { focusFolder, folderCard } from '@/client/projects/actions'
+import { liveStore } from '@/client/live/store'
+import {
+  focusFolder,
+  folderCard,
+  toggleFolder,
+} from '@/client/projects/actions'
 
 import type { HomeLayout } from './layout'
 
-/** Runs the folder action a key names on a focused folder card or row, F2 renaming it. */
+/**
+ * Runs the folder action a key names on a focused folder card or row, F2
+ * renaming it and Space adding it to the selection in a tab that can write.
+ */
 export function runFolderKey(event: KeyboardEvent, key: string): void {
+  if (isSelectSpace(event)) {
+    // Held back, since Space on the button would open the folder.
+    event.preventDefault()
+    toggleFolder(key)
+    return
+  }
   if (event.key !== 'F2') return
   focusFolder(key)
   const action = findAction('folder.rename')
   if (action && isEnabled(action)) action.run()
   event.preventDefault()
+}
+
+/**
+ * Holds back the release of a Space that toggled a folder, since a button
+ * clicks on Space's keyup.
+ */
+export function holdSelectSpace(event: KeyboardEvent): void {
+  if (isSelectSpace(event)) event.preventDefault()
+}
+
+function isSelectSpace(event: KeyboardEvent): boolean {
+  return (
+    event.key === ' ' &&
+    !event.shiftKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    liveStore.getState().canWrite
+  )
 }
 
 /**
