@@ -2150,4 +2150,114 @@ describe('a selection of projects', () => {
 
     expect(projectStore.getState().selected).toEqual([])
   })
+
+  describe('its menu', () => {
+    const FILED = [...FOUR, project('kept', '2026-10-11T09:00:00.000Z')].map(
+      (record) =>
+        record.name === 'kept' ? { ...record, group: 'Kept' } : record,
+    )
+
+    it('heads the menu with the count and holds the acts on a set', async () => {
+      renderLive(FILED, server().calls)
+      await shiftClick('alpha', 'gamma')
+
+      const menu = await openMenu(/^beta/)
+
+      expect(within(menu).getByText('3 projects')).toBeInTheDocument()
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Move to folder', 'Archive', 'Pin', 'Delete 3 projects⌫'])
+    })
+
+    it('deletes the set from the menu in one call', async () => {
+      const { sent, calls } = server()
+      renderLive(FILED, calls)
+      await shiftClick('alpha', 'gamma')
+
+      const menu = await openMenu(/^beta/)
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'Delete 3 projects' }),
+      )
+
+      expect(sent).toEqual([
+        {
+          path: '/api/project/delete',
+          body: { refs: ['alpha', 'beta', 'gamma'] },
+        },
+      ])
+    })
+
+    it('moves the set to a folder in one call', async () => {
+      const { sent, calls } = server(() =>
+        Response.json({ ok: true, data: [] }),
+      )
+      renderLive(FILED, calls)
+      await shiftClick('alpha', 'beta')
+
+      const menu = await openMenu(/^alpha/)
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'Move to folder' }),
+      )
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: 'Kept' }),
+      )
+
+      expect(sent).toEqual([
+        {
+          path: '/api/project/group',
+          body: { refs: ['alpha', 'beta'], group: 'Kept' },
+        },
+      ])
+    })
+
+    it('archives the set in one call', async () => {
+      const { sent, calls } = server(() =>
+        Response.json({ ok: true, data: [] }),
+      )
+      renderLive(FILED, calls)
+      await shiftClick('alpha', 'beta')
+
+      const menu = await openMenu(/^alpha/)
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'Archive' }),
+      )
+
+      expect(sent).toEqual([
+        {
+          path: '/api/project/archive',
+          body: { refs: ['alpha', 'beta'], archived: true },
+        },
+      ])
+    })
+
+    it('pins the set from the menu', async () => {
+      renderLive(FILED, server().calls)
+      await shiftClick('alpha', 'beta')
+
+      const menu = await openMenu(/^beta/)
+      await userEvent.click(within(menu).getByRole('menuitem', { name: 'Pin' }))
+
+      expect(
+        JSON.parse(localStorage.getItem('frameboard.home.pins') ?? '[]'),
+      ).toEqual(expect.arrayContaining(['alpha', 'beta']))
+    })
+
+    it('clears the selection and acts alone on a project outside it', async () => {
+      const { sent, calls } = server()
+      renderLive(FILED, calls)
+      await shiftClick('alpha', 'beta')
+
+      const menu = await openMenu(/^delta/)
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'Delete' }),
+      )
+
+      expect(selected()).toEqual([])
+      expect(sent).toEqual([
+        { path: '/api/project/delete', body: { ref: 'delta' } },
+      ])
+    })
+  })
 })

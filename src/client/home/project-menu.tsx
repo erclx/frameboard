@@ -1,5 +1,6 @@
 import { Ellipsis } from 'lucide-react'
 import { type ReactElement, type ReactNode, useRef } from 'react'
+import { useStore } from 'zustand'
 
 import { type Action, isEnabled, useActions } from '@/client/actions/registry'
 import { useKeyboardOpen } from '@/client/components/menu-keyboard'
@@ -23,7 +24,12 @@ import {
 } from '@/client/components/ui/dropdown-menu'
 import { useLive } from '@/client/live/store'
 import type { Structure } from '@/client/live/structure'
-import { fileProjects, focusProject } from '@/client/projects/actions'
+import {
+  clearSelection,
+  fileProjects,
+  focusProject,
+  projectStore,
+} from '@/client/projects/actions'
 import { folderKey } from '@/shared/folders'
 
 import { folderNames } from './folders/entries'
@@ -59,7 +65,7 @@ export function ProjectMenu({ project, trigger, calls }: ProjectMenuProps) {
   return (
     <ContextMenu
       onOpenChange={(opened) => {
-        if (opened) focusProject(project)
+        if (opened) openOn(project)
       }}
       onOpenChangeComplete={keyboard.onOpenChangeComplete}
     >
@@ -92,7 +98,7 @@ export function ProjectMore({
   return (
     <DropdownMenu
       onOpenChange={(opened) => {
-        if (opened) focusProject(project)
+        if (opened) openOn(project)
       }}
     >
       <DropdownMenuTrigger
@@ -113,8 +119,123 @@ export function ProjectMore({
   )
 }
 
+/**
+ * Focuses the project a menu opens on, so its acts take it, clearing a
+ * selection it sits outside, since the menu then acts on it alone.
+ */
+function openOn(project: string): void {
+  if (!projectStore.getState().selected.includes(project)) clearSelection()
+  focusProject(project)
+}
+
+/** The selection a menu on `project` acts on, empty when it holds `project` alone or not at all. */
+function useSetOf(project: string): readonly string[] {
+  return useStore(projectStore, (state) =>
+    state.selected.length > 1 && state.selected.includes(project)
+      ? state.selected
+      : NONE,
+  )
+}
+
+const NONE: readonly string[] = []
+
 /** The project items both menus hold, Pin reading Unpin on a pinned project. */
 function ProjectItems({
+  project,
+  calls,
+}: {
+  project: string
+  calls: Structure | undefined
+}) {
+  const set = useSetOf(project)
+  if (set.length > 0) return <SetItems projects={set} calls={calls} />
+  return <OneItems project={project} calls={calls} />
+}
+
+/**
+ * The items a menu holds on a selection, per `multi-select-menu-1280`: the
+ * count, then the acts that take a whole set.
+ */
+function SetItems({
+  projects,
+  calls,
+}: {
+  projects: readonly string[]
+  calls: Structure | undefined
+}) {
+  const [pin, newFolder, archive, restore, remove] = useActions(SET_IDS)
+  const records = useLive((state) => state.board?.projects)
+  const canWrite = useLive((state) => state.canWrite)
+  const groups = new Set(
+    (records ?? [])
+      .filter((record) => projects.includes(record.name))
+      .map((record) =>
+        record.group === null ? null : folderKey(record.group),
+      ),
+  )
+  // A folder every selected project already sits in is no place to move them.
+  const [shared] = groups.size === 1 ? [...groups] : [null]
+  const folders = folderNames(records ?? []).filter(
+    (name) => shared === null || folderKey(name) !== shared,
+  )
+  const archived = restore !== undefined && isEnabled(restore)
+  return (
+    <>
+      <ContextMenuGroup>
+        <ContextMenuLabel>{projects.length} projects</ContextMenuLabel>
+        <ContextMenuSub>
+          <ContextMenuSubTrigger
+            disabled={!canWrite}
+            className="h-7 px-2 py-0 text-xs"
+          >
+            Move to folder
+          </ContextMenuSubTrigger>
+          <ContextMenuSubContent>
+            {folders.map((name) => (
+              <ContextMenuItem
+                key={name}
+                onClick={() => {
+                  clearSelection()
+                  void fileProjects(projects, name, calls)
+                }}
+              >
+                {name}
+              </ContextMenuItem>
+            ))}
+            {folders.length > 0 ? <ContextMenuSeparator /> : null}
+            <MenuItem action={newFolder}>New folder</MenuItem>
+          </ContextMenuSubContent>
+        </ContextMenuSub>
+        {archived ? (
+          <MenuItem action={restore}>Restore</MenuItem>
+        ) : (
+          <MenuItem action={archive}>Archive</MenuItem>
+        )}
+        <MenuItem action={pin}>{pin?.checked?.() ? 'Unpin' : 'Pin'}</MenuItem>
+      </ContextMenuGroup>
+      <ContextMenuSeparator />
+      <MenuItem
+        action={remove}
+        keyHint="⌫"
+        keyName="Delete"
+        variant="destructive"
+      >
+        Delete {projects.length} projects
+      </MenuItem>
+    </>
+  )
+}
+
+const SET_IDS = [
+  'project.pin',
+  'project.group',
+  'project.archive',
+  'project.restore',
+  'project.delete',
+] as const
+
+/** The items a menu holds on one project. */
+function OneItems({
   project,
   calls,
 }: {
