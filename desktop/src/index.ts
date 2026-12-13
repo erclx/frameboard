@@ -9,8 +9,10 @@ import {
   dialog,
   ipcMain,
   type IpcMainInvokeEvent,
+  Notification,
   shell,
 } from 'electron'
+import { AppImageUpdater, type AppUpdater, NsisUpdater } from 'electron-updater'
 
 import { openFolderTarget } from '@/server/board/root'
 import { listServers } from '@/server/servers/registry'
@@ -19,10 +21,16 @@ import { FrameboardError } from '@/shared/errors'
 
 import { installCaptureBrowser } from './capture-browser'
 import { boardPick, desktopPick, isLoopback, launch, startBoards } from './main'
-import { setAppMenu } from './menu'
-import { checkRelease, type NewRelease } from './release-check'
+import { offerLabel, setAppMenu } from './menu'
+import { checkRelease } from './release-check'
 import { appSpawn, createServers, runsOn } from './servers'
 import type { OpenResult } from './start/preload'
+import {
+  firstNotice,
+  updateMode,
+  type UpdateOffer,
+  watchUpdates,
+} from './updates'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -51,7 +59,11 @@ const servers = createServers({
 })
 let window: BrowserWindow | null = null
 let firstLaunch = false
-let release: NewRelease | null = null
+let offer: UpdateOffer | null = null
+let updater: AppUpdater | null = null
+// Held so a clicked notification is not collected before its click arrives.
+let notice: Notification | null = null
+let restartIntoUpdate = false
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -66,6 +78,9 @@ if (!app.requestSingleInstanceLock()) {
 
 async function ready(): Promise<void> {
   firstLaunch = await markLaunched()
+  // A Windows toast shows only for the ID the installer's shortcut carries.
+  if (process.platform === 'win32')
+    app.setAppUserModelId('dev.frameboard.desktop')
   // Lets a board page tell it runs inside the app, which routes the rail's opens here.
   app.userAgentFallback = `${app.userAgentFallback} ${DESKTOP_AGENT_TOKEN}${app.getVersion()}`
   handleStartCard()
@@ -76,7 +91,7 @@ async function ready(): Promise<void> {
     showBoard: (url) => show(url),
     showStart: () => showStart(),
   })
-  void checkReleases()
+  startUpdates()
 }
 
 function createWindow(): BrowserWindow {
@@ -263,21 +278,67 @@ function menu(): void {
       openFolder: () => void openFromMenu('open'),
       showStart: () => void showStart(),
       installCaptureBrowser: () => void installFromMenu(),
+      takeUpdate,
     },
-    release,
+    offer,
   )
+}
+
+/** Downloads updates where this copy can install them, and links the release elsewhere. */
+function startUpdates(): void {
+  const mode = updateMode(process.platform, process.env)
+  if (mode === 'off') return
+  if (mode === 'auto') {
+    // Built per platform rather than through `autoUpdater`, so a deb never reaches its updater.
+    updater =
+      process.platform === 'win32' ? new NsisUpdater() : new AppImageUpdater()
+    watchUpdates({
+      updater,
+      onReady: (version) => void offerUpdate({ action: 'restart', version }),
+      everyMs: DAY_MS,
+    })
+    return
+  }
+  void checkReleases()
 }
 
 async function checkReleases(): Promise<void> {
   const check = async () => {
-    release = await checkRelease({
+    const release = await checkRelease({
       version: app.getVersion(),
       statePath: join(app.getPath('userData'), 'release-check.json'),
     })
-    menu()
+    if (release) await offerUpdate({ action: 'download', ...release })
   }
   await check()
   setInterval(() => void check(), DAY_MS).unref()
+}
+
+/** Shows the offer in the menu, and in a notification the first time its version is seen. */
+async function offerUpdate(next: UpdateOffer): Promise<void> {
+  offer = next
+  menu()
+  const noticePath = join(app.getPath('userData'), 'update-notice.json')
+  if (!(await firstNotice(next.version, noticePath))) return
+  if (!Notification.isSupported()) return
+  notice = new Notification({
+    title: offerLabel(next),
+    body:
+      next.action === 'restart'
+        ? 'The new version is downloaded. Restart to install it.'
+        : 'A new version is out. Download it from the release page.',
+  })
+  notice.on('click', () => takeUpdate(next))
+  notice.show()
+}
+
+function takeUpdate(taken: UpdateOffer): void {
+  if (taken.action === 'download') {
+    void shell.openExternal(taken.url)
+    return
+  }
+  restartIntoUpdate = true
+  app.quit()
 }
 
 /** True on the very first launch, leaving a mark so the hint shows once. */
@@ -306,7 +367,12 @@ app.on('before-quit', (event) => {
   if (stopping) return
   stopping = true
   event.preventDefault()
-  void servers.stopStarted().finally(() => app.quit())
+  // An update installs only after every started board server has stopped.
+  void servers.stopStarted().finally(() => {
+    // A failed install quits all the same, rather than leaving the app open with its servers stopped.
+    if (restartIntoUpdate && updater) updater.quitAndInstall(false, true)
+    app.quit()
+  })
 })
 
 app.on('window-all-closed', () => app.quit())

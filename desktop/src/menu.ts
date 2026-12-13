@@ -1,6 +1,6 @@
 import { Menu, type MenuItemConstructorOptions, shell } from 'electron'
 
-import type { NewRelease } from './release-check'
+import type { UpdateOffer } from './updates'
 
 const REPOSITORY_URL = 'https://github.com/erclx/frameboard'
 
@@ -9,12 +9,13 @@ export interface MenuActions {
   openFolder: () => void
   showStart: () => void
   installCaptureBrowser: () => void
+  takeUpdate: (offer: UpdateOffer) => void
 }
 
-/** The app menu, carrying a link to a newer release when the daily check found one. */
+/** The app menu, offering a newer version when one is downloaded or released. */
 export function setAppMenu(
   actions: MenuActions,
-  release: NewRelease | null,
+  offer: UpdateOffer | null,
 ): void {
   const mac = process.platform === 'darwin'
   const template: MenuItemConstructorOptions[] = [
@@ -43,11 +44,11 @@ export function setAppMenu(
     {
       role: 'help',
       submenu: [
-        ...(release
+        ...(offer
           ? [
               {
-                label: `Download Frameboard ${release.version}`,
-                click: () => void shell.openExternal(release.url),
+                label: offerLabel(offer),
+                click: () => actions.takeUpdate(offer),
               },
               { type: 'separator' as const },
             ]
@@ -64,4 +65,11 @@ export function setAppMenu(
     },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+/** The words the menu and the notification share for an offer. */
+export function offerLabel(offer: UpdateOffer): string {
+  return offer.action === 'restart'
+    ? `Restart to Update to ${offer.version}`
+    : `Download Frameboard ${offer.version}`
 }
