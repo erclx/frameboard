@@ -759,6 +759,26 @@ export function useFolderActions(calls: Structure = structure): void {
         },
       },
       {
+        id: 'folder.delete',
+        label: 'Delete folder and its projects',
+        group: 'project',
+        command: {
+          label: 'Delete folder and its projects',
+          icon: Trash2,
+          hint: () => {
+            const target = folder()
+            return target
+              ? `${target.name}, ${countHint(target.members.length) ?? '1 project'}`
+              : ''
+          },
+        },
+        enabled: () => writable() && folder() !== undefined,
+        run: () => {
+          const target = folder()
+          if (target) deleteFolder(target.name, target.members, calls)
+        },
+      },
+      {
         id: 'folder.pin',
         label: 'Pin',
         group: 'project',
@@ -1050,6 +1070,33 @@ export function useProjectActions(
   }, [calls, navigate, target, onDeleted])
 }
 
+/**
+ * Deletes a folder's projects in one call, so the delete is one undo step,
+ * with its pin going and coming back beside theirs, and the toast naming the folder.
+ */
+function deleteFolder(
+  name: string,
+  members: readonly ProjectRecord[],
+  calls: Structure,
+): void {
+  const [first] = members
+  if (!first || first.group === null) return
+  const names = members.map((project) => project.name)
+  const gone = [...names, folderPin(folderKey(first.group))]
+  const pinned = gone.filter((each) => pinnedProjects().has(each))
+  const deleted = watchDeleteSteps()
+  calls.deleteProjects(names).then(
+    () => {
+      for (const each of gone) dropPin(each)
+      deleted.show(members, pinned, `Deleted ${name}`)
+    },
+    (error: unknown) => {
+      deleted.stop()
+      reportRefusal(`Couldn't delete ${name}`)(error)
+    },
+  )
+}
+
 /** `1 page, 0 frames`, what the deleted projects held, as their toast names it. */
 function heldCopy(projects: readonly ProjectRecord[]): string {
   const pages = projects.reduce((sum, project) => sum + project.pages.length, 0)
@@ -1068,7 +1115,11 @@ function heldCopy(projects: readonly ProjectRecord[]): string {
  * once a newer step lands.
  */
 function watchDeleteSteps(): {
-  show: (projects: readonly ProjectRecord[], pinned: readonly string[]) => void
+  show: (
+    projects: readonly ProjectRecord[],
+    pinned: readonly string[],
+    title?: string,
+  ) => void
   stop: () => void
 } {
   let steps = 0
@@ -1102,7 +1153,7 @@ function watchDeleteSteps(): {
   }
   return {
     stop,
-    show: (projects, pinned) => {
+    show: (projects, pinned, title) => {
       if (steps > 1) {
         unsubscribe()
         return
@@ -1110,9 +1161,10 @@ function watchDeleteSteps(): {
       const key = findAction('edit.undo')?.keys?.[0]
       id = toast.add({
         title:
-          projects.length === 1 && projects[0]
+          title ??
+          (projects.length === 1 && projects[0]
             ? `Deleted ${projects[0].name}`
-            : `Deleted ${projects.length} projects`,
+            : `Deleted ${projects.length} projects`),
         description: heldCopy(projects),
         // It stays until dismissed or the next step, which closes it.
         timeout: 0,

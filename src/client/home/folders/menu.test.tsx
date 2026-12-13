@@ -111,7 +111,7 @@ afterEach(() => {
 })
 
 describe('FolderMenu', () => {
-  it('offers Open, Rename, Ungroup, and Pin on a right click', async () => {
+  it('offers Open, Rename, Ungroup, Pin, and Delete on a right click', async () => {
     renderHome()
 
     const menu = await openMenu()
@@ -120,7 +120,35 @@ describe('FolderMenu', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((entry) => entry.textContent),
-    ).toEqual(['Open↵', 'RenameF2', 'Ungroup', 'Pin'])
+    ).toEqual([
+      'Open↵',
+      'RenameF2',
+      'Ungroup',
+      'Pin',
+      'Delete folder and its projects',
+    ])
+  })
+
+  it('deletes the folder with its projects in one call, naming it in the toast', async () => {
+    const sent = renderHome()
+
+    await userEvent.click(
+      item(await openMenu(), 'Delete folder and its projects'),
+    )
+
+    expect(sent).toEqual([
+      { path: '/api/project/delete', body: { refs: ['web', 'app'] } },
+    ])
+    act(() => liveStore.setState({ history: { undo: 1, redo: 0 } }))
+    expect(await screen.findByText('Deleted Client A')).toBeInTheDocument()
+  })
+
+  it('leaves Delete off a tab that cannot write', async () => {
+    renderHome({ canWrite: false })
+
+    expect(
+      item(await openMenu(), 'Delete folder and its projects'),
+    ).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('opens the folder panel from Open', async () => {

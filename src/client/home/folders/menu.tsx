@@ -36,6 +36,7 @@ const IDS = [
   'folder.ungroup',
   'folder.pin',
   'folder.new',
+  'folder.delete',
 ] as const
 
 interface FolderMenuProps {
@@ -148,7 +149,7 @@ function FolderItems({
   withOpen?: boolean
   withNew?: boolean
 }) {
-  const [open, rename, ungroup, pin, add] = useActions(IDS)
+  const [open, rename, ungroup, pin, add, remove] = useActions(IDS)
   return (
     <>
       <ContextMenuGroup>
@@ -166,6 +167,10 @@ function FolderItems({
       </ContextMenuGroup>
       <ContextMenuSeparator />
       <MenuItem action={pin}>{pin?.checked?.() ? 'Unpin' : 'Pin'}</MenuItem>
+      <ContextMenuSeparator />
+      <MenuItem action={remove} variant="destructive">
+        Delete folder and its projects
+      </MenuItem>
     </>
   )
 }
@@ -180,11 +185,20 @@ interface MenuItemProps {
   keyHint?: string
   /** The key a screen reader announces, since the cap may be a symbol. */
   keyName?: string
+  variant?: 'default' | 'destructive'
 }
 
-function MenuItem({ action, run, children, keyHint, keyName }: MenuItemProps) {
+function MenuItem({
+  action,
+  run,
+  children,
+  keyHint,
+  keyName,
+  variant,
+}: MenuItemProps) {
   return (
     <ContextMenuItem
+      variant={variant}
       disabled={!action || !isEnabled(action)}
       aria-keyshortcuts={keyName}
       onClick={() => (run ? run() : action?.run())}

@@ -24,6 +24,7 @@ import { boardOf, frameOf, pageOf } from '@/test/board'
 
 import {
   focusedProject,
+  focusFolder,
   focusProject,
   projectStore,
   renameProject,
@@ -672,5 +673,78 @@ describe('the Deleted toast on a selection', () => {
     await deleteThree()
 
     expect(projectStore.getState().selected).toEqual([])
+  })
+})
+
+describe('deleting a folder', () => {
+  let undone = 0
+  let stopUndo: () => void = () => {}
+
+  beforeEach(() => {
+    undone = 0
+    stopUndo = registerActions([
+      {
+        id: 'edit.undo',
+        label: 'Undo',
+        group: 'edit',
+        palette: false,
+        keys: ['$mod+KeyZ'],
+        enabled: () => liveStore.getState().canWrite,
+        run: () => {
+          undone++
+        },
+      },
+    ])
+    const board = boardWith('brand', 'docs')
+    liveStore.setState({
+      board: {
+        ...board,
+        projects: board.projects.map((project) =>
+          project.name === 'studio' ? project : { ...project, group: 'Kept' },
+        ),
+      },
+      history: { undo: 0, redo: 0 },
+    })
+  })
+
+  afterEach(() => {
+    stopUndo()
+    act(() => toast.close())
+    cleanup()
+  })
+
+  it('deletes its projects as one undo step and puts back its pin', async () => {
+    localStorage.setItem(
+      'frameboard.home.pins',
+      JSON.stringify(['folder:kept']),
+    )
+    const { sent, calls } = server({ deleted: ['brand', 'docs'] })
+    renderHook(() => useFolderActions(calls), {
+      wrapper: ({ children }) => createElement(Toaster, null, children),
+    })
+    act(() => focusFolder('kept'))
+
+    act(() => findAction('folder.delete')?.run())
+    await screen.findByText('Deleted Kept')
+    act(() => liveStore.setState({ history: { undo: 1, redo: 0 } }))
+
+    expect(sent).toEqual([
+      { path: '/api/project/delete', body: { refs: ['brand', 'docs'] } },
+    ])
+    expect([...pinnedProjects()]).toEqual([])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(undone).toBe(1)
+    expect([...pinnedProjects()]).toEqual(['folder:kept'])
+  })
+
+  it('names the folder and its count as the palette hint', () => {
+    renderHook(() => useFolderActions(server().calls))
+    focusFolder('kept')
+
+    expect(findAction('folder.delete')?.command?.hint?.()).toBe(
+      'Kept, 2 projects',
+    )
   })
 })
