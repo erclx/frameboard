@@ -333,6 +333,7 @@ export const RAIL_BOARDS = [
     folder: '~/repos/studio',
     running: true,
     self: true,
+    missing: false,
   },
   {
     root: '/home/ada/repos/client-site/.frameboard',
@@ -340,6 +341,7 @@ export const RAIL_BOARDS = [
     folder: '~/repos/client-site',
     running: true,
     self: false,
+    missing: false,
   },
   {
     root: '/home/ada/Dropbox/Portfolio',
@@ -347,6 +349,7 @@ export const RAIL_BOARDS = [
     folder: '~/Dropbox/Portfolio',
     running: false,
     self: false,
+    missing: false,
   },
   {
     root: '/home/ada/Desktop/Workshop deck',
@@ -354,6 +357,15 @@ export const RAIL_BOARDS = [
     folder: '~/Desktop/Workshop deck',
     running: false,
     self: false,
+    missing: false,
+  },
+  {
+    root: '/home/ada/Desktop/sketches',
+    name: 'sketches',
+    folder: '~/Desktop/sketches',
+    running: false,
+    self: false,
+    missing: true,
   },
 ]
 
