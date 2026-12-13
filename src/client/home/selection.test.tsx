@@ -100,9 +100,14 @@ describe('a selection of projects', () => {
   ]
   const link = (name: string) =>
     screen.getByRole('link', { name: new RegExp(`^${name}`) })
+  const folderLink = (name: string) =>
+    within(screen.getByRole('main')).getAllByRole('button', {
+      name: new RegExp(`^${name}`),
+    })[0] as HTMLElement
+  /** Each ringed card in the order drawn, a folder's read as `folder <key>`. */
   const selected = () =>
     [...document.querySelectorAll<HTMLElement>('[data-selected]')].map(
-      (each) => each.dataset.project,
+      (each) => each.dataset.project ?? `folder ${each.dataset.folder}`,
     )
 
   afterEach(() => {
@@ -110,7 +115,9 @@ describe('a selection of projects', () => {
     liveStore.setState({ canWrite: false, board: null })
     projectStore.setState({
       focused: null,
+      folder: null,
       selected: [],
+      selectedFolders: [],
       anchor: null,
       openFolder: null,
     })
@@ -201,7 +208,7 @@ describe('a selection of projects', () => {
     expect(selected()).toEqual([])
   })
 
-  it('skips a folder card in a range', async () => {
+  it('spans a folder card in a range', async () => {
     renderLive(
       [
         FOUR[0] as ProjectRecord,
@@ -213,7 +220,59 @@ describe('a selection of projects', () => {
 
     await shiftClick('alpha', 'gamma')
 
-    expect(selected()).toEqual(['alpha', 'gamma'])
+    expect(selected()).toEqual(['alpha', 'folder kept', 'gamma'])
+    expect(folderLink('Kept')).toHaveAccessibleName(/selected$/)
+  })
+
+  it('starts a range on a folder card without opening it', async () => {
+    renderLive(
+      [
+        { ...(FOUR[0] as ProjectRecord), group: 'Kept' },
+        FOUR[1] as ProjectRecord,
+        FOUR[2] as ProjectRecord,
+      ],
+      server().calls,
+    )
+    const user = userEvent.setup()
+    await user.keyboard('{Shift>}')
+    await user.click(folderLink('Kept'))
+    await user.click(link('gamma'))
+    await user.keyboard('{/Shift}')
+
+    expect(selected()).toEqual(['folder kept', 'beta', 'gamma'])
+    expect(projectStore.getState().openFolder).toBeNull()
+  })
+
+  it('selects every shown card on Ctrl+A, folders as well', async () => {
+    renderLive(
+      [
+        FOUR[0] as ProjectRecord,
+        { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
+        FOUR[2] as ProjectRecord,
+      ],
+      server().calls,
+    )
+    link('alpha').focus()
+
+    await userEvent.keyboard('{Control>}a{/Control}')
+
+    expect(selected()).toEqual(['alpha', 'folder kept', 'gamma'])
+  })
+
+  it('spans a folder row in a list range', async () => {
+    renderLive(
+      [
+        FOUR[0] as ProjectRecord,
+        { ...(FOUR[1] as ProjectRecord), group: 'Kept' },
+        FOUR[2] as ProjectRecord,
+      ],
+      server().calls,
+      'list',
+    )
+
+    await shiftClick('alpha', 'gamma')
+
+    expect(selected()).toEqual(['alpha', 'folder kept', 'gamma'])
   })
 
   it('selects nothing in a tab that may not write', async () => {

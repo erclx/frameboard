@@ -31,7 +31,7 @@ import { titledFolder } from '@/shared/names'
 import type { ProjectRecord } from '@/shared/records/list'
 
 import { ProjectMenu, ProjectMore } from './project-menu'
-import { shownProjects } from './rove'
+import { shownCards } from './rove'
 import { FrameSkeleton } from './skeleton'
 
 /** The thumbnail stamps a card's well draws in the theme shown. */
@@ -284,7 +284,7 @@ function ProjectLink({
             if (event.shiftKey) {
               // Chromium opens a Shift-clicked link in a new window.
               event.preventDefault()
-              selectRange(shownProjects(event.currentTarget), project.name)
+              selectRange(shownCards(event.currentTarget), project.name)
               return
             }
             clearSelection(project.name)
@@ -298,7 +298,7 @@ function ProjectLink({
             }
             if (event.key === 'Enter' && event.shiftKey) {
               event.preventDefault()
-              selectRange(shownProjects(event.currentTarget), project.name)
+              selectRange(shownCards(event.currentTarget), project.name)
               return
             }
             const id = CARD_KEYS[event.key]

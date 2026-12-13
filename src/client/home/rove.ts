@@ -2,7 +2,7 @@ import type { KeyboardEvent } from 'react'
 
 import { characterKeysOn } from '@/client/actions/character-keys'
 import { findAction, isEnabled } from '@/client/actions/registry'
-import { focusFolder } from '@/client/projects/actions'
+import { focusFolder, folderCard } from '@/client/projects/actions'
 
 import type { HomeLayout } from './layout'
 
@@ -97,13 +97,16 @@ function rowStep(
 export const LINK = '[data-project-link]'
 
 /**
- * The projects shown in the list `link` sits in, in the order drawn: an open
- * folder's panel, or else home's page. Folder cards carry no project and drop out.
+ * The cards shown in the list `link` sits in, in the order drawn, each named
+ * as a range reads it: an open folder's panel, or else home's page, whose
+ * folder cards and rows join their projects.
  */
-export function shownProjects(link: Element): string[] {
+export function shownCards(link: Element): string[] {
   const list = link.closest('[role="dialog"]') ?? link.closest('main')
   if (!list) return []
-  return [...list.querySelectorAll<HTMLElement>(LINK)].flatMap((each) =>
-    each.dataset.project ? [each.dataset.project] : [],
-  )
+  return [...list.querySelectorAll<HTMLElement>(LINK)].flatMap((each) => {
+    if (each.dataset.project) return [each.dataset.project]
+    if (each.dataset.folder) return [folderCard(each.dataset.folder)]
+    return []
+  })
 }

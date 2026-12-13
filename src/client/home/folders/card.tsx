@@ -4,13 +4,17 @@ import { useStore } from 'zustand'
 import { Dialog, DialogTrigger } from '@/client/components/ui/dialog'
 import { cn } from '@/client/lib/cn'
 import {
+  clearSelection,
   focusFolder,
+  folderCard,
   projectStore,
+  selectRange,
+  useFolderSelected,
   useRenamingFolder,
 } from '@/client/projects/actions'
 
 import { type Captures, CARD } from '../project-card'
-import { runFolderKey } from '../rove'
+import { runFolderKey, shownCards } from '../rove'
 import { FrameSkeleton } from '../skeleton'
 import { countOf } from './entries'
 import { FolderMenu, FolderMore } from './menu'
@@ -66,6 +70,7 @@ export function FolderCard({
   const setOpen = (next: boolean) =>
     projectStore.setState({ openFolder: next ? folder.key : null })
   const renaming = useRenamingFolder(folder.key)
+  const selected = useFolderSelected(folder.key)
   const titleClick = useTitleClick(() => setOpen(true))
   const body = (
     <>
@@ -119,9 +124,21 @@ export function FolderCard({
           trigger={
             <DialogTrigger
               data-project-link
+              data-folder={folder.key}
+              data-selected={selected || undefined}
               tabIndex={tabbable ? 0 : -1}
               onFocus={() => focusFolder(folder.key)}
               onClick={(event) => {
+                if (event.shiftKey) {
+                  // A range takes the folder rather than opening it.
+                  event.preventBaseUIHandler()
+                  selectRange(
+                    shownCards(event.currentTarget),
+                    folderCard(folder.key),
+                  )
+                  return
+                }
+                clearSelection(folderCard(folder.key))
                 if (titleClick(event)) event.preventBaseUIHandler()
               }}
               onKeyDown={(event: KeyboardEvent) =>
@@ -130,6 +147,7 @@ export function FolderCard({
               className={cn(FOLDER_CARD, 'w-full text-left')}
             >
               {body}
+              {selected ? <span className="sr-only">, selected</span> : null}
             </DialogTrigger>
           }
         />

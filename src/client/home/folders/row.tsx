@@ -3,10 +3,17 @@ import type { KeyboardEvent, ReactNode } from 'react'
 
 import { cn } from '@/client/lib/cn'
 import type { Structure } from '@/client/live/structure'
-import { focusFolder, useRenamingFolder } from '@/client/projects/actions'
+import {
+  clearSelection,
+  focusFolder,
+  folderCard,
+  selectRange,
+  useFolderSelected,
+  useRenamingFolder,
+} from '@/client/projects/actions'
 
 import { Edited, ROW, ROW_COLUMNS } from '../project-card'
-import { runFolderKey } from '../rove'
+import { runFolderKey, shownCards } from '../rove'
 import type { HomeFolder } from './entries'
 import { FolderMenu } from './menu'
 import { FolderName } from './name'
@@ -44,6 +51,7 @@ export function FolderRow({
   children,
 }: FolderRowProps) {
   const renaming = useRenamingFolder(folder.key) !== null
+  const selected = useFolderSelected(folder.key)
   const titleClick = useTitleClick(onToggle)
   const cells = (
     <>
@@ -98,10 +106,20 @@ export function FolderRow({
             <button
               type="button"
               data-project-link
+              data-folder={folder.key}
+              data-selected={selected || undefined}
               aria-expanded={open}
               tabIndex={tabbable ? 0 : -1}
               onFocus={() => focusFolder(folder.key)}
               onClick={(event) => {
+                if (event.shiftKey) {
+                  selectRange(
+                    shownCards(event.currentTarget),
+                    folderCard(folder.key),
+                  )
+                  return
+                }
+                clearSelection(folderCard(folder.key))
                 if (!titleClick(event)) onToggle()
               }}
               onKeyDown={(event: KeyboardEvent) => {
@@ -119,6 +137,7 @@ export function FolderRow({
               className={className}
             >
               {cells}
+              {selected ? <span className="sr-only">, selected</span> : null}
             </button>
           }
         />

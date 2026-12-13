@@ -81,7 +81,9 @@ interface ProjectState {
   creatingFolder: boolean
   /** The projects home's selection holds, which the `project.*` actions take when the focused one is among them. */
   selected: readonly string[]
-  /** The project a Shift range spans from, set by the last range or plain press. */
+  /** The folders home's selection holds by key, each standing for the projects filed in it. */
+  selectedFolders: readonly string[]
+  /** The card a Shift range spans from, as `cardOf` names it, set by the last range or plain press. */
   anchor: string | null
 }
 
@@ -95,34 +97,69 @@ export const projectStore = createStore<ProjectState>()(() => ({
   focusTarget: null,
   creatingFolder: false,
   selected: [],
+  selectedFolders: [],
   anchor: null,
 }))
+
+/**
+ * How a card is named in a range: a project by its name, a folder as
+ * `folder/<key>`, which never collides since a project's name holds no slash.
+ */
+export function folderCard(key: string): string {
+  return `folder/${key}`
+}
+
+const FOLDER_CARD = 'folder/'
+
+/** Splits named cards into the projects and the folder keys they hold, in order. */
+function splitCards(cards: readonly string[]): {
+  selected: string[]
+  selectedFolders: string[]
+} {
+  const selected: string[] = []
+  const selectedFolders: string[] = []
+  for (const card of cards) {
+    if (card.startsWith(FOLDER_CARD))
+      selectedFolders.push(card.slice(FOLDER_CARD.length))
+    else selected.push(card)
+  }
+  return { selected, selectedFolders }
+}
 
 export function useProjectSelected(project: string): boolean {
   return useStore(projectStore, (state) => state.selected.includes(project))
 }
 
-/** Selects `projects`, the whole shown list on Ctrl+A, keeping the anchor. */
-export function selectProjects(projects: readonly string[]): void {
-  projectStore.setState({ selected: [...projects] })
+export function useFolderSelected(key: string): boolean {
+  return useStore(projectStore, (state) => state.selectedFolders.includes(key))
+}
+
+/** Selects `cards`, the whole shown list on Ctrl+A, keeping the anchor. */
+export function selectCards(cards: readonly string[]): void {
+  projectStore.setState(splitCards(cards))
   refreshActions()
 }
 
+/** Selects `projects` alone, keeping the anchor. */
+export function selectProjects(projects: readonly string[]): void {
+  selectCards(projects)
+}
+
 /**
- * Selects the shown projects from the anchor to `project`, or `project` alone
- * when no anchor is shown, which then becomes the anchor. A reading tab
- * selects nothing, since every act the selection carries writes.
+ * Selects the shown cards from the anchor to `card`, or `card` alone when no
+ * anchor is shown, which then becomes the anchor. A reading tab selects
+ * nothing, since every act the selection carries writes.
  */
-export function selectRange(shown: readonly string[], project: string): void {
+export function selectRange(shown: readonly string[], card: string): void {
   if (!liveStore.getState().canWrite) return
   const { anchor } = projectStore.getState()
-  const span = spanTo(shown, anchor ?? undefined, project)
+  const span = spanTo(shown, anchor ?? undefined, card)
   projectStore.setState({
     // In the order shown, since `spanTo` ends a span on its anchor.
-    selected: span ? shown.filter((name) => span.includes(name)) : [project],
-    anchor: span ? anchor : project,
+    ...splitCards(span ? shown.filter((name) => span.includes(name)) : [card]),
+    anchor: span ? anchor : card,
   })
-  focusProject(project)
+  focusCard(card)
   refreshActions()
 }
 
@@ -143,16 +180,41 @@ export function toggleProject(project: string): void {
   refreshActions()
 }
 
-/** Whether home's selection holds any project, which shows every card's checkbox. */
+/** Adds the folder `key` to the selection or drops it, as `toggleProject` does a project. */
+export function toggleFolder(key: string): void {
+  if (!liveStore.getState().canWrite) return
+  const { selectedFolders } = projectStore.getState()
+  projectStore.setState({
+    selectedFolders: selectedFolders.includes(key)
+      ? selectedFolders.filter((each) => each !== key)
+      : [...selectedFolders, key],
+    anchor: folderCard(key),
+  })
+  focusFolder(key)
+  refreshActions()
+}
+
+/** Focuses the card `card` names, a folder's or a project's. */
+function focusCard(card: string): void {
+  if (card.startsWith(FOLDER_CARD)) focusFolder(card.slice(FOLDER_CARD.length))
+  else focusProject(card)
+}
+
+/** How many cards the selection holds, folders and projects alike. */
+function selectedCount(state: ProjectState): number {
+  return state.selected.length + state.selectedFolders.length
+}
+
+/** Whether home's selection holds any card, which shows every card's checkbox. */
 export function useSelecting(): boolean {
-  return useStore(projectStore, (state) => state.selected.length > 0)
+  return useStore(projectStore, (state) => selectedCount(state) > 0)
 }
 
 /** Empties the selection, a plain press making `anchor` the next range's start. */
 export function clearSelection(anchor: string | null = null): void {
   const state = projectStore.getState()
-  if (state.selected.length === 0 && state.anchor === anchor) return
-  projectStore.setState({ selected: [], anchor })
+  if (selectedCount(state) === 0 && state.anchor === anchor) return
+  projectStore.setState({ selected: [], selectedFolders: [], anchor })
   refreshActions()
 }
 
@@ -881,6 +943,7 @@ export function useProjectActions(
         focused: null,
         renaming: null,
         selected: [],
+        selectedFolders: [],
         anchor: null,
       })
     }
