@@ -669,6 +669,35 @@ describe('a selection of projects', () => {
           ])
       })
 
+      it('leaves out an archived project filed in a selected folder', async () => {
+        const { sent, calls } = server()
+        renderLive(
+          MIXED.concat({
+            ...project('stored', '2026-10-10T09:00:00.000Z'),
+            group: 'Kept',
+            archived: true,
+          }),
+          calls,
+        )
+        await userEvent.click(box('Kept'))
+        await userEvent.click(box('alpha'))
+
+        const menu = await openMenu(/^alpha/)
+
+        expect(
+          within(menu).getByText('1 folder, 1 project · 3 projects'),
+        ).toBeInTheDocument()
+        await userEvent.click(
+          within(menu).getByRole('menuitem', { name: 'Delete 3 projects' }),
+        )
+        expect(sent).toEqual([
+          {
+            path: '/api/project/delete',
+            body: { refs: ['alpha', 'gamma', 'delta'] },
+          },
+        ])
+      })
+
       it('reaches a project in a selected folder once', async () => {
         renderLive(MIXED, server().calls, 'list')
         await userEvent.click(folderLink('Kept'))

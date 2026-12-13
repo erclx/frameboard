@@ -255,7 +255,12 @@ export function reachOf(
   const reached = new Set(selected)
   for (const key of folders) {
     for (const project of projects) {
-      if (project.group !== null && folderKey(project.group) === key)
+      // An archived member keeps its group, though the folder card never shows it.
+      if (
+        !project.archived &&
+        project.group !== null &&
+        folderKey(project.group) === key
+      )
         reached.add(project.name)
     }
   }
@@ -377,13 +382,18 @@ export function folderMembers(key: string): ProjectRecord[] {
   )
 }
 
+/** The unarchived projects filed under the folder `key`, the ones its card shows. */
+function shownMembers(key: string): ProjectRecord[] {
+  return folderMembers(key).filter((project) => !project.archived)
+}
+
 /**
  * Drops each selected folder no project files under any more, as after a
  * rename in another tab, so the selection never names a folder home no longer draws.
  */
 function dropEmptyFolders(): void {
   const { selectedFolders } = projectStore.getState()
-  const live = selectedFolders.filter((key) => folderMembers(key).length > 0)
+  const live = selectedFolders.filter((key) => shownMembers(key).length > 0)
   if (live.length !== selectedFolders.length)
     projectStore.setState({ selectedFolders: live })
 }
@@ -768,14 +778,14 @@ export function useFolderActions(calls: Structure = structure): void {
           hint: () => {
             const target = folder()
             return target
-              ? `${target.name}, ${countHint(target.members.length) ?? '1 project'}`
+              ? `${target.name}, ${countHint(shownMembers(target.key).length) ?? '1 project'}`
               : ''
           },
         },
         enabled: () => writable() && folder() !== undefined,
         run: () => {
           const target = folder()
-          if (target) deleteFolder(target.name, target.members, calls)
+          if (target) deleteFolder(target.name, shownMembers(target.key), calls)
         },
       },
       {
@@ -1081,7 +1091,7 @@ function emptiedTitle(
   folders: readonly string[],
   names: readonly string[],
 ): string | undefined {
-  const members = folders.map(folderMembers)
+  const members = folders.map(shownMembers)
   const shown = members.flatMap(([first]) =>
     first?.group ? [first.group] : [],
   )
