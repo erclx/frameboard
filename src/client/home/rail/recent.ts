@@ -56,6 +56,7 @@ export function pickOnNewTabKey(event: KeyboardEvent, pick: () => void): void {
 export function statusOf(board: RecentBoard, starting: boolean): string {
   if (starting) return 'starting'
   if (board.self) return 'open here'
+  if (board.missing) return 'folder not found'
   return board.running ? 'running' : 'stopped'
 }
 

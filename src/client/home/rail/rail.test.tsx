@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 
+import { toast } from '@/client/components/ui/toast'
 import { TooltipProvider } from '@/client/components/ui/tooltip'
 import { liveStore } from '@/client/live/store'
 import { createStructure } from '@/client/live/structure'
@@ -36,6 +37,7 @@ const SELF: RecentBoard = {
   folder: '~/Documents/Frameboard',
   running: true,
   self: true,
+  missing: false,
 }
 const CLIENT: RecentBoard = {
   root: '/home/ada/repos/client-site/.frameboard',
@@ -43,6 +45,7 @@ const CLIENT: RecentBoard = {
   folder: '~/repos/client-site',
   running: true,
   self: false,
+  missing: false,
 }
 const PORTFOLIO: RecentBoard = {
   root: '/home/ada/Dropbox/Portfolio',
@@ -50,6 +53,16 @@ const PORTFOLIO: RecentBoard = {
   folder: '~/Dropbox/Portfolio',
   running: false,
   self: false,
+  missing: false,
+}
+
+const SKETCHES: RecentBoard = {
+  root: '/home/ada/Desktop/sketches',
+  name: 'sketches',
+  folder: '~/Desktop/sketches',
+  running: false,
+  self: false,
+  missing: true,
 }
 
 const LINK = 'http://127.0.0.1:4174/api/access/redeem?ticket=t1'
@@ -363,6 +376,222 @@ describe('board rail', () => {
   })
 })
 
+describe('a board whose folder is gone', () => {
+  beforeEach(() => {
+    localStorage.removeItem(RAIL_KEY)
+    railStore.setState({ collapsed: false })
+    recentStore.setState({ boards: null })
+  })
+
+  afterEach(() => {
+    cleanup()
+    act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  it('reads as Folder not found and starts nothing on a press', async () => {
+    const { sent, went } = renderHome([SELF, SKETCHES])
+    const row = await within(rail()).findByRole('button', {
+      name: 'sketches, ~/Desktop/sketches, folder not found',
+    })
+
+    expect(within(row).getByText('Folder not found')).toBeVisible()
+    await userEvent.click(row)
+
+    expect(sent.map((call) => call.path)).not.toContain('/api/boards/start')
+    expect(went).toEqual([])
+  })
+
+  it('offers Remove from list alone in its menu', async () => {
+    renderHome([SELF, SKETCHES])
+
+    await userEvent.click(
+      await within(rail()).findByRole('button', { name: 'More for sketches' }),
+    )
+
+    const items = await screen.findAllByRole('menuitem')
+    expect(items.map((item) => item.textContent)).toEqual(['Remove from list'])
+  })
+
+  it('reads as folder not found in the strip', async () => {
+    railStore.setState({ collapsed: true })
+    renderHome([SELF, SKETCHES])
+
+    expect(
+      await within(rail()).findByRole('button', {
+        name: 'sketches, ~/Desktop/sketches, folder not found',
+      }),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('the board menu', () => {
+  beforeEach(() => {
+    localStorage.removeItem(RAIL_KEY)
+    railStore.setState({ collapsed: false })
+    recentStore.setState({ boards: null })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  const items = async () =>
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent)
+
+  it('opens on a right-click with Open, Open in new tab, Copy path, and Remove from list', async () => {
+    renderHome([SELF, PORTFOLIO])
+    const row = await within(rail()).findByRole('button', {
+      name: /^Portfolio,/,
+    })
+
+    fireEvent.contextMenu(row)
+
+    expect(await items()).toEqual([
+      'Open',
+      'Open in new tab',
+      'Copy path',
+      'Remove from list',
+    ])
+  })
+
+  it('offers Stop on a running board, from the … too', async () => {
+    renderHome([SELF, CLIENT])
+
+    await userEvent.click(
+      await within(rail()).findByRole('button', {
+        name: 'More for client-site',
+      }),
+    )
+
+    expect(await items()).toEqual([
+      'Open',
+      'Open in new tab',
+      'Stop',
+      'Copy path',
+      'Remove from list',
+    ])
+  })
+
+  it('opens on Shift+F10 from a focused row', async () => {
+    renderHome([SELF, PORTFOLIO])
+    const row = await within(rail()).findByRole('button', {
+      name: /^Portfolio,/,
+    })
+
+    act(() => row.focus())
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}')
+
+    expect(await items()).toContain('Copy path')
+  })
+
+  it('opens the board here or in a new tab', async () => {
+    const { went } = renderHome([SELF, PORTFOLIO])
+    const row = await within(rail()).findByRole('button', {
+      name: /^Portfolio,/,
+    })
+
+    fireEvent.contextMenu(row)
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Open in new tab' }),
+    )
+
+    await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
+  })
+
+  it('stops a running board and reads the list again', async () => {
+    const { sent } = renderHome([SELF, CLIENT])
+    fireEvent.contextMenu(
+      await within(rail()).findByRole('button', { name: /^client-site,/ }),
+    )
+
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Stop' }))
+
+    await waitFor(() =>
+      expect(sent).toContainEqual({
+        path: '/api/servers/stop',
+        body: { root: CLIENT.root },
+      }),
+    )
+    await waitFor(() =>
+      expect(
+        sent.filter((call) => call.path === '/api/boards/list'),
+      ).toHaveLength(2),
+    )
+  })
+
+  it("copies the board's folder path", async () => {
+    const user = userEvent.setup()
+    renderHome([SELF, PORTFOLIO])
+    fireEvent.contextMenu(
+      await within(rail()).findByRole('button', { name: /^Portfolio,/ }),
+    )
+
+    await user.click(await screen.findByRole('menuitem', { name: 'Copy path' }))
+
+    expect(await navigator.clipboard.readText()).toBe(PORTFOLIO.root)
+  })
+
+  it('says so when the clipboard refuses the path', async () => {
+    const said = vi.spyOn(toast, 'add')
+    renderHome([SELF, PORTFOLIO])
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+      new Error('denied'),
+    )
+    fireEvent.contextMenu(
+      await within(rail()).findByRole('button', { name: /^Portfolio,/ }),
+    )
+
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Copy path' }),
+    )
+
+    await waitFor(() =>
+      expect(said).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Couldn't copy the path",
+          type: 'error',
+        }),
+      ),
+    )
+  })
+
+  it('opens on a right-click of a strip initial', async () => {
+    railStore.setState({ collapsed: true })
+    renderHome([SELF, PORTFOLIO])
+
+    fireEvent.contextMenu(
+      await within(rail()).findByRole('button', { name: /^Portfolio,/ }),
+    )
+
+    expect(await items()).toContain('Remove from list')
+  })
+
+  it('opens on Shift+F10 from a focused strip initial', async () => {
+    railStore.setState({ collapsed: true })
+    renderHome([SELF, PORTFOLIO])
+    const initial = await within(rail()).findByRole('button', {
+      name: /^Portfolio,/,
+    })
+
+    act(() => initial.focus())
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}')
+
+    expect(await items()).toContain('Copy path')
+  })
+
+  it('opens no menu on the open board', async () => {
+    renderHome([SELF, PORTFOLIO])
+
+    fireEvent.contextMenu(
+      await within(rail()).findByRole('button', { name: /open here/ }),
+    )
+
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+})
+
 describe('collapsing the rail', () => {
   beforeEach(() => {
     localStorage.removeItem(RAIL_KEY)
@@ -501,6 +730,18 @@ describe('rail contrast', () => {
       const folder = await within(rail()).findByText('~/Documents/Frameboard')
 
       expect(contrastOnPage(folder)).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+
+  it.each(['light', 'dark'])(
+    "reads a missing board's dimmed name at 4.5:1 or better in %s",
+    async (theme) => {
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      renderHome([SELF, SKETCHES])
+
+      const name = await within(rail()).findByText('sketches')
+
+      expect(contrastOnPage(name)).toBeGreaterThanOrEqual(4.5)
     },
   )
 
