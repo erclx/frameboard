@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
 } from 'node:fs'
@@ -21,13 +22,23 @@ interface Envelope {
   error?: { code: string }
 }
 
+/** A state folder of the spec's own, so its temp boards never reach the developer's recent boards. */
+let state: string
+
+function stateEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, XDG_STATE_HOME: state, LOCALAPPDATA: state }
+}
+
 /** Runs the bundle to completion, resolving its exit code and parsed envelope. */
 async function frameboard(
   args: string[],
   cwd: string,
 ): Promise<{ exitCode: number; envelope: Envelope }> {
   try {
-    const { stdout } = await run('node', [CLI, ...args], { cwd })
+    const { stdout } = await run('node', [CLI, ...args], {
+      cwd,
+      env: stateEnv(),
+    })
     return { exitCode: 0, envelope: JSON.parse(stdout) }
   } catch (error) {
     const failed = error as { code: number; stdout: string }
@@ -42,7 +53,7 @@ function startServe(
   const child = spawn(
     'node',
     [CLI, 'serve', '--json', '--no-open', '--port', '0'],
-    { cwd },
+    { cwd, env: stateEnv() },
   )
   return new Promise((done, fail) => {
     let stdout = ''
@@ -64,12 +75,14 @@ test.describe('the built CLI', () => {
 
   test.beforeEach(() => {
     cwd = realpathSync(mkdtempSync(join(tmpdir(), 'frameboard-e2e-')))
+    state = mkdtempSync(join(tmpdir(), 'frameboard-e2e-state-'))
   })
 
   test.afterEach(() => {
     server?.kill('SIGTERM')
     server = undefined
     rmSync(cwd, { recursive: true, force: true })
+    rmSync(state, { recursive: true, force: true })
   })
 
   test('starts a board in an empty folder and reuses its server', async () => {
@@ -83,6 +96,7 @@ test.describe('the built CLI', () => {
     })
     expect(existsSync(join(cwd, '.frameboard/untitled/page-1'))).toBe(true)
     expect(existsSync(join(cwd, '.frameboard/.run/address.json'))).toBe(true)
+    expect(readdirSync(join(state, 'frameboard', 'servers'))).toHaveLength(1)
 
     const second = await frameboard(['serve', '--json', '--no-open'], cwd)
 
