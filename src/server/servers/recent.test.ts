@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -8,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, sep } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -22,8 +23,10 @@ import {
   tempFolders,
 } from './recent'
 
+/** A temp folder no test's sandbox sits in, resolved so it carries the drive a Windows root does. */
+const elsewhere = resolve(sep, 'elsewhere', 'tmp')
 /** A temp list leaving out the OS temp folder each test's sandbox sits in. */
-const temps = [join(sep, 'elsewhere', 'tmp')]
+const temps = [elsewhere]
 
 describe('recent boards', () => {
   let state: string
@@ -216,7 +219,7 @@ describe('recent boards', () => {
 
     it('records no scratch root a review, drive, test, or agent copy serves', async () => {
       const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'pr', 'b')
-      const throwaway = join(sep, 'elsewhere', 'tmp', 'frameboard-e2e-1')
+      const throwaway = join(elsewhere, 'frameboard-e2e-1')
 
       await recordBoard(copy, env, { temps })
       await recordBoard(throwaway, env, { temps })
@@ -228,7 +231,7 @@ describe('recent boards', () => {
     it('drops a recorded scratch root on every write, a file marked pruned included', async () => {
       const project = join(sep, 'home', 'me', 'boards', 'site')
       const copy = join(sep, 'home', 'me', 'app', '.canon', 'tmp', 'b')
-      const throwaway = join(sep, 'elsewhere', 'tmp', 'frameboard-e2e-2')
+      const throwaway = join(elsewhere, 'frameboard-e2e-2')
       seed([copy, throwaway, project], { scratchPruned: true })
 
       await recordBoard(board('a'), env, { temps })
@@ -238,7 +241,7 @@ describe('recent boards', () => {
 
     it('drops a recorded scratch root when a forget writes', async () => {
       const project = join(sep, 'home', 'me', 'boards', 'site')
-      const throwaway = join(sep, 'elsewhere', 'tmp', 'frameboard-e2e-3')
+      const throwaway = join(elsewhere, 'frameboard-e2e-3')
       seed([throwaway, project, join(sep, 'home', 'me', 'boards', 'old')])
 
       await forgetBoard(join(sep, 'home', 'me', 'boards', 'old'), env, {
@@ -261,8 +264,11 @@ describe('recent boards', () => {
       )
 
       expect(listed[0]).toBe(named)
-      expect(listed).toContain(realpathSync('/tmp'))
-      expect(listed).toContain(join(sep, 'private', 'tmp'))
+      // A Windows runner has no /tmp, which the list then holds resolved onto its drive.
+      expect(listed).toContain(
+        existsSync('/tmp') ? realpathSync('/tmp') : resolve('/tmp'),
+      )
+      expect(listed).toContain(resolve(sep, 'private', 'tmp'))
       expect(new Set(listed).size).toBe(listed.length)
     })
 
