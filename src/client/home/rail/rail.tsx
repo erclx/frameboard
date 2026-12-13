@@ -21,11 +21,14 @@ import { useRailCollapsed } from './collapse'
 import { type FolderDialogMode, OpenFolderDialog } from './open-folder-dialog'
 import {
   type BoardPicks,
+  clearRailSelection,
+  extendRailSelection,
   loadRecent,
   opensNewTab,
   pickOnNewTabKey,
   recentStore,
   statusOf,
+  useRailSelection,
 } from './recent'
 import { BoardStrip, RunningDot } from './strip'
 
@@ -37,6 +40,7 @@ import { BoardStrip, RunningDot } from './strip'
 export function BoardRail({ calls = servers }: { calls?: Servers }) {
   const collapsed = useRailCollapsed()
   const boards = useStore(recentStore, (state) => state.boards)
+  const selection = useRailSelection()
   const [starting, setStarting] = useState<string | null>(null)
   const [dialog, setDialog] = useState<FolderDialogMode | null>(null)
 
@@ -77,13 +81,31 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
     forget: async (board) => {
       if (await calls.forget(board)) await loadRecent(calls)
     },
+    forgetAll: async (group) => {
+      for (const board of group) await calls.forget(board)
+      clearRailSelection()
+      await loadRecent(calls)
+    },
   }
+
+  useEffect(() => {
+    if (selection.length === 0) return
+    const clear = (event: KeyboardEvent) => {
+      // An open menu takes its own Escape first.
+      const inMenu =
+        event.target instanceof Element && event.target.closest('[role="menu"]')
+      if (event.key === 'Escape' && !inMenu) clearRailSelection()
+    }
+    document.addEventListener('keydown', clear)
+    return () => document.removeEventListener('keydown', clear)
+  }, [selection.length])
   // The app picks with its own system picker, which a web page cannot open.
   const inApp = navigator.userAgent.includes(DESKTOP_AGENT_TOKEN)
   const pickFolder = (mode: FolderDialogMode) =>
     inApp ? calls.systemPicker(mode) : setDialog(mode)
   const shown = boards ?? []
   const starter = shown.find((board) => board.root === starting)
+  const group = shown.filter((board) => selection.includes(board.root))
 
   return (
     <>
@@ -108,6 +130,7 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
               board={board}
               picks={picks}
               acts={acts}
+              group={selection.includes(board.root) ? group : undefined}
             />
           ))}
         </ul>
@@ -139,7 +162,11 @@ export function BoardRail({ calls = servers }: { calls?: Servers }) {
         className={collapsed ? 'flex' : 'flex md:hidden'}
       />
       <p role="status" className="sr-only">
-        {starter ? `Starting ${starter.name}` : ''}
+        {starter
+          ? `Starting ${starter.name}`
+          : group.length > 1
+            ? `${group.length} boards selected`
+            : ''}
       </p>
       <OpenFolderDialog
         mode={dialog}
@@ -158,16 +185,24 @@ interface BoardRowProps {
   board: RecentBoard
   picks: BoardPicks
   acts: BoardActs
+  /** The Shift selection this row is in, absent while it is out of it. */
+  group?: readonly RecentBoard[]
 }
 
-/** One board in the full rail, opening on a press and acting from its menu. */
-function BoardRow({ board, picks, acts }: BoardRowProps) {
+/**
+ * One board in the full rail, opening on a press, joining the selection on
+ * Shift, and acting from its menu.
+ */
+function BoardRow({ board, picks, acts, group }: BoardRowProps) {
   const starting = picks.starting === board.root
+  const selected = group !== undefined
   const row = (
     <li
       className={cn(
         'group/row flex items-center gap-1 rounded-md hover:bg-accent has-[button:focus-visible]:bg-accent',
         board.self && 'bg-accent',
+        selected &&
+          'bg-primary/12 shadow-[inset_0_0_0_1px_var(--primary)] hover:bg-primary/16 has-[button:focus-visible]:bg-primary/16',
       )}
     >
       <Tooltip>
@@ -177,11 +212,24 @@ function BoardRow({ board, picks, acts }: BoardRowProps) {
               type="button"
               aria-current={board.self ? 'true' : undefined}
               aria-busy={starting || undefined}
-              aria-label={`${board.name}, ${board.folder}, ${statusOf(board, starting)}`}
-              onClick={(event) => picks.pick(board, opensNewTab(event))}
-              onKeyDown={(event) =>
+              aria-label={`${board.name}, ${board.folder}, ${statusOf(board, starting, selected)}`}
+              onClick={(event) => {
+                if (event.shiftKey) {
+                  extendRailSelection(board)
+                  return
+                }
+                const newTab = opensNewTab(event)
+                if (!newTab) clearRailSelection()
+                picks.pick(board, newTab)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && event.shiftKey) {
+                  event.preventDefault()
+                  extendRailSelection(board)
+                  return
+                }
                 pickOnNewTabKey(event, () => picks.pick(board, true))
-              }
+              }}
               onAuxClick={(event) => {
                 if (event.button === 1) picks.pick(board, true)
               }}
@@ -206,7 +254,7 @@ function BoardRow({ board, picks, acts }: BoardRowProps) {
             <span
               className={cn(
                 'truncate text-label font-normal text-muted-foreground group-hover/row:text-foreground/70 group-has-[button:focus-visible]/row:text-foreground/70',
-                board.self && 'text-foreground/70',
+                (board.self || selected) && 'text-foreground/70',
               )}
             >
               {starting
@@ -226,12 +274,14 @@ function BoardRow({ board, picks, acts }: BoardRowProps) {
           {board.root}
         </TooltipContent>
       </Tooltip>
-      {board.self ? null : <BoardMore board={board} acts={acts} />}
+      {board.self ? null : (
+        <BoardMore board={board} group={group} acts={acts} />
+      )}
     </li>
   )
   return board.self ? (
     row
   ) : (
-    <BoardMenu board={board} acts={acts} trigger={row} />
+    <BoardMenu board={board} group={group} acts={acts} trigger={row} />
   )
 }

@@ -28,7 +28,7 @@ import { contrastOnPage } from '@/test/contrast'
 
 import { Home } from '../home'
 import { RAIL_KEY, railStore } from './collapse'
-import { recentStore } from './recent'
+import { railSelection, recentStore } from './recent'
 import { initialsOf } from './recent'
 
 const SELF: RecentBoard = {
@@ -590,6 +590,195 @@ describe('the board menu', () => {
 
     expect(screen.queryByRole('menu')).toBeNull()
   })
+})
+
+describe('selecting several boards', () => {
+  const WORKSHOP: RecentBoard = {
+    root: '/home/ada/Desktop/Workshop deck',
+    name: 'Workshop deck',
+    folder: '~/Desktop/Workshop deck',
+    running: false,
+    self: false,
+    missing: false,
+  }
+
+  beforeEach(() => {
+    localStorage.removeItem(RAIL_KEY)
+    railStore.setState({ collapsed: false })
+    recentStore.setState({ boards: null })
+    railSelection.setState({ roots: [], anchor: null })
+  })
+
+  afterEach(() => {
+    cleanup()
+    act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  const row = (name: string) =>
+    within(rail()).findByRole('button', { name: new RegExp(`^${name},`) })
+
+  async function shiftClick(
+    user: ReturnType<typeof userEvent.setup>,
+    name: string,
+  ) {
+    await user.keyboard('{Shift>}')
+    await user.click(await row(name))
+    await user.keyboard('{/Shift}')
+  }
+
+  it('selects a range on Shift-click and starts nothing', async () => {
+    const user = userEvent.setup()
+    const { sent } = renderHome([SELF, CLIENT, PORTFOLIO, WORKSHOP, SKETCHES])
+
+    await shiftClick(user, 'client-site')
+    await shiftClick(user, 'Workshop deck')
+
+    expect(await row('client-site')).toHaveAccessibleName(/, selected$/)
+    expect(await row('Portfolio')).toHaveAccessibleName(/, selected$/)
+    expect(await row('Workshop deck')).toHaveAccessibleName(/, selected$/)
+    expect(await row('sketches')).not.toHaveAccessibleName(/selected/)
+    expect(sent.map((call) => call.path)).not.toContain('/api/boards/start')
+  })
+
+  it('selects a range on Shift+Enter', async () => {
+    renderHome([SELF, CLIENT, PORTFOLIO])
+    const client = await row('client-site')
+
+    act(() => client.focus())
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}')
+    act(() => client.blur())
+    ;(await row('Portfolio')).focus()
+    await userEvent.keyboard('{Shift>}{Enter}{/Shift}')
+
+    expect(railSelection.getState().roots).toHaveLength(2)
+  })
+
+  it('takes in a missing board too', async () => {
+    const user = userEvent.setup()
+    renderHome([SELF, PORTFOLIO, SKETCHES])
+
+    await shiftClick(user, 'Portfolio')
+    await shiftClick(user, 'sketches')
+
+    expect(await row('sketches')).toHaveAccessibleName(/, selected$/)
+  })
+
+  it('removes the selection together from the menu', async () => {
+    const user = userEvent.setup()
+    const { sent } = renderHome([SELF, CLIENT, PORTFOLIO, SKETCHES])
+    await shiftClick(user, 'Portfolio')
+    await shiftClick(user, 'sketches')
+
+    fireEvent.contextMenu(await row('Portfolio'))
+    const items = await screen.findAllByRole('menuitem')
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Remove 2 from list',
+    ])
+    await user.click(items[0] as HTMLElement)
+
+    await waitFor(() =>
+      expect(
+        sent
+          .filter((call) => call.path === '/api/boards/forget')
+          .map((call) => call.body.root),
+      ).toEqual([PORTFOLIO.root, SKETCHES.root]),
+    )
+    await waitFor(() =>
+      expect(
+        within(rail()).queryByRole('button', { name: /^sketches,/ }),
+      ).toBeNull(),
+    )
+    expect(railSelection.getState().roots).toEqual([])
+  })
+
+  it('acts on one board when the menu opens off the selection', async () => {
+    const user = userEvent.setup()
+    renderHome([SELF, CLIENT, PORTFOLIO, SKETCHES])
+    await shiftClick(user, 'Portfolio')
+    await shiftClick(user, 'sketches')
+
+    fireEvent.contextMenu(await row('client-site'))
+
+    expect(
+      (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+    ).toContain('Stop')
+  })
+
+  it('clears on Escape', async () => {
+    const user = userEvent.setup()
+    renderHome([SELF, CLIENT, PORTFOLIO])
+    await shiftClick(user, 'client-site')
+    await shiftClick(user, 'Portfolio')
+
+    await user.keyboard('{Escape}')
+
+    expect(await row('Portfolio')).not.toHaveAccessibleName(/selected/)
+  })
+
+  it('clears on a plain press, which opens the board', async () => {
+    const user = userEvent.setup()
+    const { went } = renderHome([SELF, CLIENT, PORTFOLIO])
+    await shiftClick(user, 'client-site')
+    await shiftClick(user, 'Portfolio')
+
+    await user.click(await row('Portfolio'))
+
+    expect(railSelection.getState().roots).toEqual([])
+    await waitFor(() => expect(went).toEqual([`here ${SWITCH}`]))
+  })
+
+  it('opens a new tab on Ctrl and a press, selecting nothing', async () => {
+    const user = userEvent.setup()
+    const { went } = renderHome([SELF, CLIENT, PORTFOLIO])
+
+    await user.keyboard('{Control>}')
+    await user.click(await row('Portfolio'))
+    await user.keyboard('{/Control}')
+
+    expect(railSelection.getState().roots).toEqual([])
+    await waitFor(() => expect(went).toEqual([`new tab ${SWITCH}`]))
+  })
+
+  it('starts the range fresh when its anchor left the list', async () => {
+    const user = userEvent.setup()
+    renderHome([SELF, CLIENT, PORTFOLIO, WORKSHOP])
+    await shiftClick(user, 'client-site')
+    act(() => recentStore.setState({ boards: [SELF, PORTFOLIO, WORKSHOP] }))
+    act(() => railSelection.setState({ roots: [], anchor: CLIENT.root }))
+
+    await shiftClick(user, 'Workshop deck')
+
+    expect(railSelection.getState().roots).toEqual([WORKSHOP.root])
+  })
+
+  it('clears when a reread drops a selected board', async () => {
+    const user = userEvent.setup()
+    renderHome([SELF, CLIENT, PORTFOLIO])
+    await shiftClick(user, 'client-site')
+    await shiftClick(user, 'Portfolio')
+
+    fireEvent.contextMenu(await row('client-site'))
+    // Another tab removed Portfolio, which the next read answers without.
+    await user.click(await screen.findByRole('menuitem', { name: /Remove 2/ }))
+
+    await waitFor(() => expect(railSelection.getState().roots).toEqual([]))
+  })
+
+  it.each(['light', 'dark'])(
+    "reads a selected row's folder line at 4.5:1 or better in %s",
+    async (theme) => {
+      const user = userEvent.setup()
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      renderHome([SELF, CLIENT, PORTFOLIO])
+      await shiftClick(user, 'client-site')
+      await shiftClick(user, 'Portfolio')
+
+      const folder = await within(rail()).findByText('~/Dropbox/Portfolio')
+
+      expect(contrastOnPage(folder)).toBeGreaterThanOrEqual(4.5)
+      document.documentElement.classList.remove('dark')
+    },
+  )
 })
 
 describe('collapsing the rail', () => {

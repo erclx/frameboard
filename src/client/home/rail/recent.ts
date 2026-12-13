@@ -2,6 +2,7 @@ import type { KeyboardEvent, MouseEvent } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
+import { spanTo } from '@/client/board/left-panel/row-pick'
 import {
   type RecentBoard,
   type Servers,
@@ -21,10 +22,55 @@ export function useOpenBoardName(): string | null {
   )
 }
 
+/**
+ * The rail rows Shift picked to act on together, in list order, and the row
+ * a next Shift-click spans from.
+ */
+export const railSelection = createStore<{
+  roots: string[]
+  anchor: string | null
+}>()(() => ({ roots: [], anchor: null }))
+
+export function useRailSelection(): readonly string[] {
+  return useStore(railSelection, (state) => state.roots)
+}
+
+export function clearRailSelection(): void {
+  const { roots, anchor } = railSelection.getState()
+  if (roots.length > 0 || anchor !== null) {
+    railSelection.setState({ roots: [], anchor: null })
+  }
+}
+
+/**
+ * Spans the selection from its anchor to `board` over every row but the open
+ * board, or starts it at `board` when the anchor left the list.
+ */
+export function extendRailSelection(board: RecentBoard): void {
+  if (board.self) return
+  const rows = (recentStore.getState().boards ?? [])
+    .filter((each) => !each.self)
+    .map((each) => each.root)
+  const { anchor } = railSelection.getState()
+  const span = spanTo(rows, anchor ?? undefined, board.root)
+  if (span === null) {
+    railSelection.setState({ roots: [board.root], anchor: board.root })
+    return
+  }
+  const picked = new Set(span)
+  railSelection.setState({ roots: rows.filter((root) => picked.has(root)) })
+}
+
 /** Reads the list again, keeping the last one shown when the read is refused. */
 export async function loadRecent(calls: Servers = servers): Promise<void> {
   try {
-    recentStore.setState({ boards: await calls.recent() })
+    const boards = await calls.recent()
+    recentStore.setState({ boards })
+    // A selected row gone from the list would act on a board nobody sees.
+    const listed = new Set(boards.map((board) => board.root))
+    if (railSelection.getState().roots.some((root) => !listed.has(root))) {
+      clearRailSelection()
+    }
   } catch {
     // A server gone away answers nothing, and the last list stays shown.
   }
@@ -53,11 +99,21 @@ export function pickOnNewTabKey(event: KeyboardEvent, pick: () => void): void {
 }
 
 /** What a board's state reads as to assistive tech, beside the dot that draws it. */
-export function statusOf(board: RecentBoard, starting: boolean): string {
-  if (starting) return 'starting'
-  if (board.self) return 'open here'
-  if (board.missing) return 'folder not found'
-  return board.running ? 'running' : 'stopped'
+export function statusOf(
+  board: RecentBoard,
+  starting: boolean,
+  selected = false,
+): string {
+  const state = starting
+    ? 'starting'
+    : board.self
+      ? 'open here'
+      : board.missing
+        ? 'folder not found'
+        : board.running
+          ? 'running'
+          : 'stopped'
+  return selected ? `${state}, selected` : state
 }
 
 /** Two letters for a board: the first of its first two words, else its first two letters. */

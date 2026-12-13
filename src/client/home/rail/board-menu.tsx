@@ -24,31 +24,39 @@ export interface BoardActs {
   open: (board: RecentBoard, newTab: boolean) => void
   stop: (board: RecentBoard) => void
   forget: (board: RecentBoard) => void
+  /** Removes several boards from the list in one go. */
+  forgetAll: (boards: readonly RecentBoard[]) => void
 }
 
 interface BoardMenuProps {
   board: RecentBoard
+  /** The Shift selection the board belongs to, which the menu acts on together when it holds two or more. */
+  group?: readonly RecentBoard[]
   acts: BoardActs
   /** The row or initial the menu opens on, which keeps focus when it closes. */
   trigger: ReactElement
 }
 
 /** A board's right-click menu, opened on the row or initial and on Shift+F10 from it. */
-export function BoardMenu({ board, acts, trigger }: BoardMenuProps) {
+export function BoardMenu({ board, group, acts, trigger }: BoardMenuProps) {
   const content = useRef<HTMLDivElement>(null)
   const keyboard = useKeyboardOpen(content)
   return (
     <ContextMenu onOpenChangeComplete={keyboard.onOpenChangeComplete}>
       <ContextMenuTrigger render={trigger} onKeyDown={keyboard.onKeyDown} />
       <ContextMenuContent ref={content}>
-        <BoardItems board={board} acts={acts} />
+        <BoardItems board={board} group={group} acts={acts} />
       </ContextMenuContent>
     </ContextMenu>
   )
 }
 
 /** The ⋯ on a rail row, opening the same items under it. */
-export function BoardMore({ board, acts }: Omit<BoardMenuProps, 'trigger'>) {
+export function BoardMore({
+  board,
+  group,
+  acts,
+}: Omit<BoardMenuProps, 'trigger'>) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -61,7 +69,7 @@ export function BoardMore({ board, acts }: Omit<BoardMenuProps, 'trigger'>) {
         align="start"
         className="w-50 rounded-[10px] text-xs shadow-[0_12px_40px_rgba(0,0,0,.3)] ring-border"
       >
-        <BoardItems board={board} acts={acts} />
+        <BoardItems board={board} group={group} acts={acts} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -69,9 +77,24 @@ export function BoardMore({ board, acts }: Omit<BoardMenuProps, 'trigger'>) {
 
 /**
  * The menu's items once for both triggers. A board whose folder is gone
- * offers only Remove from list, since it cannot open, stop, or be copied to.
+ * offers only Remove from list, since it cannot open, stop, or be copied to,
+ * and a selection of several offers only their removal together.
  */
-function BoardItems({ board, acts }: { board: RecentBoard; acts: BoardActs }) {
+function BoardItems({
+  board,
+  group = [],
+  acts,
+}: Omit<BoardMenuProps, 'trigger'>) {
+  if (group.length > 1) {
+    return (
+      <ContextMenuGroup>
+        <ContextMenuLabel>{group.length} boards</ContextMenuLabel>
+        <ContextMenuItem onClick={() => acts.forgetAll(group)}>
+          Remove {group.length} from list
+        </ContextMenuItem>
+      </ContextMenuGroup>
+    )
+  }
   const remove = (
     <ContextMenuItem onClick={() => acts.forget(board)}>
       Remove from list
