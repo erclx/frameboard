@@ -11,8 +11,8 @@ import { takeCarriedBoards } from '@/client/servers/carry'
 import type { RecentBoard } from '@/client/servers/servers'
 import { PUBLISHED_META } from '@/shared/publish'
 
-import { carriedBoards, fillShell, SHELL_KEYS } from './fill'
-import { renderShell } from './render'
+import { carriedBoards, fillShell, SHELL_KEYS, type ShellPieces } from './fill'
+import { shellPieces } from './render'
 
 const ORIGIN = 'http://127.0.0.1:6200'
 
@@ -40,6 +40,7 @@ function landing(params: Record<string, string>, path = '/'): string {
 }
 
 let page: HTMLElement
+let pieces: ShellPieces
 
 function root(): HTMLElement {
   const found = document.getElementById('root')
@@ -62,7 +63,8 @@ beforeEach(() => {
   localStorage.clear()
   noteArrival('')
   page = document.createElement('div')
-  page.innerHTML = `<div id="root"></div>${renderShell(document)}`
+  pieces = shellPieces(document)
+  page.innerHTML = '<div id="root"></div>'
   document.body.append(page)
 })
 
@@ -75,7 +77,7 @@ afterEach(() => {
 
 describe('the static home shell', () => {
   it('draws the wordmark header and a first visit of placeholders with no rail', () => {
-    fillShell(document, `${ORIGIN}/`)
+    fillShell(document, `${ORIGIN}/`, pieces)
 
     expect(root().querySelector('header')).toHaveTextContent('Frameboard')
     expect(root().querySelector('nav')).toBeNull()
@@ -86,6 +88,7 @@ describe('the static home shell', () => {
     fillShell(
       document,
       landing({ landing: 'home', boards: JSON.stringify([board(), CLIENT]) }),
+      pieces,
     )
 
     const [rail] = shownNavs()
@@ -121,6 +124,7 @@ describe('the static home shell', () => {
     fillShell(
       document,
       landing({ landing: 'home', boards: JSON.stringify([stopped, gone]) }),
+      pieces,
     )
 
     expect(
@@ -139,6 +143,7 @@ describe('the static home shell', () => {
         rail: 'strip',
         boards: JSON.stringify([board(), CLIENT]),
       }),
+      pieces,
     )
 
     const [strip] = shownNavs()
@@ -152,7 +157,7 @@ describe('the static home shell', () => {
   it('draws the stored strip on a landing that carried none', () => {
     localStorage.setItem(RAIL_KEY, 'strip')
 
-    fillShell(document, landing({ landing: 'home' }))
+    fillShell(document, landing({ landing: 'home' }), pieces)
 
     expect(shownNavs()[0]?.getBoundingClientRect().width).toBe(60)
   })
@@ -161,6 +166,7 @@ describe('the static home shell', () => {
     fillShell(
       document,
       landing({ landing: 'home', boards: JSON.stringify([board()]) }),
+      pieces,
     )
 
     expect(shownNavs()[0]).toHaveTextContent('Boards you open show here')
@@ -169,7 +175,7 @@ describe('the static home shell', () => {
   it('draws the rail with no rows where this origin last wrote and nothing was carried', () => {
     localStorage.setItem('frameboard.home.wrote', 'true')
 
-    fillShell(document, `${ORIGIN}/`)
+    fillShell(document, `${ORIGIN}/`, pieces)
 
     const [rail] = shownNavs()
     expect(rail?.querySelectorAll('li')).toHaveLength(0)
@@ -187,6 +193,7 @@ describe('the static home shell', () => {
           board({ root: '/x', name, folder: name, self: false }),
         ]),
       }),
+      pieces,
     )
 
     expect(root().querySelector('img')).toBeNull()
@@ -198,7 +205,7 @@ describe('the static home shell', () => {
   it('draws the carried list layout at the stored count', () => {
     localStorage.setItem('frameboard.home.count', '2')
 
-    fillShell(document, landing({ layout: 'list' }))
+    fillShell(document, landing({ layout: 'list' }), pieces)
 
     expect(placeholders()).toHaveLength(2)
     expect(root().querySelector('main')).toHaveTextContent('Name')
@@ -207,16 +214,15 @@ describe('the static home shell', () => {
   it('names the stored sort', () => {
     localStorage.setItem(SORT_KEY, 'name')
 
-    fillShell(document, `${ORIGIN}/`)
+    fillShell(document, `${ORIGIN}/`, pieces)
 
     expect(root().querySelector('main button')).toHaveTextContent('Sort: Name')
   })
 
-  it('draws nothing off home, and drops the pieces', () => {
-    fillShell(document, `${ORIGIN}/p/drawings`)
+  it('draws nothing off home', () => {
+    fillShell(document, `${ORIGIN}/p/drawings`, pieces)
 
     expect(root().childNodes).toHaveLength(0)
-    expect(page.querySelector('template')).toBeNull()
   })
 
   it('draws nothing in a published copy', () => {
@@ -224,7 +230,7 @@ describe('the static home shell', () => {
     meta.name = PUBLISHED_META
     document.head.append(meta)
 
-    fillShell(document, `${ORIGIN}/`)
+    fillShell(document, `${ORIGIN}/`, pieces)
 
     expect(root().childNodes).toHaveLength(0)
   })
@@ -232,7 +238,7 @@ describe('the static home shell', () => {
   it('draws over nothing React already drew', () => {
     root().textContent = 'drawn'
 
-    fillShell(document, `${ORIGIN}/`)
+    fillShell(document, `${ORIGIN}/`, pieces)
 
     expect(root()).toHaveTextContent(/^drawn$/)
   })
@@ -243,6 +249,7 @@ describe('the carried choices', () => {
     fillShell(
       document,
       landing({ rail: 'strip', layout: 'list', keys: 'off' }, '/p/drawings'),
+      pieces,
     )
 
     expect(localStorage.getItem(RAIL_KEY)).toBe('strip')
@@ -253,7 +260,7 @@ describe('the carried choices', () => {
   it('stores no choice outside its values', () => {
     localStorage.setItem(RAIL_KEY, 'rail')
 
-    fillShell(document, landing({ rail: 'wide' }))
+    fillShell(document, landing({ rail: 'wide' }), pieces)
 
     expect(localStorage.getItem(RAIL_KEY)).toBe('rail')
   })

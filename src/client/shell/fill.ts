@@ -43,7 +43,7 @@ export function token(name: ShellToken): string {
   return `{{${name}}}`
 }
 
-/** Each piece the build writes as a `<template data-shell="…">` for the fill to clone. */
+/** Each piece the build hands the inline script, markup but for the sort labels' plain text. */
 export type ShellPiece =
   | 'frame'
   | 'title-rail'
@@ -67,20 +67,20 @@ export const MARKS = {
   rows: 'data-shell-rows',
 } as const
 
+export type ShellPieces = Readonly<Record<ShellPiece, string>>
+
 /**
  * Stores the choices a switch carried, then draws the home shell into an empty
  * `#root` from the build's pieces, on `/` alone and never in a published copy.
  */
-export function fillShell(doc: Document, href: string): void {
+export function fillShell(
+  doc: Document,
+  href: string,
+  pieces: ShellPieces,
+): void {
   const url = new URL(href)
   storeCarried(url.searchParams)
-  try {
-    draw(doc, url)
-  } finally {
-    for (const piece of doc.querySelectorAll('template[data-shell]')) {
-      piece.remove()
-    }
-  }
+  draw(doc, url, pieces)
 }
 
 function storeCarried(params: URLSearchParams): void {
@@ -100,15 +100,19 @@ function storeCarried(params: URLSearchParams): void {
   }
 }
 
-function draw(doc: Document, url: URL): void {
+function draw(doc: Document, url: URL, pieces: ShellPieces): void {
   if (url.pathname !== '/' || isPublishedCopy(doc)) return
   const root = doc.getElementById('root')
   if (root === null || root.hasChildNodes()) return
+  // Parsed here rather than as templates in the page, so no frame paints while the parser reads them.
+  const parsed = new Map<ShellPiece, HTMLTemplateElement>()
   const piece = (name: ShellPiece): DocumentFragment => {
-    const template = doc.querySelector<HTMLTemplateElement>(
-      `template[data-shell="${name}"]`,
-    )
-    if (template === null) throw new Error(`No shell piece ${name}`)
+    let template = parsed.get(name)
+    if (template === undefined) {
+      template = doc.createElement('template')
+      template.innerHTML = pieces[name]
+      parsed.set(name, template)
+    }
     return template.content.cloneNode(true) as DocumentFragment
   }
 
@@ -148,7 +152,7 @@ function draw(doc: Document, url: URL): void {
     slots.append(piece(`slot-${layout}`))
   }
   const by = SORTS.find((sort) => sort === stored(SHELL_KEYS.sort)) ?? 'edited'
-  root.append(filled(frame, { sort: piece(`sort-${by}`).textContent ?? '' }))
+  root.append(filled(frame, { sort: pieces[`sort-${by}`] }))
 }
 
 /** The list a switch carried, read as `servers/carry.ts` reads it, or null for none or one that does not read as boards. */

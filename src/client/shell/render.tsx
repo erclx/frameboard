@@ -9,7 +9,14 @@ import { BoardRail } from '@/client/home/rail/rail'
 import type { HomeSort } from '@/client/home/sort'
 import type { RecentBoard } from '@/client/servers/servers'
 
-import { MARKS, ROW_STATES, type ShellPiece, SORTS, token } from './fill'
+import {
+  MARKS,
+  ROW_STATES,
+  type ShellPiece,
+  type ShellPieces,
+  SORTS,
+  token,
+} from './fill'
 import { ICON_STROKE, SHELL_BOX } from './frame'
 
 /** One board per row state, named by tokens, so each row the rail draws is a prototype the fill names. */
@@ -23,16 +30,10 @@ const PROTOTYPES: RecentBoard[] = ROW_STATES.map((state) => ({
 }))
 
 /**
- * The loading home's pieces as `<template>` elements for `fill.ts`, drawn from
- * its components with each read handed in, and split in `doc`, jsdom at build.
+ * The loading home's pieces for `fill.ts`, drawn from its components with each
+ * read handed in, and split in `doc`, the browser's own in a test and jsdom at build.
  */
-export function renderShell(doc: Document): string {
-  return Object.entries(shellPieces(doc))
-    .map(([name, html]) => `<template data-shell="${name}">${html}</template>`)
-    .join('')
-}
-
-export function shellPieces(doc: Document): Record<ShellPiece, string> {
+export function shellPieces(doc: Document): ShellPieces {
   const pieces: Partial<Record<ShellPiece, string>> = {}
 
   const frame = parse(
@@ -106,7 +107,7 @@ export function shellPieces(doc: Document): Record<ShellPiece, string> {
   const lone = parse(doc, <BoardRail boards={[]} collapsed={false} />)
   pieces.hint = found(lone, 'nav > ul + p').outerHTML
 
-  return pieces as Record<ShellPiece, string>
+  return pieces as ShellPieces
 }
 
 /** Markup with each id React's `useId` made blanked, since two renders number them apart. */

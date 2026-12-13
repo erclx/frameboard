@@ -1,12 +1,14 @@
-// Writes the home loading shell into the built page after `vite build`, being
-// the pieces `render.tsx` draws as templates and `fill.ts` as the inline script
-// assembling them, so a board switch paints the rail in its first frame.
+// Writes the home loading shell into the built page after `vite build`, as one
+// inline script holding the pieces `render.tsx` draws and the `fill.ts` that
+// assembles them, so a board switch paints the rail in its first frame.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { JSDOM } from 'jsdom'
 import { build, type Rolldown } from 'vite'
+
+import type { ShellPieces } from '../src/client/shell/fill'
 
 /** Where `src/client/index.html` asks for the shell, after `#root`. */
 const SLOT = '<!-- frameboard:shell -->'
@@ -24,15 +26,15 @@ try {
   if (!html.includes(SLOT)) {
     throw new Error(`${page} holds no ${SLOT} for the shell`)
   }
-  const shell = `${await renderPieces()}<script>${await fillScript()}</script>`
+  const shell = `<script>${await fillScript(await renderPieces())}</script>`
   writeFileSync(page, html.replace(SLOT, shell))
   console.log(`Wrote the home shell into ${page}, ${shell.length} bytes`)
 } finally {
   rmSync(scratch, { recursive: true, force: true })
 }
 
-/** The pieces as templates, from the components rendered through Vite's SSR build. */
-async function renderPieces(): Promise<string> {
+/** The pieces, from the components rendered through Vite's SSR build. */
+async function renderPieces(): Promise<ShellPieces> {
   const outDir = join(scratch, 'render')
   await build({
     configFile,
@@ -53,16 +55,20 @@ async function renderPieces(): Promise<string> {
       { cause: error },
     )
   }
-  return shell.renderShell(new JSDOM('').window.document)
+  return shell.shellPieces(new JSDOM('').window.document)
 }
 
-/** The fill as one classic script, which runs as the page parses, ahead of the module script. */
-async function fillScript(): Promise<string> {
+/**
+ * The fill and its pieces as one classic script, which runs as the page parses,
+ * ahead of the module script. Each `<` is escaped, so no piece closes the script.
+ */
+async function fillScript(pieces: ShellPieces): Promise<string> {
   const entry = join(scratch, 'fill.ts')
   const fill = join(repo, 'src/client/shell/fill.ts')
+  const data = JSON.stringify(pieces).replaceAll('<', '\\u003c')
   writeFileSync(
     entry,
-    `import { fillShell } from ${JSON.stringify(fill)}\nfillShell(document, location.href)\n`,
+    `import { fillShell } from ${JSON.stringify(fill)}\nfillShell(document, location.href, ${data})\n`,
   )
   const output = (await build({
     configFile,
