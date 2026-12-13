@@ -1218,6 +1218,30 @@ describe('structureRoutes', () => {
       )
     })
 
+    it('deletes several projects as one undo step and undoes them all back', async () => {
+      await post('/api/project/add', { name: 'brand' })
+      await post('/api/project/add', { name: 'docs' })
+      const before = history.counts().undo
+
+      const response = await post('/api/project/delete', {
+        refs: ['studio', 'brand', 'docs'],
+      })
+      expect(await response.json()).toEqual({
+        ok: true,
+        data: { deleted: ['studio', 'brand', 'docs'] },
+      })
+      for (const name of ['studio', 'brand', 'docs']) {
+        expect(existsSync(join(board.root, name))).toBe(false)
+      }
+      expect(history.counts().undo).toBe(before + 1)
+
+      await history.undo()
+
+      for (const name of ['studio', 'brand', 'docs']) {
+        expect(existsSync(join(board.root, name))).toBe(true)
+      }
+    })
+
     it('refuses to undo a delete once another project took the name', async () => {
       await post('/api/project/delete', { ref: 'studio' })
       mkdirSync(join(board.root, 'studio/agent-page'), { recursive: true })
@@ -1619,6 +1643,24 @@ describe('structureRoutes', () => {
         expect(history.counts().undo).toBe(0)
       },
     )
+
+    it('refuses a batch delete holding one claimed project and deletes none', async () => {
+      await post('/api/project/add', { name: 'brand' })
+      const before = history.counts().undo
+
+      const response = await post('/api/project/delete', {
+        refs: ['brand', 'studio'],
+      })
+
+      expect(response.status).toBe(409)
+      expect(await response.json()).toMatchObject({
+        ok: false,
+        error: { code: 'frame-claimed' },
+      })
+      expect(existsSync(join(board.root, 'brand'))).toBe(true)
+      expect(existsSync(join(board.root, 'studio'))).toBe(true)
+      expect(history.counts().undo).toBe(before)
+    })
 
     it.each([
       ['an add', '/api/frame/add', { ref: 'studio/home/pricing' }],
