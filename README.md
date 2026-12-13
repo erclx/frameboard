@@ -18,7 +18,7 @@ A local design board that coding agents draw on as plain HTML files, and you rev
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset=".github/readme-hero-dark.png">
     <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme-hero-light.png">
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme-hero-loop-dark.webp">
-    <img src=".github/readme-hero-loop-light.webp" alt="The Frameboard canvas showing a plant care app's landing page and two phone screens" width="880">
+    <img src=".github/readme-hero-loop-light.webp" alt="The Frameboard board as an architect pins a client's question, the agent draws a 3D model, and the model turns to the deck side" width="880">
   </picture>
 </p>
 
@@ -58,7 +58,7 @@ On Windows and the AppImage, the app downloads a new version in the background a
     <td width="50%">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme-themes/slides.jpg">
-        <img src=".github/readme-themes/slides.webp" alt="The slide grid, a step, then the presenter view with notes" width="420">
+        <img src=".github/readme-themes/slides.webp" alt="A client deck presenting the slide grid, a slide's points stepping in, then the presenter view with notes" width="420">
       </picture>
       <br><b>Slides</b><br>
       Present a page as slides, with transitions, steps inside a slide, speaker notes, and a presenter view in a second window.
@@ -66,7 +66,7 @@ On Windows and the AppImage, the app downloads a new version in the background a
     <td width="50%">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme-themes/devices.jpg">
-        <img src=".github/readme-themes/devices.webp" alt="A phone turned landscape, a foldable opened, then the project on a phone" width="420">
+        <img src=".github/readme-themes/devices.webp" alt="A phone frame turned landscape, then the published page opened on a phone" width="420">
       </picture>
       <br><b>Devices</b><br>
       Put a frame in a phone, tablet, or foldable body, turn it landscape, and open the project on your own phone over the network.
@@ -76,7 +76,7 @@ On Windows and the AppImage, the app downloads a new version in the background a
     <td width="50%">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme-themes/play.jpg">
-        <img src=".github/readme-themes/play.webp" alt="Three sliders tuned on a photo, the values kept" width="420">
+        <img src=".github/readme-themes/play.webp" alt="The sun slider moved to evening in Play, the value kept, then back in Edit" width="420">
       </picture>
       <br><b>Play</b><br>
       Click through a frame like the real app, tune the sliders your agent drew, and keep the values you set.
@@ -84,7 +84,7 @@ On Windows and the AppImage, the app downloads a new version in the background a
     <td width="50%">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme-themes/images-3d.jpg">
-        <img src=".github/readme-themes/images-3d.webp" alt="A potted plant model found, placed, and turned, then a generated image" width="420">
+        <img src=".github/readme-themes/images-3d.webp" alt="A scale model picture generated with its license, then a 3D model made from it and turned" width="420">
       </picture>
       <br><b>Images and 3D</b><br>
       Find openly licensed images and 3D models, or generate them on your own machine, and each lands with its license.
@@ -94,7 +94,7 @@ On Windows and the AppImage, the app downloads a new version in the background a
     <td width="50%">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme-themes/kits.jpg">
-        <img src=".github/readme-themes/kits.webp" alt="A kit added, then one frame restyled with it" width="420">
+        <img src=".github/readme-themes/kits.webp" alt="A kit added in the Theme dialog, then one frame restyled with it" width="420">
       </picture>
       <br><b>Design kits</b><br>
       Start a project from a kit you can preview, then give any frame a kit of its own.
@@ -102,7 +102,7 @@ On Windows and the AppImage, the app downloads a new version in the background a
     <td width="50%">
       <picture>
         <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme-themes/hand-edits.jpg">
-        <img src=".github/readme-themes/hand-edits.webp" alt="Three cards wrapped in a row, spaced, filled, and exported" width="420">
+        <img src=".github/readme-themes/hand-edits.webp" alt="Three room cards wrapped in a row with auto layout, the gap stepped down, then one card filled with a color token" width="420">
       </picture>
       <br><b>Hand edits</b><br>
       Wrap several elements in a row, set its gap and fills by hand, and export any of it as a PNG.
