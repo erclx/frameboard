@@ -42,62 +42,20 @@ test.describe('hero picture', () => {
         ),
     )
 
-  test('a dark reader with motion gets the dark loop', async ({ page }) => {
-    await page.emulateMedia({
-      colorScheme: 'dark',
-      reducedMotion: 'no-preference',
-    })
-
-    await page.goto('/')
-
-    await heroPicture(page).toBe('/hero-loop-dark.webp')
-  })
-
-  test('a light reader with motion gets the light loop', async ({ page }) => {
-    await page.emulateMedia({
-      colorScheme: 'light',
-      reducedMotion: 'no-preference',
-    })
-
-    await page.goto('/')
-
-    await heroPicture(page).toBe('/hero-loop.webp')
-  })
-
-  test('a dark reduced-motion reader gets the dark still', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  test('a dark reader gets the dark still', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
 
     await page.goto('/')
 
     await heroPicture(page).toBe('/hero-still-dark.png')
   })
 
-  test('a light reduced-motion reader gets the light still', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  test('a light reader gets the light still', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
 
     await page.goto('/')
 
     await heroPicture(page).toBe('/hero-still.png')
-  })
-
-  // jsdom selects no source, so only a browser shows a matching source beating the pause.
-  test('pause holds a dark reader on the dark still and play brings the loop back', async ({
-    page,
-  }) => {
-    await page.emulateMedia({
-      colorScheme: 'dark',
-      reducedMotion: 'no-preference',
-    })
-    await page.goto('/')
-    await heroPicture(page).toBe('/hero-loop-dark.webp')
-
-    await page.getByRole('button', { name: 'Pause', exact: true }).click()
-    await heroPicture(page).toBe('/hero-still-dark.png')
-
-    await page.getByRole('button', { name: 'Play', exact: true }).click()
-    await heroPicture(page).toBe('/hero-loop-dark.webp')
   })
 })
 
@@ -181,13 +139,10 @@ test.describe('stored theme', () => {
     )
   })
 
-  test('a stored dark choice on a light system gets the dark hero loop', async ({
+  test('a stored dark choice on a light system gets the dark hero still', async ({
     page,
   }) => {
-    await page.emulateMedia({
-      colorScheme: 'light',
-      reducedMotion: 'no-preference',
-    })
+    await page.emulateMedia({ colorScheme: 'light' })
     await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
 
     await page.goto('/')
@@ -200,7 +155,7 @@ test.describe('stored theme', () => {
             img.currentSrc.replace(location.origin, ''),
           ),
       )
-      .toBe('/hero-loop-dark.webp')
+      .toBe('/hero-still-dark.png')
   })
 })
 
