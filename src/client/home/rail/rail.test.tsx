@@ -205,6 +205,22 @@ describe('board rail', () => {
     act(() => liveStore.setState({ canWrite: false, board: null }))
   })
 
+  it('draws the boards and the collapse it is handed over the stores', () => {
+    render(
+      <TooltipProvider>
+        <BoardRail
+          boards={[SELF, CLIENT]}
+          collapsed
+          calls={boardServer({ boards: [] }).calls}
+        />
+      </TooltipProvider>,
+    )
+
+    expect(
+      within(rail()).getByRole('button', { name: /^client-site,/ }),
+    ).toHaveTextContent('CS')
+  })
+
   it('reads the list once when the home rail takes over from the loading one', async () => {
     const server = boardServer({ boards: [SELF, CLIENT] })
     const mount = () =>

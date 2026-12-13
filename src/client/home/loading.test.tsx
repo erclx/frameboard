@@ -1,20 +1,20 @@
 import '../styles.css'
 
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 
 import { TooltipProvider } from '@/client/components/ui/tooltip'
 
-import { HomeLoading } from './loading'
+import { HomeLoading, type HomeLoadingProps } from './loading'
 import { noteArrival } from './rail/expect'
 
-function renderLoading() {
+function renderLoading(props: HomeLoadingProps = {}) {
   const { container } = render(
     <Router hook={memoryLocation({ path: '/' }).hook}>
       <TooltipProvider>
-        <HomeLoading />
+        <HomeLoading {...props} />
       </TooltipProvider>
     </Router>,
   )
@@ -80,5 +80,33 @@ describe('HomeLoading', () => {
     renderLoading()
 
     expect(document.querySelector('nav[aria-label="Boards"]')).toBeNull()
+  })
+})
+
+describe('HomeLoading handed its reads', () => {
+  it('draws the count and layout it is handed over the stored ones', () => {
+    localStorage.setItem('frameboard.home.layout', 'list')
+    localStorage.setItem('frameboard.home.count', '6')
+
+    const placeholders = renderLoading({ layout: 'grid', count: 2 })
+
+    expect(placeholders).toHaveLength(2)
+    expect(screen.queryByText('Name', { exact: true })).toBeNull()
+  })
+
+  it('draws the rail it is handed over the guess', () => {
+    renderLoading({ rail: true })
+
+    expect(document.querySelector('nav[aria-label="Boards"]')).not.toBeNull()
+  })
+
+  it('names the order it is handed over the stored one', () => {
+    localStorage.setItem('frameboard.home.sort', 'name')
+
+    renderLoading({ order: { by: 'created', direction: 'desc' } })
+
+    expect(screen.getByRole('button', { name: /^Sort:/ })).toHaveTextContent(
+      'Sort: Created',
+    )
   })
 })

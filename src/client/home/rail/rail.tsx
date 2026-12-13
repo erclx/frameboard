@@ -33,14 +33,24 @@ import {
 } from './recent'
 import { BoardStrip, RunningDot } from './strip'
 
+interface BoardRailProps {
+  calls?: Servers
+  /** The list to draw over the read one, null for none read yet, so the build draws it with no server. */
+  boards?: RecentBoard[] | null
+  /** The collapse to draw over the remembered one. */
+  collapsed?: boolean
+}
+
 /**
  * The home view's left rail: every board served on
  * the machine as a 260px list, or as the 60px strip of initials once
  * collapsed or below `md`, with Open folder and New board at its foot.
  */
-export function BoardRail({ calls = servers }: { calls?: Servers }) {
-  const collapsed = useRailCollapsed()
-  const boards = useStore(recentStore, (state) => state.boards)
+export function BoardRail({ calls = servers, ...handed }: BoardRailProps) {
+  const remembered = useRailCollapsed()
+  const read = useStore(recentStore, (state) => state.boards)
+  const collapsed = handed.collapsed ?? remembered
+  const boards = handed.boards === undefined ? read : handed.boards
   const selection = useRailSelection()
   const [starting, setStarting] = useState<string | null>(null)
   const [dialog, setDialog] = useState<FolderDialogMode | null>(null)
