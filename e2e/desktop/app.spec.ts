@@ -52,6 +52,8 @@ function newSandbox(): Sandbox {
       XDG_CONFIG_HOME: join(root, 'config'),
       LOCALAPPDATA: state,
       APPDATA: join(root, 'config'),
+      // A packaged Windows drive would otherwise download and run an installer.
+      FRAMEBOARD_UPDATES: 'off',
     } as Record<string, string>,
     // The single-instance lock keys on this folder, so every launch passes the same one.
     args: [`--user-data-dir=${join(root, 'user-data')}`],
