@@ -26,7 +26,7 @@ A card names its project and holds its quickest actions.
 
 ## Board rail
 
-The rail beside home lists every board served on this machine, so you switch between boards without a terminal. A tab that only reads shows no rail.
+The rail beside home lists the boards served on this machine, so you switch between boards without a terminal. A board under the temp folder or a Claude job's `tmp/` never lists, since agents and tests make those, and a tab that only reads shows no rail.
 
 - The open board is marked, a filled dot marks a running board and a hollow one a stopped board, and a press on a stopped one starts it
 - A board you switch to opens on its home, never its setup guide, and a hover on a row shows the board's full folder path
