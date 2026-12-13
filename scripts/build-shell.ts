@@ -60,12 +60,12 @@ async function renderPieces(): Promise<ShellPieces> {
 
 /**
  * The fill and its pieces as one classic script, which runs as the page parses,
- * ahead of the module script. Each `<` is escaped, so no piece closes the script.
+ * ahead of the module script.
  */
 async function fillScript(pieces: ShellPieces): Promise<string> {
   const entry = join(scratch, 'fill.ts')
   const fill = join(repo, 'src/client/shell/fill.ts')
-  const data = JSON.stringify(pieces).replaceAll('<', '\\u003c')
+  const data = JSON.stringify(pieces)
   writeFileSync(
     entry,
     `import { fillShell } from ${JSON.stringify(fill)}\nfillShell(document, location.href, ${data})\n`,
@@ -85,8 +85,12 @@ async function fillScript(pieces: ShellPieces): Promise<string> {
     (each) => each.output,
   )
   if (chunk?.type !== 'chunk') throw new Error('The fill built no script')
-  if (chunk.code.includes('</script')) {
-    throw new Error('The fill script holds a closing script tag')
+  // The minifier writes each escaped `<` back raw, so refuse what would end or nest the script.
+  const breaks = /<\/script|<script|<!--/i.exec(chunk.code)
+  if (breaks) {
+    throw new Error(
+      `The fill script holds ${breaks[0]}, which would break the page`,
+    )
   }
   return chunk.code.trim()
 }
