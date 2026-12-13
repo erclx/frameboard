@@ -25,6 +25,7 @@ import {
   registerActions,
 } from '@/client/actions/registry'
 import { reportRefusal } from '@/client/board/left-panel/page-actions'
+import { spanTo } from '@/client/board/left-panel/row-pick'
 import { toast } from '@/client/components/ui/toast'
 import { folderNames, nextFolderName } from '@/client/home/folders/entries'
 import {
@@ -78,6 +79,10 @@ interface ProjectState {
   focusTarget: string | null
   /** Whether the New folder dialog is open, which names a folder and picks the projects to file. */
   creatingFolder: boolean
+  /** The projects home's selection holds, which the `project.*` actions take when the focused one is among them. */
+  selected: readonly string[]
+  /** The project a Shift range spans from, set by the last range or plain press. */
+  anchor: string | null
 }
 
 export const projectStore = createStore<ProjectState>()(() => ({
@@ -89,7 +94,51 @@ export const projectStore = createStore<ProjectState>()(() => ({
   pendingRename: null,
   focusTarget: null,
   creatingFolder: false,
+  selected: [],
+  anchor: null,
 }))
+
+export function useProjectSelected(project: string): boolean {
+  return useStore(projectStore, (state) => state.selected.includes(project))
+}
+
+/** Selects `projects`, the whole shown list on Ctrl+A, keeping the anchor. */
+export function selectProjects(projects: readonly string[]): void {
+  projectStore.setState({ selected: [...projects] })
+  refreshActions()
+}
+
+/**
+ * Selects the shown projects from the anchor to `project`, or `project` alone
+ * when no anchor is shown, which then becomes the anchor. A reading tab
+ * selects nothing, since every act the selection carries writes.
+ */
+export function selectRange(shown: readonly string[], project: string): void {
+  if (!liveStore.getState().canWrite) return
+  const { anchor } = projectStore.getState()
+  const span = spanTo(shown, anchor ?? undefined, project)
+  projectStore.setState({
+    selected: span ?? [project],
+    anchor: span ? anchor : project,
+  })
+  focusProject(project)
+  refreshActions()
+}
+
+/** Empties the selection, a plain press making `anchor` the next range's start. */
+export function clearSelection(anchor: string | null = null): void {
+  const state = projectStore.getState()
+  if (state.selected.length === 0 && state.anchor === anchor) return
+  projectStore.setState({ selected: [], anchor })
+  refreshActions()
+}
+
+/** The projects an act on `project` takes, the whole selection when it holds `project`. */
+export function actedOn(project: string | null): string[] {
+  if (project === null) return []
+  const { selected } = projectStore.getState()
+  return selected.includes(project) ? [...selected] : [project]
+}
 
 export function useRenamingProject(project: string): Renaming | null {
   return useStore(projectStore, (state) =>
@@ -132,6 +181,17 @@ export function stopFolderRename(): void {
 function boardProjects(): readonly ProjectRecord[] {
   return liveStore.getState().board?.projects ?? []
 }
+
+/** The records of the named projects the board still holds, in the order named. */
+function recordsOf(names: readonly string[]): ProjectRecord[] {
+  const projects = boardProjects()
+  return names.flatMap((name) => {
+    const record = projects.find((project) => project.name === name)
+    return record ? [record] : []
+  })
+}
+
+const isArchived = (project: ProjectRecord) => project.archived
 
 /** The projects filed under the folder `key`. */
 export function folderMembers(key: string): ProjectRecord[] {
@@ -360,6 +420,8 @@ export function useFolderActions(calls: Structure = structure): void {
       return target ? projectLabel(target) : ''
     }
     const folderHint = () => folder()?.name ?? ''
+    const acted = () => actedOn(project()?.name ?? null)
+    const actedRecords = () => recordsOf(acted())
     const unregister = registerActions([
       {
         id: 'project.group',
@@ -372,8 +434,10 @@ export function useFolderActions(calls: Structure = structure): void {
         },
         enabled: () => writable() && project() !== undefined,
         run: () => {
-          const target = project()
-          if (target) void fileInNewFolder([target.name], calls)
+          const names = acted()
+          if (names.length === 0) return
+          clearSelection()
+          void fileInNewFolder(names, calls)
         },
       },
       {
@@ -405,10 +469,12 @@ export function useFolderActions(calls: Structure = structure): void {
         label: 'Archive',
         group: 'project',
         command: { label: 'Archive project', icon: Archive, hint: projectHint },
-        enabled: () => writable() && project()?.archived === false,
+        enabled: () => writable() && !actedRecords().every(isArchived),
         run: () => {
-          const target = project()
-          if (target) void archiveProjects([target.name], true, calls)
+          const names = acted()
+          if (names.length === 0) return
+          if (names.length > 1) clearSelection()
+          void archiveProjects(names, true, calls)
         },
       },
       {
@@ -420,10 +486,12 @@ export function useFolderActions(calls: Structure = structure): void {
           icon: ArchiveRestore,
           hint: projectHint,
         },
-        enabled: () => writable() && project()?.archived === true,
+        enabled: () => writable() && actedRecords().every(isArchived),
         run: () => {
-          const target = project()
-          if (target) void archiveProjects([target.name], false, calls)
+          const names = acted()
+          if (names.length === 0) return
+          if (names.length > 1) clearSelection()
+          void archiveProjects(names, false, calls)
         },
       },
       {
@@ -503,8 +571,13 @@ export function useFolderActions(calls: Structure = structure): void {
       )
         refreshActions()
     })
+    // A selection lives in one list, so opening or closing a folder's panel clears it.
+    const unsubscribePanel = projectStore.subscribe((state, previous) => {
+      if (state.openFolder !== previous.openFolder) clearSelection()
+    })
     return () => {
       unsubscribe()
+      unsubscribePanel()
       unregister()
       projectStore.setState({
         folder: null,
@@ -641,6 +714,7 @@ export function useProjectActions(
       const target = focused()
       return target ? projectLabel(target) : ''
     }
+    const acted = () => recordsOf(actedOn(focused()?.name ?? null))
 
     const actions: Action[] = [
       {
@@ -700,10 +774,22 @@ export function useProjectActions(
         group: 'project',
         command: { label: 'Pin project', icon: Pin, hint },
         enabled: () => focused() !== undefined,
-        checked: () => pinnedProjects().has(target() ?? ''),
+        checked: () => {
+          const projects = acted()
+          const pins = pinnedProjects()
+          return (
+            projects.length > 0 &&
+            projects.every((project) => pins.has(project.name))
+          )
+        },
+        // A mixed selection pins every unpinned one, unpinning only when all are pinned.
         run: () => {
-          const project = focused()
-          if (project) togglePin(project.name)
+          const projects = acted()
+          const pins = pinnedProjects()
+          const all = projects.every((project) => pins.has(project.name))
+          for (const project of projects) {
+            if (pins.has(project.name) === all) togglePin(project.name)
+          }
         },
       },
       {
@@ -713,19 +799,34 @@ export function useProjectActions(
         command: { label: 'Delete project', icon: Trash2, hint },
         enabled: onProject,
         run: () => {
-          const project = focused()
-          if (!project) return
-          const pinned = pinnedProjects().has(project.name)
+          const projects = acted()
+          const [first] = projects
+          if (!first) return
+          const pins = pinnedProjects()
+          const pinned = projects
+            .map((project) => project.name)
+            .filter((name) => pins.has(name))
           const deleted = watchDeleteSteps()
-          calls.deleteProject(project.name).then(
+          const names = projects.map((project) => project.name)
+          // Several go as one call, so the delete is one undo step.
+          const sent =
+            projects.length === 1
+              ? calls.deleteProject(first.name)
+              : calls.deleteProjects(names)
+          sent.then(
             () => {
-              dropPin(project.name)
-              deleted.show(project, pinned)
+              for (const name of names) dropPin(name)
+              if (projects.length > 1) clearSelection()
+              deleted.show(projects, pinned)
               onDeleted?.()
             },
             (error: unknown) => {
               deleted.stop()
-              reportRefusal(`Couldn't delete ${project.name}`)(error)
+              reportRefusal(
+                projects.length === 1
+                  ? `Couldn't delete ${first.name}`
+                  : `Couldn't delete ${projects.length} projects`,
+              )(error)
             },
           )
         },
@@ -742,16 +843,23 @@ export function useProjectActions(
     return () => {
       unsubscribe()
       unregister()
-      projectStore.setState({ focused: null, renaming: null })
+      projectStore.setState({
+        focused: null,
+        renaming: null,
+        selected: [],
+        anchor: null,
+      })
     }
   }, [calls, navigate, target, onDeleted])
 }
 
-/** `1 page, 0 frames`, what a deleted project held, as its toast names it. */
-function heldCopy(project: ProjectRecord): string {
-  const pages = project.pages.length
-  const frames = project.pages.reduce(
-    (sum, page) => sum + page.frames.length,
+/** `1 page, 0 frames`, what the deleted projects held, as their toast names it. */
+function heldCopy(projects: readonly ProjectRecord[]): string {
+  const pages = projects.reduce((sum, project) => sum + project.pages.length, 0)
+  const frames = projects.reduce(
+    (sum, project) =>
+      sum +
+      project.pages.reduce((count, page) => count + page.frames.length, 0),
     0,
   )
   return `${pages} ${pages === 1 ? 'page' : 'pages'}, ${frames} ${frames === 1 ? 'frame' : 'frames'}`
@@ -763,7 +871,7 @@ function heldCopy(project: ProjectRecord): string {
  * once a newer step lands.
  */
 function watchDeleteSteps(): {
-  show: (project: ProjectRecord, pinned: boolean) => void
+  show: (projects: readonly ProjectRecord[], pinned: readonly string[]) => void
   stop: () => void
 } {
   let steps = 0
@@ -786,24 +894,29 @@ function watchDeleteSteps(): {
   const stop = () => {
     if (!waiting) unsubscribe()
   }
-  // Restores the pin by hand once the undo runs, since a pin lives outside the journal.
-  const undoFor = (project: ProjectRecord, pinned: boolean) => () => {
+  // Restores the pins by hand once the undo runs, since a pin lives outside the journal.
+  const undoFor = (pinned: readonly string[]) => () => {
     const action = findAction('edit.undo')
     if (!action || !isEnabled(action)) return
     action.run()
-    if (pinned && !pinnedProjects().has(project.name)) togglePin(project.name)
+    for (const name of pinned) {
+      if (!pinnedProjects().has(name)) togglePin(name)
+    }
   }
   return {
     stop,
-    show: (project, pinned) => {
+    show: (projects, pinned) => {
       if (steps > 1) {
         unsubscribe()
         return
       }
       const key = findAction('edit.undo')?.keys?.[0]
       id = toast.add({
-        title: `Deleted ${project.name}`,
-        description: heldCopy(project),
+        title:
+          projects.length === 1 && projects[0]
+            ? `Deleted ${projects[0].name}`
+            : `Deleted ${projects.length} projects`,
+        description: heldCopy(projects),
         // It stays until dismissed or the next step, which closes it.
         timeout: 0,
         onClose: stop,
@@ -812,7 +925,7 @@ function watchDeleteSteps(): {
           title: key ? `Undo ${keyLabel(key)}` : 'Undo',
           'aria-keyshortcuts': key ? keyLabel(key) : undefined,
           onClick: () => {
-            const undo = undoFor(project, pinned)
+            const undo = undoFor(pinned)
             if (steps === 0) waiting = undo
             else {
               unsubscribe()

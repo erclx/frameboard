@@ -28,7 +28,9 @@ import {
   projectStore,
   renameProject,
   saveAsKit,
+  selectProjects,
   startProjectRename,
+  useFolderActions,
   useNewProjectAction,
   useProjectActions,
 } from './actions'
@@ -57,8 +59,27 @@ beforeEach(() => {
 afterEach(() => {
   localStorage.clear()
   liveStore.setState({ canWrite: false, board: null })
-  projectStore.setState({ focused: null, renaming: null })
+  projectStore.setState({
+    focused: null,
+    renaming: null,
+    selected: [],
+    anchor: null,
+  })
 })
+
+/** The board holding `studio` and the projects named, each a copy of it. */
+function boardWith(...names: string[]) {
+  const board = boardOf(pageOf([frameOf('hero')]))
+  const [studio] = board.projects
+  if (!studio) throw new Error('boardOf holds no project')
+  return {
+    ...board,
+    projects: [
+      studio,
+      ...names.map((name) => ({ ...studio, name, path: `/board/${name}` })),
+    ],
+  }
+}
 
 describe('useProjectActions', () => {
   it('acts on the focused card on the home view', async () => {
@@ -463,5 +484,168 @@ describe('the Deleted toast', () => {
       await screen.findByText("Couldn't delete studio"),
     ).toBeInTheDocument()
     expect(screen.queryByText('Deleted studio')).toBeNull()
+  })
+})
+
+describe('a selection', () => {
+  beforeEach(() => {
+    liveStore.setState({ board: boardWith('brand', 'docs', 'extra') })
+  })
+
+  // A delete here raises its toast with no Toaster once it lands, which the next one would draw.
+  afterEach(async () => {
+    await act(async () => {})
+    act(() => toast.close())
+  })
+
+  it('deletes the selected projects in one call when the focused one is among them', async () => {
+    const { sent, calls } = server({ deleted: ['studio', 'brand', 'docs'] })
+    renderHook(() => useProjectActions(focusedProject, { calls }))
+    selectProjects(['studio', 'brand', 'docs'])
+    focusProject('brand')
+
+    findAction('project.delete')?.run()
+
+    await expect
+      .poll(() => sent)
+      .toEqual([
+        {
+          path: '/api/project/delete',
+          body: { refs: ['studio', 'brand', 'docs'] },
+        },
+      ])
+  })
+
+  it('acts on the focused project alone when it sits outside the selection', async () => {
+    const { sent, calls } = server()
+    renderHook(() => useProjectActions(focusedProject, { calls }))
+    selectProjects(['studio', 'brand'])
+    focusProject('extra')
+
+    findAction('project.delete')?.run()
+
+    await expect
+      .poll(() => sent)
+      .toEqual([{ path: '/api/project/delete', body: { ref: 'extra' } }])
+  })
+
+  it('pins every unpinned one of a mixed selection', () => {
+    renderHook(() =>
+      useProjectActions(focusedProject, { calls: server().calls }),
+    )
+    focusProject('brand')
+    findAction('project.pin')?.run()
+    selectProjects(['studio', 'brand', 'docs'])
+
+    findAction('project.pin')?.run()
+
+    expect([...pinnedProjects()].sort()).toEqual(['brand', 'docs', 'studio'])
+  })
+
+  it('unpins all only when every one is pinned', () => {
+    renderHook(() =>
+      useProjectActions(focusedProject, { calls: server().calls }),
+    )
+    selectProjects(['studio', 'brand'])
+    focusProject('studio')
+    findAction('project.pin')?.run()
+
+    findAction('project.pin')?.run()
+
+    expect([...pinnedProjects()]).toEqual([])
+  })
+
+  it('archives the selection in one call', async () => {
+    const { sent, calls } = server([])
+    renderHook(() => useFolderActions(calls))
+    selectProjects(['studio', 'docs'])
+    focusProject('docs')
+
+    findAction('project.archive')?.run()
+
+    await expect
+      .poll(() => sent)
+      .toEqual([
+        {
+          path: '/api/project/archive',
+          body: { refs: ['studio', 'docs'], archived: true },
+        },
+      ])
+  })
+})
+
+describe('the Deleted toast on a selection', () => {
+  let undone = 0
+  let stopUndo: () => void = () => {}
+
+  beforeEach(() => {
+    undone = 0
+    stopUndo = registerActions([
+      {
+        id: 'edit.undo',
+        label: 'Undo',
+        group: 'edit',
+        palette: false,
+        keys: ['$mod+KeyZ'],
+        enabled: () => liveStore.getState().canWrite,
+        run: () => {
+          undone++
+        },
+      },
+    ])
+    liveStore.setState({
+      board: boardWith('brand', 'docs'),
+      history: { undo: 0, redo: 0 },
+    })
+  })
+
+  afterEach(() => {
+    stopUndo()
+    act(() => toast.close())
+    cleanup()
+  })
+
+  const deleteThree = async () => {
+    renderHook(
+      () =>
+        useProjectActions(focusedProject, {
+          calls: server({ deleted: ['studio', 'brand', 'docs'] }).calls,
+        }),
+      { wrapper: ({ children }) => createElement(Toaster, null, children) },
+    )
+    act(() => {
+      selectProjects(['studio', 'brand', 'docs'])
+      focusProject('studio')
+    })
+    act(() => findAction('project.delete')?.run())
+    await screen.findByText('Deleted 3 projects')
+    act(() => liveStore.setState({ history: { undo: 1, redo: 0 } }))
+  }
+
+  it('raises one toast naming the count and what they held', async () => {
+    await deleteThree()
+
+    expect(screen.getAllByText(/^Deleted/)).toHaveLength(1)
+    expect(screen.getByText('3 pages, 3 frames')).toBeInTheDocument()
+  })
+
+  it('undoes all of them in one step and puts back their pins', async () => {
+    localStorage.setItem(
+      'frameboard.home.pins',
+      JSON.stringify(['studio', 'docs']),
+    )
+    await deleteThree()
+    expect([...pinnedProjects()]).toEqual([])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    expect(undone).toBe(1)
+    expect([...pinnedProjects()].sort()).toEqual(['docs', 'studio'])
+  })
+
+  it('clears the selection once the delete lands', async () => {
+    await deleteThree()
+
+    expect(projectStore.getState().selected).toEqual([])
   })
 })
