@@ -33,11 +33,21 @@ Owns folders, filing projects one level deep by the `group` key in `project.json
 
 ### `src/client/home/rail/`
 
-Owns the board rail beside home in a writing tab, listing every board the machine served as a 260px list or a 60px strip of initials, with Open folder and New board at its foot. A pick starts a stopped board through `POST /api/boards/start`, and the dialog browses folders through `POST /api/boards/browse`.
+Owns the board rail beside home in a writing tab, listing every board the machine served as a 260px list or a 60px strip of initials, with Open folder and New board at its foot. A row whose folder lost its board reads Folder not found, starts nothing, and its menu offers Remove from list alone.
+
+| Gesture on a row                   | Does                                                                 |
+| ---------------------------------- | -------------------------------------------------------------------- |
+| Press or Enter                     | Starts a stopped board through `POST /api/boards/start` and opens it |
+| Cmd or Ctrl with a press or Enter  | Opens it in a new tab, selecting nothing                             |
+| Right-click, Shift+F10, or its `…` | Opens `board-menu.tsx`, on any row or initial but the open board's   |
+| Shift-click or Shift+Enter         | Selects a range through `spanTo`, which the menu removes together    |
+| Escape, or a plain press           | Clears the selection, as a reread dropping a selected row does       |
+
+Five things hold beyond the gestures.
 
 - The rail draws as the strip below `md` whatever was picked, and `collapse.ts` remembers the pick per viewer in storage
 - A reading tab draws no rail, since its routes list folders and start servers, so its header keeps the wordmark a writing tab's swaps for the board's name
-- Open folder asks a board folder name only for a folder holding other files, and New board always asks one
+- Open folder browses through `POST /api/boards/browse` and asks a board folder name only for a folder holding other files, and New board always asks one
 - Inside the desktop app, whose user agent carries `FrameboardDesktop/`, Open folder and New board navigate to `/_desktop/pick/<kind>` for the app's own picker
 - The list reads again when the tab regains focus, so a board started or stopped from another tab shows its new mark
 

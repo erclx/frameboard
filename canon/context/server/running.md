@@ -19,14 +19,15 @@ Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `
 - An entry is named `<pid>-<port>.json`, since several servers in one process, as the CLI tests run, share a pid
 - A list drops every entry whose board does not answer its health check with the same pid and url, so a killed server or a reused pid never lists
 - `routes/servers.ts` mounts the browser routes behind `requireWriter`, and `POST /api/shutdown` for the bearer alone, which runs the same stop as `serve`'s abort
-- `routes/boards.ts` serves the rail's routes behind `requireWriter`, starts only a recorded root, and checks board files through `fs/promises`, so a macOS privacy prompt never holds the server
+- `routes/boards.ts` serves the rail behind `requireWriter`, marks a stopped root with no `board.json` `missing` and starts none, reading through `fs/promises` so no macOS privacy prompt holds it
 
 ### `src/server/servers/recent.ts`
 
 Owns `recent.json` beside the servers folder, which keeps the 20 newest served roots by realpath, until Remove from list drops one.
 
-- A scratch root is never recorded, the rail leaves one out, recorded or running, while the palette lists it, and the first write prunes older rows and marks the file `scratchPruned`
-- A root under `.canon/tmp/`, `.claude/worktrees/`, or a `test/fixtures/boards/` copy is scratch, read off folder names, so a person's own board in `/tmp` stays
+- A scratch root is never recorded, every write drops one already listed, and the rail leaves one out, recorded or running, while the palette lists it
+- A root under `.canon/tmp/`, `.claude/worktrees/`, a Claude job's `tmp/`, a `test/fixtures/boards/` copy, or a folder `tempFolders` lists is scratch, since a person never makes those boards
+- `tempFolders` reads the env's `TMPDIR`, `TEMP`, or `TMP`, else the OS default, plus `/tmp` and `/private/tmp` off Windows, each realpathed since macOS links `/tmp`
 
 ### `src/client/servers/`
 
@@ -43,3 +44,4 @@ Holds the tab's calls to its own server, which lists the other boards, opens or 
 - The tab's list is `POST /api/servers/list`, since a same-origin GET carries no `Origin` and the writer guard refuses it
 - The running-boards list leaves out the board's own server and the rail's list marks it `self`, while `frameboard servers` lists it marked `self`
 - The CLI's `io.env` picks the state folder, and the CLI tests, e2e servers, and evidence capture set `XDG_STATE_HOME` and `LOCALAPPDATA` to a temp one, so no run writes the developer's own
+- A test whose boards sit under the OS temp folder passes `recordBoard`, `forgetBoard`, and `boardsRoutes` a `temps` list leaving it out, or its own rows read as scratch and vanish
