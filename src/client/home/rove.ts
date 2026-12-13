@@ -6,6 +6,7 @@ import { liveStore } from '@/client/live/store'
 import {
   focusFolder,
   folderCard,
+  projectStore,
   toggleFolder,
 } from '@/client/projects/actions'
 
@@ -13,7 +14,8 @@ import type { HomeLayout } from './layout'
 
 /**
  * Runs the folder action a key names on a focused folder card or row, F2
- * renaming it and Space adding it to the selection in a tab that can write.
+ * renaming it, Delete deleting a selection it sits in, and Space adding it to
+ * the selection in a tab that can write.
  */
 export function runFolderKey(event: KeyboardEvent, key: string): void {
   if (isSelectSpace(event)) {
@@ -22,11 +24,22 @@ export function runFolderKey(event: KeyboardEvent, key: string): void {
     toggleFolder(key)
     return
   }
-  if (event.key !== 'F2') return
+  const id = folderKeyAction(event.key, key)
+  if (id === null) return
   focusFolder(key)
-  const action = findAction('folder.rename')
+  const action = findAction(id)
   if (action && isEnabled(action)) action.run()
   event.preventDefault()
+}
+
+/** The action a key runs on the folder `key`, or null for a key it leaves alone. */
+function folderKeyAction(pressed: string, key: string): string | null {
+  if (pressed === 'F2') return 'folder.rename'
+  // Delete takes a folder only inside a selection, where it stands for its projects.
+  const inSet = projectStore.getState().selectedFolders.includes(key)
+  if ((pressed === 'Delete' || pressed === 'Backspace') && inSet)
+    return 'project.delete'
+  return null
 }
 
 /**

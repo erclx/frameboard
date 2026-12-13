@@ -122,6 +122,7 @@ export function FolderCard({
         <span aria-hidden className={FOLDER_TAB} />
         <FolderMenu
           folder={folder}
+          calls={panel.calls}
           trigger={
             <DialogTrigger
               data-project-link
@@ -155,6 +156,7 @@ export function FolderCard({
         />
         <FolderMore
           folder={folder}
+          calls={panel.calls}
           // Keyboard focus alone reveals it, since a pointer closing the menu hands focus back to the ⋯ and focus-within would pin it on.
           className="absolute top-3 right-3 opacity-0 group-hover/folder:opacity-100 group-has-focus-visible/folder:opacity-100 data-popup-open:opacity-100"
         />

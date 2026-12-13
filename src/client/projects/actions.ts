@@ -205,6 +205,21 @@ function selectedCount(state: ProjectState): number {
   return state.selected.length + state.selectedFolders.length
 }
 
+/**
+ * Whether a menu on a card acts on the whole selection, which holds the card
+ * and at least one other.
+ */
+export function useActsOnSet(card: { project: string } | { folder: string }) {
+  return useStore(
+    projectStore,
+    (state) =>
+      state.selected.length + state.selectedFolders.length > 1 &&
+      ('project' in card
+        ? state.selected.includes(card.project)
+        : state.selectedFolders.includes(card.folder)),
+  )
+}
+
 /** Whether home's selection holds any card, which shows every card's checkbox. */
 export function useSelecting(): boolean {
   return useStore(projectStore, (state) => selectedCount(state) > 0)
@@ -218,11 +233,83 @@ export function clearSelection(anchor: string | null = null): void {
   refreshActions()
 }
 
-/** The projects an act on `project` takes, the whole selection when it holds `project`. */
+/**
+ * Whether the card an act runs on sits in the selection: `project` when one
+ * is named, or else the focused folder, which makes the whole selection the target.
+ */
+function inSelection(project: string | null): boolean {
+  const { selected, selectedFolders, folder } = projectStore.getState()
+  if (project !== null) return selected.includes(project)
+  return folder !== null && selectedFolders.includes(folder)
+}
+
+/**
+ * The projects a selection reaches, its own and then each selected folder's
+ * members, each once, so a project inside a selected folder counts once.
+ */
+export function reachOf(
+  selected: readonly string[],
+  folders: readonly string[],
+  projects: readonly ProjectRecord[],
+): string[] {
+  const reached = new Set(selected)
+  for (const key of folders) {
+    for (const project of projects) {
+      if (project.group !== null && folderKey(project.group) === key)
+        reached.add(project.name)
+    }
+  }
+  return [...reached]
+}
+
+/**
+ * The projects an act on `project` takes: every project the selection reaches
+ * when it holds `project`, or the focused folder when `project` is null, else `project` alone.
+ */
 export function actedOn(project: string | null): string[] {
-  if (project === null) return []
-  const { selected } = projectStore.getState()
-  return selected.includes(project) ? [...selected] : [project]
+  if (inSelection(project)) {
+    const { selected, selectedFolders } = projectStore.getState()
+    return reachOf(selected, selectedFolders, boardProjects())
+  }
+  return project === null ? [] : [project]
+}
+
+/**
+ * The pins an act on `project` toggles, each card as shown: a selected folder
+ * pins as a folder rather than through its projects.
+ */
+function pinsActedOn(project: string | null): string[] {
+  if (inSelection(project)) {
+    const { selected, selectedFolders } = projectStore.getState()
+    return [...selected, ...selectedFolders.map(folderPin)]
+  }
+  return project === null ? [] : [project]
+}
+
+/**
+ * The folders a `folder.*` act takes: every selected folder when the focused
+ * card sits in a selection holding one, else the focused folder alone.
+ */
+function foldersActedOn(): string[] {
+  const { focused, folder, selectedFolders } = projectStore.getState()
+  if (selectedFolders.length > 0 && inSelection(focused))
+    return [...selectedFolders]
+  return folder === null ? [] : [folder]
+}
+
+/** Toggles every pin named, pinning each unpinned one and unpinning only when all are pinned. */
+function togglePins(names: readonly string[]): void {
+  const pins = pinnedProjects()
+  const all = names.every((name) => pins.has(name))
+  for (const name of names) {
+    if (pins.has(name) === all) togglePin(name)
+  }
+}
+
+/** Whether every pin named is pinned, which an act on them reads as Unpin. */
+function allPinned(names: readonly string[]): boolean {
+  const pins = pinnedProjects()
+  return names.length > 0 && names.every((name) => pins.has(name))
 }
 
 export function useRenamingProject(project: string): Renaming | null {
@@ -288,6 +375,17 @@ export function folderMembers(key: string): ProjectRecord[] {
   return boardProjects().filter(
     (project) => project.group !== null && folderKey(project.group) === key,
   )
+}
+
+/**
+ * Drops each selected folder no project files under any more, as after a
+ * rename in another tab, so the selection never names a folder home no longer draws.
+ */
+function dropEmptyFolders(): void {
+  const { selectedFolders } = projectStore.getState()
+  const live = selectedFolders.filter((key) => folderMembers(key).length > 0)
+  if (live.length !== selectedFolders.length)
+    projectStore.setState({ selectedFolders: live })
 }
 
 /**
@@ -411,9 +509,20 @@ export async function ungroupFolder(
   key: string,
   calls: Structure = structure,
 ): Promise<void> {
-  const names = folderMembers(key).map((project) => project.name)
+  await ungroupFolders([key], calls)
+}
+
+/** Takes every member of each folder out of it in one write, as `ungroupFolder` does one. */
+export async function ungroupFolders(
+  keys: readonly string[],
+  calls: Structure = structure,
+): Promise<void> {
+  const names = keys.flatMap((key) =>
+    folderMembers(key).map((project) => project.name),
+  )
   if (!(await fileProjects(names, null, calls))) return
-  dropPin(folderPin(key))
+  for (const key of keys) dropPin(folderPin(key))
+  if (keys.length > 1) clearSelection()
   const first = names[0] ?? null
   projectStore.setState({ openFolder: null, focusTarget: first })
   if (first) focusProject(first)
@@ -510,6 +619,12 @@ export function useFolderActions(calls: Structure = structure): void {
       return target ? projectLabel(target) : ''
     }
     const folderHint = () => folder()?.name ?? ''
+    const folders = () =>
+      foldersActedOn().filter((key) => folderMembers(key).length > 0)
+    const foldersHint = () => {
+      const count = folders().length
+      return count > 1 ? `${count} folders` : folderHint()
+    }
     const acted = () => actedOn(project()?.name ?? null)
     const actedRecords = () => recordsOf(acted())
     const setHint = () => countHint(acted().length) ?? projectHint()
@@ -523,7 +638,7 @@ export function useFolderActions(calls: Structure = structure): void {
           icon: FolderPlus,
           hint: setHint,
         },
-        enabled: () => writable() && project() !== undefined,
+        enabled: () => writable() && acted().length > 0,
         run: () => {
           const names = acted()
           if (names.length === 0) return
@@ -623,12 +738,12 @@ export function useFolderActions(calls: Structure = structure): void {
         command: {
           label: 'Ungroup folder',
           icon: FolderOpen,
-          hint: folderHint,
+          hint: foldersHint,
         },
-        enabled: () => writable() && folder() !== undefined,
+        enabled: () => writable() && folders().length > 0,
         run: () => {
-          const target = folder()
-          if (target) void ungroupFolder(target.key, calls)
+          const keys = folders()
+          if (keys.length > 0) void ungroupFolders(keys, calls)
         },
       },
       {
@@ -647,19 +762,14 @@ export function useFolderActions(calls: Structure = structure): void {
         id: 'folder.pin',
         label: 'Pin',
         group: 'project',
-        command: { label: 'Pin folder', icon: Pin, hint: folderHint },
-        enabled: () => folder() !== undefined,
-        checked: () => {
-          const key = projectStore.getState().folder
-          return key !== null && pinnedProjects().has(folderPin(key))
-        },
-        run: () => {
-          const target = folder()
-          if (target) togglePin(folderPin(target.key))
-        },
+        command: { label: 'Pin folder', icon: Pin, hint: foldersHint },
+        enabled: () => folders().length > 0,
+        checked: () => allPinned(folders().map(folderPin)),
+        run: () => togglePins(folders().map(folderPin)),
       },
     ])
     const unsubscribe = liveStore.subscribe((state, previous) => {
+      if (state.board !== previous.board) dropEmptyFolders()
       if (
         state.canWrite !== previous.canWrite ||
         state.board !== previous.board
@@ -811,6 +921,7 @@ export function useProjectActions(
     }
     const acted = () => recordsOf(actedOn(focused()?.name ?? null))
     const setHint = () => countHint(acted().length) ?? hint()
+    const pins = () => pinsActedOn(focused()?.name ?? null)
 
     const actions: Action[] = [
       {
@@ -869,41 +980,30 @@ export function useProjectActions(
         label: 'Pin',
         group: 'project',
         command: { label: 'Pin project', icon: Pin, hint: setHint },
-        enabled: () => focused() !== undefined,
-        checked: () => {
-          const projects = acted()
-          const pins = pinnedProjects()
-          return (
-            projects.length > 0 &&
-            projects.every((project) => pins.has(project.name))
-          )
-        },
-        // A mixed selection pins every unpinned one, unpinning only when all are pinned.
-        run: () => {
-          const projects = acted()
-          const pins = pinnedProjects()
-          const all = projects.every((project) => pins.has(project.name))
-          for (const project of projects) {
-            if (pins.has(project.name) === all) togglePin(project.name)
-          }
-        },
+        enabled: () => pins().length > 0,
+        checked: () => allPinned(pins()),
+        // A mixed selection pins every unpinned card, unpinning only when all are pinned.
+        run: () => togglePins(pins()),
       },
       {
         id: 'project.delete',
         label: 'Delete',
         group: 'project',
         command: { label: 'Delete project', icon: Trash2, hint: setHint },
-        enabled: onProject,
+        enabled: () => writable() && acted().length > 0,
         run: () => {
           const projects = acted()
           const [first] = projects
           if (!first) return
-          const pins = pinnedProjects()
-          const pinned = projects
-            .map((project) => project.name)
-            .filter((name) => pins.has(name))
-          const deleted = watchDeleteSteps()
           const names = projects.map((project) => project.name)
+          // A selected folder empties, so its pin goes with its projects.
+          const emptied = inSelection(focused()?.name ?? null)
+            ? projectStore.getState().selectedFolders.map(folderPin)
+            : []
+          const pinned = [...names, ...emptied].filter((name) =>
+            pinnedProjects().has(name),
+          )
+          const deleted = watchDeleteSteps()
           // Several go as one call, so the delete is one undo step.
           const sent =
             projects.length === 1
@@ -911,8 +1011,8 @@ export function useProjectActions(
               : calls.deleteProjects(names)
           sent.then(
             () => {
-              for (const name of names) dropPin(name)
-              if (projects.length > 1) clearSelection()
+              for (const name of [...names, ...emptied]) dropPin(name)
+              if (projects.length > 1 || emptied.length > 0) clearSelection()
               deleted.show(projects, pinned)
               onDeleted?.()
             },

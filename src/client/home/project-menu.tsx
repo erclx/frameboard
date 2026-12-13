@@ -29,6 +29,8 @@ import {
   fileProjects,
   focusProject,
   projectStore,
+  reachOf,
+  useActsOnSet,
 } from '@/client/projects/actions'
 import { folderKey } from '@/shared/folders'
 
@@ -128,17 +130,6 @@ function openOn(project: string): void {
   focusProject(project)
 }
 
-/** The selection a menu on `project` acts on, empty when it holds `project` alone or not at all. */
-function useSetOf(project: string): readonly string[] {
-  return useStore(projectStore, (state) =>
-    state.selected.length > 1 && state.selected.includes(project)
-      ? state.selected
-      : NONE,
-  )
-}
-
-const NONE: readonly string[] = []
-
 /** The project items both menus hold, Pin reading Unpin on a pinned project. */
 function ProjectItems({
   project,
@@ -147,25 +138,49 @@ function ProjectItems({
   project: string
   calls: Structure | undefined
 }) {
-  const set = useSetOf(project)
-  if (set.length > 0) return <SetItems projects={set} calls={calls} />
+  const set = useActsOnSet({ project })
+  if (set) return <SetItems calls={calls} />
   return <OneItems project={project} calls={calls} />
 }
 
+/** `2 folders`, a count of one kind of card. */
+function countOf(count: number, kind: string): string {
+  return `${count} ${kind}${count === 1 ? '' : 's'}`
+}
+
 /**
- * The items a menu holds on a selection, per `multi-select-menu-1280`: the
- * count, then the acts that take a whole set.
+ * The menu's head, per `folder-select-mixed-1280`: the projects alone, or
+ * the folders and projects picked and then every project they reach.
  */
-function SetItems({
-  projects,
-  calls,
-}: {
-  projects: readonly string[]
-  calls: Structure | undefined
-}) {
-  const [pin, newFolder, archive, restore, remove] = useActions(SET_IDS)
+function selectionHead(
+  folders: number,
+  projects: number,
+  reached: number,
+): string {
+  if (folders === 0) return countOf(projects, 'project')
+  const picked =
+    projects === 0
+      ? countOf(folders, 'folder')
+      : `${countOf(folders, 'folder')}, ${countOf(projects, 'project')}`
+  return `${picked} · ${countOf(reached, 'project')}`
+}
+
+/**
+ * The items a menu holds on a selection, per `multi-select-menu-1280` and
+ * `folder-select-mixed-1280`: the count, then the acts that take a whole set,
+ * each reaching every project in a selected folder.
+ */
+export function SetItems({ calls }: { calls: Structure | undefined }) {
+  const [pin, newFolder, ungroup, archive, restore, remove] =
+    useActions(SET_IDS)
+  const selected = useStore(projectStore, (state) => state.selected)
+  const selectedFolders = useStore(
+    projectStore,
+    (state) => state.selectedFolders,
+  )
   const records = useLive((state) => state.board?.projects)
   const canWrite = useLive((state) => state.canWrite)
+  const projects = reachOf(selected, selectedFolders, records ?? [])
   const groups = new Set(
     (records ?? [])
       .filter((record) => projects.includes(record.name))
@@ -182,7 +197,13 @@ function SetItems({
   return (
     <>
       <ContextMenuGroup>
-        <ContextMenuLabel>{projects.length} projects</ContextMenuLabel>
+        <ContextMenuLabel>
+          {selectionHead(
+            selectedFolders.length,
+            selected.length,
+            projects.length,
+          )}
+        </ContextMenuLabel>
         <ContextMenuSub>
           <ContextMenuSubTrigger
             disabled={!canWrite}
@@ -206,6 +227,9 @@ function SetItems({
             <MenuItem action={newFolder}>New folder</MenuItem>
           </ContextMenuSubContent>
         </ContextMenuSub>
+        {selectedFolders.length > 0 ? (
+          <MenuItem action={ungroup}>Ungroup</MenuItem>
+        ) : null}
         {archived ? (
           <MenuItem action={restore}>Restore</MenuItem>
         ) : (
@@ -220,7 +244,7 @@ function SetItems({
         keyName="Delete"
         variant="destructive"
       >
-        Delete {projects.length} projects
+        Delete {countOf(projects.length, 'project')}
       </MenuItem>
     </>
   )
@@ -229,6 +253,7 @@ function SetItems({
 const SET_IDS = [
   'project.pin',
   'project.group',
+  'folder.ungroup',
   'project.archive',
   'project.restore',
   'project.delete',

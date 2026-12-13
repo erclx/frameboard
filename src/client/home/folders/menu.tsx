@@ -19,8 +19,15 @@ import {
   DropdownMenuTrigger,
 } from '@/client/components/ui/dropdown-menu'
 import { cn } from '@/client/lib/cn'
-import { focusFolder } from '@/client/projects/actions'
+import type { Structure } from '@/client/live/structure'
+import {
+  clearSelection,
+  focusFolder,
+  projectStore,
+  useActsOnSet,
+} from '@/client/projects/actions'
 
+import { SetItems } from '../project-menu'
 import type { HomeFolder } from './entries'
 
 const IDS = [
@@ -41,6 +48,8 @@ interface FolderMenuProps {
   withOpen?: boolean
   /** Adds New project, as a list row has no header to hold a button. */
   withNew?: boolean
+  /** Stands in for the server's structure routes, as a test's server does. */
+  calls?: Structure
 }
 
 /**
@@ -53,22 +62,37 @@ export function FolderMenu({
   onOpen,
   withOpen = true,
   withNew = false,
+  calls,
 }: FolderMenuProps) {
   const content = useRef<HTMLDivElement>(null)
   const keyboard = useKeyboardOpen(content)
+  const set = useActsOnSet({ folder: folder.key })
   return (
     <ContextMenu
       onOpenChange={(opened) => {
-        if (opened) focusFolder(folder.key)
+        if (opened) openOn(folder.key)
       }}
       onOpenChangeComplete={keyboard.onOpenChangeComplete}
     >
       <ContextMenuTrigger render={trigger} onKeyDown={keyboard.onKeyDown} />
       <ContextMenuContent ref={content}>
-        <FolderItems onOpen={onOpen} withOpen={withOpen} withNew={withNew} />
+        {set ? (
+          <SetItems calls={calls} />
+        ) : (
+          <FolderItems onOpen={onOpen} withOpen={withOpen} withNew={withNew} />
+        )}
       </ContextMenuContent>
     </ContextMenu>
   )
+}
+
+/**
+ * Focuses the folder a menu opens on, clearing a selection it sits outside,
+ * since the menu then acts on it alone.
+ */
+function openOn(key: string): void {
+  if (!projectStore.getState().selectedFolders.includes(key)) clearSelection()
+  focusFolder(key)
 }
 
 interface FolderMoreProps {
@@ -76,6 +100,7 @@ interface FolderMoreProps {
   /** Leaves Open out, as the open folder's own header does. */
   open?: boolean
   className?: string
+  calls?: Structure
 }
 
 /**
@@ -86,11 +111,13 @@ export function FolderMore({
   folder,
   open = true,
   className,
+  calls,
 }: FolderMoreProps) {
+  const set = useActsOnSet({ folder: folder.key })
   return (
     <DropdownMenu
       onOpenChange={(opened) => {
-        if (opened) focusFolder(folder.key)
+        if (opened) openOn(folder.key)
       }}
     >
       <DropdownMenuTrigger
@@ -106,7 +133,7 @@ export function FolderMore({
         align="end"
         className="w-50 rounded-[10px] text-xs shadow-[0_12px_40px_rgba(0,0,0,.3)] ring-border"
       >
-        <FolderItems withOpen={open} />
+        {set ? <SetItems calls={calls} /> : <FolderItems withOpen={open} />}
       </DropdownMenuContent>
     </DropdownMenu>
   )

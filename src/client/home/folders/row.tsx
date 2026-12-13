@@ -113,6 +113,7 @@ export function FolderRow({
         <div className="group/folder relative">
           <FolderMenu
             folder={folder}
+            calls={calls}
             onOpen={onToggle}
             withOpen={!open}
             withNew
