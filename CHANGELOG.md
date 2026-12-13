@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.72.0](https://github.com/erclx/frameboard/compare/v0.71.0...v0.72.0) (2026-12-13)
+
+
+### Features
+
+* **desktop:** auto-update windows and appimage builds ([#602](https://github.com/erclx/frameboard/issues/602)) ([3066f61](https://github.com/erclx/frameboard/commit/3066f617475c3b92147211280d303c241ff4076d))
+* **home:** list only real boards on the rail and act on them ([#605](https://github.com/erclx/frameboard/issues/605)) ([d78526a](https://github.com/erclx/frameboard/commit/d78526a2b15ebaeb4657c8e395b5e2f4a75184da))
+* **home:** pick one project at a time from a hover checkbox ([#607](https://github.com/erclx/frameboard/issues/607)) ([732918c](https://github.com/erclx/frameboard/commit/732918c649c6f8be370499a6acde6b6f11d22975))
+* **home:** select folders beside projects and delete a folder whole ([#608](https://github.com/erclx/frameboard/issues/608)) ([c3f01a1](https://github.com/erclx/frameboard/commit/c3f01a1b80c6109e6c7eb78e0a3fc4a74bbae764))
+* **home:** select several projects and act on them together ([#606](https://github.com/erclx/frameboard/issues/606)) ([a42f39d](https://github.com/erclx/frameboard/commit/a42f39d7c952c2fbb4aaaf0751f256ea7c9fe6c2))
+
 ## [0.71.0](https://github.com/erclx/frameboard/compare/v0.70.0...v0.71.0) (2026-12-12)
 
 
