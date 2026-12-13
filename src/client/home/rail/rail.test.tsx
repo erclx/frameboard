@@ -29,9 +29,9 @@ import { contrastOnPage } from '@/test/contrast'
 
 import { Home } from '../home'
 import { RAIL_KEY, railStore } from './collapse'
+import { initialsOf } from './initials'
 import { BoardRail } from './rail'
 import { railSelection, recentStore } from './recent'
-import { initialsOf } from './recent'
 
 const SELF: RecentBoard = {
   root: '/home/ada/Documents/Frameboard',
