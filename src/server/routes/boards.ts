@@ -38,6 +38,8 @@ export interface BoardRow {
   running: boolean
   /** The board this server shows. */
   self: boolean
+  /** Stopped, and its folder holds no `board.json`, so the rail refuses to start it. */
+  missing: boolean
 }
 
 /** One folder a browse lists. */
@@ -136,12 +138,19 @@ export function boardsRoutes(
       ),
     ]
     if (!roots.includes(root)) roots.unshift(root)
-    const boards: BoardRow[] = roots.map((each) => ({
-      root: each,
-      ...boardLabel(each, home),
-      running: live.has(each),
-      self: each === root,
-    }))
+    // Only a stopped board is checked, since a live server answers for its own folder.
+    const boards: BoardRow[] = await Promise.all(
+      roots.map(async (each) => {
+        const running = live.has(each)
+        return {
+          root: each,
+          ...boardLabel(each, home),
+          running,
+          self: each === root,
+          missing: !running && !(await exists(join(each, BOARD_FILE))),
+        }
+      }),
+    )
     return c.json({ ok: true, data: { boards } })
   })
 
@@ -173,6 +182,16 @@ export function boardsRoutes(
       throw new FrameboardError(
         'board-not-found',
         `${wanted} is not on the recent boards, so it cannot be started from here.`,
+        { root: wanted },
+      )
+    }
+    // Serving a deleted folder would recreate an empty board there.
+    const live =
+      wanted === root || running.some((entry) => entry.root === wanted)
+    if (!live && !(await exists(join(wanted, BOARD_FILE)))) {
+      throw new FrameboardError(
+        'board-not-found',
+        `${wanted} holds no board any more, so it cannot be started.`,
         { root: wanted },
       )
     }

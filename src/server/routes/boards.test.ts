@@ -179,6 +179,7 @@ describe('boards routes', () => {
               folder: join('~', 'repos', 'frameboard'),
               running: true,
               self: true,
+              missing: false,
             },
             {
               root: compass,
@@ -186,6 +187,7 @@ describe('boards routes', () => {
               folder: join('~', 'repos', 'compass'),
               running: true,
               self: false,
+              missing: false,
             },
             {
               root: canon,
@@ -193,6 +195,7 @@ describe('boards routes', () => {
               folder: join('~', 'repos', 'canon'),
               running: false,
               self: false,
+              missing: false,
             },
           ],
         },
@@ -209,6 +212,43 @@ describe('boards routes', () => {
         own,
         compass,
       ])
+    })
+
+    it('marks a stopped board whose folder lost its board.json as missing', async () => {
+      await recordBoard(canon, env, { temps })
+      await recordBoard(compass, env, { temps })
+      rmSync(canon, { recursive: true })
+
+      const response = await post('/api/boards/list')
+
+      const { data } = await response.json()
+      expect(
+        data.boards.map(
+          ({ root, missing }: { root: string; missing: boolean }) => [
+            root,
+            missing,
+          ],
+        ),
+      ).toEqual([
+        [own, false],
+        [compass, false],
+        [canon, true],
+      ])
+    })
+
+    it('never marks a running board missing, since its server answers for it', async () => {
+      await recordBoard(compass, env, { temps })
+      await runningBoard(compass)
+      rmSync(join(compass, 'board.json'))
+
+      const response = await post('/api/boards/list')
+
+      const { data } = await response.json()
+      expect(data.boards[1]).toMatchObject({
+        root: compass,
+        running: true,
+        missing: false,
+      })
     })
 
     it('leaves out a running scratch copy, which the palette still lists', async () => {
@@ -360,6 +400,19 @@ describe('boards routes', () => {
       expect(response.status).toBe(404)
       expect(await response.json()).toMatchObject({
         error: { code: 'board-not-found', details: { root: '/etc' } },
+      })
+      expect(spawned).toEqual([])
+    })
+
+    it('refuses a recorded board whose folder is gone and spawns nothing', async () => {
+      await recordBoard(canon, env, { temps })
+      rmSync(canon, { recursive: true })
+
+      const response = await post('/api/boards/start', { root: canon })
+
+      expect(response.status).toBe(404)
+      expect(await response.json()).toMatchObject({
+        error: { code: 'board-not-found', details: { root: canon } },
       })
       expect(spawned).toEqual([])
     })
