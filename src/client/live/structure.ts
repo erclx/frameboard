@@ -72,6 +72,9 @@ export function createStructure(send: typeof fetch = fetch) {
       post<ProjectRecord>('/api/project/duplicate', { ref }),
     deleteProject: (ref: string) =>
       post<{ deleted: string }>('/api/project/delete', { ref }),
+    /** Deletes the projects as one undo step. */
+    deleteProjects: (refs: readonly string[]) =>
+      post<{ deleted: string[] }>('/api/project/delete', { refs }),
     /** Files the projects in one folder, `null` taking them out of theirs. */
     groupProjects: (refs: readonly string[], group: string | null) =>
       post<ProjectRecord[]>('/api/project/group', { refs, group }),

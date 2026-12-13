@@ -254,6 +254,11 @@ const projectGroupSchema = z.object({
   refs: projectRefs,
   group: name.nullable(),
 })
+/** One project as `ref`, or several deleted as one undo step as `refs`. */
+const projectDeleteSchema = z.union([
+  projectSchema,
+  z.object({ refs: projectRefs }),
+])
 const projectArchiveSchema = z.object({
   refs: projectRefs,
   archived: z.boolean(),
@@ -1131,13 +1136,26 @@ export function structureRoutes(
   })
 
   app.post('/api/project/delete', async (c) => {
-    const body = await parseBody(c.req.raw, projectSchema)
-    await refuseHeld([(await resolveProject(root, body.ref)).name])
-    const result = await recorded(
-      (journal) => deleteProject(root, body.ref, { journal }),
-      onHome,
-    )
-    return c.json({ ok: true, data: result })
+    const body = await parseBody(c.req.raw, projectDeleteSchema)
+    if ('ref' in body) {
+      await refuseHeld([(await resolveProject(root, body.ref)).name])
+      const result = await recorded(
+        (journal) => deleteProject(root, body.ref, { journal }),
+        onHome,
+      )
+      return c.json({ ok: true, data: result })
+    }
+    const refs = [...new Set(body.refs)]
+    await refuseHeldProjects(refs)
+    // One journal, in turn, so Undo brings the whole set back as one step.
+    const deleted = await recorded(async (journal) => {
+      const names: string[] = []
+      for (const project of refs) {
+        names.push((await deleteProject(root, project, { journal })).deleted)
+      }
+      return names
+    }, onHome)
+    return c.json({ ok: true, data: { deleted } })
   })
 
   app.onError(answerRefusal)

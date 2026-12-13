@@ -95,3 +95,15 @@ function rowStep(
 
 /** What every card and row the arrow keys move across carries, a folder's as well as a project's. */
 export const LINK = '[data-project-link]'
+
+/**
+ * The projects shown in the list `link` sits in, in the order drawn: an open
+ * folder's panel, or else home's page. Folder cards carry no project and drop out.
+ */
+export function shownProjects(link: Element): string[] {
+  const list = link.closest('[role="dialog"]') ?? link.closest('main')
+  if (!list) return []
+  return [...list.querySelectorAll<HTMLElement>(LINK)].flatMap((each) =>
+    each.dataset.project ? [each.dataset.project] : [],
+  )
+}

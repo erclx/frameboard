@@ -182,6 +182,61 @@ function onHomeCard(act: 'menu' | 'rename'): (page: Page) => Promise<void> {
 }
 
 /**
+ * Waits for writes, then Shift-clicks the `marketing` and `webapp` cards or
+ * rows into a selection, and with `menu` opens the menu on `webapp` over it.
+ */
+function selectBoth(menu: boolean): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.addInitScript(
+      ({ menu, frames }) => {
+        let left = frames
+        const link = (name: string) =>
+          document.querySelector<HTMLElement>(
+            `main [data-project-link][data-project="${name}"]`,
+          )
+        const run = () => {
+          const add = document.querySelector(
+            'button[aria-label="New project"]:not([aria-disabled])',
+          )
+          const from = link('marketing')
+          const to = link('webapp')
+          if (!add || !from || !to) {
+            if (--left > 0) requestAnimationFrame(run)
+            else console.error('The home view never granted writes')
+            return
+          }
+          for (const each of [from, to]) {
+            each.dispatchEvent(
+              new MouseEvent('click', {
+                bubbles: true,
+                cancelable: true,
+                button: 0,
+                shiftKey: true,
+              }),
+            )
+          }
+          if (!menu) return
+          const box = to.getBoundingClientRect()
+          to.dispatchEvent(
+            new MouseEvent('contextmenu', {
+              bubbles: true,
+              cancelable: true,
+              button: 2,
+              clientX: box.left + box.width * 0.53,
+              clientY: box.top + 30,
+            }),
+          )
+        }
+        document.addEventListener('DOMContentLoaded', () =>
+          requestAnimationFrame(run),
+        )
+      },
+      { menu, frames: ROW_FRAMES },
+    )
+  }
+}
+
+/**
  * Waits for New project to light, then picks up the `marketing` card or row
  * and holds it over the `webapp` one, never dropped, until the target raises
  * its hint. Both are found by name, since the fixture's order can change.
@@ -895,6 +950,46 @@ export function homeCases(): CaptureCase[] {
           chosenTheme(theme),
           asWriter,
           onHomeCard('menu'),
+          readyWhen('[data-slot="context-menu-content"]', CARD_UNCAPTURED),
+        ),
+      },
+      {
+        section: 'home-selected',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          selectBoth(false),
+          readyWhen('main [data-selected]', CARD_UNCAPTURED),
+        ),
+      },
+      {
+        section: 'home-selected-list',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          homeStored('frameboard.home.layout', 'list'),
+          selectBoth(false),
+          readyWhen('main [data-selected]'),
+        ),
+      },
+      {
+        section: 'home-selected-menu',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          selectBoth(true),
           readyWhen('[data-slot="context-menu-content"]', CARD_UNCAPTURED),
         ),
       },

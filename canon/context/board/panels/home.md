@@ -13,7 +13,7 @@ Owns where the developer picks a project or another board, being the home view, 
 
 ### `src/client/home/`
 
-Owns the home view, every project a card with a thumbnail or a list row, under a header with the layout switch, New project and New folder, the theme toggle, and Sort. A title renames through `POST /api/project/title`, the filter and Archived section narrow the list, and `sort.ts` and `pins.ts` keep the viewer's own order.
+Owns the home view, every project a card or a list row, under a header with the layout switch, New project and New folder, the theme toggle, and Sort. A title renames through `POST /api/project/title`. Shift-click, Shift+Enter, and Ctrl+A select within one list, which a filter, layout, or folder change clears.
 
 - `thumbnails.ts` asks for the shown theme's stamps on mount, a theme flip, a reconnect, and a changed frame, and a card's box pulses grey until its capture loads, held still without one
 - An `invalid-name` refusal stays inline under the rename field, and a board's New project goes home first, since leaving the board clears the state the add opens
@@ -53,10 +53,15 @@ Five things hold beyond the gestures.
 
 ### `src/client/projects/`
 
-Owns the `project.*` actions, shared by the home view, where they act on the focused card, and the board, where they act on the open project and add `nav.home`. Rename, Duplicate, Pin, and Delete reach the palette only with a project to act on, named through `projectLabel` in `actions.ts`. A title's folder name folds marked letters in `folderName`.
+Owns the `project.*` actions, which act on home's focused card or the selection holding it, and on the board's open project, adding `nav.home` there. Rename, Duplicate, Pin, and Delete reach the palette only with a project to act on, named through `projectLabel` in `actions.ts`. A title's folder name folds marked letters in `folderName`.
 
 - `nav.home` goes home on Alt+ArrowUp, Windows Explorer's up a level, since Cmd+ArrowUp resizes a frame
 - `project.pin` toggles the pin through `src/client/home/pins.ts`, and the card menu reads Unpin on a pinned project
 - A rename carries a pin to the project's new folder, through the tab that made it and the `renamed` message every tab hears, a delete drops it, and a duplicate starts unpinned
-- A delete acts at once and raises a toast naming the project and what it held, whose Undo runs `edit.undo` and puts back the pin the delete dropped
+- A delete acts at once, a selection as one `refs` call and one undo step, under one toast whose Undo runs `edit.undo` and puts back the dropped pins
 - That toast closes on the next history message after the delete's own, since the capped journal's counts cannot tell a later step apart and Undo would take that step back instead
+
+## Gotchas
+
+- wouter's `Link` returns on any modified click before calling `onClick`, so a card's Shift-click range lives in `onClickCapture`
+- The action registry stands down inside a dialog, so home's Ctrl+A and Escape listen on the document to reach an open folder panel

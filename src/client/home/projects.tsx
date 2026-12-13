@@ -7,6 +7,7 @@ import { useLive } from '@/client/live/store'
 import type { Structure } from '@/client/live/structure'
 import { unseenUnder, useUnseen } from '@/client/live/unseen'
 import {
+  clearSelection,
   fileInNewFolder,
   fileProjects,
   projectHref,
@@ -101,12 +102,15 @@ export function Projects({
     settleOpenFolder(new Set(JSON.parse(shownFolders) as string[]))
   }, [shownFolders])
   const isOpen = (key: string) => layout === 'list' && opened.has(key)
-  const toggle = (key: string) =>
+  // Closing a folder row hides its rows, so a selection there would act out of sight.
+  const toggle = (key: string) => {
+    clearSelection()
     setOpened((current) => {
       const next = new Set(current)
       if (!next.delete(key)) next.add(key)
       return next
     })
+  }
   const rover = roverOf(entries, focused, focusedFolder, isOpen)
   // The divider shows only when both the pinned and the rest hold one.
   const firstUnpinned = entries.findIndex((entry) => !pinnedEntry(entry, pins))
