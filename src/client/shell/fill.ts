@@ -1,0 +1,226 @@
+import { expectsRail, noteArrival } from '@/client/home/rail/expect'
+import { initialsOf } from '@/client/home/rail/initials'
+import { readShownCount } from '@/client/home/shown-count'
+import type { HomeSort } from '@/client/home/sort'
+import { isPublishedCopy } from '@/client/live/published'
+import type { RecentBoard } from '@/client/servers/servers'
+import { BOARDS_PARAM, CARRIED_CHOICES } from '@/shared/switch-carry'
+
+/**
+ * The keys the shell reads beside the ones `expect.ts` and `shown-count.ts` read
+ * for it, copied since a store's import would land in the inline script.
+ */
+export const SHELL_KEYS = {
+  rail: 'frameboard.home.rail',
+  layout: 'frameboard.home.layout',
+  keys: 'frameboard.characterKeys',
+  sort: 'frameboard.home.sort',
+} as const
+
+/** Every sort, typed so a new one fails here until the build draws its label. */
+const SORT_NAMES: Readonly<Record<HomeSort, true>> = {
+  edited: true,
+  created: true,
+  name: true,
+}
+
+export const SORTS = Object.keys(SORT_NAMES) as HomeSort[]
+
+/** How a rail row draws, one prototype piece each. */
+export type RowState = 'self' | 'running' | 'stopped' | 'missing'
+
+export const ROW_STATES: readonly RowState[] = [
+  'self',
+  'running',
+  'stopped',
+  'missing',
+]
+
+/** The words a piece holds for the fill to replace, in text and attributes alike. */
+export type ShellToken = 'name' | 'folder' | 'initials' | 'board' | 'sort'
+
+export function token(name: ShellToken): string {
+  return `{{${name}}}`
+}
+
+/** Each piece the build writes as a `<template data-shell="…">` for the fill to clone. */
+export type ShellPiece =
+  | 'frame'
+  | 'head-rail'
+  | 'rail-rail'
+  | 'rail-strip'
+  | 'hint'
+  | 'block-list'
+  | 'slot-grid'
+  | 'slot-list'
+  | `row-${RowState}`
+  | `initial-${RowState}`
+  | `sort-${HomeSort}`
+
+/** The marks the build sets inside the pieces, which only the static shell carries. */
+export const MARKS = {
+  /** The grid or the list, which the list piece replaces. */
+  block: 'data-shell-block',
+  /** Where the placeholders go. */
+  slots: 'data-shell-slots',
+  /** Where the rows go, valued `rail` or `strip`. */
+  rows: 'data-shell-rows',
+} as const
+
+/**
+ * Stores the choices a switch carried, then draws the home shell into an empty
+ * `#root` from the build's pieces, on `/` alone and never in a published copy.
+ */
+export function fillShell(doc: Document, href: string): void {
+  const url = new URL(href)
+  storeCarried(url.searchParams)
+  try {
+    draw(doc, url)
+  } finally {
+    for (const piece of doc.querySelectorAll('template[data-shell]')) {
+      piece.remove()
+    }
+  }
+}
+
+function storeCarried(params: URLSearchParams): void {
+  for (const [name, values] of Object.entries(CARRIED_CHOICES)) {
+    const value = params.get(name)
+    if (value === null || !(values as readonly string[]).includes(value)) {
+      continue
+    }
+    try {
+      localStorage.setItem(
+        SHELL_KEYS[name as keyof typeof CARRIED_CHOICES],
+        value,
+      )
+    } catch {
+      // A browser refusing storage lands with its own choices.
+    }
+  }
+}
+
+function draw(doc: Document, url: URL): void {
+  if (url.pathname !== '/' || isPublishedCopy(doc)) return
+  const root = doc.getElementById('root')
+  if (root === null || root.hasChildNodes()) return
+  const piece = (name: ShellPiece): DocumentFragment => {
+    const template = doc.querySelector<HTMLTemplateElement>(
+      `template[data-shell="${name}"]`,
+    )
+    if (template === null) throw new Error(`No shell piece ${name}`)
+    return template.content.cloneNode(true) as DocumentFragment
+  }
+
+  const frame = piece('frame')
+  noteArrival(url.search)
+  if (expectsRail()) {
+    const boards = carriedBoards(url.searchParams.get(BOARDS_PARAM))
+    const collapsed = stored(SHELL_KEYS.rail) === 'strip'
+    const rail = piece(collapsed ? 'rail-strip' : 'rail-rail')
+    const rows = mark(rail, `[${MARKS.rows}="rail"]`)
+    const initials = mark(rail, `[${MARKS.rows}="strip"]`)
+    for (const board of boards ?? []) {
+      const values = {
+        name: board.name,
+        folder: board.folder,
+        initials: initialsOf(board.name),
+      }
+      rows.append(filled(piece(`row-${stateOf(board)}`), values))
+      initials.append(filled(piece(`initial-${stateOf(board)}`), values))
+    }
+    if (boards !== null && boards.length <= 1) rows.after(piece('hint'))
+    const header = mark(frame, 'header')
+    header.parentElement?.before(rail)
+    const name = boards?.find((board) => board.self)?.name ?? ''
+    header.replaceWith(filled(piece('head-rail'), { board: name }))
+  }
+
+  const layout = stored(SHELL_KEYS.layout) === 'list' ? 'list' : 'grid'
+  if (layout === 'list') {
+    mark(frame, `[${MARKS.block}]`).replaceWith(piece('block-list'))
+  }
+  const slots = mark(frame, `[${MARKS.slots}]`)
+  for (let at = 0; at < readShownCount(); at += 1) {
+    slots.append(piece(`slot-${layout}`))
+  }
+  const by = SORTS.find((sort) => sort === stored(SHELL_KEYS.sort)) ?? 'edited'
+  root.append(filled(frame, { sort: piece(`sort-${by}`).textContent ?? '' }))
+}
+
+/** The list a switch carried, read as `servers/carry.ts` reads it, or null for none or one that does not read as boards. */
+export function carriedBoards(raw: string | null): RecentBoard[] | null {
+  if (raw === null) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  return Array.isArray(parsed) && parsed.every(isBoard) ? parsed : null
+}
+
+const BOARD_FIELDS = ['root', 'name', 'folder', 'running', 'self', 'missing']
+
+function isBoard(value: unknown): value is RecentBoard {
+  if (typeof value !== 'object' || value === null) return false
+  const board = value as Record<string, unknown>
+  return (
+    Object.keys(board).every((key) => BOARD_FIELDS.includes(key)) &&
+    typeof board.root === 'string' &&
+    board.root !== '' &&
+    typeof board.name === 'string' &&
+    typeof board.folder === 'string' &&
+    typeof board.running === 'boolean' &&
+    typeof board.self === 'boolean' &&
+    typeof board.missing === 'boolean'
+  )
+}
+
+/** Which prototype draws a board. The open board is running, as a switch always carries it. */
+function stateOf(board: RecentBoard): RowState {
+  if (board.self) return 'self'
+  if (board.missing) return 'missing'
+  return board.running ? 'running' : 'stopped'
+}
+
+function stored(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function mark(node: ParentNode, selector: string): Element {
+  const found = node.querySelector(selector)
+  if (found === null) throw new Error(`No shell mark ${selector}`)
+  return found
+}
+
+/** Replaces each token in the text and attributes under `node`, as text, so a board's name never reads as markup. */
+function filled<T extends Node>(
+  node: T,
+  values: Partial<Record<ShellToken, string>>,
+): T {
+  const swap = (text: string) =>
+    text.replace(
+      /\{\{(\w+)\}\}/g,
+      (whole, name: string) => values[name as ShellToken] ?? whole,
+    )
+  const walker = (node.ownerDocument ?? document).createTreeWalker(
+    node,
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+  )
+  for (let at: Node | null = walker.currentNode; at; at = walker.nextNode()) {
+    if (at.nodeType === Node.TEXT_NODE) {
+      const text = at as Text
+      text.data = swap(text.data)
+    } else if (at.nodeType === Node.ELEMENT_NODE) {
+      for (const attribute of (at as Element).attributes) {
+        attribute.value = swap(attribute.value)
+      }
+    }
+  }
+  return node
+}

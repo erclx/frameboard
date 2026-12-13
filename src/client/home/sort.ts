@@ -15,7 +15,7 @@ export interface HomeOrder {
   direction: SortDirection
 }
 
-const SORT_KEY = 'frameboard.home.sort'
+export const SORT_KEY = 'frameboard.home.sort'
 /** Its own key, so a `frameboard.home.sort` stored before directions keeps reading. */
 const DIRECTION_KEY = 'frameboard.home.sortDirection'
 const SORTS: readonly HomeSort[] = ['edited', 'created', 'name']

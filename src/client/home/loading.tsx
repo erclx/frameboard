@@ -38,10 +38,8 @@ export interface HomeLoadingProps {
 }
 
 /**
- * Home while the board loads, reading the remembered layout without
- * registering its actions, so the controls stay disabled until `Home` takes over.
- * The rail draws where home will draw it, so the cards never move sideways.
- * Each read handed in as a prop wins, so the build draws the static shell with no storage.
+ * Home while the board loads, its controls disabled until `Home` takes over,
+ * with the rail where home draws it. A read handed in as a prop wins, for the build.
  */
 export function HomeLoading(props: HomeLoadingProps) {
   const [layout] = useState(() => props.layout ?? readLayout())
