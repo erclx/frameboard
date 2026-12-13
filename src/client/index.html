@@ -7,6 +7,8 @@
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- Holds the first frame until #root is parsed, which the shell below draws into at once. -->
+    <link rel="expect" href="#root" blocking="render" />
     <script>
       // Sets the chrome's theme before the first paint, as the theme store
       // does once the app loads, so a dark board never paints light first.
@@ -21,25 +23,6 @@
       if (carried === 'light' || carried === 'dark' || carried === 'system') {
         saved = carried
       }
-      // A rail switch's carried choices win over the stored ones too, written
-      // before any module reads them. The keys and values mirror
-      // src/shared/switch-carry.ts and the stores that read each key.
-      var choices = {
-        rail: ['frameboard.home.rail', 'rail', 'strip'],
-        layout: ['frameboard.home.layout', 'grid', 'list'],
-        keys: ['frameboard.characterKeys', 'on', 'off'],
-      }
-      var params = new URLSearchParams(location.search)
-      for (var name in choices) {
-        var value = params.get(name)
-        if (choices[name].indexOf(value) > 0) {
-          try {
-            localStorage.setItem(choices[name][0], value)
-          } catch (error) {
-            // A browser refusing storage lands with its own choices.
-          }
-        }
-      }
       document.documentElement.classList.toggle(
         'dark',
         saved === 'dark' ||
@@ -47,6 +30,7 @@
             matchMedia('(prefers-color-scheme: dark)').matches),
       )
     </script>
+    <!-- frameboard:shell -->
   </head>
   <body>
     <div id="root"></div>

@@ -5,7 +5,7 @@ import { refreshActions, registerActions } from '@/client/actions/registry'
 
 export type HomeLayout = 'grid' | 'list'
 
-const LAYOUT_KEY = 'frameboard.home.layout'
+export const LAYOUT_KEY = 'frameboard.home.layout'
 
 /**
  * The home view's grid or list, remembered for the next visit, with

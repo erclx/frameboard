@@ -1,7 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import {
+  type Browser,
+  expect,
+  type Locator,
+  type Page,
+  test,
+} from '@playwright/test'
 import { PNG } from 'pngjs'
 
 import {
@@ -532,4 +538,122 @@ test.describe('a board switch landing', () => {
     ).toBe('off')
     expect(new URL(page.url()).search).toBe('')
   })
+})
+
+test.describe('the static home shell', () => {
+  let board: FixtureBoard
+  let server: BoardServer
+
+  test.beforeEach(async () => {
+    board = copyFixtureBoard('basic')
+    server = await serveBoard(board.root)
+  })
+
+  test.afterEach(async () => {
+    await server.stop()
+    board.cleanup()
+  })
+
+  /** A landing on this board, through its own single-use link, carrying `params`. */
+  async function landingLink(params: Record<string, string>): Promise<string> {
+    const link = new URL(await server.ticketUrl())
+    for (const [name, value] of Object.entries(params)) {
+      link.searchParams.set(name, value)
+    }
+    return link.toString()
+  }
+
+  /** A fresh tab on `link` whose rail list read never answers, after `hold` holds back its part. */
+  async function shoot(
+    browser: Browser,
+    link: string,
+    hold: (page: Page) => Promise<void>,
+    drawn: (page: Page) => Promise<void>,
+  ): Promise<PNG> {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 720 },
+      reducedMotion: 'reduce',
+    })
+    const page = await context.newPage()
+    await page.route('**/api/boards/list', () => {})
+    await hold(page)
+    await page.goto(link)
+    await drawn(page)
+    await page.evaluate(() => document.fonts.ready)
+    const shot = PNG.sync.read(await page.screenshot())
+    await context.close()
+    return shot
+  }
+
+  /** The page with every script but the inline ones held back, so the static shell alone draws. */
+  function staticShell(browser: Browser, link: string): Promise<PNG> {
+    return shoot(
+      browser,
+      link,
+      async (page) => {
+        await page.route('**/assets/*.js', (route) => route.abort())
+      },
+      (page) => expect(page.locator('#root [data-shell-slots]')).toHaveCount(1),
+    )
+  }
+
+  /** The page with its socket held shut, so React stays on the loading home it draws first. */
+  function reactShell(browser: Browser, link: string): Promise<PNG> {
+    return shoot(
+      browser,
+      link,
+      (page) => page.routeWebSocket('**/api/live', () => {}),
+      async (page) => {
+        await expect(page.locator('#root [data-shell-slots]')).toHaveCount(0)
+        await expect(page.locator('[data-placeholder]').first()).toBeVisible()
+      },
+    )
+  }
+
+  function differingPixels(first: PNG, second: PNG): number {
+    let differing = 0
+    for (let at = 0; at < first.data.length; at += 4) {
+      if (first.data.readUInt32BE(at) !== second.data.readUInt32BE(at)) {
+        differing += 1
+      }
+    }
+    return differing
+  }
+
+  const boards = JSON.stringify([
+    {
+      root: '/home/ada/basic',
+      name: 'basic',
+      folder: '~/basic',
+      running: true,
+      self: true,
+      missing: false,
+    },
+    {
+      root: '/home/ada/elsewhere',
+      name: 'elsewhere',
+      folder: '~',
+      running: false,
+      self: false,
+      missing: false,
+    },
+  ])
+
+  const VARIANTS: [string, Record<string, string>][] = [
+    ['the rail over the grid', { landing: 'home', boards }],
+    ['the rail over the list', { landing: 'home', layout: 'list', boards }],
+    ['the strip', { landing: 'home', rail: 'strip', boards }],
+    ['a tab no switch landed, with no rail', {}],
+  ]
+
+  for (const [name, params] of VARIANTS) {
+    test(`draws ${name} as React's first frame draws it`, async ({
+      browser,
+    }) => {
+      const shell = await staticShell(browser, await landingLink(params))
+      const react = await reactShell(browser, await landingLink(params))
+
+      expect(differingPixels(shell, react)).toBe(0)
+    })
+  }
 })

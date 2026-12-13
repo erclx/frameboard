@@ -17,15 +17,15 @@ Capture scripts are in `canon/context/development/capture-scripts.md`, and `web/
 
 These gate a change, and `bun run check:changed` is the one the pre-push hook runs. CI runs the full suites.
 
-| Command                            | Purpose                                                                                                |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `bun run check:changed`            | Runs typecheck, lint, format, the shell check, `canon gate`, and the tests beside the changed files    |
-| `bun run check`                    | Gates locally and writes nothing, running typecheck, lint, format, unit tests, build, and `canon gate` |
-| `bun run check:full`               | Runs `check`, then `test:e2e`                                                                          |
-| `bun run typecheck`                | Runs `tsc --noEmit` over `src/`, `e2e/`, and the root configs                                          |
-| `bun run lint`, `bun run lint:fix` | Runs oxlint with zero warnings allowed, and auto-fixes its issues                                      |
-| `bun run format`                   | Auto-fixes oxfmt formatting                                                                            |
-| `bun run build`                    | Builds the client into `dist/client/` with Vite, then `dist/cli.js` and `dist/hook.js` with rolldown   |
+| Command                            | Purpose                                                                                                                 |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `bun run check:changed`            | Runs typecheck, lint, format, the shell check, `canon gate`, and the tests beside the changed files                     |
+| `bun run check`                    | Gates locally and writes nothing, running typecheck, lint, format, unit tests, build, and `canon gate`                  |
+| `bun run check:full`               | Runs `check`, then `test:e2e`                                                                                           |
+| `bun run typecheck`                | Runs `tsc --noEmit` over `src/`, `e2e/`, and the root configs                                                           |
+| `bun run lint`, `bun run lint:fix` | Runs oxlint with zero warnings allowed, and auto-fixes its issues                                                       |
+| `bun run format`                   | Auto-fixes oxfmt formatting                                                                                             |
+| `bun run build`                    | Builds the client into `dist/client/` with Vite, writes the home shell into its page, then the CLI and hook by rolldown |
 
 Four conditions sit behind those commands, and `check:shell` needs `shfmt` and `shellcheck` on the machine.
 

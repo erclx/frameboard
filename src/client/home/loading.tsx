@@ -6,12 +6,12 @@ import { cn } from '@/client/lib/cn'
 
 import { FilterField } from './filter-field'
 import { HomeHeader } from './header'
-import { readLayout } from './layout'
+import { type HomeLayout, readLayout } from './layout'
 import { ROW_COLUMNS } from './project-card'
 import { expectsRail } from './rail/expect'
 import { BoardRail } from './rail/rail'
 import { MOST_PLACEHOLDERS, readShownCount } from './shown-count'
-import { type HomeSort, readOrder } from './sort'
+import { type HomeOrder, type HomeSort, readOrder } from './sort'
 
 /** Each placeholder's key, a fixed name per slot, since the slots never reorder. */
 const SLOTS = Array.from(
@@ -28,16 +28,26 @@ const SORT_LABELS: Readonly<Record<HomeSort, string>> = {
   name: 'Name',
 }
 
+export interface HomeLoadingProps {
+  layout?: HomeLayout
+  /** How many placeholders to draw, capped as the remembered count is. */
+  count?: number
+  /** Whether the rail draws. */
+  rail?: boolean
+  order?: HomeOrder
+}
+
 /**
- * Home while the board loads, reading the remembered layout without
- * registering its actions, so the controls stay disabled until `Home` takes over.
- * The rail draws where home will draw it, so the cards never move sideways.
+ * Home while the board loads, its controls disabled until `Home` takes over,
+ * with the rail where home draws it. A read handed in as a prop wins, for the build.
  */
-export function HomeLoading() {
-  const [layout] = useState(readLayout)
-  const [order] = useState(readOrder)
-  const [slots] = useState(() => SLOTS.slice(0, readShownCount()))
-  const [rail] = useState(expectsRail)
+export function HomeLoading(props: HomeLoadingProps) {
+  const [layout] = useState(() => props.layout ?? readLayout())
+  const [order] = useState(() => props.order ?? readOrder())
+  const [slots] = useState(() =>
+    SLOTS.slice(0, props.count ?? readShownCount()),
+  )
+  const [rail] = useState(() => props.rail ?? expectsRail())
   return (
     <div className="flex min-h-full text-body">
       {rail ? <BoardRail /> : null}

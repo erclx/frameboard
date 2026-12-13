@@ -65,7 +65,7 @@ export function takeCarriedBoards(raw: string | null): RecentBoard[] | null {
 
 /**
  * Seeds the rail with the list a switch carried and returns `href` without
- * the carry, or null when it carried nothing. `index.html` already stored the choices.
+ * the carry, or null when it carried nothing. The page's shell script already stored the choices.
  */
 export function landCarry(href: string): string | null {
   const url = new URL(href)

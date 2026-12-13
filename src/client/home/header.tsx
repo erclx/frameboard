@@ -112,7 +112,11 @@ function RailTitle() {
       >
         <PanelLeft aria-hidden className="size-4" />
       </button>
-      <span className="min-w-0 cursor-default truncate text-panel font-semibold select-none">
+      {/* Marked for the static shell, which writes the carried name here before React draws. */}
+      <span
+        data-board-name
+        className="min-w-0 cursor-default truncate text-panel font-semibold select-none"
+      >
         {name ?? ''}
       </span>
     </span>

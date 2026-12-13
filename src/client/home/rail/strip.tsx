@@ -11,9 +11,9 @@ import type { RecentBoard } from '@/client/servers/servers'
 
 import { Mark } from '../mark'
 import { type BoardActs, BoardMenu } from './board-menu'
+import { initialsOf } from './initials'
 import {
   type BoardPicks,
-  initialsOf,
   opensNewTab,
   pickOnNewTabKey,
   statusOf,

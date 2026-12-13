@@ -29,9 +29,9 @@ import { contrastOnPage } from '@/test/contrast'
 
 import { Home } from '../home'
 import { RAIL_KEY, railStore } from './collapse'
+import { initialsOf } from './initials'
 import { BoardRail } from './rail'
 import { railSelection, recentStore } from './recent'
-import { initialsOf } from './recent'
 
 const SELF: RecentBoard = {
   root: '/home/ada/Documents/Frameboard',
@@ -203,6 +203,22 @@ describe('board rail', () => {
   afterEach(() => {
     cleanup()
     act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  it('draws the boards and the collapse it is handed over the stores', () => {
+    render(
+      <TooltipProvider>
+        <BoardRail
+          boards={[SELF, CLIENT]}
+          collapsed
+          calls={boardServer({ boards: [] }).calls}
+        />
+      </TooltipProvider>,
+    )
+
+    expect(
+      within(rail()).getByRole('button', { name: /^client-site,/ }),
+    ).toHaveTextContent('CS')
   })
 
   it('reads the list once when the home rail takes over from the loading one', async () => {
