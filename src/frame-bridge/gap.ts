@@ -13,7 +13,15 @@ import {
 } from '@/shared/frame-bridge/gap'
 import type { FramePoint, PickedElement } from '@/shared/frame-bridge/messages'
 
-import { carriedAs, endLift, inFlow, isLiftable, lift, overHome } from './carry'
+import {
+  canStand,
+  carriedAs,
+  endLift,
+  inFlow,
+  isLiftable,
+  lift,
+  overHome,
+} from './carry'
 import type { Handlers } from './handler'
 import { shownMeasure } from './measure'
 import {
@@ -407,7 +415,7 @@ export const gapHandlers: Handlers = {
     const as = withPending(() => carriedAs(element))
     const out = as === 'free' || !at || (gap !== null && placesFree(gap))
     const step = () => {
-      if (by && as !== 'text' && out && isLiftable(element)) lift(element, by)
+      if (by && as !== 'text' && out && canStand(element)) lift(element, by)
       else endLift()
       return shownMeasure(index)
     }

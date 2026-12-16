@@ -215,6 +215,8 @@ export interface LiftedBox {
   height?: number
   /** For text alone, how it keeps its lines. */
   line?: 'nowrap' | 'wrap'
+  /** For a component copy, that its tag draws a box of its own, so a placement gives it none. */
+  boxed?: boolean
 }
 
 /** One measured element, as the overlay draws it and a press reads it. */
@@ -389,6 +391,7 @@ export const liftedBoxSchema: z.ZodType<LiftedBox | null> = z
     width: finite.optional(),
     height: finite.optional(),
     line: z.enum(['nowrap', 'wrap']).optional(),
+    boxed: z.boolean().optional(),
   })
   .nullable()
 

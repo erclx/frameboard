@@ -222,6 +222,106 @@ describe('carrying an element out of the flow', () => {
   })
 })
 
+/** Defines each copy's tag in the frame, drawing its main in a shadow root as the project's script does. */
+const DEFINE = `<script data-frameboard>
+for (const [name, main] of Object.entries({
+  'fb-card': '<style>:host { display: contents }</style><section style="width:80px;height:40px"></section>',
+  'fb-fill': '<style>:host { display: contents }</style><section style="height:40px"></section>',
+  'fb-old': '<style>:host { display: contents }</style><section style="position:absolute;left:40px;top:60px;width:80px;height:40px"></section>',
+  'fb-row': '<style>:host { display: flex; width: 80px; height: 40px }</style><i></i>',
+  'fb-chip': '<style>:host { display: contents }</style><b style="display:inline-block;width:30px;height:16px"></b>',
+})) customElements.define(name, class extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = main }
+})
+</script>`
+
+describe('carrying a component copy', () => {
+  it('draws it as far as the pointer went, in the box its place needs', async () => {
+    const frame = await mount(`${DEFINE}<fb-card></fb-card><div></div>`)
+
+    const box = await carry(frame, { x: 50, y: 70 })
+
+    expect(await carriedAs(frame)).toBe('free')
+    expect(box).toEqual({ x: 50, y: 70, width: 80, height: 40 })
+    expect(await landing(frame, { x: 50, y: 70 })).toEqual({
+      hash: HASH,
+      parent: FIRST - 1,
+      x: 50,
+      y: 70,
+    })
+  })
+
+  it('puts it back as it was', async () => {
+    const frame = await mount(`${DEFINE}<fb-card></fb-card>`)
+    const before = frame.contentDocument?.body.innerHTML
+    await carry(frame, { x: 50, y: 70 })
+
+    const box = await carry(frame, undefined, null)
+
+    expect(box).toEqual({ x: 0, y: 0, width: 80, height: 40 })
+    expect(frame.contentDocument?.body.innerHTML).toBe(before)
+  })
+
+  it('keeps the width of one whose main fills its parent', async () => {
+    const frame = await mount(`${DEFINE}<fb-fill></fb-fill>`)
+
+    expect(await carry(frame, { x: 5, y: 5 })).toMatchObject({ width: 400 })
+    expect(await landing(frame, { x: 5, y: 5 })).toMatchObject({ width: 400 })
+  })
+
+  it('follows the pointer from where a main holding its own place draws', async () => {
+    const frame = await mount(`${DEFINE}<fb-old></fb-old>`)
+
+    expect(await carry(frame, { x: 10, y: 20 })).toEqual({
+      x: 50,
+      y: 80,
+      width: 80,
+      height: 40,
+    })
+    expect(await landing(frame, { x: 10, y: 20 })).toMatchObject({
+      x: 10,
+      y: 20,
+    })
+  })
+
+  it('says a tag its main gives a box needs none', async () => {
+    const frame = await mount(`${DEFINE}<fb-row></fb-row>`)
+
+    expect(await landing(frame, { x: 5, y: 5 })).toMatchObject({ boxed: true })
+  })
+
+  it('still carries one a placement left with no box', async () => {
+    const frame = await mount(
+      `${DEFINE}<fb-card style="position:absolute;left:240px;top:270px"></fb-card>`,
+    )
+
+    expect(await carriedAs(frame)).toBe('free')
+    expect(await carry(frame, { x: 50, y: 70 })).toMatchObject({ x: 50, y: 70 })
+  })
+
+  it.each([
+    [
+      'a wrapper drawing no box',
+      '<div style="display:contents"><i></i></div>',
+      FIRST,
+    ],
+    [
+      'a table row',
+      '<table><tbody><tr><td>x</td></tr></tbody></table>',
+      FIRST + 2,
+    ],
+  ])('never lifts or places %s', async (_case, body, index) => {
+    const frame = await mount(body)
+    const before = frame.contentDocument?.body.innerHTML
+
+    await carry(frame, { x: 50, y: 200 }, undefined, index)
+
+    expect(await carriedAs(frame, index)).toBeNull()
+    expect(frame.contentDocument?.body.innerHTML).toBe(before)
+    expect(await landing(frame, { x: 50, y: 200 }, index)).toBeNull()
+  })
+})
+
 describe('carrying a child of flex', () => {
   const CARD =
     '<section style="display:flex;width:200px;height:60px"><div id="a" style="width:80px"></div><div id="b" style="width:80px"></div></section>'
@@ -311,6 +411,12 @@ describe('how a drag carries an element', () => {
       '<div style="display:grid"><i></i></div>',
       FIRST + 1,
       null,
+    ],
+    [
+      'a copy drawn as a badge in a sentence',
+      `${DEFINE}<p>New <fb-chip></fb-chip></p>`,
+      FIRST + 1,
+      'text',
     ],
     ['a placed shape', '<div style="position:absolute"></div>', FIRST, null],
     [

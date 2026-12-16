@@ -308,6 +308,7 @@ export function placeElement(
   const text = !copy && ownText(element) !== null
   const pinned = (axis: PlacedSize) =>
     spot?.pin === true && own?.counted?.[axis] !== undefined
+  // A copy's spot names a width only where its main would draw another, whatever width its tag held unused.
   // Text alone sizes itself, and a frozen flow width runs it past its frame, so only wrapped lines and a pinned percentage keep a width.
   const axes: readonly PlacedSize[] = copy
     ? ['width']
@@ -319,7 +320,8 @@ export function placeElement(
         : []
   const sized: PlacedSize[] = spot
     ? axes.filter(
-        (axis) => spot[axis] !== undefined && (!own?.[axis] || pinned(axis)),
+        (axis) =>
+          spot[axis] !== undefined && (copy || !own?.[axis] || pinned(axis)),
       )
     : []
   const box = spot

@@ -21,7 +21,7 @@ import {
 import type { FrameBox } from '@/shared/frame-bridge/messages'
 
 import { carriedAs } from './carry'
-import { drawnRect, drawsBox } from './drawn-box'
+import { drawnRect, drawsBox, isGivenBox } from './drawn-box'
 import type { Handlers } from './handler'
 import { readLayout } from './live-element'
 import { onPreviewMove } from './preview-move'
@@ -78,14 +78,15 @@ export function takesTurn(element: Element): boolean {
 
 /**
  * How a live element takes a corner resize, null for one its `rotate` turns
- * or its transform tilts in 3D, whose outline corners are not its own, and
- * for inline content a width cannot size.
+ * or its transform tilts in 3D, whose outline corners are not its own, for
+ * inline content a width cannot size, and for a copy in the box its place gave it.
  */
 export function readResize(element: Element): ResizeRead | null {
   const kind = resizeKindOf(element)
   const style = getComputedStyle(element)
   if (
     !kind ||
+    isGivenBox(element) ||
     degreesOf(style.rotate) !== 0 ||
     style.transform.startsWith('matrix3d(')
   ) {
@@ -169,6 +170,8 @@ export function placedIn(
   }
   const style = getComputedStyle(element)
   if (style.position !== 'absolute' && style.position !== 'fixed') return null
+  // Its offsets move nothing while its tag draws no box.
+  if (style.display === 'contents') return null
   const left = parseFloat(style.left)
   const top = parseFloat(style.top)
   return Number.isNaN(left) || Number.isNaN(top) ? null : { left, top }
