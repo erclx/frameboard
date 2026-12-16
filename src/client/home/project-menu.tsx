@@ -372,6 +372,8 @@ function MenuItem({
   return (
     <ContextMenuItem
       variant={variant}
+      // Grows past one line for a delete counting many folders and projects.
+      className="h-auto min-h-7 py-1"
       disabled={!action || !isEnabled(action)}
       aria-keyshortcuts={keyName}
       onClick={() => action?.run()}
