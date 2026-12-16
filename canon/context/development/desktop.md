@@ -100,6 +100,12 @@ Holds electron-builder's build resources, which never ship, rendered once from `
 
 `.github/workflows/desktop.yml` builds an AppImage and deb for Linux and an x64 installer for Windows on a pull request touching `desktop/` or the root modules it builds from. A `v` tag or a dispatch also builds a dmg and zip for macOS arm64 and x64, and the tag attaches all of them to the release.
 
+The build also copies each installer to a name without its version, and the tag attaches those copies beside the versioned files, which the updater downloads by name. The landing page links the copies under `releases/latest/download/`, so renaming one breaks its link:
+
+- `Frameboard-win-x64.exe`
+- `Frameboard-mac-arm64.dmg` and `Frameboard-mac-x64.dmg`
+- `Frameboard-linux-x86_64.AppImage` and `Frameboard-linux-amd64.deb`
+
 A dispatch setting `windows_drive_repeat` builds Windows alone and drives it that many times, which is how a Windows drive flake is measured.
 
 - The macOS build is ad-hoc signed with `mac.identity: "-"`, so Gatekeeper blocks a downloaded copy until the user chooses Open Anyway
