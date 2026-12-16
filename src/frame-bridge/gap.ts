@@ -16,7 +16,13 @@ import type { FramePoint, PickedElement } from '@/shared/frame-bridge/messages'
 import { carriedAs, endLift, inFlow, isLiftable, lift, overHome } from './carry'
 import type { Handlers } from './handler'
 import { shownMeasure } from './measure'
-import { endPreviewMove, inFileOrder, previewMove } from './preview-move'
+import {
+  endPreviewMove,
+  inFileOrder,
+  isReordered,
+  previewMove,
+} from './preview-move'
+import { drawTogether, showPending, withPending } from './shared-paint'
 
 /** The page's root and wrapper elements, a point on which picks no element. */
 const FRAME_LEVEL = new Set(['html', 'body'])
@@ -382,13 +388,15 @@ export const gapHandlers: Handlers = {
     const element =
       renderedHash(document) === hash ? elementAt(document, index) : null
     if (!element) {
+      showPending()
       endLift()
       endPreviewMove()
       return null
     }
-    const gap = at && moveGapAt(at, index)
+    const gap = at && withPending(() => moveGapAt(at, index))
     const parent = gap?.flow ? elementAt(document, gap.parent) : null
     if (gap && parent !== null && parent === element.parentElement) {
+      showPending()
       endLift()
       previewMove(
         element,
@@ -396,12 +404,20 @@ export const gapHandlers: Handlers = {
       )
       return shownMeasure(index)
     }
-    endPreviewMove()
-    const as = carriedAs(element)
+    const as = withPending(() => carriedAs(element))
     const out = as === 'free' || !at || (gap !== null && placesFree(gap))
-    if (by && as !== 'text' && out && isLiftable(element)) lift(element, by)
-    else endLift()
-    return shownMeasure(index)
+    const step = () => {
+      if (by && as !== 'text' && out && isLiftable(element)) lift(element, by)
+      else endLift()
+      return shownMeasure(index)
+    }
+    // A reorder moves nodes rather than one style, so leaving it shows at once.
+    if (isReordered() || !isLiftable(element)) {
+      endPreviewMove()
+      return step()
+    }
+    const { value, at: shows } = drawTogether(element, step)
+    return value && { ...value, at: shows }
   },
   paint: ({ fill }) => paintOf(fill),
 }

@@ -243,6 +243,8 @@ export interface MemberMeasure {
 export interface ShownMeasure {
   hash: string
   measure: MemberMeasure
+  /** When the frame shows it, in ms since the epoch: the first paint at or past this, absent for one shown already. */
+  at?: number
 }
 
 /** An element past its frame's viewport, by file index, with the offsets a press on its ghost drags. */
@@ -395,7 +397,11 @@ export const memberMeasuresSchema: z.ZodType<MemberMeasure[] | null> = z
   .nullable()
 
 export const shownMeasureSchema: z.ZodType<ShownMeasure | null> = z
-  .object({ hash: z.string(), measure: memberMeasureSchema })
+  .object({
+    hash: z.string(),
+    measure: memberMeasureSchema,
+    at: finite.optional(),
+  })
   .nullable()
 
 export const frameOverflowSchema: z.ZodType<FrameOverflow | null> = z

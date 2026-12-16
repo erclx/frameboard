@@ -4,6 +4,7 @@ import { LOOK_MARKER, RENDERED_HASH } from '@/shared/theme'
 
 import type { Handlers } from './handler'
 import { shownMeasure } from './measure'
+import { drawTogether } from './shared-paint'
 
 /** An inline declaration a preview replaced, kept so it can be put back. */
 interface Replaced {
@@ -98,9 +99,14 @@ export function previewHandlers(announce: () => void): Handlers {
       return null
     },
     'preview-styles': ({ index, declarations }) => {
-      previewStep(index, declarations)
-      // Read in the same task, so the board draws its outline in the paint that shows the step.
-      return shownMeasure(index)
+      const element = elementAt(document, index)
+      const step = () => {
+        previewStep(index, declarations)
+        return shownMeasure(index)
+      }
+      if (!(element instanceof HTMLElement)) return step()
+      const { value, at } = drawTogether(element, step)
+      return value && { ...value, at }
     },
     // A write of exactly what the previews show landed with no reload, so a later cancel restores the written value.
     'keep-previews': () => {

@@ -1,4 +1,8 @@
-import type { CarriedAs, ResizeRead } from '@/shared/frame-bridge/live-element'
+import type {
+  CarriedAs,
+  ResizeRead,
+  ShownMeasure,
+} from '@/shared/frame-bridge/live-element'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 
 import type { GroupMember, MemberEdit } from '../element/group'
@@ -105,8 +109,8 @@ export type Gesture =
       as: CarriedAs | null
       /** How far the drag carried it, in its frame's whole pixels, which the drop lands it by. */
       by: Point
-      /** Resolves once the frame drew the last step, so the outline holds there after a release. */
-      drawn: Promise<void>
+      /** Where the frame draws the last step, so the outline holds there after a release. */
+      drawn: Promise<ShownMeasure | null>
     }
   /** A press on a corner of several selected elements' box, which a drag turns into a scale of them. */
   | { kind: 'group-corner'; corner: Corner }

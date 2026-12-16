@@ -1,11 +1,14 @@
 import type { Gap } from '@/shared/frame-bridge/gap'
-import type { LiftedBox } from '@/shared/frame-bridge/live-element'
+import type {
+  LiftedBox,
+  ShownMeasure,
+} from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
 import type { FrameRecord } from '@/shared/records/list'
 
 import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
-import { holdMeasure } from '../element/measures'
+import { holdAtPaint } from '../element/measures'
 import { type BoardPoint, frameUnder } from '../notes/pick'
 import type { ElementKey } from '../selection'
 
@@ -104,11 +107,11 @@ export async function previewMove(
   at: BoardPoint | null,
   key: ElementKey,
   by?: BoardPoint,
-): Promise<void> {
+): Promise<ShownMeasure | null> {
   const { frame: ref, index, hash } = key
   const frame = frames.find((each) => each.ref === ref)
   const iframe = iframeOf(container, ref)
-  if (!frame || !iframe) return
+  if (!frame || !iframe) return null
   const page = pageBox(frame.box, frame.device, frame.turn)
   const over = at && frameUnder(frames, at)?.ref === ref ? at : null
   const shown = await request(iframe, 'preview-move', {
@@ -117,7 +120,8 @@ export async function previewMove(
     at: over && { x: over.x - page.x, y: over.y - page.y },
     ...(at && by ? { by } : {}),
   })
-  if (shown) holdMeasure(ref, shown)
+  if (shown) void holdAtPaint(ref, shown)
+  return shown
 }
 
 /** Where a free drop lands an element on the board, its `left` and `top` as a board point, and the size it drew at. */

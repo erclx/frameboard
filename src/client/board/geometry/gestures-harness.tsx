@@ -411,6 +411,7 @@ export function setup(
       previewMove: async (_layer, _frames, at, _key, by) => {
         reorders.push(at)
         carried.push(by ?? null)
+        return null
       },
       crossElements: async (_layer, page, _frames, at, elements) => {
         crossings.push({ page, at, elements })

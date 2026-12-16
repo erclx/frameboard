@@ -7,6 +7,7 @@ import type {
   Offsets,
   ResizeRead,
   Rotation,
+  ShownMeasure,
 } from '@/shared/frame-bridge/live-element'
 
 import { request } from '../bridge/channel'
@@ -291,7 +292,7 @@ export function startElementResize(
     return read
   })
   // The last step's answer, which the release holds the outline at.
-  let drawn: Promise<void> = Promise.resolve()
+  let drawn: Promise<ShownMeasure | null> = Promise.resolve(null)
   const putBack = () => void previewStep(key, [])
   const declarations = (
     size: ElementSize & { crossed?: Crossed },
@@ -439,7 +440,7 @@ export function startPlacedMove(
     { property: 'left', value: `${left}px` },
     { property: 'top', value: `${top}px` },
   ]
-  let drawn: Promise<void> = Promise.resolve()
+  let drawn: Promise<ShownMeasure | null> = Promise.resolve(null)
   const putBack = () => void previewStep(key, [])
   return {
     preview: (offsets) => {

@@ -75,7 +75,7 @@ describe('carrying an element out of the flow', () => {
     const box = await carry(frame, { x: 50, y: 70 })
 
     expect(box).toEqual({ x: 60, y: 80, width: 80, height: 40 })
-    expect(topOf(frame, '#b')).toBe(0)
+    await expect.poll(() => topOf(frame, '#b')).toBe(0)
   })
 
   it('puts it back with its style as it was', async () => {
@@ -175,7 +175,9 @@ describe('carrying an element out of the flow', () => {
 
     await carry(frame, { x: 150, y: 150 }, { x: 190, y: 170 }, FIRST + 1)
 
-    expect(frame.contentDocument?.elementFromPoint(190, 170)?.id).toBe('a')
+    await expect
+      .poll(() => frame.contentDocument?.elementFromPoint(190, 170)?.id)
+      .toBe('a')
   })
 
   it('answers nothing on a page showing other bytes', async () => {

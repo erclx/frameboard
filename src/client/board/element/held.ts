@@ -1,11 +1,13 @@
 import { createStore } from 'zustand/vanilla'
 
-import type { ResizeRead } from '@/shared/frame-bridge/live-element'
+import type {
+  ResizeRead,
+  ShownMeasure,
+} from '@/shared/frame-bridge/live-element'
 
 import type { Box } from '../geometry/box'
 import { landedKey } from '../inspector/element/write'
 import { type ElementKey, selectionStore } from '../selection'
-import { heldMeasures } from './measures'
 
 /** A released drag's outline, held where the last preview drew the element. */
 export interface HeldOutline {
@@ -40,14 +42,16 @@ export function heldOutline(): HeldOutline | null {
  */
 export function holdThrough(
   pressed: ElementKey,
-  drawn: Promise<unknown>,
+  drawn: Promise<ShownMeasure | null>,
   landing: Promise<boolean>,
 ): void {
   let over = false
   const key = landedKey(pressed)
-  void drawn.then(() => {
-    const member = over ? undefined : heldMeasures([key])?.[0]
-    if (member) holdOutline({ key, box: member.box, read: member.read })
+  // At the answer rather than its paint, since a fast write can land before that paint.
+  void drawn.then((shown) => {
+    if (over || shown?.hash !== key.hash) return
+    const { box, read } = shown.measure
+    holdOutline({ key, box, read })
   })
   void landing.then((written) => {
     over = true

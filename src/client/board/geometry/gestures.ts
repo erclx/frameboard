@@ -940,7 +940,7 @@ export function attachGestures(
             box: gesture.box,
             as: stores.carriedAs(gesture.key),
             by: { x: 0, y: 0 },
-            drawn: Promise.resolve(),
+            drawn: Promise.resolve(null),
           }
         : { kind: 'none' }
       if (gesture.kind === 'carry' && gesture.as !== 'text') {

@@ -1,5 +1,7 @@
 import { holdOrder } from '@/shared/frame-bridge/elements'
 
+import { whenShown } from './shared-paint'
+
 /** An element a preview moved among its siblings, and the node it sits before in the file. */
 interface Moved {
   element: Element
@@ -80,5 +82,12 @@ function restore(): void {
 
 /** Tells each listener a preview moved an element, as a lift does too. */
 export function tellMoved(): void {
-  for (const listener of listeners) listener()
+  whenShown(() => {
+    for (const listener of listeners) listener()
+  })
+}
+
+/** Whether a preview holds an element out of its file order. */
+export function isReordered(): boolean {
+  return moved !== null
 }

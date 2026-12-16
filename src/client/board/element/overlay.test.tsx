@@ -25,7 +25,7 @@ import {
   selectionStore,
 } from '../selection'
 import { heldOutline, holdOutline, holdThrough } from './held'
-import { previewStep } from './measures'
+import { holdAtPaint, previewStep } from './measures'
 import { ElementGhosts, ElementOverlay } from './overlay'
 import { rotatingStore } from './rotate'
 import { editingTextStore, newTextStore } from './text-in-place'
@@ -1165,9 +1165,34 @@ describe('ElementOverlay', () => {
         ]),
       )
 
-      expect([outline(drawn)?.style.left, outline(drawn)?.style.width]).toEqual(
-        ['110px', '60px'],
+      await expect
+        .poll(() => [outline(drawn)?.style.left, outline(drawn)?.style.width])
+        .toEqual(['110px', '60px'])
+    })
+
+    it('waits for the paint the frame shows the step in, so neither leads', async () => {
+      const container = await mountFrame()
+      act(() => selectElement(selectionStore, 'studio/home', HEADING))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
       )
+      await expect.poll(() => outline(drawn)?.style.width).toBe('248px')
+      const at = performance.timeOrigin + performance.now() + 60
+      const measure = {
+        index: 3,
+        box: { x: 30, y: 20, width: 60, height: 37 },
+        read: null,
+        placed: null,
+        nested: false,
+        margin: { top: 0, right: 0, bottom: 0, left: 0 },
+      }
+
+      const held = holdAtPaint(HERO.ref, { hash: HASH, measure, at })
+      await new Promise((painted) => requestAnimationFrame(painted))
+      const before = outline(drawn)?.style.width
+      await act(() => held)
+
+      expect([before, outline(drawn)?.style.width]).toEqual(['248px', '60px'])
     })
 
     it('never blanks between the bytes a release wrote and their measure', async () => {
@@ -1182,6 +1207,38 @@ describe('ElementOverlay', () => {
       await act(() => step)
 
       // The selection moves to the written bytes, which the page does not show yet.
+      act(() =>
+        selectElement(selectionStore, 'studio/home', {
+          ...HEADING,
+          hash: 'd'.repeat(64),
+        }),
+      )
+
+      expect(outline(drawn)?.style.width).toBe('60px')
+    })
+
+    it('holds the released outline through a write that lands before its last step paints', async () => {
+      const container = await mountFrame()
+      act(() => selectElement(selectionStore, 'studio/home', HEADING))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={container} />,
+      )
+      await expect.poll(() => outline(drawn)?.style.width).toBe('248px')
+      const step = Promise.resolve({
+        hash: HASH,
+        at: performance.timeOrigin + performance.now() + 1000,
+        measure: {
+          index: 3,
+          box: { x: 30, y: 20, width: 60, height: 37 },
+          read: null,
+          placed: null,
+          nested: false,
+          margin: { top: 0, right: 0, bottom: 0, left: 0 },
+        },
+      })
+
+      holdThrough(HEADING, step, new Promise(() => {}))
+      await act(() => step)
       act(() =>
         selectElement(selectionStore, 'studio/home', {
           ...HEADING,

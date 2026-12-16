@@ -59,7 +59,7 @@ describe('preview-styles', () => {
         placed: { left: 70, top: 20 },
       },
     })
-    expect(shape(frame)?.style.scale).toBe('-1 1')
+    await expect.poll(() => shape(frame)?.style.scale).toBe('-1 1')
   })
 
   it('drops what the last step set and the next one leaves out', async () => {

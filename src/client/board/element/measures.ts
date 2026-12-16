@@ -64,27 +64,53 @@ export function heldMeasures(
 
 /**
  * Shows one drag step's declarations on the element's live node in place of
- * the last step's, or puts that back on none, then holds where the frame
- * answers it drew, so the outline paints with the shape.
+ * the last step's, or puts that back on none, answering where the frame draws
+ * it, which the outline moves to in the paint that shows it.
  */
 export async function previewStep(
   key: ElementKey,
   declarations: PreviewDeclaration[],
-): Promise<void> {
+): Promise<ShownMeasure | null> {
   const iframe = liveIframe(key.frame)
-  if (!iframe) return
+  if (!iframe) return null
   const shown = await request(iframe, 'preview-styles', {
     index: key.index,
     declarations,
   })
-  if (shown) holdMeasure(key.frame, shown)
+  if (shown) void holdAtPaint(key.frame, shown)
+  return shown
+}
+
+/** How long the board waits on a paint at most, since a hidden tab paints none. */
+const PAINT_WAIT_MS = 100
+
+/** Resolves in the first paint at or past `at`, which a frame's own page shows the step in too. */
+function paintAt(at: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, PAINT_WAIT_MS)
+    const tick = (time: number) => {
+      if (performance.timeOrigin + time < at) {
+        requestAnimationFrame(tick)
+        return
+      }
+      clearTimeout(timer)
+      resolve()
+    }
+    requestAnimationFrame(tick)
+  })
+}
+
+/** Holds a drag step's measure from the paint its frame shows the step in. */
+export async function holdAtPaint(
+  frame: string,
+  shown: ShownMeasure,
+): Promise<void> {
+  if (shown.at !== undefined) await paintAt(shown.at)
+  holdMeasure(frame, shown)
 }
 
 /** Takes one member's newer measure into the held selection, dropping one of another element or other bytes. */
-export function holdMeasure(
-  frame: string,
-  { hash, measure }: ShownMeasure,
-): void {
+function holdMeasure(frame: string, { hash, measure }: ShownMeasure): void {
   if (selection?.frame !== frame || selection.hash !== hash) return
   if (!selection.members.some(({ index }) => index === measure.index)) return
   const { nested: _alone, ...own } = measure

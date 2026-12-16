@@ -26,6 +26,7 @@ import { motionHandlers } from './motion'
 import { presentHandlers } from './present'
 import { previewHandlers } from './preview'
 import { reachHandlers } from './reach'
+import { showPending, withPending } from './shared-paint'
 import { stepHandlers } from './steps'
 import { openTextEdit } from './text-edit'
 
@@ -38,6 +39,12 @@ const board = window.parent
 const ownOrigin = window.origin
 
 const page = crypto.randomUUID()
+
+/** The ops that draw a drag's steps, each holding its own back until its paint. */
+const DRAWS: ReadonlySet<BridgeOp> = new Set(['preview-styles', 'preview-move'])
+
+/** The ops a drag asks between its steps, which read the newest one and leave it waiting. */
+const READS: ReadonlySet<BridgeOp> = new Set(['gap-at', 'lift-at'])
 
 /** What runs once the board closes a request, by its id. */
 const closers = new Map<string, () => void>()
@@ -127,12 +134,16 @@ function answer<O extends BridgeOp>(
   if (!handler) throw new Error(`no handler for ${op}`)
   const read = requestArgs(op, args)
   if (read === REFUSED) throw new Error(`not the arguments ${op} takes`)
-  return handler(read, {
+  const context = {
     id,
     push: (value: BridgeOps[O]['push']) =>
       send({ tag: BRIDGE_TAG, kind: 'push', id, value }, origin),
-    onClose: (stop) => closers.set(id, stop),
-  })
+    onClose: (stop: () => void) => closers.set(id, stop),
+  }
+  if (DRAWS.has(op)) return handler(read, context)
+  if (READS.has(op)) return withPending(() => handler(read, context))
+  showPending()
+  return handler(read, context)
 }
 
 // A frame shown on its own, as capture and the phone link show one, has no board.

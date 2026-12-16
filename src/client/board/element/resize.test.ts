@@ -697,6 +697,7 @@ describe('a live element', () => {
         const { shown, writes, landing } = await dropped()
         writes.land()
         await landing
+        await settled(shown)
         const key = { ...KEY, hash: LANDED }
         const unmeasured = placedOffsets(shown, key)
         const element = shown
@@ -713,7 +714,7 @@ describe('a live element', () => {
 
       it('holds its outline at the drop until a refusal lets it go', async () => {
         const { shown, writes, landing } = await dropped()
-        await settled(shown)
+        await expect.poll(() => heldOutline()).not.toBeNull()
 
         const held = heldOutline()
         writes.refuse()
