@@ -23,21 +23,22 @@ Owns picking, walking, and outlining elements, with the board's `selection.ts`. 
 - `held.ts` keeps a released outline at the drop until the frame measures the element at the answered hash, since `ResizeObserver` never fires on a move
 - `focusOnBoard()` gates the walks and exempts a note pin, a note card, a media bar, and any `data-label-control`, so Tab there moves focus natively
 
-`overlay.tsx` also draws the media bar, binding links, ghosts, the hover line, and a dotted line on the container holding the selection, at the selection's own offset so its solid line covers a shared edge.
+### `src/client/board/element/overlay.tsx`
+
+Draws the selection, the hover line, ghosts, the media bar, and a dotted line on the container holding the selection, at the selection's own offset so its solid line covers an edge they share.
 
 - `useHolder` in `tree.ts` names that container, null for the frame, whose dashed line in `geometry/overlay.tsx` draws only then
 - The dotted line stands aside while a drag runs and while a hover outlines or dots that container itself
-- A text open for typing ends on the board's side once its page goes or its iframe leaves, since the page's own last word arrives with no sender to check
 
-### Presses while a write is out
+### `src/client/board/selection.ts`
 
-A press can land while an earlier write is still out, and these parts of `src/client/board/` keep it on its element.
+Keeps a press on its element while an earlier write is out, by recording each write that moved no index, so `followInPlace` moves a selection to the bytes the page shows.
 
-- `selection.ts` records each write that moved no index, so `followInPlace` moves a selection to the bytes the page shows
 - `element/resize.ts` holds where a release left a placed element until its frame measures it there, so a second drag pressed at once starts from the drop
 - `landedKey` in `inspector/element/write.ts` sends a drag's release from those bytes, since the drag began at older ones
 - `element/through-reload.ts` asks a frame again once its reload is over, since a page going takes the question with it
 - `deleteElements` in `place/write.ts` keeps an element picked while it was out, at the index the deletion left
+- `element/text-in-place.ts` ends an open text once its page goes or its iframe leaves, since the page's own last word has no sender to check
 
 ### `src/client/board/menus/`
 

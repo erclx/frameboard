@@ -1326,11 +1326,7 @@ export function attachGestures(
       modHeld(event),
     )
 
-  /**
-   * Lands a click on a frame's body once the frame answers, a later press
-   * dropping it: the element picked, nothing on white space, or a frame
-   * holding nothing. `keeps` leaves the selection on all but an element.
-   */
+  // A later press drops it, and `keeps` leaves the selection on all but an element.
   const landOnBody = async (
     lands: BodyRead,
     frame: FrameRecord,

@@ -235,9 +235,8 @@ export const newTextStore = createStore<{ key: ElementKey | null }>()(() => ({
 
 /**
  * Opens a placed Text, empty, once its frame shows the key's bytes. It ends
- * written, or blank and handed to `remove` once, by an end with no text, a
- * cancel, a selection moving on, a frame that shows it and never opens it, or
- * the page leaving, marked as `leaving`.
+ * written, or blank and handed to `remove` once, as when the selection moves
+ * on, the frame never opens it, or the page leaves, marked as `leaving`.
  */
 export function editTextWhenShown(
   container: HTMLElement,
