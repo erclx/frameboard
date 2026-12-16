@@ -7,11 +7,15 @@ description: The packaged desktop app's scenarios a drive runs the same way each
 
 Every desktop drive runs these scenarios on the unpacked binary the target's `launch` leaves in `desktop/dist/`, with its own `HOME`, state, config, and user data folders, and with `FRAMEBOARD_UPDATES=off` so a build behind the latest release never downloads or installs an update on quit.
 
-The first six match `e2e/desktop/app.spec.ts`, so an agent drives them through Playwright's Electron launch with `chromiumSandbox: true`, and `canon/context/development/desktop.md` names the route on each platform.
+All but the update answers in 6 and the last scenario match `e2e/desktop/app.spec.ts`, so an agent drives them through Playwright's Electron launch with `chromiumSandbox: true`, and `canon/context/development/desktop.md` names the route on each platform.
 
-A step beyond the spec clicks menus through `Menu.getApplicationMenu()` from the main process. On an installed Windows build driven from WSL, quit with `CloseMainWindow()` on the main process and read `tasklist.exe` for the quit stop.
+A step beyond the spec clicks menus through `Menu.getApplicationMenu()` from the main process, passing each `click` an empty event. On an installed Windows build driven from WSL, quit with `CloseMainWindow()` on the main process and read `tasklist.exe` for the quit stop.
 
-Two traps cost an earlier drive time. The registry file under `servers/` holds no token, so a request carrying the bearer reads it from the board's `.run/address.json`. And `boundingBox()` on an element already gone waits out its timeout, so a height read across a navigation reports a false wait.
+Three traps cost an earlier drive time.
+
+- From a checkout under `.claude/worktrees/`, the spec needs `--output` a folder outside it, since the app records no board there and the relaunch lands on the start card
+- The registry file under `servers/` holds no token, so a request carrying the bearer reads it from the board's `.run/address.json`
+- `boundingBox()` on an element already gone waits out its timeout, so a height read across a navigation reports a false wait
 
 ## 1. Launch
 
@@ -55,13 +59,25 @@ Check: the menu held Rename, Open in new tab, and Copy path alone, and the row a
 
 Check: the start card lists `Opening week` over `alpha`'s folder path.
 
-## 6. Quit stop
+## 6. Help and settings
+
+1. On the start card, read the File and Help menus, then pick Check for Updates from Help.
+2. Open `alpha`, go to home, and press Ctrl and comma, or Cmd and comma on macOS. Press Escape, then pick Settings from the File menu, or from the app menu on macOS.
+3. Pick Keyboard Shortcuts from Help with the sheet open.
+
+Check: Help leads with Frameboard Help and names this version under What's New, and Settings and Keyboard Shortcuts were disabled on the start card. Check: the dialog read Updates are turned off, the sheet opened both ways with the app's version and a disabled Automatic updates naming `FRAMEBOARD_UPDATES`, and the list of keys took its place.
+
+4. Quit, relaunch without `FRAMEBOARD_UPDATES`, and replace `globalThis.fetch` from the main process with one that rejects. Pick Check for Updates on a copy that links updates, being the deb, macOS, or the unpacked binary.
+
+Check: a dialog read Could not check for updates with Try again, and the sheet's version row says the same beside a Try again of its own.
+
+## 7. Quit stop
 
 1. Quit the app with both boards running.
 
 Check: neither server's process is alive afterward.
 
-## 7. OS prompts and icons
+## 8. OS prompts and icons
 
 A person makes this check, since no runner sees an OS prompt or the shell's icons.
 

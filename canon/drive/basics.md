@@ -107,6 +107,10 @@ Check that the panel opened with focus on its first card, ArrowRight moved it to
 
 Check that `Dev` drew as a blank card reading No projects and opened on a line pointing at New project. Check that it stayed, empty, once the project left, that its menu held no Ungroup, and that the undo brought it back.
 
+8. Press Ctrl and comma, pick Dark, turn Single-key shortcuts off and on, and pick Open list. Press Escape, then find Settings in the palette by typing `version`.
+
+Check that the sheet named this version and `npx frameboard@latest serve` with no update switch, that the theme changed behind it, and that the list of keys took its place and shows Settings with its key. Pick System again before moving on.
+
 ## 12. Theme across a switch
 
 1. Run `frameboard serve --no-open` in a second board folder, so a second board is running.

@@ -41,15 +41,42 @@ The start card is the one page the app draws and the one page given a preload br
 - An open marks the pressed control as waiting and disables every button, while `#status` stays a visually hidden live region that shows only a failure, so the card keeps its size
 - The card's colors copy `src/client/styles.css` by hand, so a token change there needs the same change in `desktop/src/start/index.html`
 
+### `desktop/src/menu.ts`
+
+Builds the menus as a template from the platform, the update offer, and whether the window shows a board. Settings and Keyboard Shortcuts open a sheet in the board's page, so both are disabled on the start card, while Check for Updates answers everywhere.
+
+- macOS keeps About, Check for Updates, and Settings in its app menu, and the others keep them in Help and File
+- A downloaded update leads Help with Restart to Update in place of the check, and a linked release leads with Download beside it
+- `links.ts` holds the docs, release, and issue form addresses the menu opens in the system browser
+- The `?` beside Keyboard Shortcuts is printed and never registered, since the page binds it and leaves it alone in a field
+
 ### `desktop/src/updates.ts`
 
-Picks how a copy updates. Windows and an AppImage, read off `APPIMAGE`, download through `electron-updater` in the background, while macOS updates only a signed app and a deb update asks for a password, so both link the release through `release-check.ts`.
+Picks how a copy updates and holds the one update state the menu, its dialogs, and the settings sheet read. Windows and an AppImage, read off `APPIMAGE`, download through `electron-updater` in the background, while macOS updates only a signed app and a deb update asks for a password, so both link the release through `release-check.ts`.
 
-- Each new version shows in the Help menu and in one native notification, noted in `update-notice.json` under the user data folder so a relaunch stays quiet
+- A check on demand answers current, downloading, ready, available, failed, or off, sharing a check already out and asking nothing once an update is downloaded
+- A failed check keeps the last known state and its time, and a failed download links the release instead
+- Turned off in `preferences.json`, automatic updates stop the app's own checks, the download, and the install on quit, so a check on demand only tells about a release
+- `update-dialog.ts` words each answer, and the failed one retries until the person closes it
+
+How a version is told, what installs it, and what turns it all off follow.
+
+- Each new version shows in Help and in one notification, noted in `update-notice.json` so a relaunch stays quiet, and one a person's own check found notifies nobody
+
 - A downloaded update installs on quit, or on Restart to Update, only after `stopStarted` resolves
 - `FRAMEBOARD_UPDATES=off` turns it all off, and the drive's sandbox sets it so a packaged Windows drive never runs an installer
 - `publish` names the GitHub provider, so a build writes `app-update.yml` into the app and `latest.yml` or `latest-linux.yml` beside the installers, which the tag job uploads with the Windows blockmap
 - An unsigned Windows build carries no publisher name, so its updates install unchecked, the trust a hand download from the release page gives, and a signed build turns the check on
+
+### `src/shared/desktop-pick.ts`
+
+Holds the channel between the app and a board page, which never gets a preload bridge. The page asks by navigating to a reserved `/_desktop/` path, and the app answers by raising one `frameboard:desktop` window event in the page.
+
+- `will-navigate` cancels every reserved path, and `boardRequest` honors one only from a running board's own main frame, with no query or fragment
+- The requests open a picker, check for updates, switch automatic updates, restart, and install the capture browser, and the restart is ignored unless an update is downloaded
+- The app sends its version, update state, and capture browser on each load and change, through `messageScript` and only while the window shows a running board
+- `src/client/servers/desktop.ts` is the page's side, which no message reaches in a browser tab, so a null state means no app
+- The menu's sheets open over the palette but over no other dialog, and the key alone stays with a frame holding focus
 
 ### `desktop/build/`
 
@@ -58,10 +85,11 @@ Holds electron-builder's build resources, which never ship, rendered once from `
 - `icon.png` draws the Windows ico, `icons/` holds one PNG per hicolor size for Linux, and `icon-mac.png` sets the mark on a full tile for macOS
 - `linux.icon` names `icons/` on purpose, since the Linux set otherwise falls back to `mac.icon` and ships the tile
 - A Linux window takes `icon.png` from beside `main.js`, since Windows and macOS draw the executable's own icon
+- `asarUnpack` also leaves that file outside the archive, since GTK draws the About panel's icon from a plain file
 
 ### `e2e/desktop/`
 
-`app.spec.ts` drives the packaged app named by `FRAMEBOARD_APP` through Playwright's Electron launch, opening a board, relaunching onto it, switching through the rail, and checking no `serve` outlives quit. `canon/drive/desktop.md` adds the checks only a person makes.
+`app.spec.ts` drives the packaged app named by `FRAMEBOARD_APP` through Playwright's Electron launch, opening a board, relaunching onto it, switching through the rail, opening settings, and checking no `serve` outlives quit. `canon/drive/desktop.md` adds the checks only a person makes.
 
 - Run it with `bun run test:desktop` after `bun run --cwd desktop dist`, pointing `FRAMEBOARD_APP` at the unpacked binary beside the installer, under `xvfb-run -a` on Linux
 - The desktop workflow runs it after Build the App, first setting `kernel.apparmor_restrict_unprivileged_userns=0` on Linux, since Ubuntu 24.04 blocks the sandbox otherwise
@@ -85,5 +113,5 @@ A dispatch setting `windows_drive_repeat` builds Windows alone and drives it tha
 - Launching the app from source needs the Electron binary, which `ELECTRON_SKIP_BINARY_DOWNLOAD=1` skips, so run `node desktop/node_modules/electron/install.js` before `bunx electron desktop`
 - A window the board opens in a new tab gets a window of its own with no preload, and an outside link opens in the system browser
 - electron-builder 26 reads `mac.sign` as a custom sign function, so an object there skips signing without an error and ships Electron's broken seal
-- A board page asks for the picker by navigating the main window to `/_desktop/pick/<kind>`, which `will-navigate` cancels and honors only on a running board's origin
+- Playwright waits out its timeout on a press that asks the app for something, since the cancelled navigation never finishes, so send that press from inside the page
 - The `FrameboardDesktop/` token the app adds to `app.userAgentFallback` only routes the rail, since any browser can send it

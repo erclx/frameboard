@@ -14,4 +14,5 @@ What you do by hand on the board, from selecting to exporting
 - [Projects](projects.md): The home view, its cards, folders, sorting, and archive, the rail of boards, and the rules a project turned off
 - [Publishing](publishing.md): Writing projects as a static view-only copy, deploying it to Cloudflare Pages, and keeping a private copy behind Cloudflare Access
 - [Selecting and undo](selecting.md): Selecting frames and elements, several at once, and undoing a hand edit
+- [Settings and updates](settings.md): The settings sheet, how the desktop app updates and checks, its Help menu, and the theme and keyboard choices
 - [Slides and export](slides-and-export.md): Slide transitions and steps, speaker notes, motion, PNG and filmstrip export, and opening a project on a phone
