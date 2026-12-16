@@ -26,10 +26,10 @@ import {
   pageSize,
   readPageColors,
   underPageInsets,
-  type WarmBrowser,
 } from './render'
 import { filmstripMoments, findMotion, type Motion, seekMotion } from './seek'
 import type { UnloadedVideo } from './video-loads'
+import { openPage, type WarmBrowser } from './warm-browser'
 
 export interface CapturedImage {
   ref: string
@@ -706,13 +706,12 @@ async function renderComposite(
   scale: number,
 ): Promise<Buffer> {
   // Tiles sit at CSS pixels, and the device scale gives each its own pixels back.
-  const context = await browser.newContext({
+  const { page, close } = await openPage(browser, {
     viewport: { width, height },
     deviceScaleFactor: scale,
     colorScheme: theme,
   })
   try {
-    const page = await context.newPage()
     // Frames stack in the order given, which is the page's stacking order.
     await page.setContent(
       `<!doctype html><html style="color-scheme:${theme}"><body style="margin:0;position:relative;width:${width}px;height:${height}px;background:Canvas">${tiles.join('')}</body></html>`,
@@ -722,7 +721,7 @@ async function renderComposite(
     )
     return await page.screenshot(SCREENSHOT)
   } finally {
-    await context.close()
+    await close()
   }
 }
 
@@ -754,7 +753,7 @@ export type RenderFilmstrip = (
  */
 export function createWarmFilmstripRenderer({
   baseUrl,
-  browser,
+  browser: warm,
 }: {
   /** Read per render, since the server's port is known only once listening. */
   baseUrl: () => string
@@ -764,13 +763,15 @@ export function createWarmFilmstripRenderer({
 
   return (frame, theme, scale, count) => {
     const run = queue.then(async () => {
-      const strip = await renderFilmstrip(await browser.get(), {
-        baseUrl: baseUrl(),
-        frame,
-        theme,
-        scale,
-        count,
-      })
+      const strip = await warm.use((browser) =>
+        renderFilmstrip(browser, {
+          baseUrl: baseUrl(),
+          frame,
+          theme,
+          scale,
+          count,
+        }),
+      )
       return strip.bytes
     })
     queue = run.catch(() => {})

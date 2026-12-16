@@ -49,6 +49,7 @@ import { settleImages } from './image-loads'
 import { settleModels, type UnloadedModel, watchModels } from './model-loads'
 import { holdAnimationClock } from './seek'
 import { settleVideos, type UnloadedVideo } from './video-loads'
+import { openPage, type WarmBrowser } from './warm-browser'
 
 /** How long a frame has to load, its faces and images included, before its capture fails. */
 export const LOAD_TIMEOUT_MS = 10_000
@@ -106,15 +107,13 @@ export async function openFrame(
     motion = 'settle',
   }: OpenFrameOptions,
 ): Promise<OpenFrame> {
-  const context = await browser.newContext({
+  const { page, close } = await openPage(browser, {
     viewport: { width: box.width, height: box.height },
     deviceScaleFactor: scale,
     colorScheme: theme,
   })
-  const close = () => context.close()
   const deadline = Date.now() + timeoutMs
   try {
-    const page = await context.newPage()
     if (motion === 'hold') await holdAnimationClock(page)
     if (fonts === 'require') await watchModels(page)
     // The frame route's injected script sets the root's theme from the URL.
@@ -194,40 +193,6 @@ export type RenderFrame = (
   scale?: number,
 ) => Promise<Buffer>
 
-export interface WarmBrowser {
-  /** The browser, launched on the first call and reused after. */
-  get: () => Promise<Browser>
-  /** Closes the browser, including one still launching, so no Chromium outlives the server. */
-  close: () => Promise<void>
-}
-
-/**
- * One warm browser shared by everything rendering, a failed launch not kept so
- * a browser installed later is found on the next call.
- */
-export function createWarmBrowser(launch: () => Promise<Browser>): WarmBrowser {
-  let browser: Promise<Browser> | null = null
-  let closed = false
-
-  return {
-    get: () => {
-      if (closed)
-        return Promise.reject(new Error('The board server is closing.'))
-      browser ??= launch().catch((error: unknown) => {
-        browser = null
-        throw error
-      })
-      return browser
-    },
-    close: async () => {
-      closed = true
-      const launched = browser
-      browser = null
-      await launched?.then((open) => open.close()).catch(() => {})
-    },
-  }
-}
-
 /**
  * Renders on a server's warm browser one frame at a time at `scale`. The
  * queue is the renderer's own, so a PNG never waits behind another consumer
@@ -235,7 +200,7 @@ export function createWarmBrowser(launch: () => Promise<Browser>): WarmBrowser {
  */
 export function createWarmRenderer({
   baseUrl,
-  browser,
+  browser: warm,
   scale: defaultScale,
 }: {
   /** Read per render, since the server's port is known only once listening. */
@@ -259,45 +224,46 @@ export function createWarmRenderer({
           scale,
         )
       }
-      const open = await browser.get()
-      const opened = await openFrame(open, {
-        baseUrl: baseUrl(),
-        ref: frame.ref,
-        box: pageSize(frame.box, device, frame.turn),
-        theme,
-        scale,
+      return warm.use(async (browser) => {
+        const opened = await openFrame(browser, {
+          baseUrl: baseUrl(),
+          ref: frame.ref,
+          box: pageSize(frame.box, device, frame.turn),
+          theme,
+          scale,
+        })
+        let shot: Buffer
+        let colors: PageColors | null = null
+        try {
+          await hideControls(opened.page)
+          if (insetsPage(device, frame.turn))
+            colors = await readPageColors(opened.page)
+          shot =
+            element === undefined
+              ? await opened.page.screenshot({
+                  animations: 'disabled',
+                  caret: 'hide',
+                })
+              : await shootElement(opened.page, frame.ref, element, scale)
+        } finally {
+          await opened.close()
+        }
+        return device
+          ? drawBezel(
+              browser,
+              shot,
+              frame.box,
+              {
+                device,
+                pose: frame.pose,
+                island: frame.island,
+                turn: frame.turn,
+                bar: { colors, theme },
+              },
+              scale,
+            )
+          : shot
       })
-      let shot: Buffer
-      let colors: PageColors | null = null
-      try {
-        await hideControls(opened.page)
-        if (insetsPage(device, frame.turn))
-          colors = await readPageColors(opened.page)
-        shot =
-          element === undefined
-            ? await opened.page.screenshot({
-                animations: 'disabled',
-                caret: 'hide',
-              })
-            : await shootElement(opened.page, frame.ref, element, scale)
-      } finally {
-        await opened.close()
-      }
-      return device
-        ? drawBezel(
-            open,
-            shot,
-            frame.box,
-            {
-              device,
-              pose: frame.pose,
-              island: frame.island,
-              turn: frame.turn,
-              bar: { colors, theme },
-            },
-            scale,
-          )
-        : shot
     })
     queue = run.catch(() => {})
     return run
@@ -356,12 +322,11 @@ async function drawBezel(
   const screen = { x: 0, y: 0, width: box.width, height: box.height }
   const outer = bezelBox(screen, device, turn)
   const page = pageBox(screen, device, turn)
-  const context = await browser.newContext({
+  const { page: tab, close } = await openPage(browser, {
     viewport: { width: outer.width, height: outer.height },
     deviceScaleFactor: scale,
   })
   try {
-    const tab = await context.newPage()
     await tab.setContent(
       `<!doctype html><html><body style="margin:0;background:transparent">` +
         `<div style="position:absolute;left:${-outer.x}px;top:${-outer.y}px;width:${box.width}px;height:${box.height}px">` +
@@ -372,7 +337,7 @@ async function drawBezel(
     )
     return await tab.screenshot({ omitBackground: true, caret: 'hide' })
   } finally {
-    await context.close()
+    await close()
   }
 }
 
@@ -448,12 +413,11 @@ export async function underPageInsets(
     device && isTurned(device, turn)
       ? sideStripsHtml(colors, theme, { device, rounded: false })
       : statusBarHtml(colors, theme, { rounded: false })
-  const context = await browser.newContext({
+  const { page: tab, close } = await openPage(browser, {
     viewport: box,
     deviceScaleFactor: scale,
   })
   try {
-    const tab = await context.newPage()
     await tab.setContent(
       `<!doctype html><html><body style="margin:0;position:relative;width:${box.width}px;height:${box.height}px">` +
         `<img alt="" src="data:image/png;base64,${shot.toString('base64')}" style="position:absolute;left:${page.x}px;top:${page.y}px;width:${page.width}px;height:${page.height}px">` +
@@ -463,7 +427,7 @@ export async function underPageInsets(
     )
     return await tab.screenshot({ caret: 'hide' })
   } finally {
-    await context.close()
+    await close()
   }
 }
 

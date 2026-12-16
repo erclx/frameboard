@@ -14,12 +14,8 @@ import {
 import { type TempBoard, writeBoard } from '../../../test/support/temp-board'
 import { isolateElement } from './element-shot'
 import { type FrameHost, startFrameHost } from './host'
-import {
-  assertScreenshotFits,
-  createWarmBrowser,
-  createWarmRenderer,
-  openFrame,
-} from './render'
+import { assertScreenshotFits, createWarmRenderer, openFrame } from './render'
+import { createWarmBrowser } from './warm-browser'
 
 const FRAME = { ref: 'studio/home/hero', box: { width: 10, height: 10 } }
 
@@ -157,87 +153,6 @@ async function pixelAt(
     await context.close()
   }
 }
-
-/** A browser whose every context fails to open, recording whether it was closed. */
-function stubBrowser() {
-  const state = { closed: false }
-  const browser = {
-    newContext: async () => {
-      throw new Error('No context in a stub.')
-    },
-    close: async () => {
-      state.closed = true
-    },
-  } as unknown as Browser
-  return { browser, state }
-}
-
-describe('createWarmBrowser', () => {
-  it('launches once for every consumer holding it', async () => {
-    const { browser } = stubBrowser()
-    let launches = 0
-    const warm = createWarmBrowser(async () => {
-      launches += 1
-      return browser
-    })
-    const render = createWarmRenderer({
-      baseUrl: () => 'http://127.0.0.1:1',
-      browser: warm,
-      scale: 2,
-    })
-
-    await Promise.allSettled([render(FRAME, 'light'), warm.get()])
-
-    expect(launches).toBe(1)
-  })
-
-  it('launches again after a launch failed', async () => {
-    const { browser } = stubBrowser()
-    const outcomes = [new Error('No browser.'), browser]
-    const warm = createWarmBrowser(async () => {
-      const next = outcomes.shift()
-      if (next instanceof Error) throw next
-      if (!next) throw new Error('Launched too often.')
-      return next
-    })
-
-    await expect(warm.get()).rejects.toThrow('No browser.')
-    await expect(warm.get()).resolves.toBe(browser)
-  })
-
-  it('closes a browser still launching when the server closes', async () => {
-    const { browser, state } = stubBrowser()
-    let finishLaunch: (browser: Browser) => void = () => {}
-    const warm = createWarmBrowser(
-      () =>
-        new Promise<Browser>((resolve) => {
-          finishLaunch = resolve
-        }),
-    )
-
-    const launching = warm.get()
-    const closing = warm.close()
-    finishLaunch(browser)
-    await closing
-    await launching
-
-    expect(state.closed).toBe(true)
-  })
-
-  it('refuses a render once closed', async () => {
-    const { browser } = stubBrowser()
-    const warm = createWarmBrowser(async () => browser)
-    const render = createWarmRenderer({
-      baseUrl: () => 'http://127.0.0.1:1',
-      browser: warm,
-      scale: 2,
-    })
-
-    await warm.close()
-
-    await expect(render(FRAME, 'light')).rejects.toThrow('closing')
-  })
-})
 
 describe('assertScreenshotFits', () => {
   it('passes a frame reaching exactly 16384 device pixels', () => {

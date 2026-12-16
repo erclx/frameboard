@@ -26,8 +26,9 @@ import {
 } from './capture/browser'
 import { measureAcross } from './capture/fit'
 import { createWarmFilmstripRenderer } from './capture/images'
-import { createWarmBrowser, createWarmRenderer } from './capture/render'
+import { createWarmRenderer } from './capture/render'
 import { createThumbnailStore, type ThumbnailStore } from './capture/thumbnails'
+import { createWarmBrowser } from './capture/warm-browser'
 import { type ChangeTracker, createChangeTracker } from './changes/tracker'
 import { checkRendered } from './checks/browser/rendered'
 import { readConfig } from './checks/frame'
@@ -451,20 +452,22 @@ async function listen({
   const rendered = createRenderedFindings({
     check: async (frame) => {
       rendering = (await keysOf(frame))?.rendered
-      const list = await acrossWidths(frame, async (box) =>
-        checkRendered(await browser.get(), {
-          baseUrl: baseUrl(),
-          root,
-          frame: {
-            ref: frame.ref,
-            path: boardPath(root, frame.path),
-            box,
-            scroll: frame.scroll,
-            hugHeight: frame.hugHeight,
-            ...viewDevice(frame, box.width),
-          },
-          config: readConfig(root, frame.project),
-        }),
+      const list = await acrossWidths(frame, (box) =>
+        browser.use((shell) =>
+          checkRendered(shell, {
+            baseUrl: baseUrl(),
+            root,
+            frame: {
+              ref: frame.ref,
+              path: boardPath(root, frame.path),
+              box,
+              scroll: frame.scroll,
+              hugHeight: frame.hugHeight,
+              ...viewDevice(frame, box.width),
+            },
+            config: readConfig(root, frame.project),
+          }),
+        ),
       )
       if (list === null) return null
       // Left to a newer write's batch, since this read used the old box.
@@ -493,16 +496,20 @@ async function listen({
       args: MEASURE_ARGS,
     }),
   )
-  const measure: MeasureFrame = async (frame, box) =>
-    measureAcross([await browser.get(), await measureBrowser.get()], {
-      baseUrl: baseUrl(),
-      ref: frame.ref,
-      box: box ?? frame.box,
-      hugWidth: box === undefined && frame.hugWidth,
-      fonts: 'wait',
-    })
-  const lift: LiftRules = async (frame, index) =>
-    liftThrough(await browser.get(), baseUrl())(frame, index)
+  const measure: MeasureFrame = (frame, box) =>
+    browser.use((hinted) =>
+      measureBrowser.use((unhinted) =>
+        measureAcross([hinted, unhinted], {
+          baseUrl: baseUrl(),
+          ref: frame.ref,
+          box: box ?? frame.box,
+          hugWidth: box === undefined && frame.hugWidth,
+          fonts: 'wait',
+        }),
+      ),
+    )
+  const lift: LiftRules = (frame, index) =>
+    browser.use((shell) => liftThrough(shell, baseUrl())(frame, index))
   const hug = createHug({
     root,
     measure,
