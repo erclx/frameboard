@@ -54,19 +54,19 @@ Builds the menus as a template from the platform, the update offer, and whether 
 
 Picks how a copy updates and holds the one update state the menu, its dialogs, and the settings sheet read. Windows and an AppImage, read off `APPIMAGE`, download through `electron-updater` in the background, while macOS updates only a signed app and a deb update asks for a password, so both link the release through `release-check.ts`.
 
-- A check on demand answers current, downloading, ready, available, failed, or off, sharing a check already out and asking nothing once an update is downloaded
-- A failed check keeps the last known state and its time, and a failed download links the release instead
+- A check on demand always answers, sharing a check already out and asking nothing once an update is downloaded. A failed one keeps the last known state, and a failed download links the release instead.
 - Turned off in `preferences.json`, automatic updates stop the app's own checks, the download, and the install on quit, so a check on demand only tells about a release
-- `update-dialog.ts` words each answer, and the failed one retries until the person closes it
-
-How a version is told, what installs it, and what turns it all off follow.
-
 - Each new version shows in Help and in one notification, noted in `update-notice.json` so a relaunch stays quiet, and one a person's own check found notifies nobody
-
 - A downloaded update installs on quit, or on Restart to Update, only after `stopStarted` resolves
 - `FRAMEBOARD_UPDATES=off` turns it all off, and the drive's sandbox sets it so a packaged Windows drive never runs an installer
+
+### `desktop/electron-builder.yml`
+
+Says what ships in the app, per platform, and where its updates come from.
+
 - `publish` names the GitHub provider, so a build writes `app-update.yml` into the app and `latest.yml` or `latest-linux.yml` beside the installers, which the tag job uploads with the Windows blockmap
 - An unsigned Windows build carries no publisher name, so its updates install unchecked, the trust a hand download from the release page gives, and a signed build turns the check on
+- `asarUnpack` leaves `out/icon.png` outside the archive, since GTK draws the About panel's icon from a plain file
 
 ### `src/shared/desktop-pick.ts`
 
@@ -85,7 +85,6 @@ Holds electron-builder's build resources, which never ship, rendered once from `
 - `icon.png` draws the Windows ico, `icons/` holds one PNG per hicolor size for Linux, and `icon-mac.png` sets the mark on a full tile for macOS
 - `linux.icon` names `icons/` on purpose, since the Linux set otherwise falls back to `mac.icon` and ships the tile
 - A Linux window takes `icon.png` from beside `main.js`, since Windows and macOS draw the executable's own icon
-- `asarUnpack` also leaves that file outside the archive, since GTK draws the About panel's icon from a plain file
 
 ### `e2e/desktop/`
 
