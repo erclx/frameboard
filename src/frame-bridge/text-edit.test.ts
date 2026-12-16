@@ -132,6 +132,20 @@ describe('the hint in a new Text', () => {
     expect(hintOf(element)).toBe(HINT)
   })
 
+  it('holds the caret at its start again once emptied, with no break to push it past', () => {
+    const element = openIn(TEXT)
+    type(element, 'H')
+
+    type(element, '<br>')
+
+    expect(element.childNodes).toHaveLength(0)
+    const selection = getSelection()
+    expect([selection?.anchorNode, selection?.anchorOffset]).toEqual([
+      element,
+      0,
+    ])
+  })
+
   it('is never in what the edit answers, nor left on the page', () => {
     const ends: unknown[] = []
     const element = openIn(TEXT, (end) => ends.push(end))
@@ -184,6 +198,19 @@ describe('the hint in a new Text', () => {
 
       expect((left + right) / 2).toBeCloseTo(250, 0)
       expect(box('#shape')).toEqual([200, 0, 100, 100])
+    })
+
+    it('still pushes nothing once a face landing late draws it at another width', () => {
+      const element = openIn(
+        `<div style="display: flex">${TEXT}<i id="b" style="width: 40px; height: 40px"></i></div>`,
+      )
+      const before = box('#b')
+      element.style.fontFamily = 'monospace'
+      expect(box('#b')).not.toEqual(before)
+
+      document.fonts.dispatchEvent(new Event('loadingdone'))
+
+      expect(box('#b')).toEqual(before)
     })
 
     it.each([

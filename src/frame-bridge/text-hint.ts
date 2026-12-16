@@ -132,15 +132,25 @@ export function hintIn(element: HTMLElement): TextHint {
     // Read from the text, since an emptied Text keeps a `<br>` that `:empty` would count.
     const blank = (element.textContent ?? '').trim() === ''
     if (blank === shown) return
+    // That break would also hold the caret past the hint, where it reads as typed words.
+    if (element.textContent === '') element.replaceChildren()
     shown = blank
     if (blank) start()
     else stop()
   }
+  // A face landing late draws the hint at another width than its margins gave back.
+  const refit = () => {
+    if (!shown) return
+    stop()
+    start()
+  }
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
+  document.fonts.addEventListener('loadingdone', refit)
   follow()
   return {
     follow,
     end: () => {
+      document.fonts.removeEventListener('loadingdone', refit)
       shown = false
       stop()
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
