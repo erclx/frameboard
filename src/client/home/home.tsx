@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore } from 'zustand'
 
 import { registerActions } from '@/client/actions/registry'
@@ -15,7 +15,8 @@ import {
   useProjectActions,
 } from '@/client/projects/actions'
 import type { Servers } from '@/client/servers/servers'
-import type { ProjectRecord } from '@/shared/records/list'
+import { listedFolders } from '@/shared/folders'
+import type { FolderRecord, ProjectRecord } from '@/shared/records/list'
 
 import { EmptyHome } from './empty'
 import { useFilterAction, useHomeFilter } from './filter'
@@ -32,6 +33,8 @@ import { useThumbnails } from './thumbnails'
 
 interface HomeProps {
   projects: readonly ProjectRecord[]
+  /** The board's folders, the empty ones among them, read off the projects when absent. */
+  folders?: readonly FolderRecord[]
   /** Stands in for the server's structure routes, as a test's server does. */
   calls?: Structure
   /** Stands in for the server's board routes the rail reads, as a test's server does. */
@@ -43,7 +46,7 @@ interface HomeProps {
  * opened. The projects are ordered once here, so the cards, the arrow keys,
  * and the tab stop all follow the order shown.
  */
-export function Home({ projects, calls, boards }: HomeProps) {
+export function Home({ projects, folders, calls, boards }: HomeProps) {
   const [now] = useState(Date.now)
   const holding = useGuideLanding()
   const layout = useHomeLayout()
@@ -64,19 +67,26 @@ export function Home({ projects, calls, boards }: HomeProps) {
     liveStore,
     (state) => state.canWrite || (!state.accessKnown && expectsRail()),
   )
+  const listed = useMemo(
+    () => folders ?? listedFolders({ projects: [...projects] }),
+    [folders, projects],
+  )
+  const empty = projects.length === 0 && listed.length === 0
   if (holding) return null
   return (
     <div className="flex min-h-full text-body">
       {rail ? <BoardRail calls={boards} /> : null}
       <div className="flex min-w-0 flex-1 flex-col">
-        <HomeHeader hasProjects={projects.length > 0} rail={rail} />
-        {projects.length === 0 ? (
+        <HomeHeader hasProjects={!empty} rail={rail} />
+        {empty ? (
           <EmptyHome />
         ) : (
           <Projects
             {...splitShown(
               orderProjects(projects, sort.by, pins, sort.direction),
             )}
+            folders={listed}
+            order={sort}
             layout={layout}
             now={now}
             calls={calls}
@@ -84,7 +94,7 @@ export function Home({ projects, calls, boards }: HomeProps) {
           />
         )}
       </div>
-      <NewFolderDialog projects={projects} calls={calls} />
+      <NewFolderDialog projects={projects} folders={listed} calls={calls} />
     </div>
   )
 }

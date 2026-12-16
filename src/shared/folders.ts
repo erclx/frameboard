@@ -1,4 +1,4 @@
-import type { FolderRecord, ProjectRecord } from './records/list'
+import type { FolderRecord, ListResult, ProjectRecord } from './records/list'
 
 /**
  * The key a project's group files under on home, trimmed and lowercased, so
@@ -38,6 +38,14 @@ export function foldersOf(
       a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) ||
       (a.name < b.name ? -1 : 1),
   )
+}
+
+/** A list's folders, taken off its projects on one that names none, as an older Frameboard's and a published copy's do. */
+export function listedFolders({
+  projects,
+  folders,
+}: Pick<ListResult, 'projects' | 'folders'>): readonly FolderRecord[] {
+  return folders ?? foldersOf([], projects)
 }
 
 function earliest(a: string | null, b: string | null): string | null {

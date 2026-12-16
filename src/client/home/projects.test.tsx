@@ -23,7 +23,11 @@ import { createStructure, type Structure } from '@/client/live/structure'
 import { unseenStore } from '@/client/live/unseen'
 import { projectStore } from '@/client/projects/actions'
 import { themeStore } from '@/client/theme/store'
-import type { FrameRecord, ProjectRecord } from '@/shared/records/list'
+import type {
+  FolderRecord,
+  FrameRecord,
+  ProjectRecord,
+} from '@/shared/records/list'
 
 import { setHomeFilter } from './filter'
 import { Home } from './home'
@@ -748,14 +752,18 @@ function renderLive(
   projects: ProjectRecord[],
   calls: Structure,
   layout: HomeLayout = 'grid',
+  folders?: FolderRecord[],
 ) {
   localStorage.setItem('frameboard.home.layout', layout)
-  liveStore.setState({ canWrite: true, board: { root: '/board', projects } })
+  liveStore.setState({
+    canWrite: true,
+    board: { root: '/board', projects, folders },
+  })
   const memory = memoryLocation({ path: '/', record: true })
-  const tree = (current: ProjectRecord[]) => (
+  const tree = (current: ProjectRecord[], listed = folders) => (
     <Router hook={memory.hook}>
       <Toaster>
-        <Home projects={current} calls={calls} />
+        <Home projects={current} folders={listed} calls={calls} />
       </Toaster>
     </Router>
   )
@@ -763,11 +771,13 @@ function renderLive(
   return {
     memory,
     /** Delivers the board the server would send after a write. */
-    receive(next: ProjectRecord[]) {
+    receive(next: ProjectRecord[], listed = folders) {
       act(() =>
-        liveStore.setState({ board: { root: '/board', projects: next } }),
+        liveStore.setState({
+          board: { root: '/board', projects: next, folders: listed },
+        }),
       )
-      view.rerender(tree(next))
+      view.rerender(tree(next, listed))
     },
   }
 }
@@ -1542,7 +1552,7 @@ describe('folders', () => {
     await waitFor(() => expect(folderCard('Client A')).toHaveFocus())
   })
 
-  it('ungroups every member from the panel', async () => {
+  it('takes the folder away from Ungroup in the panel', async () => {
     const { sent, calls } = server()
     renderLive(CLIENT, calls)
     await userEvent.click(folderCard('Client A'))
@@ -1551,10 +1561,7 @@ describe('folders', () => {
     await fromPanelMenu(panel, 'Ungroup')
 
     expect(sent).toEqual([
-      {
-        path: '/api/project/group',
-        body: { refs: ['web', 'app', 'email'], group: null },
-      },
+      { path: '/api/folder/remove', body: { folders: ['Client A'] } },
     ])
   })
 
@@ -1568,14 +1575,11 @@ describe('folders', () => {
     await fromPanelMenu(panel, 'Ungroup')
 
     expect(sent).toEqual([
-      {
-        path: '/api/project/group',
-        body: { refs: ['web', 'app', 'email'], group: null },
-      },
+      { path: '/api/folder/remove', body: { folders: ['Client A'] } },
     ])
   })
 
-  it('renames the folder by writing one spelling to every member', async () => {
+  it('renames the folder from the panel in one call', async () => {
     const { sent, calls } = server()
     renderLive(CLIENT, calls)
     await userEvent.click(folderCard('Client A'))
@@ -1586,8 +1590,8 @@ describe('folders', () => {
 
     expect(sent).toEqual([
       {
-        path: '/api/project/group',
-        body: { refs: ['web', 'app', 'email'], group: 'Client B' },
+        path: '/api/folder/rename',
+        body: { folder: 'Client A', name: 'Client B' },
       },
     ])
   })
@@ -1691,6 +1695,206 @@ describe('folders', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'A folder named Client A already exists.',
     )
+  })
+
+  describe('that is empty', () => {
+    const DEV: FolderRecord[] = [
+      { name: 'Dev', createdAt: '2026-10-14T12:00:00.000Z' },
+      { name: 'Personal', createdAt: '2026-09-01T09:00:00.000Z' },
+    ]
+    const BOARD = [
+      project('drawings', '2026-10-15T09:00:00.000Z'),
+      filed(project('notes', '2026-10-01T09:00:00.000Z'), 'Personal'),
+    ]
+    const renderBoard = (
+      calls: Structure = server().calls,
+      layout: HomeLayout = 'grid',
+    ) => renderLive(BOARD, calls, layout, DEV)
+    const openOn = async (name: string) => {
+      await userEvent.pointer({
+        keys: '[MouseRight]',
+        target: folderCard(name),
+      })
+      return screen.findByRole('menu')
+    }
+
+    it('draws a card reading No projects where its time puts it', () => {
+      renderBoard()
+
+      expect(folderCard('Dev')).toHaveTextContent('DevNo projects')
+      expect(
+        [
+          ...document.querySelectorAll<HTMLElement>('main [data-project-link]'),
+        ].map((card) => card.dataset.project ?? card.dataset.folder),
+      ).toEqual(['drawings', 'dev', 'personal'])
+    })
+
+    it('draws a board holding folders and no project, rather than the empty home', () => {
+      renderLive([], server().calls, 'grid', DEV)
+
+      expect(folderCard('Dev')).toBeVisible()
+      expect(screen.queryByText('No projects yet')).toBeNull()
+    })
+
+    it('opens on a line pointing at New project, which holds focus', async () => {
+      renderBoard()
+
+      await userEvent.click(folderCard('Dev'))
+      const panel = await screen.findByRole('dialog', { name: 'Dev' })
+
+      expect(
+        within(panel).getByText('No projects in this folder'),
+      ).toBeVisible()
+      expect(
+        within(panel).getByText(
+          'Use New project above, or drag a project onto the folder on home.',
+        ),
+      ).toBeVisible()
+      await waitFor(() =>
+        expect(
+          within(panel).getByRole('button', { name: 'New project' }),
+        ).toHaveFocus(),
+      )
+    })
+
+    it('adds a project in it from its panel', async () => {
+      const { sent, calls } = server(() =>
+        Response.json({ ok: true, data: project('untitled', NEW) }),
+      )
+      renderBoard(calls)
+      await userEvent.click(folderCard('Dev'))
+      const panel = await screen.findByRole('dialog', { name: 'Dev' })
+
+      await userEvent.click(
+        within(panel).getByRole('button', { name: 'New project' }),
+      )
+
+      expect(sent).toEqual([
+        { path: '/api/project/add', body: { group: 'Dev' } },
+      ])
+    })
+
+    it('reads as a row counting 0 with nothing to expand in the list', async () => {
+      renderBoard(undefined, 'list')
+      const row = folderCard('Dev')
+
+      await userEvent.click(row)
+
+      expect(row).toHaveTextContent('Dev0 projects')
+      expect(row).not.toHaveAttribute('aria-expanded')
+      expect(screen.queryByRole('list', { name: 'Dev' })).toBeNull()
+    })
+
+    it('leaves Ungroup out of its menu and names no projects in Delete', async () => {
+      renderBoard()
+
+      const menu = await openOn('Dev')
+
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Open↵', 'RenameF2', 'Pin', 'Delete folder'])
+    })
+
+    it('renames', async () => {
+      const { sent, calls } = server()
+      renderBoard(calls)
+      act(() => folderCard('Dev').focus())
+
+      await userEvent.keyboard('{F2}Build{Enter}')
+
+      expect(sent).toEqual([
+        {
+          path: '/api/folder/rename',
+          body: { folder: 'Dev', name: 'Build' },
+        },
+      ])
+    })
+
+    it('deletes, with Undo on the toast', async () => {
+      const { sent, calls } = server()
+      renderBoard(calls)
+      const menu = await openOn('Dev')
+
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'Delete folder' }),
+      )
+
+      expect(sent).toEqual([
+        { path: '/api/folder/remove', body: { folders: ['Dev'] } },
+      ])
+      expect(await screen.findByText('Deleted Dev')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible()
+    })
+
+    it('deletes a selection of it and a project in one call', async () => {
+      const { sent, calls } = server()
+      renderBoard(calls)
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: 'Select Dev' }),
+      )
+      await userEvent.click(
+        screen.getByRole('checkbox', { name: 'Select drawings' }),
+      )
+
+      const menu = await openOn('Dev')
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'Delete 1 project' }),
+      )
+
+      expect(sent).toEqual([
+        {
+          path: '/api/folder/remove',
+          body: { folders: ['Dev'], refs: ['drawings'] },
+        },
+      ])
+      expect(
+        await screen.findByText('Deleted Dev and 1 project'),
+      ).toBeInTheDocument()
+    })
+
+    it('offers a project the folder from Move to folder', async () => {
+      const { sent, calls } = server(() =>
+        Response.json({ ok: true, data: [] }),
+      )
+      renderBoard(calls)
+      const menu = await openMenu(/^drawings/)
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'Move to folder' }),
+      )
+
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: 'Dev' }),
+      )
+
+      expect(sent).toEqual([
+        {
+          path: '/api/project/group',
+          body: { refs: ['drawings'], group: 'Dev' },
+        },
+      ])
+    })
+
+    it('keeps its panel open and the focus inside once its last project leaves', async () => {
+      const home = renderBoard()
+      await userEvent.click(folderCard('Personal'))
+      const panel = await screen.findByRole('dialog', { name: 'Personal' })
+      act(() =>
+        within(panel)
+          .getByRole('link', { name: /^notes/ })
+          .focus(),
+      )
+
+      home.receive(BOARD.map((record) => ({ ...record, group: null })))
+
+      expect(
+        within(panel).getByText('No projects in this folder'),
+      ).toBeVisible()
+      expect(
+        within(panel).getByRole('button', { name: 'New project' }),
+      ).toHaveFocus()
+    })
   })
 
   it('opens a list folder in place, its members under it', async () => {

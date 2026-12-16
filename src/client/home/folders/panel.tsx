@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useStore } from 'zustand'
 
 import { Button } from '@/client/components/ui/button'
@@ -54,6 +54,13 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
     : members[0]?.name
   const cards = useRef<HTMLUListElement>(null)
   const newProject = useRef<HTMLButtonElement>(null)
+  const empty = members.length === 0
+  // The last card leaving takes its focus along, which the panel then keeps.
+  useEffect(() => {
+    if (empty && document.activeElement === document.body) {
+      newProject.current?.focus()
+    }
+  }, [empty])
   return (
     // One row of 220 px cards, from 560 px up to 1180 px or 48 px in a side.
     <DialogContent
@@ -109,6 +116,16 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
           <FolderMore folder={folder} open={false} />
         </span>
       </div>
+      {empty ? (
+        <div className="grid justify-items-center gap-2.5 pt-14 pb-16 text-center">
+          <p className="text-panel font-semibold">No projects in this folder</p>
+          {canWrite ? (
+            <p className="text-muted-foreground">
+              Use New project above, or drag a project onto the folder on home.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {/*
         Padding past the card's 2 px ring with a margin keeping the cards in
         place, the right side running to the border so the scrollbar holds a
@@ -117,6 +134,7 @@ export function FolderPanel({ folder, now, calls, captures }: PanelProps) {
       <ul
         ref={cards}
         onKeyDown={(event) => roveFocus(event, 'grid')}
+        hidden={empty}
         className="-m-1 -mr-6 grid min-h-0 grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5 overflow-y-auto p-1 pr-6 [scrollbar-gutter:stable]"
       >
         {members.map((project) => (

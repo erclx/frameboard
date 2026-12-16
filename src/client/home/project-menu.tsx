@@ -162,7 +162,7 @@ function selectionHead(
     projects === 0
       ? countOf(folders, 'folder')
       : `${countOf(folders, 'folder')}, ${countOf(projects, 'project')}`
-  return `${picked} · ${countOf(reached, 'project')}`
+  return reached === 0 ? picked : `${picked} · ${countOf(reached, 'project')}`
 }
 
 /**
@@ -178,7 +178,8 @@ export function SetItems({ calls }: { calls: Structure | undefined }) {
     projectStore,
     (state) => state.selectedFolders,
   )
-  const records = useLive((state) => state.board?.projects)
+  const board = useLive((state) => state.board)
+  const records = board?.projects
   const canWrite = useLive((state) => state.canWrite)
   const projects = reachOf(selected, selectedFolders, records ?? [])
   const groups = new Set(
@@ -190,7 +191,7 @@ export function SetItems({ calls }: { calls: Structure | undefined }) {
   )
   // A folder every selected project already sits in is no place to move them.
   const [shared] = groups.size === 1 ? [...groups] : [null]
-  const folders = folderNames(records ?? []).filter(
+  const folders = folderNames(board).filter(
     (name) => shared === null || folderKey(name) !== shared,
   )
   const archived = restore !== undefined && isEnabled(restore)
@@ -206,7 +207,7 @@ export function SetItems({ calls }: { calls: Structure | undefined }) {
         </ContextMenuLabel>
         <ContextMenuSub>
           <ContextMenuSubTrigger
-            disabled={!canWrite}
+            disabled={!canWrite || projects.length === 0}
             className="h-7 px-2 py-0 text-xs"
           >
             Move to folder
@@ -227,7 +228,7 @@ export function SetItems({ calls }: { calls: Structure | undefined }) {
             <MenuItem action={newFolder}>New folder</MenuItem>
           </ContextMenuSubContent>
         </ContextMenuSub>
-        {selectedFolders.length > 0 ? (
+        {ungroup && selectedFolders.length > 0 && isEnabled(ungroup) ? (
           <MenuItem action={ungroup}>Ungroup</MenuItem>
         ) : null}
         {archived ? (
@@ -244,7 +245,10 @@ export function SetItems({ calls }: { calls: Structure | undefined }) {
         keyName="Delete"
         variant="destructive"
       >
-        Delete {countOf(projects.length, 'project')}
+        Delete{' '}
+        {projects.length === 0
+          ? countOf(selectedFolders.length, 'folder')
+          : countOf(projects.length, 'project')}
       </MenuItem>
     </>
   )
@@ -279,10 +283,10 @@ function OneItems({
     restore,
     remove,
   ] = useActions(IDS)
-  const projects = useLive((state) => state.board?.projects)
-  const record = projects?.find((candidate) => candidate.name === project)
+  const board = useLive((state) => state.board)
+  const record = board?.projects.find((candidate) => candidate.name === project)
   const group = record?.group ?? null
-  const others = folderNames(projects ?? []).filter(
+  const others = folderNames(board).filter(
     (name) => group === null || folderKey(name) !== folderKey(group),
   )
   const canWrite = useLive((state) => state.canWrite)

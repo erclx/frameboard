@@ -729,7 +729,10 @@ describe('deleting a folder', () => {
     act(() => liveStore.setState({ history: { undo: 1, redo: 0 } }))
 
     expect(sent).toEqual([
-      { path: '/api/project/delete', body: { refs: ['brand', 'docs'] } },
+      {
+        path: '/api/folder/remove',
+        body: { folders: ['Kept'], refs: ['brand', 'docs'] },
+      },
     ])
     expect([...pinnedProjects()]).toEqual([])
 

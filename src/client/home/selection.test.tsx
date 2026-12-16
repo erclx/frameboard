@@ -616,8 +616,8 @@ describe('a selection of projects', () => {
 
         expect(sent).toEqual([
           {
-            path: '/api/project/delete',
-            body: { refs: ['alpha', 'gamma', 'delta'] },
+            path: '/api/folder/remove',
+            body: { folders: ['Kept'], refs: ['alpha', 'gamma', 'delta'] },
           },
         ])
       })
@@ -663,8 +663,8 @@ describe('a selection of projects', () => {
           .poll(() => sent)
           .toEqual([
             {
-              path: '/api/project/delete',
-              body: { refs: ['beta', 'gamma', 'delta'] },
+              path: '/api/folder/remove',
+              body: { folders: ['Kept'], refs: ['beta', 'gamma', 'delta'] },
             },
           ])
       })
@@ -692,8 +692,8 @@ describe('a selection of projects', () => {
         )
         expect(sent).toEqual([
           {
-            path: '/api/project/delete',
-            body: { refs: ['alpha', 'gamma', 'delta'] },
+            path: '/api/folder/remove',
+            body: { folders: ['Kept'], refs: ['alpha', 'gamma', 'delta'] },
           },
         ])
       })
@@ -752,10 +752,7 @@ describe('a selection of projects', () => {
         )
 
         expect(sent).toEqual([
-          {
-            path: '/api/project/group',
-            body: { refs: ['gamma', 'delta', 'kept'], group: null },
-          },
+          { path: '/api/folder/remove', body: { folders: ['Kept', 'Old'] } },
         ])
       })
 
