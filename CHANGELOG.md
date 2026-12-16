@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.74.0](https://github.com/erclx/frameboard/compare/v0.73.0...v0.74.0) (2026-12-16)
+
+
+### Features
+
+* **canvas:** carry shapes freely and keep the outline on them ([#618](https://github.com/erclx/frameboard/issues/618)) ([5b5e751](https://github.com/erclx/frameboard/commit/5b5e751db1e2a0f87ac268ef9368f918f751c1c8))
+* **canvas:** land every press on what is under it ([#616](https://github.com/erclx/frameboard/issues/616)) ([409ac64](https://github.com/erclx/frameboard/commit/409ac64edeba8cfef1b5d979a4ba0a34d94df47d))
+* **desktop:** add a full help menu and a settings sheet ([#617](https://github.com/erclx/frameboard/issues/617)) ([b3862b9](https://github.com/erclx/frameboard/commit/b3862b917efb23cac3a829cb80e5eba30294dab1))
+* **desktop:** add installer names that never carry a version ([#619](https://github.com/erclx/frameboard/issues/619)) ([d5dc910](https://github.com/erclx/frameboard/commit/d5dc910b53c245923519cf511cb7193e7d49ac1d))
+* **home:** add board names, the open board's menu, and empty folders ([#614](https://github.com/erclx/frameboard/issues/614)) ([9f1515f](https://github.com/erclx/frameboard/commit/9f1515f318580c8ae6d035af0f08a34cda88699d))
+
 ## [0.73.0](https://github.com/erclx/frameboard/compare/v0.72.0...v0.73.0) (2026-12-13)
 
 
