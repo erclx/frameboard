@@ -116,6 +116,8 @@ function inFlow(
 /** What a copy takes with a place, or loses with it, in its style and in the `display` a hide keeps aside. */
 interface CopyBox {
   readonly declarations: readonly StyleDeclaration[]
+  /** True when the tag's own `display` moves past `position`, where taking the box back reads a placement's. */
+  readonly moved?: true
   /** A hidden copy's change, whose own `display` waits in an attribute for the show. */
   readonly kept?: EditChange
 }
@@ -140,12 +142,12 @@ function boxGiven(
   if (kept !== undefined) return UNTOUCHED
   const style = rawAttribute(source, element, 'style') ?? ''
   const stated = declaredValues(style, 'display').at(-1)?.toLowerCase()
-  if (stated?.startsWith('none') || facts?.undrawn) {
+  // A rule alone can hide it, which the box would beat, so its own none goes beside.
+  const none = stated?.startsWith('none') ? stated : undefined
+  if (none !== undefined || facts?.undrawn) {
     return {
-      // A rule alone hides it, which the show reads no display through.
-      declarations: stated?.startsWith('none')
-        ? []
-        : [{ property: 'display', value: 'none' }],
+      declarations: [{ property: 'display', value: none ?? 'none' }],
+      moved: true,
       kept: {
         kind: 'attribute',
         name: SHOWN_DISPLAY_ATTRIBUTE,
@@ -153,9 +155,11 @@ function boxGiven(
       },
     }
   }
-  return stated === undefined || stated === 'contents'
-    ? { declarations: [{ property: 'display', value: GIVEN_BOX }] }
-    : UNTOUCHED
+  if (stated !== undefined && stated !== 'contents') return UNTOUCHED
+  return {
+    declarations: [{ property: 'display', value: GIVEN_BOX }],
+    moved: true,
+  }
 }
 
 /**
@@ -188,19 +192,31 @@ function dropsAlready({ declarations }: CopyBox, axis: PlacedSize): boolean {
   return declarations.some(({ property }) => property === axis)
 }
 
-/** Writes an element's declarations with what its copy's box keeps aside, as one span of its start tag. */
+/** Writes an element's declarations with what its copy's box changes beside them, as one span of its start tag. */
 function writeTag(
   source: string,
   index: number,
   declarations: readonly StyleDeclaration[],
-  kept: EditChange | undefined,
+  { moved, kept }: CopyBox,
 ): AppliedEdit {
-  const styled = applyEdit(source, { index }, { kind: 'styles', declarations })
-  if (!styled.ok || !kept) return styled
-  const marked = applyEdit(styled.html, { index }, kept)
-  return marked.ok
-    ? { ...marked, span: { ...styled.span, after: marked.span.after } }
-    : marked
+  const before = moved
+    ? applyEdit(
+        source,
+        { index },
+        { kind: 'style', property: 'display', value: '' },
+      )
+    : undefined
+  if (before && !before.ok) return before
+  const styled = applyEdit(
+    before?.html ?? source,
+    { index },
+    { kind: 'styles', declarations },
+  )
+  if (!styled.ok) return styled
+  const last = kept ? applyEdit(styled.html, { index }, kept) : styled
+  if (!last.ok) return last
+  const first = before ?? styled
+  return { ...last, span: { ...last.span, before: first.span.before } }
 }
 
 /** Whether `element` is anchored above `parent`, with nothing positioned between. */
@@ -353,7 +369,7 @@ export function placeElement(
           ? [{ property: 'white-space', value: '' }]
           : []),
       ]
-  const written = writeTag(html, index, declarations, box.kept)
+  const written = writeTag(html, index, declarations, box)
   if (!written.ok) return written
   spans.push(written.span)
   return { ok: true, html: written.html, spans, sized }
@@ -406,6 +422,6 @@ export function standInFlow(
         : []),
       ...box.declarations,
     ],
-    box.kept,
+    box,
   )
 }

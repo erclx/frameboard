@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { parseFrame } from './address'
+import { hideElement } from './hide'
 import { placeElement, type PlaceFacts, standInFlow } from './place'
 
 const NONE: PlaceFacts = { position: null, width: false, height: false }
@@ -445,7 +446,7 @@ describe('placing a component copy', () => {
 
       expect(placed).toMatchObject({
         ok: true,
-        html: '<body><fb-chip hidden="" style="display: none; position: absolute; left: 1px; top: 2px" data-shown-display="block"></fb-chip></body>',
+        html: '<body><fb-chip hidden="" style="position: absolute; left: 1px; top: 2px; display: none" data-shown-display="block"></fb-chip></body>',
       })
       expect(placed.ok && placed.spans).toHaveLength(1)
     })
@@ -463,6 +464,24 @@ describe('placing a component copy', () => {
       expect(placed).toMatchObject({
         ok: true,
         html: '<body><fb-chip hidden="" style="position: absolute; left: 1px; top: 2px; display: none" data-shown-display="block"></fb-chip></body>',
+      })
+    })
+
+    it('takes the box back in the flow once a show brought it out', () => {
+      const placed = place(
+        '<body><fb-chip hidden="" style="display: none"></fb-chip></body>',
+        { left: 1, top: 2 },
+      )
+      const shown = placed.ok
+        ? hideElement(placed.html, 3, false, () => true)
+        : placed
+
+      const back = shown.ok ? place(shown.html, null) : shown
+
+      expect(shown.ok && shown.html).toContain('display: block')
+      expect(back).toMatchObject({
+        ok: true,
+        html: '<body><fb-chip></fb-chip></body>',
       })
     })
 

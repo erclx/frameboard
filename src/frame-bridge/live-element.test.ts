@@ -368,6 +368,14 @@ describe('where Absolute holds a component copy', () => {
     })
   })
 
+  it('asks for a box on a hidden one, whose tag draws none once shown', async () => {
+    const placement = await placementOf(
+      '<fb-card hidden style="display:none"></fb-card>',
+    )
+
+    expect(placement).not.toHaveProperty('boxed')
+  })
+
   it('reads one whose place draws no box as in the flow', async () => {
     expect(
       await placementOf(

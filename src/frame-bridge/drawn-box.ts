@@ -35,6 +35,10 @@ export function standCopy(
 ): CopyStand {
   const set = (property: string, value: string) =>
     copy.style.setProperty(property, value, 'important')
+  // A hidden one says nothing of its tag's box until its own none is off.
+  if (getComputedStyle(copy).display === 'none') {
+    copy.style.removeProperty('display')
+  }
   const { display, width } = getComputedStyle(copy)
   const drawn = drawnRect(copy).width
   const boxed = display !== 'contents' && !isGivenBox(copy)
