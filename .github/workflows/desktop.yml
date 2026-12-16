@@ -125,6 +125,20 @@ jobs:
           bun run build
           bunx electron-builder ${{ matrix.target }} --publish never
 
+      # The landing page links each installer under releases/latest/download, so
+      # its name there never carries a version. The copies sit in a folder of
+      # their own, which keeps them out of the artifacts a reviewer downloads.
+      - name: Copy the Installers to Stable Names
+        working-directory: desktop
+        run: |
+          shopt -s nullglob
+          version="$(node -p "require('./package.json').version")"
+          mkdir -p dist/stable
+          for file in dist/Frameboard-"$version"-*.{exe,dmg,AppImage,deb}; do
+            cp "$file" "dist/stable/Frameboard-${file#dist/Frameboard-"$version"-}"
+          done
+          ls -l dist/stable
+
       - name: Verify the Ad-hoc Seal
         if: matrix.name == 'macOS'
         run: |
@@ -197,7 +211,7 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          files=(desktop/dist/*.{dmg,zip,AppImage,deb,exe,exe.blockmap})
+          files=(desktop/dist/*.{dmg,zip,AppImage,deb,exe,exe.blockmap} desktop/dist/stable/*)
           for meta in desktop/dist/latest.yml desktop/dist/latest-linux.yml; do
             if [ -f "$meta" ]; then files+=("$meta"); fi
           done
