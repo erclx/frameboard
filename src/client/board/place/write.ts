@@ -8,7 +8,6 @@ import { pageBox } from '@/shared/frame-device'
 import { clearOf, drawnExtent } from '@/shared/frame-widths'
 import { elementFrameName, NAME_MAX_LENGTH, nextFreeName } from '@/shared/names'
 import type {
-  Centered,
   ExtractResult,
   InsertResult,
   MoveResult,
@@ -110,10 +109,11 @@ const COPY_STEP = 16
 /** The side a Rectangle or an Ellipse takes with no drag, as the insert route writes it. */
 const SHAPE_SIDE = 100
 
-/** An element a tool placed, with the centering a Text wrote on the shape it landed in. */
-export interface PlacedKey extends ElementKey {
-  centered?: Centered
-}
+/** What a Text's insert answered, which taking it out unused sends back so neither leaves a mark. */
+export type Unused = Pick<InsertResult, 'centered' | 'step'>
+
+/** An element a tool placed, with what a Text's removal unused takes back. */
+export type PlacedKey = ElementKey & Unused
 
 /**
  * Places one element at the gap under a point in the frame's turn, free where
@@ -1185,8 +1185,13 @@ async function writeAtGap(
     deps,
   )
   if (!answer) return null
-  const centered = 'centered' in answer ? answer.centered : undefined
-  return { ...keyOf(answer), ...(centered ? { centered } : {}) }
+  // A move answers neither.
+  const { centered, step }: InsertResult = answer
+  return {
+    ...keyOf(answer),
+    ...(centered ? { centered } : {}),
+    ...(step === undefined ? {} : { step }),
+  }
 }
 
 /**
@@ -1247,8 +1252,16 @@ async function writeShifting<T extends { hash: string }>(
 }
 
 type DeleteDeps = Omit<PlaceDeps, 'mode'> & {
-  /** The centering one unused Text wrote on its shape, taken back in the same step. */
-  uncenter?: Centered
+  /** What the insert of the one Text deleted answered, set when it was never used. */
+  unused?: Unused
+}
+
+/** What the removal of an unused Text sends beside its address. */
+function takenBack({ centered, step }: Unused = {}) {
+  return {
+    ...(centered ? { uncenter: centered } : {}),
+    ...(step === undefined ? {} : { step }),
+  }
 }
 
 /**
@@ -1270,7 +1283,7 @@ export function deleteElement(
  */
 export function deleteOnLeave(
   key: ElementKey,
-  uncenter?: Centered,
+  unused?: Unused,
   send: typeof fetch = fetch,
 ) {
   void send('/api/frames/remove', {
@@ -1281,7 +1294,7 @@ export function deleteOnLeave(
       ref: key.frame,
       index: key.index,
       hash: key.hash,
-      ...(uncenter ? { uncenter } : {}),
+      ...takenBack(unused),
     }),
   }).catch(() => {})
 }
@@ -1320,7 +1333,7 @@ export async function deleteElements(
     live = liveStore,
     send = fetch,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
-    uncenter,
+    unused,
   }: DeleteDeps = {},
 ): Promise<boolean> {
   const [key] = keys
@@ -1352,7 +1365,7 @@ export async function deleteElements(
                     ref,
                     index: key.index,
                     hash: from,
-                    ...(uncenter ? { uncenter } : {}),
+                    ...takenBack(unused),
                   }
                 : { ref, indexes: keys.map(({ index }) => index), hash: from },
               'POST',

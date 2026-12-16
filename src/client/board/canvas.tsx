@@ -25,7 +25,6 @@ import type { FramePoint } from '@/shared/frame-bridge/messages'
 import { drawnExtent } from '@/shared/frame-widths'
 import type { Finding } from '@/shared/records/check'
 import type { Claim } from '@/shared/records/claims'
-import type { Centered } from '@/shared/records/edit'
 import type { FrameRecord, PageRecord } from '@/shared/records/list'
 
 import { useDwell } from './changes/dwell'
@@ -100,6 +99,7 @@ import {
   deleteOnLeave,
   placeElement,
   placeFile,
+  type Unused,
 } from './place/write'
 import { enteredStore } from './play/entered'
 import { KeepBar } from './play/keep-bar'
@@ -837,8 +837,8 @@ export function Canvas({
     key: ElementKey,
     waits: boolean,
     at?: FramePoint,
-    /** What a placed Text's insert wrote on its shape, taken back once it ends unused. */
-    uncenter?: Centered,
+    /** What a placed Text's insert answered, sent back once it ends unused. */
+    unused?: Unused,
   ): Promise<boolean> => {
     if (!layer) return Promise.resolve(false)
     // A text with a break carries its white-space beside it, as one undo step.
@@ -862,8 +862,8 @@ export function Canvas({
           write,
           selectionStore,
           (leaving) => {
-            if (leaving) deleteOnLeave(key, uncenter)
-            else void deleteElement(page.ref, key, { uncenter })
+            if (leaving) deleteOnLeave(key, unused)
+            else void deleteElement(page.ref, key, { unused })
           },
         ),
       }
@@ -1144,8 +1144,8 @@ export function Canvas({
                   ).then((placed) => {
                     // A placed Text opens for typing once its frame shows it.
                     if (!placed || kind !== 'text') return
-                    const { centered, ...key } = placed
-                    void editText(key, true, undefined, centered)
+                    const { centered, step, ...key } = placed
+                    void editText(key, true, undefined, { centered, step })
                   })
                   return
                 }

@@ -1116,7 +1116,7 @@ describe('deleteElement', () => {
     })
   })
 
-  it('hands back the centering an unused Text wrote on its shape', async () => {
+  it('hands back the centering and the step an unused Text’s insert answered', async () => {
     const container = await mount(
       '<main><div style="width:200px;height:200px"></div></main>',
     )
@@ -1126,7 +1126,7 @@ describe('deleteElement', () => {
     }
     const placing = server(200, {
       ok: true,
-      data: { ref: HERO.ref, index: 5, hash: ANSWERED, centered },
+      data: { ref: HERO.ref, index: 5, hash: ANSWERED, centered, step: 7 },
     })
     const deps = { selection: createSelectionStore(), live: createLiveStore() }
     const placed = await placeElement(
@@ -1145,11 +1145,17 @@ describe('deleteElement', () => {
     await deleteElement('studio/home', placed ?? KEY, {
       ...deps,
       send: removing.send,
-      uncenter: placed?.centered,
+      unused: placed ?? undefined,
     })
 
     expect(removing.sent).toEqual([
-      { ref: HERO.ref, index: 5, hash: ANSWERED, uncenter: centered },
+      {
+        ref: HERO.ref,
+        index: 5,
+        hash: ANSWERED,
+        uncenter: centered,
+        step: 7,
+      },
     ])
   })
 
