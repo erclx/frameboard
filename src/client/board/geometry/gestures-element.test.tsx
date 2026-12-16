@@ -1921,19 +1921,31 @@ describe('attachGestures', () => {
         document.querySelector('[data-inspector]')?.remove()
       })
 
-      it('blurs the field and keeps the element on a click in its frame', () => {
-        const canvas = setupWithElement()
-        const field = focusField()
+      const OTHER = { ...ELEMENT, index: 6 }
+
+      /** The element held with a field focused, over a frame answering `picked` under every press. */
+      function setupLeaving(picked: ElementKey | null) {
+        const canvas = setup(undefined, {
+          elementBox: ELEMENT_BOX,
+          depth: () => picked,
+        })
+        detach = canvas.detach
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+        return { canvas, field: focusField() }
+      }
+
+      it('blurs the field and keeps the element on a click on white space in its frame', async () => {
+        const { canvas, field } = setupLeaving(null)
 
         canvas.pointer.click(200, 260)
+        await answered()
 
         expect(field).not.toHaveFocus()
         expect(selectionStore.getState().element).toEqual(ELEMENT)
       })
 
       it('keeps the element on a click over empty canvas, and the next click clears it', () => {
-        const canvas = setupWithElement()
-        focusField()
+        const { canvas } = setupLeaving(null)
 
         canvas.pointer.click(700, 550)
 
@@ -1944,34 +1956,108 @@ describe('attachGestures', () => {
         expect(selectedRefs()).toEqual([])
       })
 
-      it('keeps the element on a click on another frame', () => {
-        const canvas = setupWithElement()
-        focusField()
+      it('keeps the element on a marquee over empty canvas touching nothing', () => {
+        const { canvas } = setupLeaving(null)
+
+        canvas.pointer.drag([650, 500], [700, 550])
+
+        expect(selectionStore.getState().element).toEqual(ELEMENT)
+      })
+
+      it('keeps the element on a click on white space in another frame', async () => {
+        const { canvas } = setupLeaving(null)
 
         canvas.pointer.click(500, 200)
+        await answered()
 
         expect(selectionStore.getState().element).toEqual(ELEMENT)
       })
 
-      it('still moves the frame on a drag, keeping the element', () => {
-        const canvas = setupWithElement()
+      it('selects the element a click lands on', async () => {
+        const { canvas, field } = setupLeaving(OTHER)
+
+        canvas.pointer.click(200, 260)
+        await answered()
+
+        expect(field).not.toHaveFocus()
+        expect(selectionStore.getState().element).toEqual(OTHER)
+      })
+
+      it('drags the element a press lands on, not the frame', async () => {
+        const { canvas } = setupLeaving(OTHER)
+
+        canvas.pointer.down(200, 260)
+        await answered()
+        canvas.pointer.move(240, 280)
+        canvas.pointer.up(240, 280)
+
+        expect(canvas.writes).toEqual([])
+        expect(canvas.moves).toEqual([
+          { page: PAGE, at: { x: 240, y: 280 }, key: OTHER },
+        ])
+      })
+
+      it('drags the element a press lands on while its frame is selected', async () => {
+        const canvas = setup(undefined, { depth: () => OTHER })
+        detach = canvas.detach
+        act(() => select(selectionStore, PAGE, [LEFT.ref]))
         focusField()
 
-        canvas.pointer.drag([200, 260], [240, 280])
+        canvas.pointer.down(200, 260)
+        await answered()
+        canvas.pointer.move(240, 280)
+        canvas.pointer.up(240, 280)
 
-        expect(canvas.writes[0]?.boxes[LEFT.ref]).toEqual({
-          ...LEFT.box,
-          x: 140,
-          y: 120,
-        })
+        expect([canvas.writes, canvas.moves]).toMatchObject([
+          [],
+          [{ key: OTHER }],
+        ])
+      })
+
+      it('moves no frame on a drag from white space, keeping the element', async () => {
+        const { canvas } = setupLeaving(null)
+
+        canvas.pointer.down(200, 260)
+        await answered()
+        canvas.pointer.move(240, 280)
+        canvas.pointer.up(240, 280)
+        await answered()
+
+        expect(canvas.writes).toEqual([])
         expect(selectionStore.getState().element).toEqual(ELEMENT)
       })
 
-      it('selects and moves another frame a drag starts on', () => {
-        const canvas = setupWithElement()
+      it("moves no other frame on a drag from that frame's white space", async () => {
+        const { canvas } = setupLeaving(null)
+
+        canvas.pointer.down(500, 200)
+        await answered()
+        canvas.pointer.move(520, 220)
+        canvas.pointer.up(520, 220)
+
+        expect(canvas.writes).toEqual([])
+        expect(selectionStore.getState().element).toEqual(ELEMENT)
+      })
+
+      it('moves no frame holding nothing on a drag from its body', async () => {
+        const canvas = setup()
+        detach = canvas.detach
+        act(() => select(selectionStore, PAGE, [LEFT.ref]))
         focusField()
 
-        canvas.pointer.drag([500, 200], [520, 220])
+        canvas.pointer.down(200, 260)
+        await answered()
+        canvas.pointer.move(240, 280)
+        canvas.pointer.up(240, 280)
+
+        expect(canvas.writes).toEqual([])
+        expect(selectedRefs()).toEqual([LEFT.ref])
+      })
+
+      it('selects and moves another frame a drag starts on by its label', () => {
+        const { canvas } = setupLeaving(null)
+
+        canvas.pointer.drag([420, 90], [440, 110])
 
         expect(selectedRefs()).toEqual([RIGHT.ref])
         expect(canvas.writes[0]?.boxes[RIGHT.ref]).toEqual({

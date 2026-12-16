@@ -289,7 +289,7 @@ export function attachGestures(
   let moved = false
   // Counts presses, so a Shift-click waiting on a tree yields to any made after it.
   let presses = 0
-  // The press took focus out of an inspector field, so a click only leaves it.
+  // The press took focus out of an inspector field, so one on bare space only leaves it.
   let leaving = false
   let last: MouseEvent | null = null
   let elements = new Map<string, HTMLElement>()
@@ -685,7 +685,7 @@ export function attachGestures(
       : topmost(target.layer, '[data-section-label]', event)
     const section = sectionNamed(label?.dataset.sectionLabel)
     if (section) {
-      if (!leaving) selectSection(selection, target.page, section.name)
+      selectSection(selection, target.page, section.name)
       gesture = { kind: 'section', section }
       return
     }
@@ -693,12 +693,11 @@ export function attachGestures(
     if (frame) {
       const unselected = !chosen.some(({ ref }) => ref === frame.ref)
       const holds = holdsElement(frame)
-      // The body picks under the press, unless the press only leaves a field.
+      // The body picks under the press, a selected frame's only past a field, since its drag moves the frame.
       if (
-        !leaving &&
         !event.shiftKey &&
         inBox(frame.box, point) &&
-        (unselected || holds)
+        (unselected || holds || leaving)
       ) {
         const answer = stores.pickAt(
           target.layer,
@@ -712,7 +711,7 @@ export function attachGestures(
           frame,
           picked: undefined,
           answer,
-          holds,
+          marquees: !unselected,
           fresh: unselected,
         }
         gesture = press
@@ -724,8 +723,8 @@ export function attachGestures(
         })
         return
       }
-      // Selects at once so a drag moves it, unless the press only leaves a field.
-      if (!leaving && !event.shiftKey && unselected) {
+      // Selects at once so a drag moves it.
+      if (!event.shiftKey && unselected) {
         select(selection, target.page, [frame.ref])
       }
       const press: Gesture = {
@@ -737,7 +736,7 @@ export function attachGestures(
       }
       gesture = press
       const bare =
-        chosen.length === 1 && !unselected && !leaving
+        chosen.length === 1 && !unselected
           ? stores.onBareFrame(target.layer, drawn, point)
           : false
       if (bare !== false) {
@@ -759,7 +758,7 @@ export function attachGestures(
   /** Turns a press into the drag it starts once it passes the click distance. */
   const begin = () => {
     if (gesture.kind === 'pick') {
-      const { frame, picked, holds } = gesture
+      const { frame, picked, marquees } = gesture
       if (picked) {
         gesture = frame.locked
           ? { kind: 'none' }
@@ -771,7 +770,7 @@ export function attachGestures(
               placed: stores.placedOffsets(target.layer, picked),
               box: selectedElementBox(target.layer),
             }
-      } else if (holds && !last?.altKey) {
+      } else if (marquees && !last?.altKey) {
         gesture = {
           kind: 'press',
           frame,
@@ -779,7 +778,7 @@ export function attachGestures(
           inner: true,
           fresh: false,
         }
-      } else if (holds) {
+      } else if (marquees) {
         gesture = {
           kind: 'press',
           frame,
@@ -940,10 +939,13 @@ export function attachGestures(
     }
     if (gesture.kind === 'press') {
       const { frame, shift } = gesture
+      // A body press that left a field only leaves it, so the frame stays put.
+      if (leaving && inBox(frame.box, from)) {
+        gesture = { kind: 'none' }
+        return
+      }
       const unselected = !selection.getState().frames.includes(frame.ref)
       if (shift && unselected) toggle(selection, target.page, frame.ref)
-      else if (leaving && unselected)
-        select(selection, target.page, [frame.ref])
       const chosen = selected(withPending(target.frames()))
       const bounds = boundsOf(chosen.map(({ box }) => box))
       gesture =
@@ -1284,12 +1286,12 @@ export function attachGestures(
       modHeld(event),
     )
 
-  // Waits on the frame's tree, and a later press drops it.
+  // Waits on the frame's tree, and a later press drops it. Bare space keeps the selection a field edited.
   const pickedOrFrame = (
     answer: Promise<ElementKey | null>,
     frame: FrameRecord,
     fresh: boolean,
-    keepOnBare = false,
+    keepOnBare = leaving,
   ) => {
     const turn = presses
     void answer.then((key) => {
@@ -1377,15 +1379,11 @@ export function attachGestures(
   const finish = (event: MouseEvent) => {
     const root = overlay()
     if (!moved) {
-      // A click that only leaves an inspector field keeps the selection it edits.
-      if (leaving) {
-        gesture = { kind: 'none' }
-        return
-      }
       if (gesture.kind === 'badge') {
-        stores.openFindings(gesture.ref)
+        // A label's controls take the click after the one that leaves a field.
+        if (!leaving) stores.openFindings(gesture.ref)
       } else if (gesture.kind === 'control') {
-        gesture.element.click()
+        if (!leaving) gesture.element.click()
       } else if (
         gesture.kind === 'corner' &&
         event.detail === 2 &&
@@ -1419,7 +1417,7 @@ export function attachGestures(
         }
       } else if (gesture.kind === 'section') {
         selectSection(selection, target.page, gesture.section.name)
-      } else if (gesture.kind === 'marquee' && !gesture.shift) {
+      } else if (gesture.kind === 'marquee' && !gesture.shift && !leaving) {
         clear(selection)
       }
       gesture = { kind: 'none' }
@@ -1441,14 +1439,16 @@ export function attachGestures(
         if (turn !== presses) return
         const keys = [...base, ...touching(rect).map(({ key }) => key)]
         if (keys.length > 0) selectElements(selection, target.page, keys)
-        else select(selection, target.page, [frame.ref])
+        else if (!leaving) select(selection, target.page, [frame.ref])
       })
     } else if (gesture.kind === 'marquee') {
       const touched = framesIn(
         withDrawn(target.frames()),
         rectFrom(from, point),
       ).map((frame) => frame.ref)
-      select(selection, target.page, [...gesture.base, ...touched])
+      if (touched.length > 0 || !leaving) {
+        select(selection, target.page, [...gesture.base, ...touched])
+      }
     } else if (gesture.kind === 'element-resize') {
       const { box, corner, resize, size, offsets } = gesture
       // The size a drag of nothing draws, which rounds a fractional box as the drag does.

@@ -27,9 +27,10 @@ export type Gesture =
       fresh: boolean
     }
   /**
-   * A press on a frame's body outside the selection, which picks the element
-   * under it at the held depth: a click selects it, or the frame on a bare
-   * body, and a drag carries it once the selection measures it.
+   * A press on a frame's body outside the selection, or on any body past an
+   * inspector field, which picks the element under it at the held depth: a
+   * click selects it, or the frame on a bare body, and a drag carries it once
+   * the selection measures it.
    */
   | {
       kind: 'pick'
@@ -37,8 +38,8 @@ export type Gesture =
       /** The pick, undefined until the frame answers. */
       picked: ElementKey | null | undefined
       answer: Promise<ElementKey | null>
-      /** Whether an element of the frame was held, where a bare-body drag marquees. */
-      holds: boolean
+      /** Whether the frame or an element of it was selected, where a bare-body drag marquees. */
+      marquees: boolean
       /** Whether the press found the frame unselected, which a click reveals. */
       fresh: boolean
     }
