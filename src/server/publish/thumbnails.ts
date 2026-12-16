@@ -1,10 +1,7 @@
 import { launchCaptureBrowser } from '@/server/capture/browser'
 import { startFrameHost } from '@/server/capture/host'
-import {
-  createWarmBrowser,
-  createWarmRenderer,
-  type RenderFrame,
-} from '@/server/capture/render'
+import { createWarmRenderer, type RenderFrame } from '@/server/capture/render'
+import { createWarmBrowser } from '@/server/capture/warm-browser'
 import { cardFrames } from '@/shared/card-frames'
 import { FrameboardError } from '@/shared/errors'
 import { PUBLISHED_STAMP, publishedThumbnailPath } from '@/shared/publish'
