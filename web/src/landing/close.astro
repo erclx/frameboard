@@ -1,15 +1,67 @@
 ---
 import InstallCommand from './install-command.astro'
+import { DESKTOP_APP_DOCS_URL, INSTALLERS } from './links'
+
+const SYSTEMS = [
+  {
+    name: 'Windows',
+    files: [{ label: 'Download .exe', href: INSTALLERS.windowsExe }],
+  },
+  {
+    name: 'macOS',
+    files: [
+      { label: 'Apple silicon', href: INSTALLERS.macArm64 },
+      { label: 'Intel', href: INSTALLERS.macX64 },
+    ],
+  },
+  {
+    name: 'Linux',
+    files: [
+      { label: 'AppImage', href: INSTALLERS.linuxAppImage },
+      { label: '.deb', href: INSTALLERS.linuxDeb },
+    ],
+  },
+]
 ---
 
 <section class="sec text-center" id="close">
   <div class="wrap">
-    <h2 class="mb-4">Start a board in an empty folder</h2>
+    <h2 class="mb-4 text-balance">
+      Download the app, or start from a terminal
+    </h2>
     <p class="lead mx-auto mb-0">
-      Runs on macOS and Linux with Node 22 or Bun. No account, nothing hosted.
+      Runs on macOS, Linux, and Windows. No account, nothing hosted.
+    </p>
+    <ul
+      class="mx-auto mt-7 mb-0 grid max-w-[720px] list-none divide-y divide-muted/35 rounded-[10px] border border-muted/35 p-0 text-left text-fg sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-muted/70 dark:border-muted/70"
+      data-installers
+    >
+      {SYSTEMS.map((system) => (
+        <li class="mt-0 px-[18px] py-4">
+          <h3 class="m-0 mb-1 text-[16px] font-semibold">{system.name}</h3>
+          {system.files.map((file) => (
+            <a
+              class="block w-fit py-1.5 text-[14px] leading-normal underline underline-offset-3 sm:py-0.5"
+              href={file.href}
+              aria-label={`${file.label} for ${system.name}`}
+            >
+              {file.label}
+            </a>
+          ))}
+        </li>
+      ))}
+    </ul>
+    <p class="mt-3.5 mb-0 text-[15px]">
+      <a
+        class="underline underline-offset-3 hover:text-fg"
+        href={DESKTOP_APP_DOCS_URL}
+      >
+        What to expect on the first open
+      </a>
     </p>
     <div class="mt-7 flex justify-center">
       <InstallCommand />
     </div>
+    <p class="mt-3.5 mb-0 text-[15px]">The command needs Node 22 or Bun.</p>
   </div>
 </section>

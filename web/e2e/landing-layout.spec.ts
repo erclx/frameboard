@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
-// The values the landing drive settled in its prototype. Each width carries
-// the gap between sections, the bar's height, and where the walkthrough pins,
-// or null where its block is taller than the window and does not pin.
+// The values the landing drive settled. Each width carries the gap between
+// sections, the bar's height, the close's columns, and where the walkthrough
+// pins, or null where its block is taller than the window and does not pin.
 const WIDTHS = [
-  { width: 1440, height: 900, gap: 192, bar: 64, pin: 136 },
-  { width: 834, height: 900, gap: 128, bar: 64, pin: null },
-  { width: 390, height: 844, gap: 96, bar: 56, pin: 64 },
+  { width: 1440, height: 900, gap: 192, bar: 64, pin: 136, columns: 3 },
+  { width: 834, height: 900, gap: 128, bar: 64, pin: null, columns: 3 },
+  { width: 390, height: 844, gap: 96, bar: 56, pin: 64, columns: 1 },
 ] as const
 
 // The box each section's content fills, top to bottom, so the space between
@@ -85,6 +85,32 @@ for (const size of WIDTHS) {
       expect(overflow).toBe(0)
     })
 
+    test('the hero sets its two actions side by side, or stacks them on a phone', async ({
+      page,
+    }) => {
+      await page.goto('/')
+      const command = await box(page, '#hero [data-copy]')
+      const download = await box(page, '#hero a[href="#close"]')
+
+      const isStacked = download.y >= command.y + command.height
+
+      expect(isStacked).toBe(size.columns === 1)
+    })
+
+    test('the close lists the three systems in the settled columns', async ({
+      page,
+    }) => {
+      await page.goto('/')
+      const systems = page.locator('[data-installers] > li')
+      await expect(systems).toHaveCount(3)
+
+      const lefts = await systems.evaluateAll((items) =>
+        items.map((item) => Math.round(item.getBoundingClientRect().left)),
+      )
+
+      expect(new Set(lefts).size).toBe(size.columns)
+    })
+
     if (size.pin === null) {
       test('the walkthrough stays in the flow where it cannot pin', async ({
         page,
@@ -127,3 +153,19 @@ for (const size of WIDTHS) {
     })
   })
 }
+
+test.describe('landing at the 320 wide floor', () => {
+  test.use({ viewport: { width: 320, height: 640 } })
+
+  test('the page never scrolls sideways', async ({ page }) => {
+    await page.goto('/')
+
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth,
+    )
+
+    expect(overflow).toBe(0)
+  })
+})
