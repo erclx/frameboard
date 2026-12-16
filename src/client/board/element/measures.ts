@@ -3,15 +3,19 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type {
   FrameOverflow,
   MemberMeasure,
+  ShownMeasure,
 } from '@/shared/frame-bridge/live-element'
+import type { PreviewDeclaration } from '@/shared/frame-bridge/messages'
 
-import { follow } from '../bridge/channel'
+import { follow, request } from '../bridge/channel'
 import { followFrame, shownHashOf } from '../bridge/shown'
+import { liveIframe } from '../frame-dom'
 import type { ElementKey } from '../selection'
 
 // What the frame pushes about the selection and the page's ghosts, held so a
 // press reads it at once. A push lands after the frame lays out, so the
-// held copy trails the page by a frame.
+// held copy trails the page by a frame, except through a drag's steps, whose
+// own answers carry the measure.
 
 /** The selection's members as measured, under the key they were measured for. */
 interface HeldSelection {
@@ -51,6 +55,38 @@ export function heldMeasures(
     return member && ref === frame ? [member] : []
   })
   return found.length === keys.length ? found : null
+}
+
+/**
+ * Shows one drag step's declarations on the element's live node in place of
+ * the last step's, or puts that back on none, then holds where the frame
+ * answers it drew, so the outline paints with the shape.
+ */
+export async function previewStep(
+  key: ElementKey,
+  declarations: PreviewDeclaration[],
+): Promise<void> {
+  const iframe = liveIframe(key.frame)
+  if (!iframe) return
+  const shown = await request(iframe, 'preview-styles', {
+    index: key.index,
+    declarations,
+  })
+  if (shown) holdMeasure(key.frame, shown)
+}
+
+/** Takes one member's newer measure into the held selection, dropping one of another element or other bytes. */
+function holdMeasure(frame: string, { hash, measure }: ShownMeasure): void {
+  if (selection?.frame !== frame || selection.hash !== hash) return
+  if (!selection.members.some(({ index }) => index === measure.index)) return
+  const { nested: _alone, ...own } = measure
+  selection = {
+    ...selection,
+    members: selection.members.map((member) =>
+      member.index === measure.index ? { ...member, ...own } : member,
+    ),
+  }
+  changed()
 }
 
 /** The ghost held for the element `key` names, past its frame's edge, or null for none. */

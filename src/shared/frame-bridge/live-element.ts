@@ -217,6 +217,12 @@ export interface MemberMeasure {
   unboxed?: boolean
 }
 
+/** One element's measure, with the hash of the bytes it was read from. */
+export interface ShownMeasure {
+  hash: string
+  measure: MemberMeasure
+}
+
 /** An element past its frame's viewport, by file index, with the offsets a press on its ghost drags. */
 export interface Overflowing {
   index: number
@@ -337,20 +343,24 @@ const measuredBoxSchema = z.object({
   height: finite,
 })
 
+const memberMeasureSchema: z.ZodType<MemberMeasure> = z.object({
+  index,
+  box: measuredBoxSchema,
+  read: resizeReadSchema.nullable(),
+  turns: z.boolean().optional(),
+  placed: offsetsSchema.nullable(),
+  nested: z.boolean(),
+  margin: sidesSchema,
+  locked: z.boolean().optional(),
+  unboxed: z.boolean().optional(),
+})
+
 export const memberMeasuresSchema: z.ZodType<MemberMeasure[] | null> = z
-  .array(
-    z.object({
-      index,
-      box: measuredBoxSchema,
-      read: resizeReadSchema.nullable(),
-      turns: z.boolean().optional(),
-      placed: offsetsSchema.nullable(),
-      nested: z.boolean(),
-      margin: sidesSchema,
-      locked: z.boolean().optional(),
-      unboxed: z.boolean().optional(),
-    }),
-  )
+  .array(memberMeasureSchema)
+  .nullable()
+
+export const shownMeasureSchema: z.ZodType<ShownMeasure | null> = z
+  .object({ hash: z.string(), measure: memberMeasureSchema })
   .nullable()
 
 export const frameOverflowSchema: z.ZodType<FrameOverflow | null> = z

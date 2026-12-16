@@ -1091,29 +1091,6 @@ describe('attachGestures', () => {
         return canvas
       }
 
-      it('holds the outline at the drop once released, until the frame reloads', () => {
-        const canvas = setupPlaced()
-        act(() => selectElement(selectionStore, PAGE, ELEMENT))
-
-        canvas.pointer.drag([200, 175], [225, 155])
-
-        expect(heldOutline()).toEqual({
-          key: ELEMENT,
-          box: { x: 175, y: 130, width: 100, height: 50 },
-          read: null,
-        })
-      })
-
-      it('puts the outline back at the start when the write is refused', async () => {
-        const canvas = setupPlaced(undefined, false)
-        act(() => selectElement(selectionStore, PAGE, ELEMENT))
-
-        canvas.pointer.drag([200, 175], [225, 155])
-
-        await expect.poll(() => heldOutline()).toBeNull()
-        expect(canvas.placedMoves[0]?.commits).toEqual([{ left: 65, top: 10 }])
-      })
-
       it('moves into a frame of its own released over bare canvas, writing no offsets', async () => {
         const canvas = setupPlaced()
         act(() => selectElement(selectionStore, PAGE, ELEMENT))
@@ -1129,10 +1106,8 @@ describe('attachGestures', () => {
         ])
         expect(canvas.placedMoves[0]?.commits).toEqual([])
         await answered()
-        expect([canvas.placedMoves[0]?.cancelled, heldOutline()]).toEqual([
-          false,
-          null,
-        ])
+        expect(canvas.placedMoves[0]?.cancelled).toBe(false)
+        expect(await canvas.placedMoves[0]?.heldFor[0]).toBe(true)
       })
 
       it('hides its outline while the ghost of its frame draws there alone', () => {
@@ -1165,10 +1140,8 @@ describe('attachGestures', () => {
         canvas.pointer.drag([200, 175], [350, 355])
         await answered()
 
-        expect([canvas.placedMoves[0]?.cancelled, heldOutline()]).toEqual([
-          true,
-          null,
-        ])
+        expect(canvas.placedMoves[0]?.cancelled).toBe(true)
+        expect(await canvas.placedMoves[0]?.heldFor[0]).toBe(false)
       })
 
       it('moves into another frame it is released over, where the drag drew it', async () => {
@@ -1191,10 +1164,8 @@ describe('attachGestures', () => {
         ])
         expect(canvas.placedMoves[0]?.commits).toEqual([])
         await answered()
-        expect([canvas.placedMoves[0]?.cancelled, heldOutline()]).toEqual([
-          false,
-          null,
-        ])
+        expect(canvas.placedMoves[0]?.cancelled).toBe(false)
+        expect(await canvas.placedMoves[0]?.heldFor[0]).toBe(true)
       })
 
       it('goes back where it was when the other frame refuses it', async () => {
@@ -1204,10 +1175,8 @@ describe('attachGestures', () => {
         canvas.pointer.drag([200, 175], [450, 205])
         await answered()
 
-        expect([canvas.placedMoves[0]?.cancelled, heldOutline()]).toEqual([
-          true,
-          null,
-        ])
+        expect(canvas.placedMoves[0]?.cancelled).toBe(true)
+        expect(await canvas.placedMoves[0]?.heldFor[0]).toBe(false)
       })
 
       it('holds nothing on a drag released where it started', () => {
@@ -1219,10 +1188,11 @@ describe('attachGestures', () => {
         canvas.pointer.move(200, 175)
         canvas.pointer.up(200, 175)
 
-        expect([heldOutline(), canvas.placedMoves[0]?.cancelled]).toEqual([
-          null,
-          true,
-        ])
+        expect(canvas.placedMoves[0]).toMatchObject({
+          cancelled: true,
+          commits: [],
+          heldFor: [],
+        })
       })
 
       it('marks the layer as carrying for the drag alone, clearing it on release', () => {

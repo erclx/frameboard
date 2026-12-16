@@ -27,7 +27,8 @@ import { previewStyle } from '../inspector/element/styles'
 import { writeElement, writeElements } from '../inspector/element/write'
 import { type ElementKey, lastWritten, sharesIndices } from '../selection'
 import type { GroupMember, MemberEdit } from './group'
-import { hasBox, heldGhost, heldMeasures } from './measures'
+import { holdThrough } from './held'
+import { hasBox, heldGhost, heldMeasures, previewStep } from './measures'
 import { newTextStore } from './text-in-place'
 
 /** What a corner drag's write reads off the element it resizes. */
@@ -289,15 +290,9 @@ export function startElementResize(
     rotation = read
     return read
   })
-  // Kept in write order, since a container's flex can land between width and height.
-  const shown = new Set<string>()
-  // Newest first, since `previewStyle` may restore a `style` holding earlier previews.
-  const putBack = () => {
-    for (const property of [...shown].toReversed()) {
-      previewStyle(key, property, null)
-    }
-    shown.clear()
-  }
+  // The last step's answer, which the release holds the outline at.
+  let drawn: Promise<void> = Promise.resolve()
+  const putBack = () => void previewStep(key, [])
   const declarations = (
     size: ElementSize & { crossed?: Crossed },
     offsets: PlacedOffsets | null | undefined,
@@ -317,11 +312,7 @@ export function startElementResize(
   }
   return {
     preview: (size, offsets) => {
-      putBack()
-      for (const { property, value } of declarations(size, offsets, rotation)) {
-        shown.add(property)
-        previewStyle(key, property, value)
-      }
+      drawn = previewStep(key, declarations(size, offsets, rotation))
       resizingStore.setState({
         key,
         size: { width: size.width, height: size.height },
@@ -331,12 +322,14 @@ export function startElementResize(
       const settle = holdDrop(key, offsets ?? placedOffsets(document, key))
       const turned = await turn
       // The last preview drew this size, so the frame keeps its page.
-      const written = await writeElement(
+      const landing = writeElement(
         page,
         key,
         { kind: 'styles', declarations: declarations(size, offsets, turned) },
         { previewed: true },
       )
+      holdThrough(key, drawn, landing)
+      const written = await landing
       done()
       settle(written)
       // A landed write leaves the frame at the size, so only a refusal puts it back.
@@ -416,6 +409,8 @@ export function placedOffsets(
 /** A drag of one placed element, previewed on its live node and written once on release. */
 export interface PlacedMove {
   preview: (offsets: PlacedOffsets) => void
+  /** Holds the outline where the last preview drew it through a write other than `commit`'s, such as one into another frame. */
+  holdFor: (landing: Promise<boolean>) => void
   /** Writes the offsets as one edit, putting the preview back when it is refused. */
   commit: (offsets: PlacedOffsets) => Promise<boolean>
   /** Puts the preview back with nothing written. */
@@ -440,31 +435,32 @@ export function startPlacedMove(
     })
     return null
   }
-  const show = (offsets: PlacedOffsets | null) => {
-    previewStyle(key, 'left', offsets ? `${offsets.left}px` : null)
-    previewStyle(key, 'top', offsets ? `${offsets.top}px` : null)
-  }
+  const declarations = ({ left, top }: PlacedOffsets) => [
+    { property: 'left', value: `${left}px` },
+    { property: 'top', value: `${top}px` },
+  ]
+  let drawn: Promise<void> = Promise.resolve()
+  const putBack = () => void previewStep(key, [])
   return {
-    preview: show,
-    commit: async ({ left, top }) => {
-      const settle = holdDrop(key, { left, top })
-      const written = await writeElement(
+    preview: (offsets) => {
+      drawn = previewStep(key, declarations(offsets))
+    },
+    holdFor: (landing) => holdThrough(key, drawn, landing),
+    commit: async (offsets) => {
+      const settle = holdDrop(key, offsets)
+      const landing = writeElement(
         page,
         key,
-        {
-          kind: 'styles',
-          declarations: [
-            { property: 'left', value: `${left}px` },
-            { property: 'top', value: `${top}px` },
-          ],
-        },
+        { kind: 'styles', declarations: declarations(offsets) },
         { previewed: true },
       )
+      holdThrough(key, drawn, landing)
+      const written = await landing
       settle(written)
-      if (!written) show(null)
+      if (!written) putBack()
       return written
     },
-    cancel: () => show(null),
+    cancel: putBack,
   }
 }
 

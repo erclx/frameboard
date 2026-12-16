@@ -7,6 +7,7 @@ import { BRIDGE } from '@/test/frame-bridge'
 import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
 import type { ElementKey } from '../selection'
+import { heldOutline, holdOutline } from './held'
 import { useGhosts, useMeasures } from './measures'
 import {
   cornerSize,
@@ -433,6 +434,7 @@ describe('a live element', () => {
     container?.remove()
     container = undefined
     newTextStore.setState({ key: null })
+    holdOutline(null)
   })
 
   /** Resolves once the frame ran every preview sent before now, since it answers a later request after them. */
@@ -707,6 +709,22 @@ describe('a live element', () => {
 
         expect(unmeasured).toEqual(DROP)
         expect(placedOffsets(shown, key)).toEqual({ left: 70, top: 84 })
+      })
+
+      it('holds its outline at the drop until a refusal lets it go', async () => {
+        const { shown, writes, landing } = await dropped()
+        await settled(shown)
+
+        const held = heldOutline()
+        writes.refuse()
+        await landing
+        await settled(shown)
+
+        expect(held).toMatchObject({
+          key: KEY,
+          box: { x: 62, y: 84, width: 20, height: 20 },
+        })
+        expect(heldOutline()).toBeNull()
       })
 
       it("reads the file's offsets again once the write is refused", async () => {

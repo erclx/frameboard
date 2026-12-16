@@ -16,6 +16,7 @@ import {
   type PinCorner,
   type ResizeKind,
   type ResizeRead,
+  type ShownMeasure,
 } from '@/shared/frame-bridge/live-element'
 import type { FrameBox } from '@/shared/frame-bridge/messages'
 
@@ -230,6 +231,14 @@ function measured(
     ...(isLocked(element) ? { locked: true } : {}),
     ...(drawsBox(element) ? {} : { unboxed: true }),
   }))
+}
+
+/** The element at `index` as the page draws it now, null for a page never stamped or holding none there. */
+export function shownMeasure(index: number): ShownMeasure | null {
+  const hash = renderedHash(document)
+  const element = elementAt(document, index)
+  const [measure] = element ? measured([index], [element]) : []
+  return hash !== null && measure ? { hash, measure } : null
 }
 
 /**

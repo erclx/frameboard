@@ -16,7 +16,6 @@ import {
   scaleMembers,
   scalesAsGroup,
 } from '../element/group'
-import { heldOutline, holdOutline } from '../element/held'
 import { heldMeasures } from '../element/measures'
 import {
   elementsIn,
@@ -1114,7 +1113,6 @@ export function attachGestures(
         if (event.altKey) {
           if (!gesture.copying) {
             gesture.move.preview(gesture.from)
-            shiftElementOutline(0, 0)
             shiftElementPins(target.viewport, key, 0, 0)
           }
           gesture.copying = true
@@ -1126,7 +1124,6 @@ export function attachGestures(
         gesture.copying = false
         showCopies([])
         gesture.move.preview(gesture.to)
-        shiftElementOutline(ox, oy)
         shiftElementPins(target.viewport, key, ox, oy)
         showGhost(frameMadeAt(event, gesture))
         return
@@ -1545,47 +1542,32 @@ export function attachGestures(
       const made = frameMadeAt(event, gesture)
       showGhost(null)
       if (to && (to.left !== start.left || to.top !== start.top)) {
-        // Held until the reload measures the element, and a refusal puts it back.
-        const outline = selectedElementBox(target.layer)
-        if (outline) {
-          holdOutline({
-            key,
-            box: {
-              ...outline,
-              x: outline.x + to.left - start.left,
-              y: outline.y + to.top - start.top,
-            },
-            read: stores.resizeOf(target.layer, key),
+        const leave = (leaving: Promise<unknown>) => {
+          const left = leaving.then((landed) => Boolean(landed))
+          move.holdFor(left)
+          void left.then((landed) => {
+            if (!landed) move.cancel()
           })
         }
-        const letGo = () => {
-          if (heldOutline()?.key === key) holdOutline(null)
-        }
-        const left = (landed: unknown) => {
-          if (!landed) move.cancel()
-          letGo()
-        }
         if (made) {
-          void stores.extractElement(target.page, key, made.box).then(left)
+          leave(stores.extractElement(target.page, key, made.box))
         } else if (gesture.box && overOther(point, key.frame)) {
           const box = shiftBox(
             gesture.box,
             to.left - start.left,
             to.top - start.top,
           )
-          void stores
-            .crossElements(
+          leave(
+            stores.crossElements(
               target.layer,
               target.page,
               withDrawn(target.frames()),
               point,
               [{ key, box }],
-            )
-            .then(left)
+            ),
+          )
         } else {
-          void move.commit(to).then((landed) => {
-            if (!landed) letGo()
-          })
+          void move.commit(to)
         }
       } else {
         move.cancel()
@@ -1704,7 +1686,6 @@ export function attachGestures(
     showCopies([])
     if (gesture.kind === 'placed') {
       gesture.move.cancel()
-      shiftElementOutline(0, 0)
       shiftElementPins(target.viewport, gesture.key, 0, 0)
       showGhost(null)
     } else if (gesture.kind === 'element-resize') {

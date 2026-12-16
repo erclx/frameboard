@@ -25,6 +25,8 @@ import {
   memberMeasuresSchema,
   type PinCorner,
   pinCornersSchema,
+  type ShownMeasure,
+  shownMeasureSchema,
 } from './live-element'
 import {
   type MediaAct,
@@ -122,6 +124,12 @@ export interface ScrollView {
 export type ScrollAct =
   | { act: 'page'; toward: -1 | 1 }
   | { act: 'to'; top: number }
+
+/** One inline declaration a preview sets on a live element. */
+export interface PreviewDeclaration {
+  property: string
+  value: string
+}
 
 /** Which bindings a frame takes for the board, and whether a press in one of its fields stays with the page. */
 export interface KeyBindings {
@@ -286,6 +294,16 @@ export interface BridgeOps {
   'preview-style': {
     args: { index: number; property: string; value: string | null }
     value: null
+    push: never
+  }
+  /**
+   * Previews every declaration of one drag step on the element at an index, in
+   * place of the last step's, or puts that one back on an empty list, checking
+   * no hash. Answers where the element draws then, null where none does.
+   */
+  'preview-styles': {
+    args: { index: number; declarations: PreviewDeclaration[] }
+    value: ShownMeasure | null
     push: never
   }
   /** Moves the frame's stamp to a hash whose bytes it already shows, answering whether it held one to move. */
@@ -472,6 +490,7 @@ const OPS: readonly string[] = [
   'pointer-move',
   'preview-move',
   'preview-style',
+  'preview-styles',
   'restamp',
   'scroll',
   'scroll-act',
@@ -710,6 +729,15 @@ const SCHEMAS: {
       value: z.string().nullable(),
     }),
     value: z.null(),
+  },
+  'preview-styles': {
+    args: z.object({
+      index: indexSchema,
+      declarations: z.array(
+        z.object({ property: z.string(), value: z.string() }),
+      ),
+    }),
+    value: shownMeasureSchema,
   },
   restamp: { args: z.object({ hash: z.string() }), value: z.boolean() },
   'text-edit': {

@@ -211,6 +211,7 @@ export function setup(
     key: ElementKey
     previews: PlacedOffsets[]
     commits: PlacedOffsets[]
+    heldFor: Promise<boolean>[]
     cancelled: boolean
   }[] = []
   const view = render(
@@ -484,11 +485,14 @@ export function setup(
           key,
           previews: [] as PlacedOffsets[],
           commits: [] as PlacedOffsets[],
+          /** Each write into another frame the outline was held through, and whether it landed. */
+          heldFor: [] as Promise<boolean>[],
           cancelled: false,
         }
         placedMoves.push(move)
         return {
           preview: (offsets) => move.previews.push(offsets),
+          holdFor: (landing) => move.heldFor.push(landing),
           commit: async (offsets) => {
             move.commits.push(offsets)
             return lands

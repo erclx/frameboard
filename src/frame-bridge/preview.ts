@@ -1,7 +1,9 @@
 import { elementAt } from '@/shared/frame-bridge/elements'
+import type { PreviewDeclaration } from '@/shared/frame-bridge/messages'
 import { LOOK_MARKER, RENDERED_HASH } from '@/shared/theme'
 
 import type { Handlers } from './handler'
+import { shownMeasure } from './measure'
 
 /** An inline declaration a preview replaced, kept so it can be put back. */
 interface Replaced {
@@ -61,6 +63,33 @@ function previewStyle(
   node.style.setProperty(property, value, 'important')
 }
 
+/** The properties the last step previewed on each element, by its index, in the order set. */
+const steps = new Map<number, readonly string[]>()
+
+/**
+ * Previews one drag step on the node at `index` in the last step's place, all
+ * in the one task, so nothing paints between. Puts back newest first, since a
+ * put-back may restore a `style` holding earlier previews.
+ */
+function previewStep(
+  index: number,
+  declarations: readonly PreviewDeclaration[],
+): void {
+  for (const property of (steps.get(index) ?? []).toReversed()) {
+    previewStyle(index, property, null)
+  }
+  for (const { property, value } of declarations) {
+    previewStyle(index, property, value)
+  }
+  if (declarations.length === 0) steps.delete(index)
+  else {
+    steps.set(
+      index,
+      declarations.map(({ property }) => property),
+    )
+  }
+}
+
 /** The ops that change the live page with nothing written, `announce` telling the board a restamp's hash. */
 export function previewHandlers(announce: () => void): Handlers {
   return {
@@ -68,9 +97,15 @@ export function previewHandlers(announce: () => void): Handlers {
       previewStyle(index, property, value)
       return null
     },
+    'preview-styles': ({ index, declarations }) => {
+      previewStep(index, declarations)
+      // Read in the same task, so the board draws its outline in the paint that shows the step.
+      return shownMeasure(index)
+    },
     // A write of exactly what the previews show landed with no reload, so a later cancel restores the written value.
     'keep-previews': () => {
       previews.clear()
+      steps.clear()
       return null
     },
     // Moves the frame route's stamp to a hash whose bytes the page already shows.
