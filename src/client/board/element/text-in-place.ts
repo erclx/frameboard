@@ -263,11 +263,9 @@ function afterEvent(run: () => void): void {
 type Showing = 'caret' | 'hint'
 
 /**
- * Opens a placed Text, empty, once its frame shows the key's bytes. A press in
- * the inspector leaves it waiting under its hint, which each style it writes
- * keeps, until Enter there or a press on it brings the caret back. It ends
- * written, or left blank any other way and handed to `remove` once, at the
- * key it then holds and marked as `leaving` with the page.
+ * Opens a placed Text once its frame shows it, waiting under its hint through
+ * a press in the inspector. It ends written, or blank and handed to `remove`
+ * once at the key it then holds, marked as `leaving` with the page.
  */
 export function editTextWhenShown(
   container: HTMLElement,

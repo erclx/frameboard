@@ -871,11 +871,7 @@ export function Canvas({
     editing.current = { key, edit }
   }
 
-  /**
-   * Opens the text under a press of the Text tool, at any depth a double-click
-   * reaches, then goes back to Move. Answers false where there is none to open,
-   * and true with nothing done once a later click took over.
-   */
+  /** Opens the text under a press of the Text tool, false where there is none and true once a later click took over. */
   const openTextAt = async (at: BoardPoint): Promise<boolean> => {
     const turn = ++picks.current
     const drawn = withDrawn(frames)

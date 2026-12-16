@@ -23,9 +23,9 @@ Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which d
 - A shape whose own style holds only the three centering declarations around one text in its flow reads as plain to the Text tool, so a second Text lands free, while any gap, direction, or wrap joins it
 - `asset-size.ts` caps a file at its container and, placed free, at the frame past the point, and `asset-drop.ts` swallows a system file dropped on the hit layer so it never opens in place of the board
 
-### New text
+### `src/client/board/element/text-in-place.ts`
 
-`editTextWhenShown` in `src/client/board/element/text-in-place.ts` owns a placed Text from its insert to its first words, an empty `p` read as text-only. `src/frame-bridge/text-hint.ts` draws its hint on the live page alone, so no file, capture, or export holds one.
+Its `editTextWhenShown` owns a placed Text from its insert to its first words, an empty `p` read as text-only. `src/frame-bridge/text-hint.ts` draws its hint on the live page alone, so no file, capture, or export holds one.
 
 - A press in the inspector, or in a menu or picker it opened, trades the caret for the hint, which each reload draws again, and Enter in a field or a press on the Text brings the caret back
 - Any other way out deletes a blank one with the `centered` and `step` its insert answered, and `recordUnused` in `history/stack.ts` drops both steps once the frame holds the bytes it had before
@@ -33,9 +33,9 @@ Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which d
 - `tool.ts` holds the size it starts at, 32 px, then the last `font-size` a hand edit landed in this tab, unless that is a token the project lacks
 - A break is a newline, never a `<br>`, with `white-space: pre-line`
 
-### Flipped parents
+### `src/frame-bridge/mirrored.ts`
 
-A parent drawn mirrored counts `left` and `top` from its other side, so `mirrored` rides on a gap and on a placed element's offsets, naming the axes every flip above adds up to. `mirrorsIn` in `src/frame-bridge/mirrored.ts` reads them, and a half turn is no flip.
+Owns which axes a parent draws mirrored, every flip above counted and a half turn none. Such a parent counts `left` and `top` from its other side, so the axes ride as `mirrored` on a gap and on a placed element's offsets.
 
 - `src/client/board/element/offsets.ts` is where the board adds a pointer's travel to offsets, so a new gesture goes through `carriedBy` or `redrawnAt` rather than adding its own
 - `lift-at` answers a point for each side a container may count from, since only the drop knows which one takes the element
