@@ -103,9 +103,10 @@ export async function pickBelow(
 }
 
 /**
- * What a click under a point selects: the frame's own child, the one sharing a
- * held element's parent, or with `deep` the deepest, stopping at a copy. Null
- * over the bare body or where no tree read vouches for the pick.
+ * What a click under a point selects: the frame's own child, the child of the
+ * nearest ancestor the point shares with a held element, or with `deep` the
+ * deepest, stopping at a copy. Null over the bare body or where no tree read
+ * vouches for the pick.
  */
 export async function pickAtDepth(
   container: ParentNode,
@@ -121,16 +122,13 @@ export async function pickAtDepth(
   const steps = tree && stepsIn(pick, tree)
   if (!tree || !steps) return null
   const { ref } = pick.frame
-  const parents = new Map(tree.elements.map((row) => [row.index, row.parent]))
-  const level =
+  const parent =
     held?.frame === ref && held.hash === tree.hash
-      ? parents.get(held.index)
-      : undefined
-  const index = deep
-    ? steps.at(-1)
-    : ((level === undefined
-        ? undefined
-        : steps.find((step) => parents.get(step) === level)) ?? steps[0])
+      ? tree.elements.find((row) => row.index === held.index)?.parent
+      : null
+  const shared =
+    parent == null ? -1 : deepestHolding(steps, tree.elements, parent)
+  const index = deep ? steps.at(-1) : (steps[shared + 1] ?? steps[shared])
   return index === undefined ? null : { frame: ref, index, hash: tree.hash }
 }
 

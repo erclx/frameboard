@@ -431,7 +431,7 @@ describe('pickAtDepth', () => {
     expect(picked).toEqual(key(6))
   })
 
-  it("climbs to the frame's own child outside the held parent", async () => {
+  it('picks the child of the nearest ancestor the point shares with a held element', async () => {
     const container = await mount(1, CARDS)
 
     const picked = await pickAtDepth(
@@ -442,7 +442,24 @@ describe('pickAtDepth', () => {
       async () => cardsTree(),
     )
 
-    expect(picked).toEqual(key(3))
+    expect(picked).toEqual(key(6))
+  })
+
+  it("picks the held element's parent over the parent's own padding", async () => {
+    const container = await mount(
+      1,
+      CARDS.replaceAll('<section>', '<section style="padding-left:80px">'),
+    )
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      ON_SECOND,
+      key(7),
+      async () => cardsTree(),
+    )
+
+    expect(picked).toEqual(key(6))
   })
 
   it('keeps the held element on a click inside it', async () => {
