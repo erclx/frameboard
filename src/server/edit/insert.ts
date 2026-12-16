@@ -795,6 +795,36 @@ export function holdsInserted(
 }
 
 /**
+ * The inserted element as hand edits since left it, undefined once one of them
+ * was on another element or did not start from the bytes the one before left.
+ */
+export function editedInsert(
+  span: InsertedSpan,
+  edits: readonly ElementSpan[],
+): InsertedSpan | undefined {
+  let { markup, count } = span
+  for (const { scope, index, before, after, count: held } of edits) {
+    const starts =
+      scope === 'element' ? markup === before : markup.startsWith(before)
+    if (index !== span.index || !starts) return undefined
+    markup = after + markup.slice(before.length)
+    count = held
+  }
+  return { ...span, markup, count }
+}
+
+/** Whether the inserted element holds no text past whitespace, and nothing else. */
+export function isBlankInsert({ markup }: InsertedSpan): boolean {
+  return parseFragment(markup).childNodes.every(
+    (node) =>
+      !hasTag(node) ||
+      node.childNodes.every(
+        (child) => 'value' in child && child.value.trim() === '',
+      ),
+  )
+}
+
+/**
  * Takes the inserted element out by its bytes and answers the span as the
  * frame then stands, so a redo finds its gap. Answers undefined when the
  * element is not found, or when taking it out would change more than it.

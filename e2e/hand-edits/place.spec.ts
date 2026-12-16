@@ -538,6 +538,7 @@ test.describe('placing text and shapes into a frame', () => {
   }) => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
+    const original = read()
     const bare = await belowAll(page)
     const placed = hero(page).locator('[data-name="Text"]')
     const size = page.getByRole('textbox', { name: 'Font size' })
@@ -563,6 +564,13 @@ test.describe('placing text and shapes into a frame', () => {
     await tools(page).getByRole('button', { name: 'Text' }).click()
     await page.mouse.click(bare.x, bare.y + 60)
     await expect.poll(() => read().match(/font-size: 48px/g)).toHaveLength(2)
+
+    // Escape leaves the second with nothing to undo, so one Undo takes the first out, size and words together.
+    await expect(placed.last()).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(placed).toHaveCount(1)
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(read).toBe(original)
   })
 
   test('a Text styled and then left blank leaves no mark in the file or on undo', async ({

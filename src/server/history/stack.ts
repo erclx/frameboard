@@ -1,9 +1,11 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, relative, sep } from 'node:path'
 
 import { withLocks } from '@/server/board/json-record'
 import { keepingTimes } from '@/server/board/projects'
+import { holdsSpan } from '@/server/edit/element-span'
 import type { PlacedOn } from '@/server/edit/frame-file'
+import { editedInsert, isBlankInsert } from '@/server/edit/insert'
 import { FRAME_EXTENSION } from '@/shared/board-files'
 import { FrameboardError } from '@/shared/errors'
 
@@ -119,6 +121,26 @@ export class History {
     this.#redo = []
     this.onChange(this.counts())
     this.onWrite(removal, 'after')
+  }
+
+  /**
+   * Records an edit of a frame's elements. The first words of a placed Text
+   * join the step that placed it, with the styling between, so one undo takes
+   * the Text out whole. Any other edit is a step of its own.
+   */
+  recordWords(edit: Step): void {
+    const at = this.#undo.findLastIndex(({ placedOn }) => placedOn)
+    const placing = this.#undo[at]
+    const joined =
+      placing && withWords(placing, [...this.#undo.slice(at + 1), edit])
+    if (!joined) {
+      this.record(edit)
+      return
+    }
+    this.#undo.splice(at, Infinity, { ...edit, changes: joined })
+    this.#redo = []
+    this.onChange(this.counts())
+    this.onWrite(edit, 'after')
   }
 
   /**
@@ -263,6 +285,37 @@ export class History {
     this.#turn = run.catch(() => {})
     return run
   }
+}
+
+/**
+ * The placing step's changes with its Text as the steps `since` left it,
+ * undefined while it is blank, once one changed anything else, or once an agent
+ * rewrote the shape holding it, since one stale change refuses a whole undo.
+ */
+function withWords(
+  placing: Step,
+  since: readonly Step[],
+): Change[] | undefined {
+  const insert = placing.changes.find((change) => change.kind === 'inserted')
+  if (!insert) return undefined
+  const changes = since.flatMap((step) => step.changes)
+  const edits = changes.flatMap((change) =>
+    change.kind === 'element' && change.path === insert.path
+      ? [change.span]
+      : [],
+  )
+  if (edits.length !== changes.length) return undefined
+  const span = editedInsert(insert.span, edits)
+  if (!span || isBlankInsert(span)) return undefined
+  const source = readFileSync(insert.path, 'utf8')
+  const stands = placing.changes.every(
+    (change) =>
+      change.kind !== 'element' || holdsSpan(source, change.span, 'after'),
+  )
+  if (!stands) return undefined
+  return placing.changes.map((change) =>
+    change === insert ? { ...insert, span } : change,
+  )
 }
 
 /**

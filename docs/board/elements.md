@@ -32,6 +32,7 @@ A new Text shows "Type something" until your first letter. It starts at 32 px, t
 
 - Set its size, font, or color before you type, then press Enter in a field or click the Text to type in it
 - A Text you leave empty is taken out, with nothing left to undo
+  - Once you type, one undo takes the whole Text out, with any size, font, or color you set first, and one redo brings it back
 - A click with the Text tool on a text opens it rather than adding another
 - A second Text in a shape lands where you click, and the first stays centered, while a row or column you laid out takes every Text into its flow
 - Text placed in or moved to a flipped shape reads the right way round, and flipping a shape mirrors the text already in it
