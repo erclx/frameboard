@@ -281,11 +281,9 @@ export interface BridgeOps {
     push: never
   }
   /**
-   * Draws a carried element where its drop would land it, writing nothing, and
-   * answers where it then draws: among its siblings over a gap of its own flex
-   * or grid container, and `by` from its place, out of the flow, over a plain
-   * one or past the frame on a null `at`. Puts it back where neither holds it
-   * or no `by` is given, and answers null where no element is at the address.
+   * Draws a carried element where its drop would land, answering where it draws:
+   * among its siblings in its own flex or grid container, or `by` from its place
+   * in a plain one or past the frame on a null `at`. No `by` puts it back.
    */
   'preview-move': {
     args: ElementAddress & { at: FramePoint | null; by?: FramePoint }

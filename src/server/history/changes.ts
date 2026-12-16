@@ -476,10 +476,9 @@ export async function restore(
 }
 
 /**
- * Moves a change of one element and the start tag the same step rewrote after
- * it to `side`, in the order that keeps each other's anchors: the tag goes
- * back first on an undo, and lands last on a redo. Undefined when either half
- * is not found.
+ * Moves one element's change and the start tag its step rewrote to `side`, the
+ * tag first on an undo and last on a redo, since each half reads the other's
+ * bytes to find its place. Undefined when either is not found.
  */
 function withTag<T extends { html: string }>(
   source: string,

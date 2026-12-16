@@ -483,9 +483,8 @@ function pageFrames(
 
 /**
  * Lands the selected element where a drag `by` this far dropped it, in its own
- * frame or the other one there: free where it drew in a plain container, else
- * in the gap. It sends nothing where nothing would change, the page reloaded
- * to other bytes, or a frame is held.
+ * frame or another: free in a plain container, else in the gap. Sends nothing
+ * for no change, a page reloaded to other bytes, or a held frame.
  */
 export async function moveElement(
   container: ParentNode,
@@ -617,10 +616,9 @@ async function sendCopy(
 }
 
 /**
- * Lands one copy of an element where an Alt drag `by` this far dropped it in
- * its own frame: free where the drag drew it in a plain container, else in the
- * gap there, or right after the original where that gap is its own place.
- * Refused outside its frame.
+ * Lands one copy of an element where an Alt drag `by` this far dropped it, as
+ * `moveElement` lands it, or right after the original where the gap there is
+ * its own place. Refused outside its frame.
  */
 export async function copyElement(
   container: ParentNode,

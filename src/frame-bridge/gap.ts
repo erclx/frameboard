@@ -217,10 +217,9 @@ function sitsBefore(
 }
 
 /**
- * The container and gap under a point, a point over an element that cannot
- * hold one taking its parent's gap and a locked one what sits behind it, read
- * along x in a row or grid, else y. A nested gap inside a shape says so, and
- * `free` names an element carried over the point, which it passes over.
+ * The container and gap under a point, read along x in a row or grid, else y.
+ * An element that cannot hold one gives its parent's gap, and a locked one or
+ * `free`, carried over the point, what sits behind it.
  */
 export function gapAt(
   at: FramePoint,

@@ -14,9 +14,8 @@ import { liveIframe } from '../frame-dom'
 import type { ElementKey } from '../selection'
 
 // What the frame pushes about the selection and the page's ghosts, held so a
-// press reads it at once. A push lands after the frame lays out, so the
-// held copy trails the page by a frame, except through a drag's steps, whose
-// own answers carry the measure.
+// press reads it at once. A push lands after the frame lays out, so the held
+// copy trails the page by a frame, except where a drag step answers its own.
 
 /** The selection's members as measured, under the key they were measured for. */
 interface HeldSelection {

@@ -95,9 +95,8 @@ export function moveGapUnder(
 
 /**
  * Draws a carried element where a drop at a point would land it, writing
- * nothing: among its own siblings in a flex or grid container, else `by` from
- * its place, out of the flow. A null point or no `by` puts it back, and each
- * answer moves the outline with it.
+ * nothing, as the frame's `preview-move` does, its outline following each
+ * answer. A null point or no `by` puts it back.
  */
 export async function previewMove(
   container: ParentNode,
