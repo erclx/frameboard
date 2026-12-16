@@ -1814,12 +1814,13 @@ describe('attachGestures', () => {
 
       function setupPicking(
         pick: (at: Point) => ElementKey | null | Promise<ElementKey | null>,
+        bare = false,
       ) {
         const canvas = setup(undefined, {
           elementBox: ELEMENT_BOX,
           pick,
           depth: pick,
-          bare: (at) => pick(at) === null,
+          bare: () => bare,
         })
         detach = canvas.detach
         act(() => selectElement(selectionStore, PAGE, ELEMENT))
@@ -1836,7 +1837,7 @@ describe('attachGestures', () => {
       })
 
       it('clears the selection on white space, where it lands on no element', async () => {
-        const canvas = setupPicking(() => null)
+        const canvas = setupPicking(() => null, true)
 
         canvas.pointer.click(200, 260)
 
