@@ -10,6 +10,7 @@ import {
   awaitHash,
   type ElementKey,
   rememberHash,
+  rememberInPlace,
   rememberLiveHash,
   selectedElements,
   selectElement,
@@ -287,6 +288,7 @@ async function batchInTurn(
     const relocated = answer.from !== undefined && answer.from !== hash
     if (relocated && answer.from) rememberHash(frame, answer.from)
     rememberHash(frame, answer.hash)
+    if (!relocated) rememberInPlace(frame, hash, answer.hash)
     if (showing && !relocated) adoptLive(frame, answer.hash)
     const landedAt = new Map(
       edits.map(({ key }, at) => [
@@ -387,6 +389,9 @@ async function editInTurn(
     // The frame shows the agent's bytes the edit landed over until its reload.
     if (relocated && answer.from) rememberHash(key.frame, answer.from)
     rememberHash(key.frame, answer.hash)
+    if (!relocated && answer.index === index) {
+      rememberInPlace(key.frame, hash, answer.hash)
+    }
     if (showing && !relocated) adoptLive(key.frame, answer.hash)
     const { page: shownPage, frames, element: held } = selection.getState()
     // The agent's reload during the wait drops the element to its frame.

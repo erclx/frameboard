@@ -12,6 +12,7 @@ import {
   followSelection,
   pruneSelection,
   rememberHash,
+  rememberInPlace,
   renameSelection,
   select,
   selectedElements,
@@ -435,6 +436,34 @@ describe('settleLanded', () => {
     settleLanded(store, () => 'c'.repeat(64))
 
     expect(store.getState().element).toEqual(KEY)
+  })
+
+  it('moves an element picked before the write onto the bytes it left, where every index stays', () => {
+    const store = createSelectionStore()
+    const frame = 'studio/home/in-place'
+    selectElement(store, 'studio/home', { ...KEY, frame })
+    rememberHash(frame, 'd'.repeat(64))
+    rememberInPlace(frame, KEY.hash, 'd'.repeat(64))
+
+    settleLanded(store, () => 'd'.repeat(64))
+
+    expect(store.getState().elements).toEqual([
+      { ...KEY, frame, hash: 'd'.repeat(64) },
+    ])
+  })
+
+  it('never moves an element back onto the bytes its frame still shows', () => {
+    const store = createSelectionStore()
+    const frame = 'studio/home/lagging'
+    const landed = { ...KEY, frame, hash: 'd'.repeat(64) }
+    selectElement(store, 'studio/home', landed)
+    rememberHash(frame, KEY.hash)
+    rememberHash(frame, landed.hash)
+    rememberInPlace(frame, KEY.hash, landed.hash)
+
+    settleLanded(store, () => KEY.hash)
+
+    expect(store.getState().element).toEqual(landed)
   })
 
   it('keeps the element once its frame shows the bytes it names', () => {

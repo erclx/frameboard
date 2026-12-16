@@ -362,6 +362,45 @@ export function rememberHash(ref: string, hash: string): void {
   written.set(ref, [...held, hash].slice(-WRITTEN_CAP))
 }
 
+/** The hashes of one frame's bytes whose elements hold the same indices, by each hash, as writes that moved none left them. */
+const sameIndices = new Map<string, Set<string>>()
+
+/** Notes a write of the board's own that left every element at its index, so a key read before it names the same one after. */
+export function rememberInPlace(ref: string, from: string, to: string): void {
+  const at = (hash: string) => `${ref}\n${hash}`
+  const shared = new Set([
+    ...(sameIndices.get(at(from)) ?? [from]),
+    ...(sameIndices.get(at(to)) ?? [to]),
+  ])
+  for (const hash of shared) sameIndices.set(at(hash), shared)
+}
+
+/**
+ * Moves the selected elements onto the bytes their frame shows, when those are
+ * the last the board wrote and no write on the way moved an index, as for an
+ * element picked while another's edit was still landing. Answers whether it did.
+ */
+export function followInPlace(
+  store: SelectionStore,
+  shown: string | null,
+): boolean {
+  const state = store.getState()
+  const { page, element } = state
+  if (!page || !element || shown === null || shown === element.hash) {
+    return false
+  }
+  if (written.get(element.frame)?.at(-1) !== shown) return false
+  if (!sameIndices.get(`${element.frame}\n${element.hash}`)?.has(shown)) {
+    return false
+  }
+  selectElements(
+    store,
+    page,
+    selectedElements(state).map((key) => ({ ...key, hash: shown })),
+  )
+  return true
+}
+
 /**
  * Whether a frame on other bytes may keep its element, because a write in
  * flight will answer it or the board's own write left those bytes.
@@ -399,6 +438,7 @@ export function settleLanded(
   const { page, element } = store.getState()
   if (!page || !element || awaitingHash(element.frame)) return
   const hash = shown(element.frame)
+  if (followInPlace(store, hash)) return
   if (
     hash !== null &&
     hash !== element.hash &&

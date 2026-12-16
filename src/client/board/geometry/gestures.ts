@@ -755,10 +755,19 @@ export function attachGestures(
     }
   }
 
+  /** The key a picked element holds now, which a write landing since the press moves to its new bytes. */
+  const keyNow = (picked: ElementKey): ElementKey => {
+    const { element } = selection.getState()
+    return element?.frame === picked.frame && element.index === picked.index
+      ? element
+      : picked
+  }
+
   /** Turns a press into the drag it starts once it passes the click distance. */
   const begin = () => {
     if (gesture.kind === 'pick') {
-      const { frame, picked, marquees } = gesture
+      const { frame, marquees } = gesture
+      const picked = gesture.picked && keyNow(gesture.picked)
       if (picked) {
         gesture = frame.locked
           ? { kind: 'none' }
@@ -1399,7 +1408,7 @@ export function attachGestures(
         selection.getState().element
       ) {
         pickToggle(event)
-      } else if (gesture.kind === 'pick') {
+      } else if (gesture.kind === 'pick' && !gesture.picked) {
         pickedOrFrame(gesture.answer, gesture.frame, gesture.fresh)
       } else if (gesture.kind === 'press') {
         if (gesture.shift) toggle(selection, target.page, gesture.frame.ref)
@@ -1751,7 +1760,8 @@ export function attachGestures(
         if (
           gesture.kind === 'pick' &&
           (gesture.picked === undefined ||
-            (gesture.picked !== null && !stores.measured(gesture.picked)))
+            (gesture.picked !== null &&
+              !stores.measured(keyNow(gesture.picked))))
         ) {
           return
         }

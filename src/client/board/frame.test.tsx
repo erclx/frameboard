@@ -25,7 +25,14 @@ import {
 } from './motion/store'
 import { enteredStore, enterFrame, leaveFrame } from './play/entered'
 import { endPreview, setPreview } from './preview/store'
-import { clear, select, selectElement, selectionStore } from './selection'
+import {
+  clear,
+  rememberHash,
+  rememberInPlace,
+  select,
+  selectElement,
+  selectionStore,
+} from './selection'
 import { notesShownStore } from './speaker-notes/shown'
 import {
   renamingFrame,
@@ -1188,6 +1195,19 @@ describe('Frame on a new page', () => {
 
     await expect.poll(() => selectionStore.getState().element).toBeNull()
     expect(selectionStore.getState().frames).toEqual(['studio/home/a'])
+  })
+
+  it("moves an element onto the bytes the board's own in-place write left", async () => {
+    const written = 'e'.repeat(64)
+    rememberHash('studio/home/a', written)
+    rememberInPlace('studio/home/a', SHOWN, written)
+
+    await pickedOnReload(written)
+
+    await expect
+      .poll(() => selectionStore.getState().element?.hash)
+      .toBe(written)
+    expect(selectionStore.getState().element?.index).toBe(4)
   })
 
   it('keeps an element picked in the bytes the new page shows', async () => {

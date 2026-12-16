@@ -10,6 +10,7 @@ import {
   select,
   selectElement,
   selectElements,
+  settleLanded,
 } from '../../selection'
 import {
   type ElementChange,
@@ -248,6 +249,33 @@ describe('writeElement', () => {
     )
 
     expect(selection.getState().element).toEqual(other)
+  })
+
+  it('lets an element selected meanwhile follow a write that moved no index onto its bytes', async () => {
+    const selection = createSelectionStore()
+    const key = { ...KEY, frame: 'studio/home/meanwhile' }
+    const other = { ...key, index: 3 }
+    selectElement(selection, 'studio/home', other)
+
+    await writeElement(
+      'studio/home',
+      key,
+      { kind: 'style', property: 'opacity', value: '0.9' },
+      {
+        selection,
+        send: answering(200, {
+          ok: true,
+          data: { ref: key.frame, index: key.index, hash: 'b'.repeat(64) },
+        }),
+        notify: () => {},
+      },
+    )
+    settleLanded(selection, () => 'b'.repeat(64))
+
+    expect(selection.getState().element).toEqual({
+      ...other,
+      hash: 'b'.repeat(64),
+    })
   })
 
   it('keeps a leading file name’s case in the toast', async () => {

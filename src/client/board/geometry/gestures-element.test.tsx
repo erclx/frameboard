@@ -1997,6 +1997,44 @@ describe('attachGestures', () => {
         ])
       })
 
+      describe("when the field's write reloads the frame under the press", () => {
+        const LANDED = { ...OTHER, hash: 'd'.repeat(64) }
+
+        /** A press on the element, whose key the landed write then moves to its new bytes. */
+        async function pressThroughReload() {
+          const canvas = setup(undefined, {
+            elementBox: ELEMENT_BOX,
+            depth: () => OTHER,
+            measured: ({ hash }) => hash === LANDED.hash,
+          })
+          detach = canvas.detach
+          act(() => selectElement(selectionStore, PAGE, ELEMENT))
+          focusField()
+          canvas.pointer.down(200, 260)
+          await answered()
+          act(() => selectElement(selectionStore, PAGE, LANDED))
+          return canvas
+        }
+
+        it('still carries the element, at the bytes the write left', async () => {
+          const canvas = await pressThroughReload()
+
+          canvas.pointer.move(240, 280)
+          canvas.pointer.up(240, 280)
+
+          expect(canvas.moves).toMatchObject([{ key: LANDED }])
+        })
+
+        it('keeps those bytes on a click', async () => {
+          const canvas = await pressThroughReload()
+
+          canvas.pointer.up(200, 260)
+          await answered()
+
+          expect(selectionStore.getState().element).toEqual(LANDED)
+        })
+      })
+
       it('drags the element a press lands on while its frame is selected', async () => {
         const canvas = setup(undefined, { depth: () => OTHER })
         detach = canvas.detach
