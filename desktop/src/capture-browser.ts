@@ -1,7 +1,6 @@
+import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-
-import { utilityProcess } from 'electron'
 
 /** How an install of the capture browser ended, which the Help menu reports in a dialog. */
 export type InstallResult = { ok: true } | { ok: false; message: string }
@@ -46,25 +45,42 @@ async function install(cli: string, again: boolean): Promise<InstallResult> {
   }
 }
 
+/**
+ * Runs the installer on the app's own binary as plain Node, the way `serve`
+ * runs. An Electron utility process never exits once its script ends, so
+ * nothing could wait on one.
+ */
 function runInstaller(
   cli: string,
   flags: readonly string[],
-): Promise<{ code: number; output: string; errors: string }> {
+): Promise<{ code: number | null; output: string; errors: string }> {
   return new Promise((resolve) => {
-    const child = utilityProcess.fork(
-      cli,
-      ['install', ...flags, 'chromium-headless-shell'],
-      { stdio: 'pipe', serviceName: 'Frameboard capture browser install' },
+    const child = spawn(
+      process.execPath,
+      [cli, 'install', ...flags, 'chromium-headless-shell'],
+      {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      },
     )
     let output = ''
     let errors = ''
-    child.stdout?.on('data', (chunk: Buffer) => {
+    child.stdout.on('data', (chunk: Buffer) => {
       output += chunk.toString()
     })
-    child.stderr?.on('data', (chunk: Buffer) => {
+    child.stderr.on('data', (chunk: Buffer) => {
       errors += chunk.toString()
     })
-    child.once('exit', (code) => resolve({ code, output, errors }))
+    // A quit takes an unfinished install with it, since an update cannot replace a binary in use.
+    const stop = () => child.kill()
+    process.once('exit', stop)
+    const settle = (code: number | null) => {
+      process.off('exit', stop)
+      resolve({ code, output, errors })
+    }
+    child.once('error', () => settle(null))
+    child.once('close', settle)
   })
 }
 
