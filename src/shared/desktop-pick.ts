@@ -16,3 +16,29 @@ export const DESKTOP_AGENT_TOKEN = 'FrameboardDesktop/'
 export function desktopPickPath(kind: DesktopPickKind): string {
   return `/_desktop/pick/${kind}`
 }
+
+/**
+ * How this copy of the app learns of a new release. `auto` downloads and
+ * installs it, `link` points at the release page, and `off` does neither.
+ */
+export type UpdateMode = 'auto' | 'link' | 'off'
+
+/** What the app last learned about its version, a failed check leaving it as it was. */
+export type KnownUpdate =
+  | { status: 'current' }
+  | { status: 'downloading'; version: string }
+  | { status: 'ready'; version: string }
+  | { status: 'available'; version: string; url: string }
+
+export interface UpdateState {
+  mode: UpdateMode
+  /** The automatic updates choice, which turns off a copy's own checks as well as its downloads. */
+  automatic: boolean
+  /** Null until a check answers. */
+  known: KnownUpdate | null
+  checking: boolean
+  /** The last check got no answer. */
+  failed: boolean
+  /** When a check last got an answer, as an ISO time. */
+  checkedAt: string | null
+}

@@ -48,58 +48,104 @@ describe('isNewer', () => {
   })
 })
 
+const MORNING = new Date('2026-12-09T08:00:00Z')
+const EVENING = new Date('2026-12-09T20:00:00Z')
+
+const NEWER = {
+  version: '0.61.0',
+  url: 'https://github.com/erclx/frameboard/releases/tag/v0.61.0',
+}
+
 describe('checkRelease', () => {
   it('links a newer release', async () => {
     const { fetch } = releaseFetch('v0.61.0')
 
-    const found = await checkRelease({ version: '0.60.0', statePath, fetch })
+    const found = await checkRelease({
+      version: '0.60.0',
+      statePath,
+      fetch,
+      now: MORNING,
+    })
 
     expect(found).toEqual({
-      version: '0.61.0',
-      url: 'https://github.com/erclx/frameboard/releases/tag/v0.61.0',
+      release: NEWER,
+      checkedAt: MORNING.toISOString(),
+      failed: false,
     })
   })
 
-  it('stays quiet on the release the app already runs', async () => {
+  it('finds nothing newer on the release the app already runs', async () => {
     const { fetch } = releaseFetch('v0.60.0')
 
-    expect(
-      await checkRelease({ version: '0.60.0', statePath, fetch }),
-    ).toBeNull()
+    const found = await checkRelease({ version: '0.60.0', statePath, fetch })
+
+    expect([found.release, found.failed]).toEqual([null, false])
   })
 
-  it('stays quiet when the request fails', async () => {
+  it('tells a failed request from no news', async () => {
     expect(
       await checkRelease({ version: '0.60.0', statePath, fetch: offline }),
-    ).toBeNull()
+    ).toEqual({ release: null, checkedAt: null, failed: true })
+  })
+
+  it('keeps the last answer and its time through a failed request', async () => {
+    const { fetch } = releaseFetch('v0.61.0')
+    await checkRelease({ version: '0.60.0', statePath, fetch, now: MORNING })
+
+    const later = await checkRelease({
+      version: '0.60.0',
+      statePath,
+      fetch: offline,
+      forced: true,
+      now: EVENING,
+    })
+
+    expect(later).toEqual({
+      release: NEWER,
+      checkedAt: MORNING.toISOString(),
+      failed: true,
+    })
   })
 
   it('asks at most once a day, keeping the last answer', async () => {
     const { fetch, calls } = releaseFetch('v0.61.0')
-    const morning = new Date('2026-12-09T08:00:00Z')
-    const evening = new Date('2026-12-09T20:00:00Z')
 
-    await checkRelease({ version: '0.60.0', statePath, fetch, now: morning })
+    await checkRelease({ version: '0.60.0', statePath, fetch, now: MORNING })
     const later = await checkRelease({
       version: '0.60.0',
       statePath,
       fetch,
-      now: evening,
+      now: EVENING,
     })
 
     expect(calls).toHaveLength(1)
-    expect(later?.version).toBe('0.61.0')
+    expect(later).toEqual({
+      release: NEWER,
+      checkedAt: MORNING.toISOString(),
+      failed: false,
+    })
+  })
+
+  it('asks again within the day when forced', async () => {
+    const { fetch, calls } = releaseFetch('v0.61.0')
+
+    await checkRelease({ version: '0.60.0', statePath, fetch, now: MORNING })
+    const later = await checkRelease({
+      version: '0.60.0',
+      statePath,
+      fetch,
+      forced: true,
+      now: EVENING,
+    })
+
+    expect(calls).toHaveLength(2)
+    expect(later.checkedAt).toBe(EVENING.toISOString())
   })
 
   it('asks again the next day', async () => {
     const { fetch, calls } = releaseFetch('v0.61.0')
 
-    await checkRelease({
-      version: '0.60.0',
-      statePath,
-      fetch,
-      now: new Date('2026-12-09T08:00:00Z'),
-    })
+    await checkRelease({ version: '0.60.0', statePath, fetch, now: MORNING })
     await checkRelease({
       version: '0.60.0',
       statePath,

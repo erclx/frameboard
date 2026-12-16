@@ -1,8 +1,7 @@
 import { Menu, type MenuItemConstructorOptions, shell } from 'electron'
 
+import { LINKS } from './links'
 import type { UpdateOffer } from './updates'
-
-const REPOSITORY_URL = 'https://github.com/erclx/frameboard'
 
 export interface MenuActions {
   newBoard: () => void
@@ -59,7 +58,7 @@ export function setAppMenu(
         },
         {
           label: 'Frameboard on GitHub',
-          click: () => void shell.openExternal(REPOSITORY_URL),
+          click: () => void shell.openExternal(LINKS.repository),
         },
       ],
     },

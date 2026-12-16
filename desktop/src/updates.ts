@@ -1,11 +1,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-/**
- * How this copy learns of a new release. `auto` downloads and installs it,
- * `link` points at the release page, and `off` does neither.
- */
-export type UpdateMode = 'auto' | 'link' | 'off'
+import type {
+  KnownUpdate,
+  UpdateMode,
+  UpdateState,
+} from '@/shared/desktop-pick'
+
+import { releaseUrl } from './links'
+import type { ReleaseAnswer } from './release-check'
 
 /**
  * Windows NSIS and the AppImage update themselves. macOS updates only a
@@ -61,38 +64,217 @@ async function readNoticed(path: string): Promise<string | null> {
   return null
 }
 
+/** What a newer version offers, null while there is nothing to take. */
+export function offerOf(known: KnownUpdate | null): UpdateOffer | null {
+  if (known?.status === 'ready')
+    return { action: 'restart', version: known.version }
+  if (known?.status === 'available')
+    return { action: 'download', version: known.version, url: known.url }
+  return null
+}
+
 /** The part of electron-updater's updater this module drives. */
 export interface UpdateSource {
+  autoDownload: boolean
+  autoInstallOnAppQuit: boolean
   on(
     event: 'update-downloaded',
     listener: (info: { version: string }) => void,
   ): UpdateSource
   on(event: 'error', listener: (error: Error) => void): UpdateSource
-  checkForUpdates(): Promise<unknown>
+  checkForUpdates(): Promise<{
+    isUpdateAvailable: boolean
+    updateInfo: { version: string }
+    downloadPromise?: Promise<unknown> | null
+  } | null>
 }
 
-export interface WatchOptions {
-  updater: UpdateSource
-  /** Called with the version once its download finishes. */
-  onReady: (version: string) => void
-  everyMs: number
+/** One look for a newer release, `known` null when the look learned nothing. */
+interface Look {
+  known: KnownUpdate | null
+  checkedAt: string | null
+  failed: boolean
 }
+
+/** Where a copy asks about releases, its own updater or GitHub's latest release. */
+export interface ReleaseSource {
+  look: (forced: boolean) => Promise<Look>
+  /** Reports what a download came to, for a source that downloads. */
+  watch?: (changed: (known: KnownUpdate) => void) => void
+  setAutomatic?: (on: boolean) => void
+}
+
+const FAILED_LOOK: Look = { known: null, checkedAt: null, failed: true }
 
 /**
- * Checks at once and on every interval, downloading in the background. A failed
- * check or an updater error reads as no news, since the release's metadata
- * lands minutes after the release itself and the next check retries.
+ * Asks electron-updater, which downloads what it finds while automatic updates
+ * are on. A failed download links the release, so a person can still take it.
  */
-export function watchUpdates({
-  updater,
-  onReady,
-  everyMs,
-}: WatchOptions): void {
-  updater.on('update-downloaded', (info) => onReady(info.version))
+export function installSource(
+  updater: UpdateSource,
+  now: () => Date = () => new Date(),
+): ReleaseSource {
+  let changed: (known: KnownUpdate) => void = () => {}
+  // electron-updater throws an error event nobody listens for.
   updater.on('error', () => {})
-  const check = () => {
-    updater.checkForUpdates().catch(() => {})
+  updater.on('update-downloaded', ({ version }) =>
+    changed({ status: 'ready', version }),
+  )
+  return {
+    async look() {
+      const result = await updater.checkForUpdates().catch(() => null)
+      if (!result) return FAILED_LOOK
+      const checkedAt = now().toISOString()
+      if (!result.isUpdateAvailable)
+        return { known: { status: 'current' }, checkedAt, failed: false }
+      const { version } = result.updateInfo
+      const available: KnownUpdate = {
+        status: 'available',
+        version,
+        url: releaseUrl(version),
+      }
+      result.downloadPromise?.catch(() => changed(available))
+      return {
+        known: result.downloadPromise
+          ? { status: 'downloading', version }
+          : available,
+        checkedAt,
+        failed: false,
+      }
+    },
+    watch(listener) {
+      changed = listener
+    },
+    setAutomatic(on) {
+      updater.autoDownload = on
+      updater.autoInstallOnAppQuit = on
+    },
   }
-  check()
-  setInterval(check, everyMs).unref()
+}
+
+/** Asks GitHub for the latest release, for a copy that cannot install one. */
+export function linkSource(
+  check: (forced: boolean) => Promise<ReleaseAnswer>,
+): ReleaseSource {
+  return {
+    async look(forced) {
+      const { release, checkedAt, failed } = await check(forced)
+      if (release)
+        return {
+          known: { status: 'available', ...release },
+          checkedAt,
+          failed,
+        }
+      return {
+        known: checkedAt === null ? null : { status: 'current' },
+        checkedAt,
+        failed,
+      }
+    },
+  }
+}
+
+export type UpdateAnswer = KnownUpdate | { status: 'failed' | 'off' }
+
+export interface UpdatesOptions {
+  mode: UpdateMode
+  automatic: boolean
+  source: ReleaseSource
+  onChange: (state: UpdateState) => void
+  /** Called once per offer, `asked` when a person's own check found it, so nothing tells them twice. */
+  onOffer: (offer: UpdateOffer, found: { asked: boolean }) => void
+}
+
+export type Updates = ReturnType<typeof createUpdates>
+
+/**
+ * The one update state the menu, its dialogs, and the settings sheet read. A
+ * check never runs beside another, and none runs once an update is downloaded.
+ */
+export function createUpdates({
+  mode,
+  automatic,
+  source,
+  onChange,
+  onOffer,
+}: UpdatesOptions) {
+  let state: UpdateState = {
+    mode,
+    automatic,
+    known: null,
+    checking: false,
+    failed: false,
+    checkedAt: null,
+  }
+  let pending: Promise<UpdateAnswer> | null = null
+  let asked = false
+  let offered = ''
+
+  const change = (next: Partial<UpdateState>) => {
+    state = { ...state, ...next }
+    onChange(state)
+    const offer = offerOf(state.known)
+    const name = offer ? `${offer.action} ${offer.version}` : ''
+    if (!offer || name === offered) return
+    offered = name
+    onOffer(offer, { asked })
+  }
+
+  const ask = async (forced: boolean): Promise<UpdateAnswer> => {
+    change({ checking: true })
+    const look = await source.look(forced)
+    // A cached download can finish before its own check answers.
+    const known =
+      state.known?.status === 'ready'
+        ? state.known
+        : (look.known ?? state.known)
+    change({
+      checking: false,
+      failed: look.failed,
+      known,
+      checkedAt: look.checkedAt ?? state.checkedAt,
+    })
+    return look.failed || !known ? { status: 'failed' } : known
+  }
+
+  const check = (forced: boolean): Promise<UpdateAnswer> => {
+    if (state.known?.status === 'ready') return Promise.resolve(state.known)
+    pending ??= ask(forced).finally(() => {
+      pending = null
+      asked = false
+    })
+    return pending
+  }
+
+  source.setAutomatic?.(automatic)
+  source.watch?.((known) => change({ known }))
+
+  return {
+    state: () => state,
+
+    /** A person's own check, which always answers. */
+    check(): Promise<UpdateAnswer> {
+      if (mode === 'off') return Promise.resolve({ status: 'off' })
+      asked = true
+      return check(true)
+    },
+
+    setAutomatic(on: boolean): void {
+      if (mode === 'off' || on === state.automatic) return
+      source.setAutomatic?.(on)
+      change({ automatic: on })
+      // A check already out may have been told not to download, so ask once more after it.
+      if (on) void Promise.resolve(pending).then(() => check(false))
+    },
+
+    /** Checks at once and on every interval, while automatic updates are on. */
+    start(everyMs: number): void {
+      if (mode === 'off') return
+      const run = () => {
+        if (state.automatic) void check(false)
+      }
+      run()
+      setInterval(run, everyMs).unref()
+    },
+  }
 }

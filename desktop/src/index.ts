@@ -22,14 +22,19 @@ import { FrameboardError } from '@/shared/errors'
 import { installCaptureBrowser } from './capture-browser'
 import { boardPick, desktopPick, isLoopback, launch, startBoards } from './main'
 import { offerLabel, setAppMenu } from './menu'
+import { readAutomaticUpdates } from './preferences'
 import { checkRelease } from './release-check'
 import { appSpawn, createServers, runsOn } from './servers'
 import type { OpenResult } from './start/preload'
 import {
+  createUpdates,
   firstNotice,
+  installSource,
+  linkSource,
+  offerOf,
   updateMode,
   type UpdateOffer,
-  watchUpdates,
+  type Updates,
 } from './updates'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -59,7 +64,7 @@ const servers = createServers({
 })
 let window: BrowserWindow | null = null
 let firstLaunch = false
-let offer: UpdateOffer | null = null
+let updates: Updates | null = null
 let updater: AppUpdater | null = null
 // Held so a clicked notification is not collected before its click arrives.
 let notice: Notification | null = null
@@ -91,7 +96,7 @@ async function ready(): Promise<void> {
     showBoard: (url) => show(url),
     showStart: () => showStart(),
   })
-  startUpdates()
+  await startUpdates()
 }
 
 function createWindow(): BrowserWindow {
@@ -280,55 +285,50 @@ function menu(): void {
       installCaptureBrowser: () => void installFromMenu(),
       takeUpdate,
     },
-    offer,
+    offerOf(updates?.state().known ?? null),
   )
 }
 
-/** Downloads updates where this copy can install them, and links the release elsewhere. */
-function startUpdates(): void {
+/** Checks from launch on, downloading where this copy can install an update and linking the release elsewhere. */
+async function startUpdates(): Promise<void> {
   const mode = updateMode(process.platform, process.env)
-  if (mode === 'off') return
-  if (mode === 'auto') {
-    // Built per platform rather than through `autoUpdater`, so a deb never reaches its updater.
+  // Built per platform rather than through `autoUpdater`, so a deb never reaches its updater.
+  if (mode === 'auto')
     updater =
       process.platform === 'win32' ? new NsisUpdater() : new AppImageUpdater()
-    watchUpdates({
-      updater,
-      onReady: (version) => void offerUpdate({ action: 'restart', version }),
-      everyMs: DAY_MS,
-    })
-    return
-  }
-  void checkReleases()
+  updates = createUpdates({
+    mode,
+    automatic: await readAutomaticUpdates(inProfile('preferences.json')),
+    source: updater
+      ? installSource(updater)
+      : linkSource((forced) =>
+          checkRelease({
+            version: app.getVersion(),
+            statePath: inProfile('release-check.json'),
+            forced,
+          }),
+        ),
+    onChange: () => menu(),
+    onOffer: (offer, { asked }) => void notifyOffer(offer, asked),
+  })
+  updates.start(DAY_MS)
 }
 
-async function checkReleases(): Promise<void> {
-  const check = async () => {
-    const release = await checkRelease({
-      version: app.getVersion(),
-      statePath: join(app.getPath('userData'), 'release-check.json'),
-    })
-    if (release) await offerUpdate({ action: 'download', ...release })
-  }
-  await check()
-  setInterval(() => void check(), DAY_MS).unref()
-}
-
-/** Shows the offer in the menu, and in a notification the first time its version is seen. */
-async function offerUpdate(next: UpdateOffer): Promise<void> {
-  offer = next
-  menu()
-  const noticePath = join(app.getPath('userData'), 'update-notice.json')
-  if (!(await firstNotice(next.version, noticePath))) return
-  if (!Notification.isSupported()) return
+/** Shows an offer in one notification the first time its version is seen, unless a person just asked. */
+async function notifyOffer(offer: UpdateOffer, asked: boolean): Promise<void> {
+  const fresh = await firstNotice(
+    offer.version,
+    inProfile('update-notice.json'),
+  )
+  if (!fresh || asked || !Notification.isSupported()) return
   notice = new Notification({
-    title: offerLabel(next),
+    title: offerLabel(offer),
     body:
-      next.action === 'restart'
+      offer.action === 'restart'
         ? 'The new version is downloaded. Restart to install it.'
         : 'A new version is out. Download it from the release page.',
   })
-  notice.on('click', () => takeUpdate(next))
+  notice.on('click', () => takeUpdate(offer))
   notice.show()
 }
 
@@ -341,9 +341,14 @@ function takeUpdate(taken: UpdateOffer): void {
   app.quit()
 }
 
+/** A file in the user data folder, which every choice and record of the app sits in. */
+function inProfile(name: string): string {
+  return join(app.getPath('userData'), name)
+}
+
 /** True on the very first launch, leaving a mark so the hint shows once. */
 async function markLaunched(): Promise<boolean> {
-  const mark = join(app.getPath('userData'), 'launched')
+  const mark = inProfile('launched')
   if (existsSync(mark)) return false
   try {
     await mkdir(dirname(mark), { recursive: true })
