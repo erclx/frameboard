@@ -4,6 +4,7 @@ import { type Held, type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
 import { placesFree } from '@/shared/frame-bridge/gap'
 import type { Placement } from '@/shared/frame-bridge/live-element'
+import type { UnwrapPlace } from '@/shared/frame-bridge/messages'
 import { pageBox } from '@/shared/frame-device'
 import { clearOf, drawnExtent } from '@/shared/frame-widths'
 import { elementFrameName, NAME_MAX_LENGTH, nextFreeName } from '@/shared/names'
@@ -26,6 +27,7 @@ import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
 import { reservedOn } from '../claims/reservations'
 import { WaitDropped, whenFree } from '../claims/waiting'
+import { askThroughReload } from '../element/through-reload'
 import { catchUpTree, fetchTree, readTree, treeOf } from '../element/tree'
 import { afterGap, gapAfter, partOfCopy, siblingGap } from '../element/walk'
 import { liveIframe } from '../frame-dom'
@@ -1911,10 +1913,26 @@ export async function wrapSelection(
   return landed !== null
 }
 
+/** Where a container's children stand with it gone, as the frame showing its bytes draws them, empty where none does. */
+async function placesWithout({
+  frame,
+  hash,
+  index,
+}: ElementKey): Promise<UnwrapPlace[]> {
+  const places = await askThroughReload(frame, async () => {
+    const iframe = liveIframe(frame)
+    return iframe && shownHashOf(iframe) === hash
+      ? request(iframe, 'unwrap-places', { index, hash })
+      : null
+  })
+  return places ?? []
+}
+
 /**
  * Puts a container's children in its place and drops it, in the frame's turn,
- * selecting the children where they landed. Every index after the container
- * moves back one, so a queued edit goes from its own hash.
+ * selecting the children where they landed, a placed container's standing
+ * where they drew. Every index after the container moves back one, so a
+ * queued edit goes from its own hash.
  */
 export async function unwrapElement(
   page: string,
@@ -1939,8 +1957,10 @@ export async function unwrapElement(
     })
     return false
   }
+  // Read at the press, while the page still shows the bytes it named.
+  const asked = placesWithout(key)
   const landed = await inFrameTurn(ref, async (prior): Promise<Landed> => {
-    const before = prior ? await prior : undefined
+    const [before, places] = await Promise.all([prior, asked])
     if (before === null) return null
     const follows = before !== undefined && before.from.includes(key.hash)
     const rebased = follows && (!before.shifted || before.at.has(key.index))
@@ -1951,7 +1971,20 @@ export async function unwrapElement(
     try {
       const answer = await writeBoard<UnwrapResult>(
         '/api/frames/unwrap',
-        { ref, hash: from, index },
+        {
+          ref,
+          hash: from,
+          index,
+          ...(places.length > 0
+            ? {
+                places: places.map((place) => ({
+                  ...place,
+                  index: place.index + index - key.index,
+                  pin: true,
+                })),
+              }
+            : {}),
+        },
         'POST',
         send,
       )

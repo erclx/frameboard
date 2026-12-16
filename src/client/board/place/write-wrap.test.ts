@@ -7,7 +7,7 @@ import { writeElement } from '../inspector/element/write'
 import { elementRowKey, leftTabStore } from '../left-panel/tab-store'
 import { createSelectionStore, selectElement } from '../selection'
 import { unwrapElement, wrapSelection } from './write'
-import { ANSWERED, HASH, HERO, server } from './write-harness'
+import { ANSWERED, HASH, HERO, mount, server } from './write-harness'
 
 describe('wrapSelection', () => {
   const FIRST = { frame: HERO.ref, index: 4, hash: HASH }
@@ -207,6 +207,59 @@ describe('unwrapElement', () => {
       { frame: HERO.ref, index: 4, hash: ANSWERED },
       { frame: HERO.ref, index: 5, hash: ANSWERED },
     ])
+  })
+
+  describe('in a live frame', () => {
+    const ROW =
+      '<div style="width:40px;height:30px"></div><div style="width:50px;height:30px"></div>'
+    const FREE = `<section style="position:absolute;left:60px;top:120px;display:flex">${ROW}</section>`
+
+    /** What removing the container at `index` of a frame showing `body` sends. */
+    async function sentFor(body: string, index: number) {
+      await mount(body)
+      const { sent, send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, children: [4, 5], hash: ANSWERED },
+      })
+      await unwrapElement(
+        'studio/home',
+        { ...CONTAINER, index },
+        {
+          selection: createSelectionStore(),
+          live: createLiveStore(),
+          send,
+          catchUp: async () => {},
+        },
+      )
+      return sent[0]
+    }
+
+    it('sends where each child of a placed container drew', async () => {
+      expect(await sentFor(FREE, 3)).toEqual({
+        ref: HERO.ref,
+        hash: HASH,
+        index: 3,
+        places: [
+          { index: 4, left: 60, top: 120, width: 40, height: 30, pin: true },
+          { index: 5, left: 100, top: 120, width: 50, height: 30, pin: true },
+        ],
+      })
+    })
+
+    it.each([
+      ['one in the flow', `<section>${ROW}</section>`, 3],
+      [
+        'a placed one in a flex parent',
+        `<main style="display:flex;position:relative">${FREE}</main>`,
+        4,
+      ],
+    ])('sends no places for %s', async (_case, body, index) => {
+      expect(await sentFor(body, index)).toEqual({
+        ref: HERO.ref,
+        hash: HASH,
+        index,
+      })
+    })
   })
 
   it('sends nothing for a frame an agent holds and says who holds it', async () => {
