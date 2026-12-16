@@ -12,6 +12,7 @@ import { request } from './bridge/channel'
 import { shownHashOf } from './bridge/shown'
 import { Canvas } from './canvas'
 import { trees } from './element/tree'
+import { modeStore } from './mode'
 import { clear, selectElement, selectionStore } from './selection'
 
 function renderCanvas(content: PageRecord) {
@@ -172,6 +173,33 @@ describe('double-clicking an element in a frame', () => {
 
     await expect.poll(() => heading.hasAttribute(EDITING)).toBe(true)
     expect(selectionStore.getState().element?.index).toBe(4)
+  })
+
+  describe('a click of the Text tool', () => {
+    afterEach(() => {
+      act(() => modeStore.setState({ tool: 'move' }))
+    })
+
+    it('opens the text under it, two levels in from nothing selected, and goes back to Move', async () => {
+      const { drawn, hit, heading } = await renderCard()
+      const scale = drawn.width / CARD.box.width
+      act(() => modeStore.setState({ tool: 'text', mode: 'edit' }))
+
+      click(
+        hit,
+        {
+          clientX: drawn.left + 60 * scale,
+          clientY: drawn.top + 50 * scale,
+        },
+        1,
+      )
+
+      await expect.poll(() => heading.hasAttribute(EDITING)).toBe(true)
+      await expect
+        .poll(() => selectionStore.getState().element)
+        .toEqual({ frame: CARD.ref, index: 4, hash: HASH })
+      expect(modeStore.getState().tool).toBe('move')
+    })
   })
 
   it('only selects a container on a double-click', async () => {
