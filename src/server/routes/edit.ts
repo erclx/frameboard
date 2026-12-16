@@ -67,6 +67,7 @@ import { FrameboardError } from '@/shared/errors'
 import { VIEWER_TAG } from '@/shared/model-viewer'
 import { elementFrameName, nextFreeName } from '@/shared/names'
 import {
+  centeredSchema,
   type EditResult,
   type ExtractResult,
   type InsertResult,
@@ -221,6 +222,8 @@ const removeSchema = z.union([
     ref: z.string().min(1).max(1024),
     index: z.int().min(0),
     hash: z.string().regex(/^[0-9a-f]{64}$/),
+    /** The centering the element's insert answered, taken back in the same step where the shape still states it. */
+    uncenter: centeredSchema.optional(),
   }),
   z.object({
     ref: z.string().min(1).max(1024),
@@ -671,7 +674,12 @@ export function editRoutes(
       frames: [ref],
     })
     await follow(frame, body.hash, result.hash, result.remap)
-    const data: InsertResult = { ref, index: result.index, hash: result.hash }
+    const data: InsertResult = {
+      ref,
+      index: result.index,
+      hash: result.hash,
+      ...(result.centered ? { centered: result.centered } : {}),
+    }
     return c.json({ ok: true, data })
   })
 
@@ -707,7 +715,12 @@ export function editRoutes(
       const data: RemoveResult = { ref, hash: result.hash }
       return c.json({ ok: true, data })
     }
-    const result = removeFrameFile(frame.path, body.hash, body.index)
+    const result = removeFrameFile(
+      frame.path,
+      body.hash,
+      body.index,
+      body.uncenter,
+    )
     if (!result.ok) {
       return c.json(
         {
@@ -722,7 +735,7 @@ export function editRoutes(
       )
     }
     const journal = history.journal()
-    journal.deletedElement(frame.path, ref, result.span)
+    journal.deletedElement(frame.path, ref, result.span, result.shape)
     history.record({
       id: journal.id,
       changes: journal.changes,
@@ -870,8 +883,7 @@ export function editRoutes(
       )
     }
     const journal = history.journal()
-    journal.relocated(frame.path, ref, result.span)
-    if (result.parent) journal.element(frame.path, ref, result.parent)
+    journal.relocated(frame.path, ref, result.span, result.parent ?? undefined)
     history.record({
       id: journal.id,
       changes: journal.changes,

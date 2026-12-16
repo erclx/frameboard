@@ -1166,6 +1166,43 @@ describe('deleteElement', () => {
     })
   })
 
+  it('hands back the centering an unused Text wrote on its shape', async () => {
+    const container = await mount(
+      '<main><div style="width:200px;height:200px"></div></main>',
+    )
+    const centered = {
+      index: 4,
+      declarations: [{ property: 'display', value: 'flex' }],
+    }
+    const placing = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 5, hash: ANSWERED, centered },
+    })
+    const deps = { selection: createSelectionStore(), live: createLiveStore() }
+    const placed = await placeElement(
+      container,
+      'studio/home',
+      [HERO],
+      { x: 200, y: 150 },
+      'text',
+      { ...deps, send: placing.send },
+    )
+    const removing = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, hash: HASH },
+    })
+
+    await deleteElement('studio/home', placed ?? KEY, {
+      ...deps,
+      send: removing.send,
+      uncenter: placed?.centered,
+    })
+
+    expect(removing.sent).toEqual([
+      { ref: HERO.ref, index: 5, hash: ANSWERED, uncenter: centered },
+    ])
+  })
+
   it('shows a refusal and keeps the element selected', async () => {
     const selection = createSelectionStore()
     selectElement(selection, 'studio/home', KEY)

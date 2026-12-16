@@ -2,6 +2,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
 import { renameOverSync } from '@/server/board/json-record'
+import type { Centered } from '@/shared/records/edit'
 
 import { contentHash, type Element, hasTag, parseFrame } from './address'
 import {
@@ -17,6 +18,7 @@ import {
 import { type ElementSpan, relocate, spanText } from './element-span'
 import { hideElement, type MayShow } from './hide'
 import {
+  type CenteredPlaced,
   ensureViewerScript,
   type ExtractedElement,
   extractElement,
@@ -28,11 +30,11 @@ import {
   outermost,
   type Placement,
   removeElement,
+  uncenterShape,
 } from './insert'
 import type { Crossed } from './move'
 import { type PartChange, writePartRule } from './part-rule'
 import {
-  type Placed,
   type PlacedSize,
   placeElement,
   type PlaceFacts,
@@ -296,6 +298,8 @@ export type FrameFileInsert =
       readonly span: InsertedSpan
       /** The parent's start tag, when a placement wrote `position: relative` on it. */
       readonly parent: ElementSpan | null
+      /** What centering the new element in its shape added there. */
+      readonly centered?: Centered
       readonly remap: Remap
     }
   | EditRefused
@@ -305,7 +309,7 @@ export type FrameFileInsert =
  * source, as `placeElement` does, so the cascade facts it reads are the
  * inserted source's own.
  */
-export type PlaceInserted = (html: string, index: number) => Placed
+export type PlaceInserted = (html: string, index: number) => CenteredPlaced
 
 /**
  * Writes one new element, refusing a moved hash with no search, since the
@@ -357,6 +361,7 @@ export function insertFrameFile(
     span: { ...inserted.span, markup: spanText(html, element, 'element') },
     parent:
       placed && placed.spans.length > 1 ? (placed.spans[0] ?? null) : null,
+    ...(placed?.centered ? { centered: placed.centered } : {}),
     remap: (index) => pastElement(pastScript(index)),
   }
 }
@@ -391,30 +396,42 @@ export type FrameFileRemove =
       readonly hash: string
       /** The deleted element as `restoreInserted` puts it back. */
       readonly span: InsertedSpan
+      /** The shape's start tag, when the delete took back the centering the element wrote there. */
+      readonly shape?: ElementSpan
       readonly remap: Remap
     }
   | EditRefused
 
 /**
  * Takes one element out of a frame file the way `insertFrameFile` writes one
- * in, refusing a hash the file no longer has as stale, so a retried delete
- * takes out at most one element.
+ * in, and what it `centered` back off its shape, refusing a hash the file no
+ * longer has as stale, so a retried delete takes out at most one element.
  */
 export function removeFrameFile(
   path: string,
   hash: string,
   index: number,
+  centered?: Centered,
 ): FrameFileRemove {
   const read = readSource(path)
   if (!read.ok) return read
   if (read.hash !== hash) return stale(path)
   const removed = removeElement(read.source, index)
   if (!removed.ok) return removed
-  if (!replaceFile(path, hash, removed.html)) return stale(path)
+  // Only the shape it stood in, which sits ahead of it, so its index holds.
+  const shaped =
+    centered && centered.index === removed.span.placement.parent
+      ? uncenterShape(removed.html, centered)
+      : null
+  if (shaped && !shaped.ok) return shaped
+  const html = shaped?.html ?? removed.html
+  if (!replaceFile(path, hash, html)) return stale(path)
+  const shape = shaped?.spans[0]
   return {
     ok: true,
-    hash: contentHash(removed.html),
+    hash: contentHash(html),
     span: removed.span,
+    ...(shape ? { shape } : {}),
     remap: takenOut(index, subtreeSize(read.source, index)),
   }
 }

@@ -7,6 +7,7 @@ import { pageBox } from '@/shared/frame-device'
 import { clearOf, drawnExtent } from '@/shared/frame-widths'
 import { elementFrameName, NAME_MAX_LENGTH, nextFreeName } from '@/shared/names'
 import type {
+  Centered,
   ExtractResult,
   InsertResult,
   MoveResult,
@@ -95,6 +96,11 @@ interface PlaceFileDeps extends PlaceDeps {
 /** The side a Rectangle or an Ellipse takes with no drag, as the insert route writes it. */
 const SHAPE_SIDE = 100
 
+/** An element a tool placed, with the centering a Text wrote on the shape it landed in. */
+export interface PlacedKey extends ElementKey {
+  centered?: Centered
+}
+
 /**
  * Places one element at the gap under a point in the frame's turn, free where
  * `placesFree` says so. A held frame or an unloaded iframe is refused with
@@ -117,7 +123,7 @@ export async function placeElement(
     corner,
     component,
   }: PlaceDeps = {},
-): Promise<ElementKey | null> {
+): Promise<PlacedKey | null> {
   const under = await gapUnder(container, frames, at, kind === 'text')
   if (!under || (kind === 'asset' && !asset)) return null
   if (kind === 'component' && component === undefined) return null
@@ -1099,7 +1105,7 @@ async function writeAtGap(
   request: (from: string) => { url: string; body: unknown },
   land: (key: ElementKey) => void,
   deps: Required<Pick<PlaceDeps, 'live' | 'send' | 'notify'>>,
-): Promise<ElementKey | null> {
+): Promise<PlacedKey | null> {
   const keyOf = ({ index, hash }: InsertResult | MoveResult) => ({
     frame: ref,
     index,
@@ -1113,7 +1119,9 @@ async function writeAtGap(
     (written) => land(keyOf(written)),
     deps,
   )
-  return answer && keyOf(answer)
+  if (!answer) return null
+  const centered = 'centered' in answer ? answer.centered : undefined
+  return { ...keyOf(answer), ...(centered ? { centered } : {}) }
 }
 
 /**
@@ -1173,6 +1181,11 @@ async function writeShifting<T extends { hash: string }>(
   return landed
 }
 
+type DeleteDeps = Omit<PlaceDeps, 'mode'> & {
+  /** The centering one unused Text wrote on its shape, taken back in the same step. */
+  uncenter?: Centered
+}
+
 /**
  * Deletes the selected element and its subtree in the frame's turn, waiting
  * under a claim as an element edit does rather than racing that session.
@@ -1180,7 +1193,7 @@ async function writeShifting<T extends { hash: string }>(
 export function deleteElement(
   page: string,
   key: ElementKey,
-  deps: Omit<PlaceDeps, 'mode'> = {},
+  deps: DeleteDeps = {},
 ): Promise<boolean> {
   return deleteElements(page, [key], deps)
 }
@@ -1190,12 +1203,21 @@ export function deleteElement(
  * the browser keeps past the page, since the frame's turn and a claim's
  * wait would hold it until the page is gone. A refusal goes unread.
  */
-export function deleteOnLeave(key: ElementKey, send: typeof fetch = fetch) {
+export function deleteOnLeave(
+  key: ElementKey,
+  uncenter?: Centered,
+  send: typeof fetch = fetch,
+) {
   void send('/api/frames/remove', {
     method: 'POST',
     keepalive: true,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ref: key.frame, index: key.index, hash: key.hash }),
+    body: JSON.stringify({
+      ref: key.frame,
+      index: key.index,
+      hash: key.hash,
+      ...(uncenter ? { uncenter } : {}),
+    }),
   }).catch(() => {})
 }
 
@@ -1233,7 +1255,8 @@ export async function deleteElements(
     live = liveStore,
     send = fetch,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
-  }: Omit<PlaceDeps, 'mode'> = {},
+    uncenter,
+  }: DeleteDeps = {},
 ): Promise<boolean> {
   const [key] = keys
   if (!key) return false
@@ -1260,7 +1283,12 @@ export async function deleteElements(
             return await writeBoard<RemoveResult>(
               '/api/frames/remove',
               keys.length === 1
-                ? { ref, index: key.index, hash: from }
+                ? {
+                    ref,
+                    index: key.index,
+                    hash: from,
+                    ...(uncenter ? { uncenter } : {}),
+                  }
                 : { ref, indexes: keys.map(({ index }) => index), hash: from },
               'POST',
               send,

@@ -3,6 +3,8 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import type { InsertResult } from '@/shared/records/edit'
+
 import {
   copyFixtureBoard,
   type FixtureBoard,
@@ -1460,6 +1462,27 @@ describe('editRoutes', () => {
         expect(read()).toBe(original)
       })
 
+      it('undoes a move into the plain sibling right after it, whose tag the same step rewrote', async () => {
+        agentWrites(read().replace('<section', '<u>x</u><section'))
+        const original = read()
+        await move({
+          ...outOfCard(),
+          hash: hash(),
+          index: BODY + 1,
+          parent: BODY + 2,
+          before: null,
+        })
+        const moved = read()
+
+        expect(moved).toContain(
+          '<b>two</b><u style="position: absolute; left: 300px; top: 200px">x</u></section>',
+        )
+        await history.undo()
+        expect(read()).toBe(original)
+        await history.redo()
+        expect(read()).toBe(moved)
+      })
+
       it('refuses a spot that would reanchor a placed element, writing nothing', async () => {
         agentWrites(
           read().replace(
@@ -1743,7 +1766,9 @@ describe('editRoutes', () => {
   })
 
   describe('POST /api/frames/remove', () => {
-    function remove(body: unknown) {
+    const remove = (body: unknown) => send('remove', body)
+
+    function send(route: 'remove' | 'insert', body: unknown) {
       return editRoutes(
         board.root,
         {
@@ -1753,7 +1778,7 @@ describe('editRoutes', () => {
           isOwnOrigin: () => false,
         },
         history,
-      ).request('/api/frames/remove', {
+      ).request(`/api/frames/${route}`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -1771,6 +1796,83 @@ describe('editRoutes', () => {
         data: { ref: HERO, hash: hash() },
       })
       expect(read()).not.toContain('data-name="Caption"')
+    })
+
+    describe('a Text a shape centers', () => {
+      const SHAPE = 'width: 100px; height: 100px'
+      const SHAPE_INDEX = 5
+
+      /** Inserts an unused Text in a shape of this style and answers its removal, with what the insert centered. */
+      async function placedIn(style: string) {
+        agentWrites(read().replace('<h1', `<div style="${style}"></div><h1`))
+        const shaped = read()
+        const answer = await send('insert', {
+          ref: HERO,
+          hash: hash(),
+          parent: SHAPE_INDEX,
+          before: null,
+          element: { kind: 'text' },
+        })
+        const { data } = (await answer.json()) as { data: InsertResult }
+        const removal = {
+          ref: HERO,
+          index: data.index,
+          hash: data.hash,
+          uncenter: data.centered,
+        }
+        return { shaped, removal }
+      }
+
+      it('leaves the shape as it was before the Text, in one step', async () => {
+        const { shaped, removal } = await placedIn(SHAPE)
+        const centered = read()
+
+        await remove(removal)
+
+        expect(read()).toBe(shaped)
+        await history.undo()
+        expect(read()).toBe(centered)
+        await history.redo()
+        expect(read()).toBe(shaped)
+      })
+
+      it('puts back a display the shape stated and keeps the centering it already had', async () => {
+        const { shaped, removal } = await placedIn(
+          `${SHAPE}; display: block; align-items: center`,
+        )
+
+        await remove(removal)
+
+        expect(read()).toBe(shaped)
+      })
+
+      it('answers no centering for a shape already centered by hand, which stays', async () => {
+        const { shaped, removal } = await placedIn(
+          `${SHAPE}; display: flex; align-items: center; justify-content: center`,
+        )
+
+        await remove(removal)
+
+        expect(removal.uncenter).toBeUndefined()
+        expect(read()).toBe(shaped)
+      })
+
+      it('keeps a declaration changed since the Text wrote it', async () => {
+        const { removal } = await placedIn(SHAPE)
+        agentWrites(read().replace('align-items: center', 'align-items: end'))
+
+        await remove({ ...removal, hash: hash() })
+
+        expect(read()).toContain(`<div style="${SHAPE}; align-items: end">`)
+      })
+
+      it('leaves the centering with no record of it, as before', async () => {
+        const { removal } = await placedIn(SHAPE)
+
+        await remove({ ...removal, uncenter: undefined })
+
+        expect(read()).toContain('justify-content: center')
+      })
     })
 
     describe('several at once', () => {
