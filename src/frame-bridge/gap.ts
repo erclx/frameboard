@@ -29,6 +29,7 @@ import {
 import { drawnRect, isCopy, standCopy } from './drawn-box'
 import type { Handlers } from './handler'
 import { shownMeasure } from './measure'
+import { cornerUnder, mirrorsIn, paddingCorner } from './mirrored'
 import {
   endPreviewMove,
   inFileOrder,
@@ -200,8 +201,8 @@ function flowOf(style: CSSStyleDeclaration): {
 /** Where an element placed out of the flow in `container` counts its offsets from, in frame pixels. */
 function originOf(container: Element): FramePoint {
   const positioned = (node: Element) => {
-    const style = getComputedStyle(node)
-    return style.position !== 'static' || style.transform !== 'none'
+    const { position, transform, scale } = getComputedStyle(node)
+    return position !== 'static' || transform !== 'none' || scale !== 'none'
   }
   let anchor: Element | null =
     container === document.body || container === document.documentElement
@@ -212,11 +213,7 @@ function originOf(container: Element): FramePoint {
     node = node.parentElement
   }
   if (!anchor) return { x: 0 - scrollX, y: 0 - scrollY }
-  const box = anchor.getBoundingClientRect()
-  return {
-    x: box.left + anchor.clientLeft - anchor.scrollLeft,
-    y: box.top + anchor.clientTop - anchor.scrollTop,
-  }
+  return paddingCorner(anchor, mirrorsIn(anchor))
 }
 
 /** Whether a point sits before a child in its container's reading order. */
@@ -264,7 +261,10 @@ export function gapAt(
   if (!container || parent === null || parent === undefined) return null
 
   const style = getComputedStyle(container)
-  const { row, reverse, flow } = flowOf(style)
+  const { row, reverse: written, flow } = flowOf(style)
+  const mirrored = mirrorsIn(container)
+  // A mirrored container draws its children the other way about, as a reversed one does.
+  const reverse = written !== (row ? mirrored.x : mirrored.y)
   const children = [...container.children].flatMap((child) => {
     const index = elementIndex(document, child)
     const box = child.getBoundingClientRect()
@@ -286,6 +286,7 @@ export function gapAt(
     row,
     flow,
     origin: originOf(container),
+    ...(mirrored.x || mirrored.y ? { mirrored } : {}),
     room: Math.max(
       0,
       container.clientWidth - padding('left') - padding('right'),
@@ -390,8 +391,8 @@ function paintOf(fill: string): string | null {
 const SAME_SPOT_PX = 1
 
 /**
- * Where a new copy of `name` stands in `container` to draw centered on a
- * point, stepped past each child drawn from that corner, so a second copy
+ * The corner the offsets of a new copy of `name` in `container` count to for
+ * it to draw centered on a point, stepped past each child drawn from that corner, so a second copy
  * never covers the first. Read off a probe the page never paints.
  */
 function copyCorner(
@@ -423,10 +424,14 @@ function copyCorner(
     x += step
     y += step
   }
-  return {
-    x: x - (drawn.left - tag.left),
-    y: y - (drawn.top - tag.top),
-  }
+  const mirrored = mirrorsIn(container)
+  const corner = cornerUnder(
+    new DOMRect(x, y, drawn.width, drawn.height),
+    mirrored,
+  )
+  const past = cornerUnder(drawn, mirrored)
+  const from = cornerUnder(tag, mirrored)
+  return { x: corner.x - (past.x - from.x), y: corner.y - (past.y - from.y) }
 }
 
 export const gapHandlers: Handlers = {

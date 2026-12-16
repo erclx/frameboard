@@ -9,6 +9,7 @@ import type { FrameRecord } from '@/shared/records/list'
 import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
 import { holdAtPaint } from '../element/measures'
+import type { Box } from '../geometry/box'
 import { type BoardPoint, frameUnder } from '../notes/pick'
 import type { ElementKey } from '../selection'
 
@@ -148,10 +149,31 @@ export async function copySpotIn(
   })
   return (
     corner && {
-      left: Math.round(corner.x - gap.origin.x),
-      top: Math.round(corner.y - gap.origin.y),
+      left: Math.round(offsetUnder(gap, 'x', corner.x)),
+      top: Math.round(offsetUnder(gap, 'y', corner.y)),
     }
   )
+}
+
+/** A point of the gap's frame as an offset of its container, which counts from the other side on a mirrored axis. */
+function offsetUnder(
+  { origin, mirrored }: Gap,
+  axis: 'x' | 'y',
+  point: number,
+): number {
+  return mirrored?.[axis] ? origin[axis] - point : point - origin[axis]
+}
+
+/** The `left` and `top` that draw an element at a board box in a gap's container. */
+export function offsetsIn(
+  { frame, gap }: FrameGap,
+  { x, y, width, height }: Box,
+): { left: number; top: number } {
+  const page = pageBox(frame.box, frame.device, frame.turn)
+  return {
+    left: offsetUnder(gap, 'x', x - page.x + (gap.mirrored?.x ? width : 0)),
+    top: offsetUnder(gap, 'y', y - page.y + (gap.mirrored?.y ? height : 0)),
+  }
 }
 
 /** Where a free drop lands an element on the board, its `left` and `top` as a board point, and the size it drew at. */
@@ -160,6 +182,8 @@ export interface FreeLanding {
   parent: number
   x: number
   y: number
+  /** The board point its offsets count to in a container that mirrors it. */
+  far: BoardPoint
   size: Pick<LiftedBox, 'width' | 'height' | 'line'>
 }
 
@@ -180,11 +204,12 @@ export async function landingAt(
   const lifted = await request(iframe, 'lift-at', { index, hash, by })
   if (!lifted) return null
   const page = pageBox(frame.box, frame.device, frame.turn)
-  const { parent, x, y, width, height, line } = lifted
+  const { parent, x, y, far, width, height, line } = lifted
   return {
     parent,
     x: page.x + x,
     y: page.y + y,
+    far: { x: page.x + far.x, y: page.y + far.y },
     size: { width, height, line },
   }
 }
@@ -192,12 +217,13 @@ export async function landingAt(
 /** The offsets in whole pixels an element landing at a board point takes in a gap's container, pinned at the size it drew. */
 export function spotIn(
   { frame, gap }: FrameGap,
-  { x, y, size }: FreeLanding,
+  { x, y, far, size }: FreeLanding,
 ): LandedSpot {
   const page = pageBox(frame.box, frame.device, frame.turn)
+  const { mirrored } = gap
   return {
-    left: Math.round(x - page.x - gap.origin.x),
-    top: Math.round(y - page.y - gap.origin.y),
+    left: Math.round(offsetUnder(gap, 'x', (mirrored?.x ? far.x : x) - page.x)),
+    top: Math.round(offsetUnder(gap, 'y', (mirrored?.y ? far.y : y) - page.y)),
     ...size,
     pin: true,
   }

@@ -112,6 +112,8 @@ describe('carrying an element out of the flow', () => {
       parent: FIRST,
       x: (drawn?.x ?? 0) - 10,
       y: (drawn?.y ?? 0) - 10,
+      // And off the far side's, where a mirrored container counts from.
+      far: { x: (drawn?.x ?? 0) + 90, y: (drawn?.y ?? 0) + 50 },
       width: 80,
       height: 40,
     })
@@ -222,6 +224,43 @@ describe('carrying an element out of the flow', () => {
   })
 })
 
+describe('carrying an element inside a flipped parent', () => {
+  /** A 200 by 100 parent at 100, 50, holding an 80 by 40 child with a 10 px margin and one after it. */
+  const flipped = (look: string, child = '') =>
+    `<section style="position:absolute;left:100px;top:50px;width:200px;height:100px;${look}"><div id="a" style="margin:10px;width:80px;height:40px;${child}"></div><div></div></section>`
+
+  it.each([
+    ['across', 'scale:-1 1', { x: 210, y: 60 }],
+    ['down', 'scale:1 -1', { x: 110, y: 100 }],
+    ['both ways', 'scale:-1 -1', { x: 210, y: 100 }],
+    ['across by a transform', 'transform:scaleX(-1)', { x: 210, y: 60 }],
+  ])(
+    'draws it as far as the pointer went in one flipped %s',
+    async (_name, look, rests) => {
+      const frame = await mount(flipped(look))
+
+      const box = await carry(frame, { x: -30, y: 20 }, undefined, FIRST + 1)
+
+      expect(box).toEqual({
+        x: rests.x - 30,
+        y: rests.y + 20,
+        width: 80,
+        height: 40,
+      })
+    },
+  )
+
+  it('answers the point each side of a container counts to, its margin past both', async () => {
+    const frame = await mount(flipped('scale:-1 1'))
+
+    expect(await landing(frame, { x: -30, y: 20 }, FIRST + 1)).toMatchObject({
+      x: 170,
+      y: 70,
+      far: { x: 270, y: 130 },
+    })
+  })
+})
+
 describe('carrying a component copy', () => {
   it('draws it as far as the pointer went, in the box its place needs', async () => {
     const frame = await mount(`${COPY_TAGS}<fb-card></fb-card><div></div>`)
@@ -235,6 +274,7 @@ describe('carrying a component copy', () => {
       parent: FIRST - 1,
       x: 50,
       y: 70,
+      far: { x: 130, y: 110 },
     })
   })
 
@@ -515,6 +555,23 @@ describe('where the children of a removed container stand', () => {
     expect(places).toMatchObject([
       { left: 60, top: 120 },
       { left: 100, top: 120 },
+    ])
+  })
+
+  it('counts each place from the mirrored side under a flipped parent', async () => {
+    const outer = (inner: string) =>
+      `<section style="position:absolute;left:0;top:0;width:400px;height:300px;scale:-1 1">${inner}</section>`
+    const places = await placesOf(
+      outer(
+        `<main style="${AT};border:3px solid">${ROW}<i style="position:absolute;left:10px;top:20px;width:9px"></i></main>`,
+      ),
+      FIRST + 1,
+    )
+
+    expect(places).toEqual([
+      { index: FIRST + 2, left: 63, top: 123, width: 40, height: 30 },
+      { index: FIRST + 3, left: 63, top: 153, width: 50, height: 30 },
+      { index: FIRST + 4, left: 73, top: 143 },
     ])
   })
 

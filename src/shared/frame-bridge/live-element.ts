@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 import type { StepAttributes } from '@/shared/present-steps'
 
+import type { FramePoint } from './messages'
+
 // What the frame reads off its live elements and the board draws or edits
 // from, each shape beside the schema the board parses a reply against.
 
@@ -218,6 +220,8 @@ export interface LiftedBox {
   parent: number
   x: number
   y: number
+  /** The point its offsets count to in a container that mirrors it, past its far sides. */
+  far: FramePoint
   /** The size it rendered at in the flow, left out where its words size it. */
   width?: number
   height?: number
@@ -445,6 +449,7 @@ export const liftedBoxSchema: z.ZodType<LiftedBox | null> = z
     parent: index,
     x: finite,
     y: finite,
+    far: z.object({ x: finite, y: finite }),
     width: finite.optional(),
     height: finite.optional(),
     line: z.enum(['nowrap', 'wrap']).optional(),

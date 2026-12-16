@@ -63,6 +63,7 @@ import {
   type LandedSpot,
   landingAt,
   moveGapUnder,
+  offsetsIn,
   spotIn,
 } from './gap'
 
@@ -152,7 +153,10 @@ export async function placeElement(
   const spot = free
     ? {
         ...(copied ??
-          spotFor(kind, fit?.corner ?? point, under, !corner && !size)),
+          spotFor(kind, fit?.corner ?? point, under, {
+            size: size ?? fit?.size,
+            clicked: !corner && !size,
+          })),
         // The gap chose a free spot on its own, so a parent that cannot take it joins the flow instead.
         orFlow: true,
       }
@@ -253,24 +257,26 @@ export function ghostFor(
 }
 
 /**
- * The `left` and `top` an element placed out of the flow at `point` takes,
- * against the box the gap's container anchors it to. A clicked shape centers
+ * The `left` and `top` an element placed out of the flow at `point` takes in
+ * the gap's container, at its size once that is known. A clicked shape centers
  * on the point, so it sits under the pointer.
  */
 function spotFor(
   kind: PlacedKind,
   point: BoardPoint,
-  { frame, gap }: FrameGap,
-  clicked: boolean,
+  under: FrameGap,
+  { size, clicked }: { size?: AssetSize; clicked: boolean },
 ): { left: number; top: number } {
-  const centered = clicked && (kind === 'rectangle' || kind === 'ellipse')
-  const inset = centered ? SHAPE_SIDE / 2 : 0
+  const shape = clicked && (kind === 'rectangle' || kind === 'ellipse')
+  const side = shape ? SHAPE_SIDE : 0
   const round = (value: number) => Math.round(value * 100) / 100
-  const page = pageBox(frame.box, frame.device, frame.turn)
-  return {
-    left: round(point.x - page.x - gap.origin.x - inset),
-    top: round(point.y - page.y - gap.origin.y - inset),
-  }
+  const { left, top } = offsetsIn(under, {
+    x: point.x - side / 2,
+    y: point.y - side / 2,
+    width: size?.width ?? side,
+    height: size?.height ?? side,
+  })
+  return { left: round(left), top: round(top) }
 }
 
 /**

@@ -3,7 +3,6 @@ import { type LiveStore, liveStore } from '@/client/live/store'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
 import { isComponentName } from '@/shared/components'
 import { placesFree } from '@/shared/frame-bridge/gap'
-import { pageBox } from '@/shared/frame-device'
 import type { MoveResult } from '@/shared/records/edit'
 import type { FrameRecord } from '@/shared/records/list'
 
@@ -24,6 +23,7 @@ import {
   type FreeLanding,
   gapUnder,
   landingAt,
+  offsetsIn,
   spotIn,
 } from './gap'
 
@@ -176,16 +176,14 @@ function movedBody(
   to: string,
 ) {
   const { frame, gap } = under
-  const page = pageBox(frame.box, frame.device, frame.turn)
   const round = (value: number) => Math.round(value * 100) / 100
   const free = placesFree(gap)
-  const spotOf = ({ box, landing }: CrossingElement) =>
-    landing
-      ? spotIn(under, landing)
-      : box && {
-          left: round(box.x - page.x - gap.origin.x),
-          top: round(box.y - page.y - gap.origin.y),
-        }
+  const spotOf = ({ box, landing }: CrossingElement) => {
+    if (landing) return spotIn(under, landing)
+    if (!box) return null
+    const { left, top } = offsetsIn(under, box)
+    return { left: round(left), top: round(top) }
+  }
   const items = elements.map((element) => {
     const spot = free ? spotOf(element) : null
     return {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { FrameGap } from './gap'
-import { newestOnly } from './gap'
+import { newestOnly, offsetsIn, spotIn } from './gap'
 
 /** A gap answer naming only the parent it lands in, which tells one answer from another. */
 function gap(parent: number): FrameGap {
@@ -31,6 +31,43 @@ function answer(): {
   })
   return { asked, give }
 }
+
+describe('where a drop lands in a gap’s container', () => {
+  /** A container whose offsets count from 300, 250 on each axis it mirrors, in a frame at 100, 50. */
+  function under(mirrored?: { x: boolean; y: boolean }): FrameGap {
+    const { gap: plain, ...rest } = gap(1)
+    return {
+      ...rest,
+      frame: {
+        box: { x: 100, y: 50, width: 400, height: 300 },
+      } as FrameGap['frame'],
+      gap: { ...plain, origin: { x: 300, y: 250 }, mirrored },
+    }
+  }
+  const BOX = { x: 450, y: 320, width: 60, height: 40 }
+  const LANDING = {
+    parent: 1,
+    x: 450,
+    y: 320,
+    far: { x: 510, y: 360 },
+    size: {},
+  }
+
+  it.each([
+    ['upright', undefined, { left: 50, top: 20 }],
+    ['mirrored across', { x: true, y: false }, { left: -110, top: 20 }],
+    ['mirrored down', { x: false, y: true }, { left: 50, top: -60 }],
+  ])('counts a box from the near corner of one %s', (_name, mirrored, at) => {
+    expect(offsetsIn(under(mirrored), BOX)).toEqual(at)
+  })
+
+  it.each([
+    ['upright', undefined, { left: 50, top: 20 }],
+    ['mirrored both ways', { x: true, y: true }, { left: -110, top: -60 }],
+  ])('counts a carried element from the near corner of one %s', (_n, m, at) => {
+    expect(spotIn(under(m), LANDING)).toMatchObject(at)
+  })
+})
 
 describe('newestOnly', () => {
   it("draws the newer move's answer when the older one answers last", async () => {

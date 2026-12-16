@@ -3,12 +3,23 @@ import {
   elementIndex,
   renderedHash,
 } from '@/shared/frame-bridge/elements'
-import type { CarriedAs, LiftedBox } from '@/shared/frame-bridge/live-element'
+import type {
+  CarriedAs,
+  LiftedBox,
+  Mirrored,
+} from '@/shared/frame-bridge/live-element'
 import type { FramePoint, UnwrapPlace } from '@/shared/frame-bridge/messages'
 
 import { drawnRect, drawsBox, isCopy, standCopy } from './drawn-box'
 import type { Handlers } from './handler'
 import { linesOf, textAlone } from './live-element'
+import {
+  cornerUnder,
+  mirrorsIn,
+  offsetsTo,
+  paddingCorner,
+  turnedUnder,
+} from './mirrored'
 import { tellMoved } from './preview-move'
 
 /** Parents whose inline children are the words of one run of text. */
@@ -35,8 +46,11 @@ interface Lifted {
   attribute: string | null
   /** The `left` and `top` that hold it where it drew in the flow. */
   rest: FramePoint
-  /** The point of the frame those offsets count from. */
-  origin: FramePoint
+  /** The axes its parent mirrors, where those offsets count the other way. */
+  mirrored: Mirrored
+  /** Where it drew, as the points of the frame its offsets count to in an upright parent and in a mirrored one. */
+  near: FramePoint
+  far: FramePoint
   size: Pick<LiftedBox, 'width' | 'height' | 'line'>
   /** The box its parent drew while it held the element, since one holding nothing else closes up. */
   home: DOMRect | null
@@ -213,11 +227,19 @@ function begin(element: HTMLElement | SVGElement): Lifted {
     ? { width: standCopy(element, position) }
     : stand(element, position, line)
   const now = startOf(element, line)
+  const mirrored = mirrorsIn(parent)
+  const by = { x: at.x - now.x, y: at.y - now.y }
+  const origin = parent ? originUnder(parent, position) : { x: 0, y: 0 }
+  const stood = drawnRect(element)
+  // What draws it past its offsets, as a margin does, falls on the far side of a mirrored one.
+  const past = offsetsTo(cornerUnder(stood, mirrored), origin, mirrored)
   return {
     element,
     attribute,
-    rest: { x: at.x - now.x, y: at.y - now.y },
-    origin: parent ? originUnder(parent, position) : { x: 0, y: 0 },
+    rest: turnedUnder(by, mirrored),
+    mirrored,
+    near: { x: stood.left + by.x - past.x, y: stood.top + by.y - past.y },
+    far: { x: stood.right + by.x + past.x, y: stood.bottom + by.y + past.y },
     size,
     home,
   }
@@ -244,9 +266,10 @@ export function lift(element: HTMLElement | SVGElement, by: FramePoint): void {
     endLift()
     lifted = begin(element)
   }
-  const { x, y } = lifted.rest
-  element.style.setProperty('left', `${x + by.x}px`, 'important')
-  element.style.setProperty('top', `${y + by.y}px`, 'important')
+  const { rest, mirrored } = lifted
+  const { x, y } = turnedUnder(by, mirrored)
+  element.style.setProperty('left', `${rest.x + x}px`, 'important')
+  element.style.setProperty('top', `${rest.y + y}px`, 'important')
   tellMoved()
 }
 
@@ -294,10 +317,15 @@ export function inFlow<T>(read: () => T): T {
 
 /** Where a lifted element stands once drawn `by` from its place in the flow. */
 function boxOf(
-  { rest, origin, size }: Lifted,
+  { near, far, size }: Lifted,
   by: FramePoint,
 ): Omit<LiftedBox, 'hash' | 'parent'> {
-  return { x: origin.x + rest.x + by.x, y: origin.y + rest.y + by.y, ...size }
+  return {
+    x: near.x + by.x,
+    y: near.y + by.y,
+    far: { x: far.x + by.x, y: far.y + by.y },
+    ...size,
+  }
 }
 
 /** Stands an element unturned and unflipped, at the shift its transform gives it. */
@@ -377,25 +405,22 @@ function unwrapPlaces(holder: HTMLElement | SVGElement): UnwrapPlace[] {
   unturn(holder)
   try {
     const origin = originUnder(parent, 'absolute')
-    const box = holder.getBoundingClientRect()
+    const mirrored = mirrorsIn(parent)
     // Where a placed child's offsets count from, inside the border.
-    const inner = {
-      x: box.left + holder.clientLeft - holder.scrollLeft,
-      y: box.top + holder.clientTop - holder.scrollTop,
-    }
+    const inner = offsetsTo(paddingCorner(holder, mirrored), origin, mirrored)
     const places: UnwrapPlace[] = []
     for (const child of holder.children) {
       const index = elementIndex(document, child)
       if (index === null) continue
-      const at = (x: number, y: number) => ({
+      const at = ({ x, y }: FramePoint) => ({
         index,
-        left: Math.round(x - origin.x),
-        top: Math.round(y - origin.y),
+        left: Math.round(x),
+        top: Math.round(y),
       })
       const own = offsetsOf(child)
       if (own) {
         places.push({
-          ...at(inner.x + own.x, inner.y + own.y),
+          ...at({ x: inner.x + own.x, y: inner.y + own.y }),
           ...heldSizes(child),
         })
         continue
@@ -404,9 +429,12 @@ function unwrapPlaces(holder: HTMLElement | SVGElement): UnwrapPlace[] {
       if (!drawsBox(child)) continue
       if (!canStand(child)) return []
       const once = begin(child)
-      const { x, y, ...size } = boxOf(once, { x: 0, y: 0 })
       putBack(once)
-      places.push({ ...at(x, y), ...size })
+      const stands = {
+        x: mirrored.x ? once.far.x : once.near.x,
+        y: mirrored.y ? once.far.y : once.near.y,
+      }
+      places.push({ ...at(offsetsTo(stands, origin, mirrored)), ...once.size })
     }
     return places
   } finally {

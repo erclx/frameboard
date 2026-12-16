@@ -85,6 +85,53 @@ describe('gap-at', () => {
     })
   })
 
+  it('should read a mirrored row from the right, answering the axis', async () => {
+    const frame = await mount(
+      '<main style="display:flex;scale:-1 1"><div style="width:100px"></div><div style="width:100px"></div></main>',
+    )
+
+    // The first child draws at x 300 to 400, so 330 sits on its left, after it in the file.
+    expect(await gapAt(frame, { x: 330, y: 20 })).toMatchObject({
+      before: 6,
+      mirrored: { x: true, y: false },
+      line: { x: 300 },
+    })
+  })
+
+  it.each([
+    ['across', 'scale:-1 1', '', { x: 297, y: 53 }, { x: true, y: false }],
+    ['down', 'scale:1 -1', '', { x: 103, y: 147 }, { x: false, y: true }],
+    [
+      'across inside one flipped both ways',
+      'scale:-1 1',
+      'scale:-1 -1',
+      { x: 103, y: 247 },
+      { x: false, y: true },
+    ],
+  ])(
+    'should count a container flipped %s from the side its offsets do',
+    async (_name, look, outer, origin, mirrored) => {
+      const frame = await mount(
+        `<section style="position:absolute;inset:0;width:400px;height:300px;${outer}"><main style="position:absolute;left:100px;top:50px;width:200px;height:100px;box-sizing:border-box;border:3px solid;${look}"><div></div></main></section>`,
+      )
+      const at = outer ? { x: 200, y: 200 } : { x: 200, y: 100 }
+
+      expect(await gapAt(frame, at)).toMatchObject({
+        parent: 5,
+        origin,
+        mirrored,
+      })
+    },
+  )
+
+  it('should answer no axis inside two flips that cancel', async () => {
+    const frame = await mount(
+      '<section style="scale:-1 1"><main style="scale:-1 1"><div></div><div></div></main></section>',
+    )
+
+    expect(await gapAt(frame, { x: 100, y: 45 })).not.toHaveProperty('mirrored')
+  })
+
   it('should read a grid along x', async () => {
     const frame = await mount(
       '<main style="display:grid;grid-template-columns:100px 100px"><div></div><div></div></main>',
@@ -453,6 +500,34 @@ describe('copy-corner', () => {
   it('counts from the tag where its main holds a place of its own', async () => {
     expect(await cornerOf('', 'fb-old')).toEqual({ x: 120, y: 70 })
   })
+
+  it.each(['fb-card', 'fb-old'])(
+    'answers the corner that centers %s on the point in a flipped container',
+    async (name) => {
+      const frame = await mount(
+        `${COPY_TAGS}<main style="position:relative;width:400px;height:300px;scale:-1 -1"></main>`,
+      )
+      const { reply } = await ask(frame, 'copy-corner', {
+        name,
+        hash: HASH,
+        parent: 4,
+        at: { x: 200, y: 150 },
+        step: 16,
+      })
+      const corner = 'value' in reply ? reply.value : null
+      const main = frame.contentDocument?.querySelector('main')
+      if (!corner || !main) throw new Error('No corner answered')
+
+      // Counted from the far corner, as an insert at it writes the offsets.
+      main.innerHTML = `<${name} style="display:block;position:absolute;left:${400 - corner.x}px;top:${300 - corner.y}px"></${name}>`
+      const drawn = main.firstElementChild?.shadowRoot
+        ?.querySelector('section')
+        ?.getBoundingClientRect()
+
+      expect(drawn && drawn.left + drawn.width / 2).toBe(200)
+      expect(drawn && drawn.top + drawn.height / 2).toBe(150)
+    },
+  )
 
   it('answers nothing on a page showing other bytes', async () => {
     expect(await cornerOf('', 'fb-card', { hash: 'd'.repeat(64) })).toBeNull()

@@ -395,6 +395,33 @@ describe('placeElement under each placing mode', () => {
     expect(sent).not.toHaveProperty('at')
   })
 
+  describe('in a container flipped across, 400 px wide', () => {
+    const FLIPPED = '<main style="height:200px;scale:-1 1"><div>a</div></main>'
+
+    it('starts a text where clicked, counted from the far side', async () => {
+      const sent = await sendAt(FLIPPED, 'text', { x: 80, y: 70 })
+
+      expect(sent).toMatchObject({ at: { left: 320, top: 70 } })
+    })
+
+    it('centers a clicked rectangle on the point', async () => {
+      const sent = await sendAt(FLIPPED, 'rectangle', { x: 80, y: 70 })
+
+      expect(sent).toMatchObject({ at: { left: 270, top: 20 } })
+    })
+
+    it('lands a drawn rectangle by the corner its offsets count to', async () => {
+      const sent = await sendAt(
+        FLIPPED,
+        'rectangle',
+        { x: 200, y: 60 },
+        { corner: { x: 120, y: 24 }, size: { width: 80, height: 36 } },
+      )
+
+      expect(sent).toMatchObject({ at: { left: 200, top: 24 } })
+    })
+  })
+
   it('counts the spot from a bordered container past its border', async () => {
     const sent = await sendAt(
       '<main style="margin:20px 0 0 10px;border:5px solid"><div style="height:40px">a</div><div style="height:40px">a</div></main>',
