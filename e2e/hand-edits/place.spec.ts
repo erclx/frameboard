@@ -879,6 +879,203 @@ test.describe('placing text and shapes into a frame', () => {
     })
   })
 
+  test.describe('a drag drawn as it goes', () => {
+    const shape = (name: string, style: string) =>
+      `<div data-name="${name}" style="${style}; background: var(--muted)"></div>`
+    const named = (name: string) => `[data-name="${name}"]`
+    const outline = (page: Page) => page.locator('[data-element-selection]')
+
+    /** Opens the hero holding `markup` last in its body, with the named element selected. */
+    async function open(page: Page, markup: string, name: string) {
+      writeFileSync(path(), read().replace('</body>', `${markup}\n  </body>`))
+      await page.goto(await server.ticketUrl())
+      await page.goto(`${server.url}/p/webapp/home`)
+      const { x, y } = await centerOf(page, named(name))
+      await page.keyboard.down('ControlOrMeta')
+      await page.mouse.click(x, y)
+      await page.keyboard.up('ControlOrMeta')
+      await expect(outline(page).locator('[data-chip]')).toBeVisible()
+      const zoom = await liveLayer(page).evaluate(
+        (layer) => Number(layer.style.getPropertyValue('--zoom')) || 1,
+      )
+      return { original: read(), center: { x, y }, zoom }
+    }
+
+    async function boxOf(page: Page, name: string) {
+      const box = await hero(page).locator(named(name)).boundingBox()
+      if (!box) throw new Error(`${name} has no box on screen`)
+      return box
+    }
+
+    /** How far the outline's sides sit from the named element's, in screen pixels. */
+    async function gapTo(page: Page, name: string) {
+      const [drawn, box] = await Promise.all([
+        outline(page).boundingBox(),
+        boxOf(page, name),
+      ])
+      return drawn === null
+        ? Infinity
+        : Math.max(Math.abs(drawn.x - box.x), Math.abs(drawn.y - box.y))
+    }
+
+    test('a shape in a plain frame follows the pointer and stays where it is dropped, its sibling closing up, as one undo step', async ({
+      page,
+    }) => {
+      const { original, center, zoom } = await open(
+        page,
+        shape('Big', 'width: 160px; height: 80px') +
+          shape('Small', 'width: 100px; height: 40px'),
+        'Big',
+      )
+      const big = await boxOf(page, 'Big')
+      const small = await boxOf(page, 'Small')
+
+      await page.mouse.move(center.x, center.y)
+      await page.mouse.down()
+      await page.mouse.move(center.x + 120, center.y + 40, { steps: 6 })
+
+      // Read with the button down, since the drop alone showed nothing of the drag.
+      await expect
+        .poll(async () => (await boxOf(page, 'Big')).x)
+        .toBeCloseTo(big.x + 120, -0.5)
+      expect((await boxOf(page, 'Big')).y).toBeCloseTo(big.y + 40, -0.5)
+      expect((await boxOf(page, 'Small')).y).toBeCloseTo(small.y - 80 * zoom, 0)
+      expect(await gapTo(page, 'Big')).toBeLessThan(1)
+      await expect(page.locator('[data-drop-line]')).toBeHidden()
+      expect(read()).toBe(original)
+      await page.mouse.up()
+
+      await expect
+        .poll(read)
+        .toMatch(
+          /data-name="Big" style="[^"]*; position: absolute; left: \d+px; top: \d+px"/,
+        )
+      await expect
+        .poll(() => shownHash(page))
+        .toBe(createHash('sha256').update(read()).digest('hex'))
+      const landed = await boxOf(page, 'Big')
+      expect(landed.x).toBeCloseTo(big.x + 120, -0.5)
+      expect(landed.y).toBeCloseTo(big.y + 40, -0.5)
+
+      await undo(page)
+
+      await expect.poll(read).toBe(original)
+    })
+
+    test('a child dragged out of a card lands at the pointer in front of it, and one undo returns it', async ({
+      page,
+    }) => {
+      const { original, center } = await open(
+        page,
+        `<div data-name="Card" style="padding: 16px; width: 240px; background: var(--muted)">${shape('Inner', 'width: 80px; height: 40px')}${shape('Rest', 'height: 40px')}</div>`,
+        'Inner',
+      )
+      const inner = await boxOf(page, 'Inner')
+
+      await page.mouse.move(center.x, center.y)
+      await page.mouse.down()
+      await page.mouse.move(center.x + 160, center.y + 30, { steps: 6 })
+      await expect
+        .poll(async () => (await boxOf(page, 'Inner')).x)
+        .toBeCloseTo(inner.x + 160, -0.5)
+      await page.mouse.up()
+
+      await expect
+        .poll(read)
+        .toMatch(
+          /<div data-name="Inner"[^>]*position: absolute[^>]*><\/div>\s*<\/body>/,
+        )
+      await expect
+        .poll(async () => (await boxOf(page, 'Inner')).x)
+        .toBeCloseTo(inner.x + 160, -0.5)
+      expect((await boxOf(page, 'Inner')).y).toBeCloseTo(inner.y + 30, -0.5)
+
+      await undo(page)
+
+      await expect.poll(read).toBe(original)
+    })
+
+    test('the outline keeps on a shape through the painted frames of a resize past its own edge and of its release', async ({
+      page,
+    }) => {
+      const { original } = await open(
+        page,
+        shape(
+          'Wide',
+          'position: absolute; left: 300px; top: 300px; width: 200px; height: 120px',
+        ),
+        'Wide',
+      )
+      const box = await boxOf(page, 'Wide')
+      // Each side logs what it is about to paint under the one clock both pages share.
+      const outlined = await page.evaluateHandle((ref) => {
+        const log: { at: number; left: number; right: number }[] = []
+        const frame = document.querySelector(`[data-frame="${ref}"] iframe`)
+        const tick = (now: number) => {
+          const line = document.querySelector('[data-element-selection]')
+          const origin = frame?.getBoundingClientRect().left ?? 0
+          const { left, right } = line?.getBoundingClientRect() ?? {
+            left: NaN,
+            right: NaN,
+          }
+          log.push({
+            at: performance.timeOrigin + now,
+            left: left - origin,
+            right: right - origin,
+          })
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+        return log
+      }, HERO)
+      const drawn = await hero(page)
+        .locator(named('Wide'))
+        .evaluateHandle((element) => {
+          const log: { at: number; left: number; right: number }[] = []
+          const tick = (now: number) => {
+            const { left, right } = element.getBoundingClientRect()
+            log.push({ at: performance.timeOrigin + now, left, right })
+            requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
+          return log
+        })
+      const STEPS = 40
+      const zoom = box.width / 200
+      const east = { x: box.x + box.width, y: box.y + box.height / 2 }
+
+      await page.mouse.move(east.x, east.y)
+      await page.mouse.down()
+      await page.mouse.move(box.x - 60, east.y, { steps: STEPS })
+      await page.mouse.up()
+      await expect.poll(read).not.toBe(original)
+      await expect(outline(page).locator('[data-chip]')).toBeVisible()
+
+      const shapes = await drawn.jsonValue()
+      const frames = (await outlined.jsonValue()).flatMap((line) => {
+        const shape = shapes.find(({ at }) => Math.abs(at - line.at) < 4)
+        return shape
+          ? [
+              Math.max(
+                Math.abs(line.left / zoom - shape.left),
+                Math.abs(line.right / zoom - shape.right),
+              ),
+            ]
+          : []
+      })
+      expect(frames.length).toBeGreaterThan(STEPS / 2)
+      // A blank outline reads as NaN, which fails here.
+      expect(frames.filter(Number.isNaN)).toEqual([])
+      // An outline drawn from a later push trails every step. The frame paints in a process of its own, so a loaded machine can still land a stray answer one paint late.
+      expect(frames.filter((gap) => gap > 1).length).toBeLessThan(STEPS / 5)
+      expect(frames.slice(-5).filter((gap) => gap > 1)).toEqual([])
+
+      await undo(page)
+
+      await expect.poll(read).toBe(original)
+    })
+  })
+
   test.describe('a corner drag', () => {
     const TEXT =
       '<p data-name="Note" style="position: absolute; left: 20px; top: 300px; margin: 0; width: fit-content">Words that wrap onto a second line once a corner narrows them</p>'
