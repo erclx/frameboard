@@ -270,13 +270,12 @@ export function onCanvas(
               : window
           target?.dispatchEvent(new MouseEvent(type, init))
         }
-        const centerOf = (ref: string) => {
+        // The label strip, since a click on a frame's white space selects nothing.
+        const labelOf = (ref: string) => {
           const box = document
             .querySelector(`[data-frame="${ref}"]`)
             ?.getBoundingClientRect()
-          return box
-            ? { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-            : { x: 0, y: 0 }
+          return box ? { x: box.left + 12, y: box.top - 8 } : { x: 0, y: 0 }
         }
         const press = () => {
           if (!gesture.hold) return
@@ -310,7 +309,7 @@ export function onCanvas(
             return
           }
           for (const [index, ref] of (gesture.select ?? []).entries()) {
-            const at = centerOf(ref)
+            const at = labelOf(ref)
             send('mousedown', at, index > 0)
             send('mouseup', at, index > 0)
           }

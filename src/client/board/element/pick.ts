@@ -103,9 +103,9 @@ export async function pickBelow(
 }
 
 /**
- * What a click under a point selects: the frame's own child, the one sharing a
- * held element's parent, or with `deep` the deepest, stopping at a copy. Null
- * over the bare body or where no tree read vouches for the pick.
+ * What a click selects: the frame's own child, the child of the nearest
+ * ancestor the point shares with a held element, or with `deep` the deepest,
+ * stopping at a copy. Null over the bare body or where no tree vouches for it.
  */
 export async function pickAtDepth(
   container: ParentNode,
@@ -121,16 +121,13 @@ export async function pickAtDepth(
   const steps = tree && stepsIn(pick, tree)
   if (!tree || !steps) return null
   const { ref } = pick.frame
-  const parents = new Map(tree.elements.map((row) => [row.index, row.parent]))
-  const level =
+  const parent =
     held?.frame === ref && held.hash === tree.hash
-      ? parents.get(held.index)
-      : undefined
-  const index = deep
-    ? steps.at(-1)
-    : ((level === undefined
-        ? undefined
-        : steps.find((step) => parents.get(step) === level)) ?? steps[0])
+      ? tree.elements.find((row) => row.index === held.index)?.parent
+      : null
+  const shared =
+    parent == null ? -1 : deepestHolding(steps, tree.elements, parent)
+  const index = deep ? steps.at(-1) : (steps[shared + 1] ?? steps[shared])
   return index === undefined ? null : { frame: ref, index, hash: tree.hash }
 }
 
@@ -207,6 +204,38 @@ export async function elementsIn(
 }
 
 /**
+ * What a point that picks no element lands on: the `bare` body beside what a
+ * frame holds, the body of an `empty` frame or of a `closed` one no press can
+ * pick inside, or `unread` while the page shows other bytes than its tree.
+ */
+export type Ground = 'bare' | 'empty' | 'closed' | 'unread'
+
+/**
+ * What lies under a point in a frame, an element there answering `unread`. A
+ * frame drawn with no live page is `closed`, and so is one whose tree the
+ * server refuses, as a published copy does each, since `read` waits on any other.
+ */
+export async function groundAt(
+  container: ParentNode,
+  frames: readonly FrameRecord[],
+  at: BoardPoint,
+  read: (ref: string) => Promise<ElementTree | null>,
+): Promise<Ground> {
+  const pick = await readPick(container, frames, at, { unlocked: true })
+  if (!pick) return 'unread'
+  const { ref } = pick.frame
+  if (!container.querySelector(`[data-frame="${CSS.escape(ref)}"] iframe`)) {
+    return 'closed'
+  }
+  const tree = await read(ref)
+  if (!tree) return 'closed'
+  if (pick.shown?.hash !== tree.hash) return 'unread'
+  if (tree.elements.length === 0) return 'empty'
+  // The page's own answer, since a pick names no element until the page has loaded.
+  return pick.shown?.chain.length === 0 ? 'bare' : 'unread'
+}
+
+/**
  * Whether a point lands on a frame's bare `body`, where a press marquees its
  * elements, false for a frame with no live page or nothing in it.
  */
@@ -216,11 +245,7 @@ export async function onBareFrame(
   at: BoardPoint,
   tree: ElementTree | null,
 ): Promise<boolean> {
-  if (!tree || tree.elements.length === 0) return false
-  const pick = await readPick(container, frames, at, { unlocked: true })
-  return (
-    pick !== null && pick.element === null && pick.shown?.hash === tree.hash
-  )
+  return (await groundAt(container, frames, at, async () => tree)) === 'bare'
 }
 
 /** The rows no lock holds, a locked row taking what it holds with it. */

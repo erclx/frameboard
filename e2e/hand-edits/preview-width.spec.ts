@@ -8,6 +8,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { frameLabel } from '../support/canvas'
 
 const HERO = '[data-frame="studio/home/hero"]'
 
@@ -35,9 +36,8 @@ test.describe('previewing a frame at another width', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/studio/home`)
     const hero = page.locator(HERO)
-    const box = await hero.boundingBox()
-    if (!box) throw new Error('The hero has no box on screen')
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    const label = await frameLabel(hero)
+    await page.mouse.click(label.x, label.y)
     // Writes are granted, so a stray preview write would land rather than be refused.
     await expect(
       page.getByRole('textbox', { name: 'X position' }),

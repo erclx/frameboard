@@ -8,6 +8,7 @@ import type { FrameRecord } from '@/shared/records/list'
 
 import { POSE_BAR_ROOM } from '../device/poses'
 import { showsDeviceBar } from '../device/turn'
+import { useHolder } from '../element/tree'
 import { stepOrder } from '../frame-order'
 import { useSelection } from '../selection'
 import { useStripRoom } from '../speaker-notes/room'
@@ -40,7 +41,11 @@ interface OverlayProps {
  */
 export function SelectionOverlay({ frames }: OverlayProps) {
   const selected = useSelection((state) => state.frames)
-  const inside = useSelection((state) => Boolean(state.element))
+  const element = useSelection((state) => state.element ?? null)
+  const elements = useSelection((state) => state.elements)
+  const inside = element !== null
+  // The element overlay dots a holder inside the frame, so the frame's own line would compete with it.
+  const holder = useHolder(elements ?? (element ? [element] : []))
   const chosen = frames.filter(
     (frame) => !frame.hidden && selected.includes(frame.ref),
   )
@@ -58,6 +63,7 @@ export function SelectionOverlay({ frames }: OverlayProps) {
           bounds={bounds}
           order={stepOrder(frames)}
           inside={inside}
+          holds={holder?.index === null}
         />
       ) : null}
       <div data-marquee-hits />
@@ -73,8 +79,8 @@ export function SelectionOverlay({ frames }: OverlayProps) {
 }
 
 /**
- * The frame selection. A frame holding a selected element keeps a dashed
- * outline alone, the element overlay drawing its handles and chip, and
+ * The frame selection. A frame straight around a selected element keeps a
+ * dashed outline alone, the element overlay drawing its handles and chip, and
  * several frames keep solid outlines inside a dashed group line.
  */
 function Selection({
@@ -82,12 +88,16 @@ function Selection({
   bounds,
   order,
   inside,
+  holds,
 }: {
   frames: readonly FrameRecord[]
   bounds: Box
   /** The frames a step walks, which place one selected frame. */
   order: readonly FrameRecord[]
+  /** Whether an element of the one frame is selected. */
   inside: boolean
+  /** Whether the frame itself holds that element, with no container between. */
+  holds: boolean
 }) {
   const [only] = frames
   const several = frames.length > 1
@@ -118,7 +128,9 @@ function Selection({
       style={{
         ...place(bounds),
         ...(inside
-          ? { outline: PARENT_OUTLINE, outlineOffset: screen(1) }
+          ? holds
+            ? { outline: PARENT_OUTLINE, outlineOffset: screen(1) }
+            : { outline: 'none' }
           : several
             ? { outline: GROUP_OUTLINE, outlineOffset: screen(6) }
             : { outline: OUTLINE }),

@@ -9,6 +9,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { frameLabel } from '../support/canvas'
 import { undo } from '../support/history'
 
 const CLI = resolve('dist/cli.js')
@@ -82,9 +83,8 @@ test.describe('a kit set on one frame', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     const hero = page.locator('[data-frame="studio/home/hero"]')
-    const box = await hero.boundingBox()
-    if (!box) throw new Error('The hero frame has no box on screen')
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    const label = await frameLabel(hero)
+    await page.mouse.click(label.x, label.y)
     await expect(hero).toHaveAttribute('data-selected', 'true')
 
     const kit = page.getByRole('button', { name: /^Kit / })

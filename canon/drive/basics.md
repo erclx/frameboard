@@ -5,7 +5,7 @@ description: The everyday hand edits every app drive runs first, the same way ea
 
 # Drive basics
 
-Every app drive runs these scenarios before its goal pass, on a project made for the drive, with a real pointer and real keys. Each step passes when the frame file reads as its check says. A step that does not becomes a finding with a screenshot, numbered in the drive log like any other.
+Every app drive runs these scenarios before its goal pass, on a project made for the drive, with a real pointer and real keys. Each step passes when the frame file reads as its check says, and where a check names the screen, when the canvas agrees. A step that does not becomes a finding with a screenshot, numbered in the drive log like any other.
 
 ## 1. Frame
 
@@ -57,7 +57,7 @@ Check that the hover drew the container's solid line with a dotted one on the te
 
 ## 6. History
 
-1. Select the frame and press Ctrl+D.
+1. Select the frame by its label and press Ctrl+D.
 2. In Layers, drag the box's row from `signup-2` onto the middle of the container's row in `signup`.
 3. Press Ctrl+Z twice, then Ctrl+Shift+Z once.
 
@@ -80,7 +80,7 @@ Check that each lands inside the frame's edges, as `img`, `model-viewer`, and `a
 
 ## 9. Out of the board
 
-1. Export the frame as a PNG from the Export tab.
+1. Select the frame by its label and export it as a PNG from the Export tab.
 2. Present the page, step once, and press Escape.
 
 Check that the default export downloads two PNGs, one in each theme, and the presentation opens on the frame.
@@ -135,7 +135,7 @@ Check that a copy followed the pointer while Alt was down and the rectangle held
 
 ## 15. Several shapes
 
-1. Draw a third rectangle, click one, and Shift-click the other two. Click bare canvas, select the frame, and marquee the three from its empty body.
+1. Draw a third rectangle, click one, and Shift-click the other two. Click bare canvas, select the frame by its label, and marquee the three from its empty body.
 2. Press Align left, then Distribute vertical spacing.
 3. Drag the group's south-east corner outward.
 4. Hold Alt and drag the three to the right inside the frame.
@@ -161,9 +161,36 @@ Check that the paste wrote the text into the second frame's body looking as it d
 1. Draw a rectangle, drag its south-east corner past its north-west corner and release, then press Ctrl+Z.
 2. Double-click the rectangle's right edge.
 3. Press just outside one of its corners and drag around it with Shift held.
-4. Select `signup` and press Ctrl+Alt+Shift+R.
+4. Select `signup` by its label and press Ctrl+Alt+Shift+R.
 
 Check that the corner drag wrote `scale: -1 -1` beside a size larger than 1 px and that one undo restored both. Check that the double-click dropped the fixed width and kept the height, and that the turn wrote a `rotate` on a 15 degree step. Check that `signup` hugs both axes in the page's `layout.json`, or keeps its width while its device shows.
+
+## 18. The core loop
+
+Draw two rectangles A and B side by side in a third phone frame, each Absolute. The loop is four actions, run from start to end after each state below with nothing clicked between.
+
+1. Click B.
+2. Drag B by about 40 px.
+3. Drag B's south-east corner outward.
+4. Click A.
+
+Run the loop after each of these, the last thing done being the state itself.
+
+- A text opened for typing, changed, and left with Escape, then one left open
+- A click with the Text tool and nothing typed, waiting a second
+- 90 typed in A's Opacity and Enter pressed, with focus still in the field, then 80 typed and no Enter
+- Ctrl+Z on an edit to B, then the frame file saved by another program
+- The board switched to dark, then the canvas panned until the frame is off screen and back with a text open for typing
+
+Check on screen that each click put the outline and the corner marks on the rectangle clicked, that B followed the pointer, and that the cursor over it was never a text cursor. Check in the files that B's `left`, `top`, `width`, and `height` changed by the drags, that A and `layout.json` did not change, and that no blank Text is left.
+
+Then check the presses the loop leaves out.
+
+1. Wrap A and B with Shift+A, click bare canvas, double-click A, and click B.
+2. Press B and drag it, then press and drag it again as soon as it drops.
+3. Click the frame's white space, then right-click it.
+
+Check that the container was dotted while A and then B was selected, with no line on the frame. Check that the second drag added to the first, that the click cleared the selection, and that the right-click opened the frame's menu.
 
 ## Recording a run
 

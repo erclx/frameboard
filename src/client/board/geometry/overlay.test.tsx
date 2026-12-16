@@ -1,15 +1,22 @@
 import '../../styles.css'
 
 import { act, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { registerActions } from '@/client/actions/registry'
 import { frameOf } from '@/test/board'
 import { contrastOnPage } from '@/test/contrast'
 import { ringFocused } from '@/test/focus-ring'
 
+import { trees } from '../element/tree'
 import { endPreview, setPreview } from '../preview/store'
-import { clear, select, selectElement, selectionStore } from '../selection'
+import {
+  clear,
+  select,
+  selectElement,
+  selectElements,
+  selectionStore,
+} from '../selection'
 import { drawRest } from './draw'
 import { SelectionOverlay } from './overlay'
 
@@ -200,22 +207,66 @@ describe('SelectionOverlay', () => {
     })
   })
 
-  it('draws the parent of a selected element dashed, with no handles or chip', () => {
-    act(() =>
-      selectElement(selectionStore, PAGE, {
-        frame: LEFT.ref,
-        index: 4,
-        hash: 'a'.repeat(64),
-      }),
-    )
+  describe('around a selected element', () => {
+    const HASH = 'a'.repeat(64)
+    const key = (index: number) => ({ frame: LEFT.ref, index, hash: HASH })
 
-    const { container } = render(<SelectionOverlay frames={[LEFT, RIGHT]} />)
+    beforeEach(() => {
+      const row = (index: number, parent: number | null) => ({
+        index,
+        parent,
+        tag: 'div',
+        name: 'div',
+        textOnly: false,
+        layout: 'block' as const,
+        round: false,
+        placed: false,
+      })
+      trees.store.setState({
+        byRef: {
+          [LEFT.ref]: {
+            status: 'ready',
+            version: 0,
+            tree: {
+              ref: LEFT.ref,
+              hash: HASH,
+              elements: [row(3, null), row(4, 3), row(5, null)],
+            },
+          },
+        },
+      })
+    })
 
-    expect(
-      container.querySelector<HTMLElement>('[data-selection]')?.style.outline,
-    ).toContain('dashed')
-    expect(container.querySelector('[data-handles]')).not.toBeVisible()
-    expect(container.querySelector('[data-chip]')).not.toBeVisible()
+    afterEach(() => {
+      trees.store.setState({ byRef: {} })
+    })
+
+    function selecting(indexes: readonly number[]): HTMLElement {
+      act(() => selectElements(selectionStore, PAGE, indexes.map(key)))
+      return render(<SelectionOverlay frames={[LEFT, RIGHT]} />).container
+    }
+
+    const line = (container: HTMLElement) =>
+      container.querySelector<HTMLElement>('[data-selection]')?.style.outline
+
+    it('draws the frame dashed for its own child, with no handles or chip', () => {
+      const container = selecting([3])
+
+      expect(line(container)).toContain('dashed')
+      expect(container.querySelector('[data-handles]')).not.toBeVisible()
+      expect(container.querySelector('[data-chip]')).not.toBeVisible()
+    })
+
+    it('draws the frame no line for an element a parent inside it holds', () => {
+      const container = selecting([4])
+
+      expect(line(container)).toBe('none')
+      expect(container.querySelector('[data-handles]')).not.toBeVisible()
+    })
+
+    it('draws the frame dashed for several in different parents', () => {
+      expect(line(selecting([4, 5]))).toContain('dashed')
+    })
   })
 
   it('keeps the handles hidden on a selected element once a drag of its frame ends', () => {

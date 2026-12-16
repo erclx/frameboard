@@ -25,7 +25,7 @@ import {
 } from '../inspector/element/size-declarations'
 import { previewStyle } from '../inspector/element/styles'
 import { writeElement, writeElements } from '../inspector/element/write'
-import type { ElementKey } from '../selection'
+import { type ElementKey, lastWritten, sharesIndices } from '../selection'
 import type { GroupMember, MemberEdit } from './group'
 import { hasBox, heldGhost, heldMeasures } from './measures'
 import { newTextStore } from './text-in-place'
@@ -328,6 +328,7 @@ export function startElementResize(
       })
     },
     commit: async (size, offsets) => {
+      const settle = holdDrop(key, offsets ?? placedOffsets(document, key))
       const turned = await turn
       // The last preview drew this size, so the frame keeps its page.
       const written = await writeElement(
@@ -337,6 +338,7 @@ export function startElementResize(
         { previewed: true },
       )
       done()
+      settle(written)
       // A landed write leaves the frame at the size, so only a refusal puts it back.
       if (!written) putBack()
       return written
@@ -351,16 +353,61 @@ export function startElementResize(
 /** A placed element's `left` and `top` in its frame's CSS pixels. */
 export type PlacedOffsets = Offsets
 
+/** Where a release left a placed element, and the bytes that holds at. */
+interface Dropped {
+  offsets: PlacedOffsets
+  /** The bytes the release was made at, then the bytes its write left. */
+  hash: string
+  landed: boolean
+}
+
+/** Each element's last release, by frame and index, since a move resizes nothing and so pushes no measure. */
+const drops = new Map<string, Dropped>()
+
+const dropAt = ({ frame, index }: ElementKey) => `${frame}\n${index}`
+
+/** Holds where a release leaves a placed element, answering how to say whether its write landed. */
+function holdDrop(
+  key: ElementKey,
+  offsets: PlacedOffsets | null,
+): (written: boolean) => void {
+  if (!offsets) return () => {}
+  const drop: Dropped = { offsets, hash: key.hash, landed: false }
+  drops.set(dropAt(key), drop)
+  return (written) => {
+    // A later release of the element holds its own.
+    if (drops.get(dropAt(key)) !== drop) return
+    const hash = written ? lastWritten(key.frame) : null
+    if (hash === null) drops.delete(dropAt(key))
+    else Object.assign(drop, { hash, landed: true })
+  }
+}
+
 /**
- * The offsets a placed element holds, read from what its frame pushed for
- * the selection or its ghost at the key's bytes, or null for a locked one or
- * one in the flow, whose drag carries it to another gap instead.
+ * The offsets a release left an element at while no measure shows them, being
+ * until its write lands and the frame then measures it at the bytes it left.
+ */
+function droppedOffsets(key: ElementKey): PlacedOffsets | null {
+  const drop = drops.get(dropAt(key))
+  if (!drop) return null
+  const holds = drop.landed
+    ? key.hash === drop.hash && heldMeasures([key]) === null
+    : sharesIndices(key.frame, key.hash, drop.hash)
+  return holds ? drop.offsets : null
+}
+
+/**
+ * The offsets a placed element holds, being where the last release left it or
+ * what its frame pushed for the selection or its ghost at the key's bytes.
+ * Null for a locked one or one in the flow, whose drag carries it instead.
  */
 export function placedOffsets(
   container: ParentNode,
   key: ElementKey,
 ): PlacedOffsets | null {
   if (!drawsLive(container, key.frame)) return null
+  const dropped = droppedOffsets(key)
+  if (dropped) return dropped
   const member = heldMeasures([key])?.[0]
   if (member?.locked) return null
   return member ? member.placed : (heldGhost(key)?.placed ?? null)
@@ -400,6 +447,7 @@ export function startPlacedMove(
   return {
     preview: show,
     commit: async ({ left, top }) => {
+      const settle = holdDrop(key, { left, top })
       const written = await writeElement(
         page,
         key,
@@ -412,6 +460,7 @@ export function startPlacedMove(
         },
         { previewed: true },
       )
+      settle(written)
       if (!written) show(null)
       return written
     },
@@ -436,12 +485,26 @@ export function shownGroup(
       .map(({ index, box, placed, nested, read, margin, locked }) => ({
         index,
         box,
-        placed: nested ? null : placed,
+        placed: nested ? null : (droppedOffsets({ ...first, index }) ?? placed),
         read,
         margin,
         locked,
       })) ?? null
   )
+}
+
+/** The offsets an edit writes, or null for one that leaves either side alone. */
+function statedOffsets(
+  declarations: MemberEdit['declarations'],
+): PlacedOffsets | null {
+  const px = (property: string) =>
+    parseFloat(
+      declarations.find((each) => each.property === property)?.value ?? '',
+    )
+  const offsets = { left: px('left'), top: px('top') }
+  return Number.isNaN(offsets.left) || Number.isNaN(offsets.top)
+    ? null
+    : offsets
 }
 
 /** A drag of several elements, previewed on their live nodes and written once on release. */
@@ -498,6 +561,12 @@ export function startGroupEdit(
       }
     },
     commit: async (edits) => {
+      const settles = edits.flatMap(({ index, declarations }) => {
+        const key = keyOf.get(index)
+        const offsets =
+          key && (statedOffsets(declarations) ?? placedOffsets(document, key))
+        return offsets ? [holdDrop(key, offsets)] : []
+      })
       const written = await writeElements(
         page,
         edits.flatMap(({ index, declarations }) => {
@@ -508,6 +577,7 @@ export function startGroupEdit(
         }),
         { previewed: true },
       )
+      for (const settle of settles) settle(written)
       // A landed write leaves the frame at the offsets, so only a refusal puts them back.
       if (!written) putBack()
       return written

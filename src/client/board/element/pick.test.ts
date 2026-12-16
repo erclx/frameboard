@@ -4,8 +4,11 @@ import type { ElementTree } from '@/shared/records/elements'
 import { frameOf } from '@/test/board'
 
 import { request } from '../bridge/channel'
+import type { BoardPoint } from '../notes/pick'
 import {
   elementsIn,
+  type Ground,
+  groundAt,
   onBareFrame,
   pickAtDepth,
   pickBelow,
@@ -431,7 +434,7 @@ describe('pickAtDepth', () => {
     expect(picked).toEqual(key(6))
   })
 
-  it("climbs to the frame's own child outside the held parent", async () => {
+  it('picks the child of the nearest ancestor the point shares with a held element', async () => {
     const container = await mount(1, CARDS)
 
     const picked = await pickAtDepth(
@@ -442,7 +445,24 @@ describe('pickAtDepth', () => {
       async () => cardsTree(),
     )
 
-    expect(picked).toEqual(key(3))
+    expect(picked).toEqual(key(6))
+  })
+
+  it("picks the held element's parent over the parent's own padding", async () => {
+    const container = await mount(
+      1,
+      CARDS.replaceAll('<section>', '<section style="padding-left:80px">'),
+    )
+
+    const picked = await pickAtDepth(
+      container,
+      [HERO],
+      ON_SECOND,
+      key(7),
+      async () => cardsTree(),
+    )
+
+    expect(picked).toEqual(key(6))
   })
 
   it('keeps the held element on a click inside it', async () => {
@@ -642,6 +662,74 @@ describe('elementsIn', () => {
     })
 
     expect(touching({ x: 100, y: 50, width: 60, height: 150 })).toEqual([])
+  })
+
+  describe('groundAt', () => {
+    const BESIDE = { x: 300, y: 200 }
+    const ON_BOX = { x: 110, y: 60 }
+
+    it.each<[string, BoardPoint, ElementTree | null, Ground]>([
+      ['bare beside what the frame holds', BESIDE, BOXES_TREE, 'bare'],
+      [
+        'empty in a frame holding nothing',
+        BESIDE,
+        { ...BOXES_TREE, elements: [] },
+        'empty',
+      ],
+      [
+        'unread while the page shows other bytes than the tree',
+        BESIDE,
+        { ...BOXES_TREE, hash: 'd'.repeat(64) },
+        'unread',
+      ],
+      [
+        'closed in a frame whose tree the server refuses',
+        BESIDE,
+        null,
+        'closed',
+      ],
+      [
+        'closed on an element no refused tree vouches for',
+        ON_BOX,
+        null,
+        'closed',
+      ],
+      ['unread on an element', ON_BOX, BOXES_TREE, 'unread'],
+    ])('reads a point as %s', async (_case, at, tree, expected) => {
+      const container = await mount(1, BOXES)
+
+      const ground = await groundAt(container, [HERO], at, async () => tree)
+
+      expect(ground).toBe(expected)
+    })
+
+    it('reads a frame drawn with no live page as closed', async () => {
+      const container = await mount(1, BOXES)
+      container.querySelector('iframe')?.remove()
+
+      const ground = await groundAt(
+        container,
+        [HERO],
+        BESIDE,
+        async () => BOXES_TREE,
+      )
+
+      expect(ground).toBe('closed')
+    })
+
+    it('reads a point on an element as unread while its page is still loading', async () => {
+      const container = await mount(1, BOXES)
+      delete container.querySelector('iframe')?.dataset.renderedAt
+
+      const ground = await groundAt(
+        container,
+        [HERO],
+        ON_BOX,
+        async () => BOXES_TREE,
+      )
+
+      expect(ground).toBe('unread')
+    })
   })
 
   it('reads a point on the body as bare and one on an element as not', async () => {

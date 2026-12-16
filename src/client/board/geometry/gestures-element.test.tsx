@@ -95,7 +95,7 @@ describe('attachGestures', () => {
       expect(selectionStore.getState().element).toEqual(DEEP)
     })
 
-    it('selects the frame on its bare body', async () => {
+    it('selects the frame on its body while it holds nothing', async () => {
       const canvas = setup()
       detach = canvas.detach
 
@@ -1814,11 +1814,13 @@ describe('attachGestures', () => {
 
       function setupPicking(
         pick: (at: Point) => ElementKey | null | Promise<ElementKey | null>,
+        bare = false,
       ) {
         const canvas = setup(undefined, {
           elementBox: ELEMENT_BOX,
           pick,
           depth: pick,
+          bare: () => bare,
         })
         detach = canvas.detach
         act(() => selectElement(selectionStore, PAGE, ELEMENT))
@@ -1834,13 +1836,13 @@ describe('attachGestures', () => {
         expect(selectedRefs()).toEqual([LEFT.ref])
       })
 
-      it('selects the frame on its bare body, where it lands on no element', async () => {
-        const canvas = setupPicking(() => null)
+      it('clears the selection on white space, where it lands on no element', async () => {
+        const canvas = setupPicking(() => null, true)
 
         canvas.pointer.click(200, 260)
 
         await vi.waitFor(() => expect(element()).toBeNull())
-        expect(selectedRefs()).toEqual([LEFT.ref])
+        expect(selectedRefs()).toEqual([])
       })
 
       it('selects the frame on its label strip, above every element', async () => {
@@ -1903,83 +1905,6 @@ describe('attachGestures', () => {
 
       expect(selectedRefs()).toEqual([LEFT.ref])
       expect(selectionStore.getState().element).toBeNull()
-    })
-
-    describe('while an inspector field has focus', () => {
-      /** An inspector field holding focus, as one does mid-edit. */
-      function focusField(): HTMLInputElement {
-        const panel = document.createElement('aside')
-        panel.dataset.inspector = ''
-        const field = document.createElement('input')
-        panel.append(field)
-        document.body.append(panel)
-        field.focus()
-        return field
-      }
-
-      afterEach(() => {
-        document.querySelector('[data-inspector]')?.remove()
-      })
-
-      it('blurs the field and keeps the element on a click in its frame', () => {
-        const canvas = setupWithElement()
-        const field = focusField()
-
-        canvas.pointer.click(200, 260)
-
-        expect(field).not.toHaveFocus()
-        expect(selectionStore.getState().element).toEqual(ELEMENT)
-      })
-
-      it('keeps the element on a click over empty canvas, and the next click clears it', () => {
-        const canvas = setupWithElement()
-        focusField()
-
-        canvas.pointer.click(700, 550)
-
-        expect(selectionStore.getState().element).toEqual(ELEMENT)
-
-        canvas.pointer.click(700, 550)
-
-        expect(selectedRefs()).toEqual([])
-      })
-
-      it('keeps the element on a click on another frame', () => {
-        const canvas = setupWithElement()
-        focusField()
-
-        canvas.pointer.click(500, 200)
-
-        expect(selectionStore.getState().element).toEqual(ELEMENT)
-      })
-
-      it('still moves the frame on a drag, keeping the element', () => {
-        const canvas = setupWithElement()
-        focusField()
-
-        canvas.pointer.drag([200, 260], [240, 280])
-
-        expect(canvas.writes[0]?.boxes[LEFT.ref]).toEqual({
-          ...LEFT.box,
-          x: 140,
-          y: 120,
-        })
-        expect(selectionStore.getState().element).toEqual(ELEMENT)
-      })
-
-      it('selects and moves another frame a drag starts on', () => {
-        const canvas = setupWithElement()
-        focusField()
-
-        canvas.pointer.drag([500, 200], [520, 220])
-
-        expect(selectedRefs()).toEqual([RIGHT.ref])
-        expect(canvas.writes[0]?.boxes[RIGHT.ref]).toEqual({
-          ...RIGHT.box,
-          x: 420,
-          y: 120,
-        })
-      })
     })
 
     it('takes no resize from a frame corner, whose handle is hidden', () => {

@@ -398,7 +398,8 @@ test.describe('page structure by hand, and its undo', () => {
       const mobile = page.locator('[data-frame="studio/home/mobile"]')
       const box = await mobile.boundingBox()
       if (!box) throw new Error('The mobile frame has no box on screen')
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      const label = await frameLabel(mobile)
+      await page.mouse.click(label.x, label.y)
       await expect(mobile).toHaveAttribute('data-selected', 'true')
 
       const corner = { x: box.x + box.width, y: box.y }

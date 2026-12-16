@@ -233,6 +233,11 @@ export function Canvas({
     const open = editing.current
     const { tool, spacePan } = modeStore.getState()
     if (!open?.edit.isOpen() || tool !== 'move' || spacePan) return null
+    // The press is read off the selection's outline, which draws another element once one is picked.
+    const { element } = selectionStore.getState()
+    if (element?.frame !== open.key.frame || element.index !== open.key.index) {
+      return null
+    }
     const [x, y] = zoomTransform(viewport).invert(pointer(event, viewport))
     const at = pressInEdit(layer, withDrawn(framesRef.current), open.key, {
       x,

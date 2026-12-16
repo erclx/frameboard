@@ -12,4 +12,4 @@ Figma's documented canvas behavior per domain, each quote linked and dated besid
 - [Leads](leads.md): Smart selection spacing handles, text auto width and height, and Shift axis lock, each found and not yet read from a help page
 - [Moving](moving.md): Figma's drag, Alt drag duplicate, drop into another frame, reorder inside auto layout, Shift axis lock, and Alt distances, beside Frameboard's
 - [Resizing](resizing.md): Figma's corner and edge resize, flip past the opposite side, edge double-click Hug, Resize to fit, and rotation from a corner, beside Frameboard's
-- [Selection](selection.md): Figma's click depth, double-click and Enter, Shift+Enter, Tab between siblings, deep select, hover, and frame body drag, beside Frameboard's
+- [Selection](selection.md): Figma's click depth, parent outline, double-click and Enter, Shift+Enter, Tab between siblings, deep select, hover, and frame body, beside Frameboard's

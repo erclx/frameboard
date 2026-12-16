@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { EDITING } from '@/shared/frame-bridge/messages'
+import { BRIDGE_TAG, EDITING } from '@/shared/frame-bridge/messages'
 import { frameOf } from '@/test/board'
 
 import { request } from '../bridge/channel'
+import { shownHashOf } from '../bridge/shown'
 import type { ElementChange } from '../inspector/element/write'
 import { createSelectionStore, selectElement } from '../selection'
 import {
@@ -24,10 +25,14 @@ const KEY = { frame: FRAME, index: 3, hash: HASH }
 let container: HTMLDivElement | undefined
 
 afterEach(() => {
+  vi.useRealTimers()
   container?.remove()
   container = undefined
   newTextStore.setState({ key: null })
 })
+
+/** A page that announces its bytes and then answers nothing. */
+const SILENT = `<!doctype html><html><head><script>parent.postMessage({ tag: '${BRIDGE_TAG}', kind: 'shown', page: 'silent', hash: '${NEXT}' }, '*')</script></head><body><h1></h1></body></html>`
 
 function source(body: string, hash = HASH): string {
   return `<!doctype html><html><head><style data-frameboard data-hash="${hash}"></style><script data-frameboard type="module" src="/src/frame-bridge/main.ts"></script></head><body>${body}</body></html>`
@@ -328,6 +333,59 @@ describe('editTextInPlace', () => {
     await settled(iframe)
 
     expect(changes).toEqual([])
+  })
+
+  it('reads closed and hands focus back once the frame reloads, whose own word has no sender left', async () => {
+    const { container, iframe } = await mount()
+    const board = document.createElement('button')
+    container.append(board)
+    board.focus()
+    const edit = editTextInPlace(container, KEY, recorder().write)
+    await edit.opened
+
+    await show(iframe, source('<h1>Old</h1>'))
+    await settled(iframe)
+
+    expect(edit.isOpen()).toBe(false)
+    expect(editingTextStore.getState().key).toBeNull()
+    expect(document.activeElement).toBe(board)
+  })
+
+  it('reads closed once the frame leaves the page', async () => {
+    const { container, iframe } = await mount()
+    const edit = editTextInPlace(container, KEY, recorder().write)
+    await edit.opened
+
+    iframe.remove()
+
+    expect(edit.isOpen()).toBe(false)
+    await expect.poll(() => editingTextStore.getState().key).toBeNull()
+  })
+
+  it('stays open while another frame reloads', async () => {
+    const { container } = await mount()
+    const other = document.createElement('iframe')
+    container.append(other)
+    await show(other, source('<h1>Other</h1>'))
+    await settled(other)
+    const edit = editTextInPlace(container, KEY, recorder().write)
+    await edit.opened
+
+    await show(other, source('<h1>Other</h1>', NEXT))
+    await settled(other)
+
+    expect(edit.isOpen()).toBe(true)
+  })
+
+  it('stays open through a restamp, which keeps its page', async () => {
+    const { container, iframe } = await mount()
+    const edit = editTextInPlace(container, KEY, recorder().write)
+    await edit.opened
+
+    await request(iframe, 'restamp', { hash: NEXT })
+    await settled(iframe)
+
+    expect(edit.isOpen()).toBe(true)
   })
 
   it('refuses a frame showing other bytes than the key names', async () => {
@@ -902,6 +960,46 @@ describe('editTextWhenShown on a placed Text', () => {
     window.dispatchEvent(new PageTransitionEvent('pagehide'))
 
     expect(removed()).toBe(0)
+  })
+
+  it('removes it once when the frame reloads under it', async () => {
+    const { iframe, edit, leaving } = await placed()
+
+    await show(iframe, source('<h1></h1>', HASH))
+    await settled(iframe)
+
+    expect(leaving).toEqual([false])
+    expect(edit.isOpen()).toBe(false)
+    expect(newTextStore.getState().key).toBeNull()
+  })
+
+  it('removes it once when its frame leaves the page', async () => {
+    const { iframe, removed } = await placed()
+
+    iframe.remove()
+
+    await expect.poll(removed).toBe(1)
+    expect(newTextStore.getState().key).toBeNull()
+  })
+
+  it('removes it once when the frame shows it and never answers', async () => {
+    const { container, iframe } = await mount()
+    const selection = createSelectionStore()
+    const key = { ...KEY, hash: NEXT }
+    selectElement(selection, 'studio/home', key)
+    let removed = 0
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    editTextWhenShown(container, key, recorder().write, selection, () => {
+      removed += 1
+    })
+    await show(iframe, SILENT)
+    await vi.waitFor(() => expect(shownHashOf(iframe)).toBe(NEXT))
+    const early = removed
+
+    await vi.advanceTimersByTimeAsync(6000)
+
+    expect([early, removed]).toEqual([0, 1])
+    expect(newTextStore.getState().key).toBeNull()
   })
 
   it('marks an Esc with nothing typed as not leaving', async () => {

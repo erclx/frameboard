@@ -346,8 +346,8 @@ test.describe('editing a selected element by hand', () => {
     await expect(page.getByText('Nothing moved')).toHaveCount(0)
   })
 
-  /** Drags the hero by a point clear of the headline, from wherever focus sits. */
-  async function dragHero(page: Page): Promise<void> {
+  /** Drags from the hero's white space, clear of the headline, from wherever focus sits. */
+  async function dragWhiteSpace(page: Page): Promise<void> {
     const frame = await page.locator(`[data-frame="${HERO}"]`).boundingBox()
     if (!frame) throw new Error('the hero has no box on screen')
     const from = {
@@ -364,7 +364,7 @@ test.describe('editing a selected element by hand', () => {
     readFileSync(join(board.root, 'webapp/home/layout.json'), 'utf8')
 
   for (const commit of ['Enter', 'a press on the canvas'] as const) {
-    test(`the first drag after an edit applied by ${commit} keeps the element`, async ({
+    test(`a first drag on white space after an edit applied by ${commit} keeps the element and moves no frame`, async ({
       page,
     }) => {
       const before = layout()
@@ -375,10 +375,9 @@ test.describe('editing a selected element by hand', () => {
       await opacity.fill('50')
       if (commit === 'Enter') await opacity.press('Enter')
 
-      await dragHero(page)
+      await dragWhiteSpace(page)
 
       await expect.poll(read).toContain('opacity: 0.5')
-      await expect.poll(layout).not.toBe(before)
       // Read once the frame shows the written bytes, since the drop comes with the reload.
       await expect(
         page.frameLocator(`[data-frame="${HERO}"] iframe`).locator('h1'),
@@ -389,6 +388,7 @@ test.describe('editing a selected element by hand', () => {
       await expect(
         page.getByRole('textbox', { name: 'Opacity', exact: true }),
       ).toHaveValue('50%')
+      expect(layout()).toBe(before)
     })
   }
 })

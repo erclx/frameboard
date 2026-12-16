@@ -8,6 +8,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { frameLabel } from '../support/canvas'
 
 const HERO = 'studio/home/hero'
 // A red box sliding 800 px right over 4 s, so its left edge names the moment.
@@ -50,9 +51,8 @@ test.describe("scrubbing a frame's motion", () => {
     const frame = page.locator(`[data-frame="${HERO}"]`)
     // A click before the canvas fits lands beside the frame, so it retries.
     await expect(async () => {
-      const box = await frame.boundingBox()
-      if (!box) throw new Error('The hero has no box on screen')
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      const label = await frameLabel(frame)
+      await page.mouse.click(label.x, label.y)
       await expect(page.getByRole('heading', { name: 'Motion' })).toBeVisible({
         timeout: 1000,
       })
@@ -114,9 +114,8 @@ test.describe("a slide's speaker notes", () => {
     const frame = page.locator(`[data-frame="${HERO}"]`)
     // A click before the canvas fits lands beside the frame, so it retries.
     await expect(async () => {
-      const box = await frame.boundingBox()
-      if (!box) throw new Error('The hero has no box on screen')
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+      const label = await frameLabel(frame)
+      await page.mouse.click(label.x, label.y)
       await expect(frame).toHaveAttribute('data-selected', 'true', {
         timeout: 1000,
       })

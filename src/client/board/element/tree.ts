@@ -5,6 +5,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 import { liveStore, useLive } from '@/client/live/store'
 import type { ElementTree } from '@/shared/records/elements'
 
+import { type ElementKey, sharesIndices } from '../selection'
+
 /** One frame's tree as the server last answered it, or why it would not. */
 export type TreeEntry =
   | { status: 'loading' }
@@ -132,7 +134,7 @@ export function useElementTree(ref: string | null): TreeEntry | null {
  * it. A re-read keeps the last one up rather than flashing a notice, and the
  * server refuses a row gone stale as any stale key.
  */
-export function useShownTree(ref: string): {
+export function useShownTree(ref: string | null): {
   tree: ElementTree | null
   refused: string | null
 } {
@@ -141,7 +143,7 @@ export function useShownTree(ref: string): {
     null,
   )
   const ready = entry?.status === 'ready' ? entry.tree : null
-  if (ready && (last?.tree !== ready || last.ref !== ref)) {
+  if (ref !== null && ready && (last?.tree !== ready || last.ref !== ref)) {
     setLast({ ref, tree: ready })
   }
   if (entry?.status === 'refused') {
@@ -150,6 +152,34 @@ export function useShownTree(ref: string): {
   const held =
     entry?.status === 'loading' && last?.ref === ref ? last.tree : null
   return { tree: ready ?? held, refused: null }
+}
+
+/** What holds a selection: an element's index and its own holder's, each null for the frame's body. */
+export interface Holder {
+  index: number | null
+  within: number | null
+}
+
+/**
+ * What holds these elements of one frame, which is the frame for several with
+ * different parents. Null until a tree names their bytes or bytes whose
+ * indices the board's own writes kept, so an edit's re-read changes nothing.
+ */
+export function useHolder(keys: readonly ElementKey[]): Holder | null {
+  const [first] = keys
+  const { tree } = useShownTree(first?.frame ?? null)
+  if (!first || !tree || !sharesIndices(first.frame, first.hash, tree.hash)) {
+    return null
+  }
+  const parentOf = (index: number) =>
+    tree.elements.find((row) => row.index === index)?.parent
+  const [parent, ...others] = new Set(keys.map(({ index }) => parentOf(index)))
+  if (parent === undefined && others.length === 0) return null
+  const index = others.length === 0 ? (parent ?? null) : null
+  return {
+    index,
+    within: index === null ? null : (parentOf(index) ?? null),
+  }
 }
 
 /** Asks for a frame's tree at its current reload count, outside React. */

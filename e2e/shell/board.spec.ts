@@ -114,14 +114,11 @@ test.describe('the board', () => {
     await expect(page.locator('[data-frame]')).toHaveCount(2)
     const chip = page.locator('[data-selection] [data-chip]')
 
-    const plans = await page
-      .locator('[data-frame="studio/pricing/plans"]')
-      .boundingBox()
-    if (!plans) throw new Error('plans frame has no box')
-    await page.mouse.click(
-      plans.x + plans.width / 2,
-      plans.y + plans.height / 2,
-    )
+    // From Layers, since a label this far out is all controls.
+    await page
+      .getByRole('region', { name: 'Layers' })
+      .getByRole('button', { name: 'Select plans' })
+      .click()
     await expect(chip).toContainText('plans')
 
     // A real press, since the hit layer covers the chip and the gestures relay it.

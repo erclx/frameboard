@@ -70,7 +70,13 @@ import { useEntered } from './play/entered'
 import { measureHeight } from './preview/height'
 import { measurePreview, usePreview } from './preview/store'
 import { ScrollRail } from './scroll/rail'
-import { awaitingHash, select, selectionStore, useSelection } from './selection'
+import {
+  awaitingHash,
+  followInPlace,
+  select,
+  selectionStore,
+  useSelection,
+} from './selection'
 import { useNotesShown } from './speaker-notes/shown'
 import {
   renameFrame,
@@ -182,6 +188,7 @@ export const Frame = memo(function Frame({
         selected?.frame === frame.ref &&
         page &&
         shown !== selected.hash &&
+        !followInPlace(selectionStore, shown) &&
         !awaitingHash(frame.ref, shown)
       ) {
         select(selectionStore, page, [frame.ref])
