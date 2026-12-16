@@ -38,7 +38,7 @@ Its `editTextWhenShown` owns a placed Text from its insert to its first words, a
 Owns how a placed Text's steps fold together, so an undo takes it out whole rather than emptying it. The undo stack itself is in `canon/context/board/commands.md`.
 
 - `recordUnused` drops the placing step and the removal of a Text left blank, once the frame's bytes match what they were before it
-- `recordWords` joins the first words to the placing step, with any styling between, so one undo takes the Text out whole. An edit of anything else in between keeps them apart.
+- `recordWords` joins the first words to the placing step, with any styling between, so one undo takes the Text out whole. Any other edit between, or an agent's to its shape, keeps them apart.
 
 ### `src/frame-bridge/mirrored.ts`
 

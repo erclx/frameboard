@@ -1,8 +1,9 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, relative, sep } from 'node:path'
 
 import { withLocks } from '@/server/board/json-record'
 import { keepingTimes } from '@/server/board/projects'
+import { holdsSpan } from '@/server/edit/element-span'
 import type { PlacedOn } from '@/server/edit/frame-file'
 import { editedInsert, isBlankInsert } from '@/server/edit/insert'
 import { FRAME_EXTENSION } from '@/shared/board-files'
@@ -288,8 +289,8 @@ export class History {
 
 /**
  * The placing step's changes with its Text as the steps `since` left it,
- * undefined while it is blank or once one changed anything else. The insert's
- * own bytes are rewritten, since an undo first checks every change of a step.
+ * undefined while it is blank, once one changed anything else, or once an agent
+ * rewrote the shape holding it, since one stale change refuses a whole undo.
  */
 function withWords(
   placing: Step,
@@ -306,6 +307,12 @@ function withWords(
   if (edits.length !== changes.length) return undefined
   const span = editedInsert(insert.span, edits)
   if (!span || isBlankInsert(span)) return undefined
+  const source = readFileSync(insert.path, 'utf8')
+  const stands = placing.changes.every(
+    (change) =>
+      change.kind !== 'element' || holdsSpan(source, change.span, 'after'),
+  )
+  if (!stands) return undefined
   return placing.changes.map((change) =>
     change === insert ? { ...insert, span } : change,
   )

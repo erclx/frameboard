@@ -142,31 +142,49 @@ describe('a Text typed in after it was placed', () => {
     expect(read()).toBe(typed)
   })
 
-  it('gives the shape it was placed in back its own style', async () => {
-    writeFileSync(
-      path(),
-      read().replace(
-        '<h1',
-        '<div style="width: 100px; height: 100px"></div><h1',
-      ),
-    )
-    const original = read()
-    await send('insert', {
-      ref: HERO,
-      hash: hash(),
-      parent: HEADLINE,
-      before: null,
-      element: { kind: 'text' },
+  describe('in a shape', () => {
+    beforeEach(() => {
+      agentWrites(
+        read().replace(
+          '<h1',
+          '<div style="width: 100px; height: 100px"></div><h1',
+        ),
+      )
     })
-    expect(read()).toContain('justify-content: center')
-    await type('Hello', HEADLINE + 1)
-    const typed = read()
 
-    await history.undo()
-    expect(read()).toBe(original)
+    const placeInShape = () =>
+      send('insert', {
+        ref: HERO,
+        hash: hash(),
+        parent: HEADLINE,
+        before: null,
+        element: { kind: 'text' },
+      })
 
-    await history.redo()
-    expect(read()).toBe(typed)
+    it('gives the shape back its own style', async () => {
+      const original = read()
+      await placeInShape()
+      expect(read()).toContain('justify-content: center')
+      await type('Hello', HEADLINE + 1)
+      const typed = read()
+
+      await history.undo()
+      expect(read()).toBe(original)
+
+      await history.redo()
+      expect(read()).toBe(typed)
+    })
+
+    it('still takes the words out once an agent restyled the shape before them', async () => {
+      await placeInShape()
+      agentWrites(read().replace('width: 100px', 'width: 140px'))
+      const restyled = read()
+      await type('Hello', HEADLINE + 1)
+
+      await history.undo()
+
+      expect(read()).toBe(restyled)
+    })
   })
 
   it('goes past an agent’s write to another element, keeping it', async () => {
