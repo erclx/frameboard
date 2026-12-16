@@ -117,6 +117,21 @@ describe('carrying an element out of the flow', () => {
     })
   })
 
+  it('keeps the parent it closed up without, over the box that parent drew', async () => {
+    const frame = await mount(
+      '<main><section><div style="width:80px;height:100px"></div></section></main>',
+    )
+    const CHILD = FIRST + 2
+    await carry(frame, { x: 30, y: 20 }, { x: 60, y: 80 }, CHILD)
+    const parentAt = async (at: FramePoint) => {
+      const { reply } = await ask(frame, 'gap-at', { at, carried: CHILD })
+      return 'value' in reply ? reply.value?.gap.parent : reply.error
+    }
+
+    expect(await parentAt({ x: 60, y: 80 })).toBe(FIRST + 1)
+    expect(await parentAt({ x: 60, y: 180 })).toBe(3)
+  })
+
   it('answers where an Alt drag draws the copy, leaving the original in the flow', async () => {
     const frame = await mount(TWO)
 

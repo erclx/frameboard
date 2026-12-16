@@ -13,7 +13,7 @@ import {
 } from '@/shared/frame-bridge/gap'
 import type { FramePoint, PickedElement } from '@/shared/frame-bridge/messages'
 
-import { carriedAs, endLift, inFlow, isLiftable, lift } from './carry'
+import { carriedAs, endLift, inFlow, isLiftable, lift, overHome } from './carry'
 import type { Handlers } from './handler'
 import { shownMeasure } from './measure'
 import { endPreviewMove, inFileOrder, previewMove } from './preview-move'
@@ -235,6 +235,10 @@ export function gapAt(
   if (!container || !body.contains(container)) container = body
   while (container && container !== home && !holds(container, nests, at)) {
     container = container.parentElement
+  }
+  // A parent that closed up without the element still takes it back over the box it drew.
+  if (free && home && container?.contains(home) && overHome(free, at)) {
+    container = home
   }
   const parent = container && elementIndex(document, container)
   if (!container || parent === null || parent === undefined) return null

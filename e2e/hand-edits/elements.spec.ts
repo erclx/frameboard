@@ -851,7 +851,7 @@ test.describe('selecting an element inside a frame', () => {
     await expect.poll(read).toBe(placed)
   })
 
-  test('an Alt drag of the headline lands one copy in the flow and keeps the original, and one undo takes it back', async ({
+  test('an Alt drag of the headline in a plain frame lands one Absolute copy where it was drawn and keeps the original, and one undo takes it back', async ({
     page,
   }) => {
     const path = join(board.root, `${HERO}.html`)
@@ -871,12 +871,21 @@ test.describe('selecting an element inside a frame', () => {
     await page.mouse.move(from.x, from.y)
     await page.keyboard.down('Alt')
     await page.mouse.down()
-    // Past the caption's middle, so the gap is after it.
-    await page.mouse.move(from.x, caption.y + caption.height - 2, { steps: 6 })
+    await page.mouse.move(from.x, caption.y + caption.height + 40, { steps: 6 })
     await page.mouse.up()
     await page.keyboard.up('Alt')
 
     await expect.poll(headlines).toBe(2)
+    expect(read()).toMatch(
+      /<h1 data-name="Headline" style="position: absolute;[^"]*">hero<\/h1>\s*<\/body>/,
+    )
+    const copy = page
+      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .locator('h1')
+      .last()
+    await expect
+      .poll(async () => (await copy.boundingBox())?.y)
+      .toBeCloseTo(headline.y + caption.y + caption.height + 40 - from.y, -0.5)
     expect(read().indexOf('data-name="Headline"')).toBe(
       original.indexOf('data-name="Headline"'),
     )

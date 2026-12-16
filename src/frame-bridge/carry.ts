@@ -36,6 +36,8 @@ interface Lifted {
   /** The `left` and `top` that hold it where it drew in the flow. */
   rest: FramePoint
   size: Pick<LiftedBox, 'width' | 'height' | 'line'>
+  /** The box its parent drew while it held the element, since one holding nothing else closes up. */
+  home: DOMRect | null
 }
 
 let lifted: Lifted | null = null
@@ -123,6 +125,7 @@ function begin(element: HTMLElement | SVGElement): Lifted {
     pinned || countsFromParent(element) ? px(style.width) : undefined
   const height = line === undefined ? px(style.height) : undefined
   const at = startOf(element, line)
+  const home = element.parentElement?.getBoundingClientRect() ?? null
   const set = (property: string, value: string) =>
     element.style.setProperty(property, value, 'important')
   set('position', 'absolute')
@@ -137,7 +140,19 @@ function begin(element: HTMLElement | SVGElement): Lifted {
     attribute,
     rest: { x: at.x - now.x, y: at.y - now.y },
     size: { width, height, line },
+    home,
   }
+}
+
+/** Whether a point is over the box the element's parent drew with the element still in it. */
+export function overHome(element: Element, { x, y }: FramePoint): boolean {
+  const box =
+    lifted?.element === element
+      ? lifted.home
+      : element.parentElement?.getBoundingClientRect()
+  return (
+    !!box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+  )
 }
 
 /**
