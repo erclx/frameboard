@@ -125,6 +125,8 @@ function setup({
   const edits: {
     previews: (readonly MemberEdit[])[]
     commits: (readonly MemberEdit[])[]
+    /** What was last previewed as each commit was made. */
+    drawnAtCommit: (readonly MemberEdit[] | undefined)[]
     cancelled: boolean
   }[] = []
   const actions = elementActions({
@@ -156,12 +158,14 @@ function setup({
       const edit = {
         previews: [] as (readonly MemberEdit[])[],
         commits: [] as (readonly MemberEdit[])[],
+        drawnAtCommit: [] as (readonly MemberEdit[] | undefined)[],
         cancelled: false,
       }
       edits.push(edit)
       return {
         preview: (made) => edit.previews.push(made),
         commit: async (made) => {
+          edit.drawnAtCommit.push(edit.previews.at(-1))
           edit.commits.push(made)
           return write()
         },
@@ -1143,6 +1147,33 @@ describe('arranging elements', () => {
         },
       ],
     ])
+  })
+
+  it.each([
+    ['an align', 'element.alignTop'],
+    ['a distribute', 'element.distributeHorizontal'],
+  ])('draws %s before it saves the same places', (_case, id) => {
+    const { selection, action, edits } = setup({
+      members: [
+        ...FREE,
+        {
+          index: 9,
+          box: { x: 60, y: 90, width: 10, height: 10 },
+          placed: { left: 60, top: 90 },
+          read: BOX,
+        },
+      ],
+    })
+    selectElements(
+      selection,
+      PAGE,
+      [7, 8, 9].map((index) => ({ frame: HERO, index, hash: HASH })),
+    )
+
+    action(id).run()
+
+    expect(edits[0]?.commits).toHaveLength(1)
+    expect(edits[0]?.drawnAtCommit).toEqual(edits[0]?.commits)
   })
 
   it('raises no toast on an arrange that moves a shape', () => {

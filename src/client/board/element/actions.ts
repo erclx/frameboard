@@ -361,9 +361,12 @@ export function elementActions(context: ElementContext): Action[] {
           unmoved('These shapes already line up.')
           return
         }
-        context
-          .editGroup(found.page, found.keys)
-          ?.commit(edits)
+        const edit = context.editGroup(found.page, found.keys)
+        if (!edit) return
+        // The write lands with no reload, so the canvas and the next press read what is drawn here.
+        edit.preview(edits)
+        edit
+          .commit(edits)
           .catch((error: unknown) =>
             unmoved(error instanceof Error ? error.message : String(error)),
           )
