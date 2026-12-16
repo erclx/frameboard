@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
-// The values the landing drive settled in its prototype. Each width carries
-// the gap between sections, the bar's height, and where the walkthrough pins,
-// or null where its block is taller than the window and does not pin, and how
-// many columns the close lists its systems in.
+// The values the landing drive settled. Each width carries the gap between
+// sections, the bar's height, the close's columns, and where the walkthrough
+// pins, or null where its block is taller than the window and does not pin.
 const WIDTHS = [
   { width: 1440, height: 900, gap: 192, bar: 64, pin: 136, columns: 3 },
   { width: 834, height: 900, gap: 128, bar: 64, pin: null, columns: 3 },
