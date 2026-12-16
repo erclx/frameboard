@@ -22,7 +22,7 @@ frameboard publish --out site --project studio --project pitch
 frameboard publish --out site --group Clients --project pitch
 ```
 
-- With no `--project` or `--group`, the whole board is published. Repeat `--project` to publish only the projects you name.
+- With no `--project` or `--group`, the whole board is published, less any empty folder. Repeat `--project` to publish only the projects you name.
 - `--group <name>` publishes every project home shows in that folder, matching the name in any case and leaving out archived projects. Repeat it for several folders.
 - `--group` and `--project` add up to one set, and a project both name is published once
 - A folder no project files under exits 3 with `group-not-found`, listing the folders the board holds, and writes nothing
