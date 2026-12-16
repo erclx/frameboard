@@ -128,6 +128,28 @@ test.describe('themes clips', () => {
   })
 })
 
+test.describe('desktop app installers', () => {
+  // Typed out rather than built from links.ts, since each must match the name a release uploads.
+  const LATEST = 'https://github.com/erclx/frameboard/releases/latest/download/'
+  const INSTALLERS = [
+    ['Download .exe for Windows', 'Frameboard-win-x64.exe'],
+    ['Apple silicon for macOS', 'Frameboard-mac-arm64.dmg'],
+    ['Intel for macOS', 'Frameboard-mac-x64.dmg'],
+    ['AppImage for Linux', 'Frameboard-linux-x86_64.AppImage'],
+    ['.deb for Linux', 'Frameboard-linux-amd64.deb'],
+  ] as const
+
+  for (const [name, file] of INSTALLERS) {
+    test(`${name} links the latest release's file`, async ({ page }) => {
+      await page.goto('/')
+
+      await expect(
+        page.locator('#close').getByRole('link', { name, exact: true }),
+      ).toHaveAttribute('href', `${LATEST}${file}`)
+    })
+  }
+})
+
 test.describe('address', () => {
   test('the canonical and Open Graph address name the .com site', async ({
     page,
