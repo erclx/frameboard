@@ -452,7 +452,7 @@ export function editRoutes(
       if (written.length > 0) {
         const journal = history.journal()
         for (const span of written) journal.element(frame.path, ref, span)
-        history.record({
+        history.recordWords({
           id: journal.id,
           changes: journal.changes,
           page: null,
@@ -496,7 +496,7 @@ export function editRoutes(
     if (result.span.before !== result.span.after) {
       const journal = history.journal()
       journal.element(frame.path, ref, result.span)
-      history.record({
+      history.recordWords({
         id: journal.id,
         changes: journal.changes,
         page: null,

@@ -567,4 +567,162 @@ describe('History', () => {
       expect(history.counts().undo).toBe(3)
     })
   })
+
+  describe('the first words of a placed Text', () => {
+    const HERO = 'webapp/home/hero'
+    const PLACED_ON = 'a'.repeat(64)
+    const TAG = '<p data-name="Text">'
+    const BLANK = `${TAG}</p>`
+    const WORDS = `${TAG}Hello</p>`
+    const BIG = '<p data-name="Text" style="font-size: 48px">'
+
+    /** The step the Text tool records, which none of these tests undo. */
+    const place = (id: number, index = 7): Step => ({
+      id,
+      changes: [
+        {
+          kind: 'inserted',
+          path: at(`${HERO}.html`),
+          ref: HERO,
+          span: {
+            markup: BLANK,
+            index,
+            count: 8,
+            placement: { parent: 4, before: null },
+            parent: { tagName: 'body', tag: '<body>' },
+            next: null,
+            lead: '',
+          },
+          present: 'after',
+        },
+      ],
+      page: null,
+      frames: [HERO],
+      placedOn: PLACED_ON,
+    })
+
+    /** A step rewriting the Text, or another element where `over` names one. */
+    const edit = (
+      id: number,
+      before: string,
+      after: string,
+      { ref = HERO, index = 7 } = {},
+    ): Step => ({
+      id,
+      changes: [
+        {
+          kind: 'element',
+          path: at(`${ref}.html`),
+          ref,
+          span: {
+            scope: before.endsWith('</p>') ? 'element' : 'start-tag',
+            index,
+            count: 8,
+            before,
+            after,
+          },
+        },
+      ],
+      page: null,
+      frames: [ref],
+    })
+
+    it('join the step that placed it, telling both listeners', () => {
+      const wrote: number[] = []
+      history = new History(
+        board.root,
+        (counts) => told.push(counts),
+        ({ id }) => wrote.push(id),
+      )
+      history.record(place(1))
+
+      history.recordWords(edit(2, BLANK, WORDS))
+
+      expect(history.counts()).toEqual({ undo: 1, redo: 0 })
+      expect(told.at(-1)).toEqual({ undo: 1, redo: 0 })
+      expect(wrote).toEqual([1, 2])
+    })
+
+    it('take the styles set before them along', () => {
+      history.record(place(1))
+      history.recordWords(edit(2, TAG, BIG))
+      expect(history.counts().undo).toBe(2)
+
+      history.recordWords(edit(3, `${BIG}</p>`, `${BIG}Hello</p>`))
+
+      expect(history.counts().undo).toBe(1)
+    })
+
+    it('are waited for through an edit of the whole element that leaves it blank', () => {
+      history.record(place(1))
+
+      history.recordWords(edit(2, BLANK, `${BIG} </p>`))
+
+      expect(history.counts().undo).toBe(2)
+    })
+
+    it('leave the next edit of them a step of its own', () => {
+      history.record(place(1))
+      history.recordWords(edit(2, BLANK, WORDS))
+
+      history.recordWords(edit(3, WORDS, `${TAG}Bye</p>`))
+
+      expect(history.counts().undo).toBe(2)
+    })
+
+    it.each([
+      [
+        'another element',
+        () => edit(2, '<h1>', '<h1 class="a">', { index: 5 }),
+      ],
+      ['another frame', () => edit(2, TAG, BIG, { ref: 'webapp/home/about' })],
+      ['a Text placed since', () => place(2, 8)],
+    ])('stay a step of their own past an edit of %s', (_name, between) => {
+      history.record(place(1))
+      history.record(between())
+
+      history.recordWords(edit(3, BLANK, WORDS))
+
+      expect(history.counts().undo).toBe(3)
+    })
+
+    it.each([
+      ['its index moved', () => edit(2, BLANK, WORDS, { index: 8 })],
+      [
+        'its bytes were rewritten',
+        () => edit(2, `${BIG}</p>`, `${BIG}Hello</p>`),
+      ],
+    ])('stay a step of their own once %s', (_name, words) => {
+      history.record(place(1))
+
+      history.recordWords(words())
+
+      expect(history.counts().undo).toBe(2)
+    })
+
+    it('stay a step of their own beside another element in one batch', () => {
+      history.record(place(1))
+      const words = edit(2, BLANK, WORDS)
+      const other = edit(2, '<h1>', '<h1 class="a">', { index: 5 })
+
+      history.recordWords({
+        ...words,
+        changes: [...words.changes, ...other.changes],
+      })
+
+      expect(history.counts().undo).toBe(2)
+    })
+
+    it('record alone once the step that placed it fell past the cap', () => {
+      history.record(place(1))
+      for (let id = 2; id <= HISTORY_CAP + 1; id += 1) {
+        history.record(edit(id, TAG, BIG))
+      }
+
+      history.recordWords(edit(900, `${BIG}</p>`, `${BIG}Hello</p>`))
+
+      expect(history.counts().undo).toBe(HISTORY_CAP)
+      expect(history.placedOn(1)).toBeUndefined()
+    })
+  })
 })
