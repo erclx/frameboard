@@ -16,6 +16,11 @@ const HERO = 'webapp/home/hero'
 const ROW =
   '<div data-name="Row" style="display: flex; gap: 40px"><div data-name="One" style="width: 80px; height: 40px; background: var(--muted)"></div><div data-name="Two" style="width: 80px; height: 40px; background: var(--muted)"></div></div>'
 
+/** What the outline test adds to each page, calling back with what every paint shows and when. */
+interface PaintWindow {
+  onEachPaint: (read: (at: number) => void) => void
+}
+
 test.describe('placing text and shapes into a frame', () => {
   let board: FixtureBoard
   let server: BoardServer
@@ -998,6 +1003,25 @@ test.describe('placing text and shapes into a frame', () => {
     test('the outline keeps on a shape through the painted frames of a resize past its own edge and of its release', async ({
       page,
     }) => {
+      await page.addInitScript(() => {
+        // A resize observer runs past every paint callback, so it reads what that paint shows.
+        ;(window as unknown as PaintWindow).onEachPaint = (read) => {
+          const probe = document.createElement('i')
+          probe.style.cssText =
+            'position: fixed; left: -9px; width: 1px; height: 1px'
+          document.documentElement.append(probe)
+          let at = 0
+          let odd = false
+          new ResizeObserver(() => read(at)).observe(probe)
+          const tick = (now: number) => {
+            at = performance.timeOrigin + now
+            odd = !odd
+            probe.style.width = odd ? '2px' : '1px'
+            requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
+        }
+      })
       const { original } = await open(
         page,
         shape(
@@ -1007,37 +1031,29 @@ test.describe('placing text and shapes into a frame', () => {
         'Wide',
       )
       const box = await boxOf(page, 'Wide')
-      // Each side logs what it is about to paint under the one clock both pages share.
+      // Each side logs what it paints under the one clock both pages share.
       const outlined = await page.evaluateHandle((ref) => {
         const log: { at: number; left: number; right: number }[] = []
         const frame = document.querySelector(`[data-frame="${ref}"] iframe`)
-        const tick = (now: number) => {
+        ;(window as unknown as PaintWindow).onEachPaint((at) => {
           const line = document.querySelector('[data-element-selection]')
           const origin = frame?.getBoundingClientRect().left ?? 0
           const { left, right } = line?.getBoundingClientRect() ?? {
             left: NaN,
             right: NaN,
           }
-          log.push({
-            at: performance.timeOrigin + now,
-            left: left - origin,
-            right: right - origin,
-          })
-          requestAnimationFrame(tick)
-        }
-        requestAnimationFrame(tick)
+          log.push({ at, left: left - origin, right: right - origin })
+        })
         return log
       }, HERO)
       const drawn = await hero(page)
         .locator(named('Wide'))
         .evaluateHandle((element) => {
           const log: { at: number; left: number; right: number }[] = []
-          const tick = (now: number) => {
+          ;(window as unknown as PaintWindow).onEachPaint((at) => {
             const { left, right } = element.getBoundingClientRect()
-            log.push({ at: performance.timeOrigin + now, left, right })
-            requestAnimationFrame(tick)
-          }
-          requestAnimationFrame(tick)
+            log.push({ at, left, right })
+          })
           return log
         })
       const STEPS = 40
@@ -1050,6 +1066,12 @@ test.describe('placing text and shapes into a frame', () => {
       await page.mouse.up()
       await expect.poll(read).not.toBe(original)
       await expect(outline(page).locator('[data-chip]')).toBeVisible()
+
+      // Past the drop by the five paints read below, which the last step of the drag would otherwise fall in.
+      const painted = await outlined.evaluate((log) => log.length)
+      await expect
+        .poll(() => outlined.evaluate((log) => log.length))
+        .toBeGreaterThan(painted + 5)
 
       const shapes = await drawn.jsonValue()
       const frames = (await outlined.jsonValue()).flatMap((line) => {
@@ -1066,7 +1088,7 @@ test.describe('placing text and shapes into a frame', () => {
       expect(frames.length).toBeGreaterThan(STEPS / 2)
       // A blank outline reads as NaN, which fails here.
       expect(frames.filter(Number.isNaN)).toEqual([])
-      // An outline drawn from a later push trails every step. The frame paints in a process of its own, so a loaded machine can still land a stray answer one paint late.
+      // An outline drawn from a later push trails every step, while a stray answer can still miss the paint its step named on a loaded machine.
       expect(frames.filter((gap) => gap > 1).length).toBeLessThan(STEPS / 5)
       expect(frames.slice(-5).filter((gap) => gap > 1)).toEqual([])
 
