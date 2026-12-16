@@ -23,33 +23,34 @@ Owns the home view, every project a card or a list row, under a header with the 
 
 ### `src/client/home/folders/`
 
-Owns folders, filing projects one level deep by the `group` key in `project.json`, so a folder is board state an agent reads in `list --json`. A folder card draws a tab into the row gap, and `menu.tsx` offers Open, Rename, Ungroup, Pin, and Delete through the `folder.*` actions, and a list row's menu adds New project.
+Owns folders one level deep, each recorded by name in `board.json` and filled by the `group` key in `project.json`, so an empty one stays until it is ungrouped or deleted. A folder card draws a tab into the row gap, and `menu.tsx` offers Open, Rename, Ungroup, Pin, and Delete through the `folder.*` actions, and a list row's menu adds New project.
 
-- `entries.ts` stands a folder where its first member would, sorting through that member and rising with the pinned when pinned itself or holding a pinned member
+- `entries.ts` stands a folder where its first member would, an empty one where its name or the time it was made would, and either rises with the pinned when pinned or holding a pinned member
 - Two groups differing only in case or trailing space read as one folder, and a rename refuses a name another folder holds in any case, since writing it would merge the two
-- A grid folder card opens `panel.tsx` focused on its first card and a list row opens in place, after `title-click.ts` holds a click on the name 300ms so a double click renames instead
+- A grid folder card opens `panel.tsx` on its first card or New project, and a list row opens in place unless empty, after `title-click.ts` holds a name click 300ms so a double click renames instead
 - Move to folder, `new-folder-dialog.tsx`, or a card dropped through `drop.ts` files a project, the drop hint sitting in a card's well clear of its name and below `sm` read by assistive tech alone
-- A folder selects beside projects, standing for its members in every set act and in the menu's count, and its own Delete sends them as one `refs` call whose toast names it
+- A folder selects beside projects, standing for its members in every set act and the menu's count, and one `/api/folder/remove` call deletes folders and projects together, its toast naming each folder
 
 ### `src/client/home/rail/`
 
 Owns the board rail beside home in a writing tab, listing every board the machine served as a 260px list or a 60px strip of initials, with Open folder and New board at its foot. A row whose folder lost its board reads Folder not found, starts nothing, and its menu offers Remove from list alone.
 
-| Gesture on a row                   | Does                                                                 |
-| ---------------------------------- | -------------------------------------------------------------------- |
-| Press or Enter                     | Starts a stopped board through `POST /api/boards/start` and opens it |
-| Cmd or Ctrl with a press or Enter  | Opens it in a new tab, selecting nothing                             |
-| Right-click, Shift+F10, or its `…` | Opens `board-menu.tsx`, on any row or initial but the open board's   |
-| Shift-click or Shift+Enter         | Selects a range through `spanTo`, which the menu removes together    |
-| Escape, or a plain press           | Clears the selection, as a reread dropping a selected row does       |
+| Gesture on a row                   | Does                                                                   |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| Press or Enter                     | Starts a stopped board through `POST /api/boards/start` and opens it   |
+| Cmd or Ctrl with a press or Enter  | Opens it in a new tab, selecting nothing                               |
+| Right-click, Shift+F10, or its `…` | Opens `board-menu.tsx`, the open board's without Open, Stop, or Remove |
+| F2, or Rename in its menu          | Edits the name in place, a strip initial widening to the list first    |
+| Shift-click or Shift+Enter         | Selects a range through `spanTo`, which the menu removes together      |
+| Escape, or a plain press           | Clears the selection, as a reread dropping a selected row does         |
 
 Five things hold beyond the gestures.
 
-- The rail draws as the strip below `md` whatever was picked, and `collapse.ts` remembers the pick per viewer in storage
+- The rail draws as the strip below `md` whatever was picked, where Rename steps aside, and `collapse.ts` remembers the pick per viewer in storage
 - A reading tab draws no rail, since its routes list folders and start servers, so its header keeps the wordmark a writing tab's swaps for the board's name
 - Open folder browses through `POST /api/boards/browse` and asks a board folder name only for a folder holding other files, and New board always asks one
 - Inside the desktop app, whose user agent carries `FrameboardDesktop/`, Open folder and New board navigate to `/_desktop/pick/<kind>` for the app's own picker
-- The list reads again when the tab regains focus, so a board started or stopped from another tab shows its new mark
+- The list reads again when the tab regains focus, so another tab's start, stop, or rename shows, and `boardRename` in `recent.ts` holds a new name over a read landing before its write
 
 ### `src/client/projects/`
 

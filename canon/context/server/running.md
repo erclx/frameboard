@@ -19,11 +19,11 @@ Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `
 - An entry is named `<pid>-<port>.json`, since several servers in one process, as the CLI tests run, share a pid
 - A list drops every entry whose board does not answer its health check with the same pid and url, so a killed server or a reused pid never lists
 - `routes/servers.ts` mounts the browser routes behind `requireWriter`, and `POST /api/shutdown` for the bearer alone, which runs the same stop as `serve`'s abort
-- `routes/boards.ts` serves the rail behind `requireWriter`, marks a stopped root with no `board.json` `missing` and starts none, reading through `fs/promises` so no macOS privacy prompt holds it
+- `routes/boards.ts` serves the rail behind `requireWriter`, starting and renaming no stopped root that lost its `board.json`, and reads through `fs/promises` so no macOS privacy prompt holds it
 
 ### `src/server/servers/recent.ts`
 
-Owns `recent.json` beside the servers folder, which keeps the 20 newest served roots by realpath, until Remove from list drops one.
+Owns `recent.json` beside the servers folder, which keeps the 20 newest served roots by realpath, until Remove from list drops one. Every list names a root by the `title` in its `board.json`, else by its folder, while `frameboard servers` gives roots alone.
 
 - A scratch root is never recorded, every write drops one already listed, and the rail leaves one out, recorded or running, while the palette lists it
 - A root under `.canon/tmp/`, `.claude/worktrees/`, a Claude job's `tmp/`, a `test/fixtures/boards/` copy, or a folder `tempFolders` lists is scratch, since a person never makes those boards
