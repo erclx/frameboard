@@ -165,6 +165,14 @@ function selectionHead(
   return reached === 0 ? picked : `${picked} · ${countOf(reached, 'project')}`
 }
 
+/** What Delete takes from a selection: each folder picked, and every project it reaches. */
+function deletedCopy(folders: number, reached: number): string {
+  return [
+    ...(folders > 0 ? [countOf(folders, 'folder')] : []),
+    ...(reached > 0 ? [countOf(reached, 'project')] : []),
+  ].join(', ')
+}
+
 /**
  * The items a menu holds on a selection, per `multi-select-menu-1280` and
  * `folder-select-mixed-1280`: the count, then the acts that take a whole set,
@@ -245,10 +253,7 @@ export function SetItems({ calls }: { calls: Structure | undefined }) {
         keyName="Delete"
         variant="destructive"
       >
-        Delete{' '}
-        {projects.length === 0
-          ? countOf(selectedFolders.length, 'folder')
-          : countOf(projects.length, 'project')}
+        Delete {deletedCopy(selectedFolders.length, projects.length)}
       </MenuItem>
     </>
   )

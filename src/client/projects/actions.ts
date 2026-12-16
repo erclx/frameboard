@@ -1056,7 +1056,19 @@ export function useProjectActions(
         id: 'project.delete',
         label: 'Delete',
         group: 'project',
-        command: { label: 'Delete project', icon: Trash2, hint: setHint },
+        command: {
+          label: 'Delete project',
+          icon: Trash2,
+          hint: () => {
+            const folders = actedFolders()
+            return folders.length > 0
+              ? folderCopy(
+                  folders,
+                  acted().map((project) => project.name),
+                )
+              : setHint()
+          },
+        },
         enabled: () =>
           writable() && (acted().length > 0 || actedFolders().length > 0),
         run: () => {

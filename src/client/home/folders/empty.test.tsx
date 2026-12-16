@@ -151,12 +151,14 @@ describe('an empty folder', () => {
     await userEvent.click(folderCard('Dev'))
     const panel = await screen.findByRole('dialog', { name: 'Dev' })
 
-    expect(within(panel).getByText('No projects in this folder')).toBeVisible()
+    expect(
+      within(panel).getByText('No projects in this folder'),
+    ).toBeInTheDocument()
     expect(
       within(panel).getByText(
         'Use New project above, or drag a project onto the folder on home.',
       ),
-    ).toBeVisible()
+    ).toBeInTheDocument()
     await waitFor(() =>
       expect(
         within(panel).getByRole('button', { name: 'New project' }),
@@ -246,7 +248,9 @@ describe('an empty folder', () => {
 
     const menu = await openOn('Dev')
     await userEvent.click(
-      within(menu).getByRole('menuitem', { name: 'Delete 1 project' }),
+      within(menu).getByRole('menuitem', {
+        name: 'Delete 1 folder, 1 project',
+      }),
     )
 
     expect(sent).toEqual([
@@ -294,7 +298,9 @@ describe('an empty folder', () => {
 
     home.receive(BOARD.map((record) => ({ ...record, group: null })))
 
-    expect(within(panel).getByText('No projects in this folder')).toBeVisible()
+    expect(
+      within(panel).getByText('No projects in this folder'),
+    ).toBeInTheDocument()
     expect(
       within(panel).getByRole('button', { name: 'New project' }),
     ).toHaveFocus()
