@@ -145,6 +145,8 @@ export type Change =
       ref: string
       span: InsertedSpan
       present: Side
+      /** The parent's start tag, when the same step rewrote it past the element. */
+      tag?: ElementSpan
     }
   /**
    * Several elements one hand write placed or deleted, as one chain in the order
@@ -162,7 +164,14 @@ export type Change =
    * another. Each side holds it in its own gap, so an undo takes it out of
    * the new one by its bytes and puts it back by its old gap's anchors.
    */
-  | { kind: 'relocated'; path: string; ref: string; span: MovedSpan }
+  | {
+      kind: 'relocated'
+      path: string
+      ref: string
+      span: MovedSpan
+      /** The new parent's start tag, when the same step rewrote it past the move. */
+      tag?: ElementSpan
+    }
   /**
    * One token's declarations in a project token sheet on each side, so an
    * undo puts that token back as the project stated it and keeps every other
@@ -275,11 +284,17 @@ async function reads(change: Change, side: Side): Promise<boolean> {
     case 'inserted':
       return (
         (await exists(change.path)) &&
-        holdsInserted(
-          await readFile(change.path, 'utf8'),
-          change.span,
-          side === change.present ? 'after' : 'before',
-        )
+        (change.tag
+          ? insertedMoved(
+              await readFile(change.path, 'utf8'),
+              change,
+              OTHER[side],
+            ) !== undefined
+          : holdsInserted(
+              await readFile(change.path, 'utf8'),
+              change.span,
+              side === change.present ? 'after' : 'before',
+            ))
       )
     case 'chain':
       return (
@@ -293,9 +308,9 @@ async function reads(change: Change, side: Side): Promise<boolean> {
       // The frame stands at this side while the move to the other still finds both gaps.
       return (
         (await exists(change.path)) &&
-        relocateMoved(
+        relocatedMoved(
           await readFile(change.path, 'utf8'),
-          change.span,
+          change,
           OTHER[side],
         ) !== undefined
       )
@@ -419,15 +434,13 @@ export async function restore(
       })
     case 'inserted':
       return rewriteFrame(change, (source) => {
-        const written =
-          side === change.present
-            ? restoreInserted(source, change.span)
-            : removeInserted(source, change.span)
+        const written = insertedMoved(source, change, side)
         return (
           written && {
             html: written.html,
             keep: () => {
               change.span = written.span
+              change.tag = written.tag
             },
           }
         )
@@ -446,12 +459,13 @@ export async function restore(
       })
     case 'relocated':
       return rewriteFrame(change, (source) => {
-        const written = relocateMoved(source, change.span, side)
+        const written = relocatedMoved(source, change, side)
         return (
           written && {
             html: written.html,
             keep: () => {
               change.span = written.span
+              change.tag = written.tag
             },
           }
         )
@@ -459,6 +473,46 @@ export async function restore(
     case 'token':
       return rewriteToken(change, side)
   }
+}
+
+/**
+ * Moves one element's change and the start tag its step rewrote to `side`, the
+ * tag first on an undo and last on a redo, since each half reads the other's
+ * bytes to find its place. Undefined when either is not found.
+ */
+function withTag<T extends { html: string }>(
+  source: string,
+  tag: ElementSpan | undefined,
+  side: Side,
+  move: (source: string) => T | undefined,
+): (T & { tag?: ElementSpan }) | undefined {
+  if (!tag) return move(source)
+  if (side === 'before') {
+    const swapped = swapSpan(source, tag, 'after')
+    const moved = swapped && move(swapped.html)
+    return moved && { ...moved, tag: swapped.span }
+  }
+  const moved = move(source)
+  const swapped = moved && swapSpan(moved.html, tag, 'before')
+  return swapped && { ...moved, html: swapped.html, tag: swapped.span }
+}
+
+function insertedMoved(
+  source: string,
+  { span, tag, present }: Extract<Change, { kind: 'inserted' }>,
+  side: Side,
+) {
+  return withTag(source, tag, side, (html) =>
+    side === present ? restoreInserted(html, span) : removeInserted(html, span),
+  )
+}
+
+function relocatedMoved(
+  source: string,
+  { span, tag }: Extract<Change, { kind: 'relocated' }>,
+  side: Side,
+) {
+  return withTag(source, tag, side, (html) => relocateMoved(html, span, side))
 }
 
 /** Trades the file's bytes for the ones its slot holds, keeping the others in the slot. */
@@ -656,9 +710,21 @@ export class StepJournal implements Journal {
     this.changes.push({ kind: 'inserted', path, ref, span, present: 'after' })
   }
 
-  /** The element a hand delete took out of a frame file, which this journal does not write. */
-  deletedElement(path: string, ref: string, span: InsertedSpan): void {
-    this.changes.push({ kind: 'inserted', path, ref, span, present: 'before' })
+  /** The element a hand delete took out of a frame file and any start tag it rewrote then, which this journal does not write. */
+  deletedElement(
+    path: string,
+    ref: string,
+    span: InsertedSpan,
+    tag?: ElementSpan,
+  ): void {
+    this.changes.push({
+      kind: 'inserted',
+      path,
+      ref,
+      span,
+      present: 'before',
+      tag,
+    })
   }
 
   /** The elements one hand delete took out of a frame file, in the order taken out, which this journal does not write. */
@@ -679,9 +745,14 @@ export class StepJournal implements Journal {
     this.changes.push({ kind: 'chain', path, ref, spans, present: 'after' })
   }
 
-  /** The element a hand move took to another gap of a frame file, which this journal does not write. */
-  relocated(path: string, ref: string, span: MovedSpan): void {
-    this.changes.push({ kind: 'relocated', path, ref, span })
+  /** The element a hand move took to another gap of a frame file and any start tag it rewrote then, which this journal does not write. */
+  relocated(
+    path: string,
+    ref: string,
+    span: MovedSpan,
+    tag?: ElementSpan,
+  ): void {
+    this.changes.push({ kind: 'relocated', path, ref, span, tag })
   }
 
   /** One token's project declarations a hand token edit rewrote, which this journal does not write. */

@@ -26,14 +26,12 @@ import {
   takeElement,
   unlockedMarkup,
 } from './insert'
-import { type Placed, placeElement, standInFlow } from './place'
+import { type Placed, placeElement, type Spot, standInFlow } from './place'
 
 /** An element a move takes to another frame, and where it lands there out of the flow. */
 export interface CrossingItem {
   readonly index: number
-  readonly at?: {
-    readonly left: number
-    readonly top: number
+  readonly at?: Spot & {
     /** Joins the flow at the gap instead when placing would move another element anchored above the parent. */
     readonly orFlow?: boolean
   }
@@ -174,7 +172,7 @@ export function landAcross(
               return placeElement(
                 kept.html,
                 landed,
-                { left: spot.left, top: spot.top },
+                spot,
                 elementPlaceFacts(frames.target(kept.html), frames.sheets),
               )
             },

@@ -20,7 +20,7 @@ Owns picking, walking, and outlining elements, with the board's `selection.ts`. 
 - A selection holds the hash the frame rendered, and a reload showing other bytes drops it to the frame unless the board's own edit or undo left those bytes or is still in flight
 - An undo or redo keeps the element only while the tree at the answered hash matches the picked one in each index, parent, tag, and every name but its own
 - A move key reads the tree inside the frame's turn rather than at the press, and an element edit holds the turn until Layers reads the bytes it answered
-- `held.ts` keeps a released outline at the drop until the frame measures the element at the answered hash, since `ResizeObserver` never fires on a move
+- `held.ts` keeps a released outline where the last drag step drew the element until the frame measures it at the answered hash, so no frame between the two draws none
 - `focusOnBoard()` gates the walks and exempts a note pin, a note card, a media bar, and any `data-label-control`, so Tab there moves focus natively
 
 ### `src/client/board/element/overlay.tsx`
@@ -85,7 +85,7 @@ Owns what a drag reads while it runs, following Alt, Shift, and Ctrl the moment 
 
 - Alt down on an element drag holds each original and draws its copy's picture under the pointer, and letting go of Alt moves the element again
 - An Alt release lands one copy of each dragged frame or element as one undo step, never of a locked one, a part of a component copy, or into another frame
-- Shift down on a frame, a placed element, or a group locks the drag to an axis or 45 degrees, with no snap to pull it off
+- Shift down on a frame, a placed element, one carried free, or a group locks the drag to an axis or 45 degrees, with no snap to pull it off
 - Esc during any drag puts everything back and writes nothing, and a cancelled resize redraws from its start boxes, since `drawRest` clears only a move's transform
 - A handle dragged past the opposite side flips the element as `scale`, an edge's double-click hugs that axis, and a press 8 to 20 screen px past a corner turns it, Shift snapping to 15 degrees
 

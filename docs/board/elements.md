@@ -11,12 +11,13 @@ How you add an element to a frame and change its size and place.
 
 The Text and Shape tools drop a paragraph, rectangle, ellipse, or divider where you click, a drag sizing a rectangle or ellipse. A new Text opens empty under a caret, and one you leave empty is taken out. A blue line marks where it joins a row or column, and a dashed box follows the pointer where it lands freely.
 
-Drag an element to move it. Press Delete to take it out, or double-click or press Enter on selected text to retype it, a click inside it moving the caret and Enter adding a line. A click anywhere else ends the edit. Alt+Shift+ArrowUp and ArrowDown step it among its siblings.
+Drag an element to move it. In a frame or a container with no row, column, or grid, it follows the pointer and stays where you let go, as Absolute, while what was below it closes up. Press Delete to take it out, or double-click or press Enter on selected text to retype it, a click inside it moving the caret and Enter adding a line. A click anywhere else ends the edit. Alt+Shift+ArrowUp and ArrowDown step it among its siblings.
 
 - Hold Alt as you drag to leave the element where it is and drop the copy that follows the pointer, which works for several at once
 - Cmd+D copies the selected elements beside where they stand, and after you move the copy, Cmd+D again lands the next one as far along
 - Cmd+C or Cmd+X, then Cmd+V with an element or a frame of the same project selected, pastes them after that element or at the end of that frame, each keeping its look
-- Hold Shift as you drag an Absolute element to keep it on one axis or at 45 degrees
+- Hold Shift as you drag an element that follows the pointer to keep it on one axis or at 45 degrees
+- A link or a word inside a text stays in it, so a drag on one moves nothing, though an Alt drag still copies it
 - Text beside another element, such as words around a `code`, retypes only the run you double-clicked, and Enter adds a line there only where the element already keeps its breaks
 
 Drag a corner or an edge of selected upright text, a shape, an image, a video, a model, or a container to resize it, text by its left and right edges only. Text wraps to the new width, a container sets each side you drag to Fixed, Shift keeps a shape's or media's ratio, and Alt resizes from the center.
@@ -30,15 +31,16 @@ Drag a handle past the opposite side to flip the element, or double-click an edg
 Past a frame's edge, an Absolute element shows as a dashed ghost a press drags back, unless the frame scrolls or shows its device. The ghost holds the element's picture, or its outline alone over another frame.
 
 - A new element lands where you drew it, on top of what it overlaps, unless its parent lays out as flex or grid, where it joins the flow, and a divider always joins the flow
-- A Text placed on an empty shape goes inside it, centered, as does an element dragged onto its middle, while a shape drawn on a shape lands beside it
+- A Text placed on an empty shape goes inside it, centered, as does an element dragged out of a row, column, or grid onto its middle, while a shape drawn or dropped on a shape lands beside it. A Text left empty there leaves the shape as it was.
 - Position's In flow and Absolute move it either way afterward, and a container that hugs its content keeps hugging what stays in its flow
 - An element dragged within its row or column slides its siblings as it goes, and Esc slides them back
+- An element dragged out of its container lands where you let go, in front of what is there, and one let go over another row, column, or grid joins it at the blue line
 
 ## Dragging out of a frame
 
 Where you let go decides which frame holds the element next.
 
-- An element, or several Absolute ones, released over another frame moves into it looking as it did, unless an agent is editing either frame or the target is locked. One undo moves it back.
+- An element, or several Absolute ones, released over another frame moves into it looking as it did and where you let go, or at the gap in a row or column, unless an agent is editing either frame or the target is locked. One undo moves it back.
 - An element dragged out of its frame and released over bare canvas moves into a frame of its own there, sized to it, and one undo moves it back
 
 ## Images, video, and audio

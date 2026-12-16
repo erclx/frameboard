@@ -21,6 +21,8 @@ export interface Spot {
   readonly height?: number
   /** For text alone, `nowrap` keeps one line on its line and `wrap` keeps wrapped lines at the rendered width. */
   readonly line?: SpotLine
+  /** Writes the rendered size over a rule stating `auto` or a percentage too, which would count from its new containing block. */
+  readonly pin?: boolean
 }
 
 /** How text alone keeps its lines once placed. */
@@ -32,6 +34,8 @@ export interface PlaceFacts {
   readonly position: string | null
   readonly width: boolean
   readonly height: boolean
+  /** The size of a rule on each axis that counts from the parent, as `auto` or a percentage written, absent for a length. */
+  readonly counted?: { readonly width?: string; readonly height?: string }
   /** Its `transform` and `translate` as written, absent when no author rule sets one. */
   readonly transform?: string
   readonly translate?: string
@@ -202,14 +206,19 @@ export function placeElement(
 
   const own = facts[index]
   const text = ownText(element) !== null
-  // Text alone sizes itself, and a frozen flow width runs it past its frame, so only wrapped lines keep a width.
+  const pinned = (axis: PlacedSize) =>
+    spot?.pin === true && own?.counted?.[axis] !== undefined
+  // Text alone sizes itself, and a frozen flow width runs it past its frame, so only wrapped lines and a pinned percentage keep a width.
   const axes: readonly PlacedSize[] = !text
     ? ['width', 'height']
-    : spot?.line === 'wrap'
+    : spot?.line === 'wrap' ||
+        (pinned('width') && own?.counted?.width !== 'auto')
       ? ['width']
       : []
   const sized: PlacedSize[] = spot
-    ? axes.filter((axis) => spot[axis] !== undefined && !own?.[axis])
+    ? axes.filter(
+        (axis) => spot[axis] !== undefined && (!own?.[axis] || pinned(axis)),
+      )
     : []
   const declarations: StyleDeclaration[] = spot
     ? [

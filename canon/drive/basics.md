@@ -137,6 +137,16 @@ Check that the menu held Rename, Open in new tab, and Copy path alone. Check tha
 
 Check that a copy followed the pointer while Alt was down and the rectangle held still, that the release left two rectangles, and that the Shift drag changed `left` alone. Check that the text and the box swapped places as the drag passed, that Escape swapped them back, and that the release wrote the new order.
 
+Then drag where no auto layout holds the shape, in a frame holding two rectangles and a card of two more, with no `display` on either.
+
+1. Drag the first rectangle to open space on the right, pausing before the release, and press Escape. Drag it there again and release, then press Ctrl+Z.
+2. Drag a rectangle out of the card, pausing over open space, and release.
+3. Drag the card's east edge past its west edge and back.
+
+Check on screen, with the button still down, that the shape sat under the pointer with its outline on it, that its sibling moved up, that no blue line drew, and that Escape put both back. The outline kept on the card as it sized.
+
+Check in the file that the first drop wrote `position: absolute` with offsets in one step, and that the child landed last in the body, in front of the card.
+
 ## 15. Several shapes
 
 1. Draw a third rectangle, click one, and Shift-click the other two. Click bare canvas, select the frame by its label, and marquee the three from its empty body.

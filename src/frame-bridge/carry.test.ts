@@ -1,0 +1,334 @@
+import { afterEach, describe, expect, it } from 'vitest'
+
+import type { FramePoint } from '@/shared/frame-bridge/messages'
+import { ask, bridgedFrame } from '@/test/frame-bridge'
+
+const HASH = 'c'.repeat(64)
+/** The first element of the body. Indices past the stamp and bridge: html 0, head 1, style 2, body 3. */
+const FIRST = 4
+
+let iframe: HTMLIFrameElement | undefined
+
+afterEach(() => {
+  iframe?.remove()
+  iframe = undefined
+})
+
+async function mount(body: string, css = '') {
+  iframe = await bridgedFrame(body, {
+    hash: HASH,
+    head: `<style>body{margin:0;font:16px/20px monospace}p{margin:0}${css}</style>`,
+    style: 'display:block;width:400px;height:300px;border:0',
+  })
+  return iframe
+}
+
+/** Carries the element at `index` by a distance, the pointer at a point of the frame, answering where it draws. */
+async function carry(
+  frame: HTMLIFrameElement,
+  by: FramePoint | undefined,
+  at: FramePoint | null = { x: 390, y: 290 },
+  index = FIRST,
+) {
+  const { reply } = await ask(frame, 'preview-move', {
+    index,
+    hash: HASH,
+    at,
+    by,
+  })
+  if ('error' in reply) throw new Error(reply.error)
+  return reply.value?.measure.box ?? null
+}
+
+async function landing(
+  frame: HTMLIFrameElement,
+  by: FramePoint,
+  index = FIRST,
+  hash = HASH,
+) {
+  const { reply } = await ask(frame, 'lift-at', { index, hash, by })
+  if ('error' in reply) throw new Error(reply.error)
+  return reply.value
+}
+
+/** How the frame says a drag carries its first element, through the measure a selection follows. */
+async function carriedAs(frame: HTMLIFrameElement, index = FIRST) {
+  const { reply, close } = await ask(frame, 'measure', {
+    hash: HASH,
+    indexes: [index],
+  })
+  close()
+  if ('error' in reply) throw new Error(reply.error)
+  return reply.value?.[0]?.carriedAs ?? null
+}
+
+const topOf = (frame: HTMLIFrameElement, selector: string) =>
+  frame.contentDocument?.querySelector(selector)?.getBoundingClientRect().top
+
+describe('carrying an element out of the flow', () => {
+  const TWO =
+    '<div id="a" style="margin:10px;width:80px;height:40px"></div><div id="b" style="width:60px;height:30px"></div>'
+
+  it('draws it as far as the pointer went, its siblings closing up', async () => {
+    const frame = await mount(TWO)
+
+    const box = await carry(frame, { x: 50, y: 70 })
+
+    expect(box).toEqual({ x: 60, y: 80, width: 80, height: 40 })
+    await expect.poll(() => topOf(frame, '#b')).toBe(0)
+  })
+
+  it('puts it back with its style as it was', async () => {
+    const frame = await mount(TWO)
+    const before = frame.contentDocument?.body.innerHTML
+    await carry(frame, { x: 50, y: 70 })
+
+    const box = await carry(frame, undefined, null)
+
+    expect(box).toEqual({ x: 10, y: 10, width: 80, height: 40 })
+    expect(frame.contentDocument?.body.innerHTML).toBe(before)
+  })
+
+  it('follows past the frame, where no point of it is under the pointer', async () => {
+    const frame = await mount(TWO)
+
+    expect(await carry(frame, { x: 500, y: 0 }, null)).toMatchObject({
+      x: 510,
+      y: 10,
+    })
+  })
+
+  it('answers where it stands whatever holds it, so any container takes it', async () => {
+    const frame = await mount(
+      `<section style="position:relative;margin:20px;border:3px solid">${TWO}</section>`,
+    )
+    const drawn = await carry(frame, { x: 50, y: 70 }, undefined, FIRST + 1)
+
+    const held = await landing(frame, { x: 50, y: 70 }, FIRST + 1)
+
+    // Its own 10 px margin still pushes it off the point its offsets name.
+    expect(held).toEqual({
+      hash: HASH,
+      parent: FIRST,
+      x: (drawn?.x ?? 0) - 10,
+      y: (drawn?.y ?? 0) - 10,
+      width: 80,
+      height: 40,
+    })
+  })
+
+  it('keeps the parent it closed up without, over the box that parent drew', async () => {
+    const frame = await mount(
+      '<main><section><div style="width:80px;height:100px"></div></section></main>',
+    )
+    const CHILD = FIRST + 2
+    await carry(frame, { x: 30, y: 20 }, { x: 60, y: 80 }, CHILD)
+    const parentAt = async (at: FramePoint) => {
+      const { reply } = await ask(frame, 'gap-at', { at, carried: CHILD })
+      return 'value' in reply ? reply.value?.gap.parent : reply.error
+    }
+
+    expect(await parentAt({ x: 60, y: 80 })).toBe(FIRST + 1)
+    expect(await parentAt({ x: 60, y: 180 })).toBe(3)
+  })
+
+  it('answers where an Alt drag draws the copy, leaving the original in the flow', async () => {
+    const frame = await mount(TWO)
+
+    const held = await landing(frame, { x: 50, y: 70 })
+
+    expect(held).toMatchObject({ x: 50, y: 70 })
+    expect(topOf(frame, '#b')).toBe(60)
+  })
+
+  it.each([
+    'position: relative',
+    'backdrop-filter: blur(8px)',
+    'filter: blur(0px)',
+    'translate: 4px 0',
+    'contain: layout',
+    'will-change: transform',
+  ])('answers the same landing out of a card with %s', async (anchors) => {
+    const card = (style: string) =>
+      `<section style="margin:20px;padding:10px;${style}"><div style="width:80px;height:40px"></div></section>`
+    const plain = await landing(
+      await mount(
+        card(anchors.startsWith('translate') ? 'margin-left:24px' : ''),
+      ),
+      { x: 50, y: 70 },
+      FIRST + 1,
+    )
+    iframe?.remove()
+
+    const anchored = await mount(card(anchors))
+    const drawn = await carry(anchored, { x: 50, y: 70 }, undefined, FIRST + 1)
+    const held = await landing(anchored, { x: 50, y: 70 }, FIRST + 1)
+
+    expect(held).toEqual(plain)
+    expect(drawn).toMatchObject({ x: held?.x, y: held?.y })
+  })
+
+  it('draws past a card that crops its content', async () => {
+    const frame = await mount(
+      '<section style="position:relative;overflow:hidden;width:100px;height:60px"><div id="a" style="width:80px;height:40px"></div></section>',
+    )
+
+    await carry(frame, { x: 150, y: 150 }, { x: 190, y: 170 }, FIRST + 1)
+
+    await expect
+      .poll(() => frame.contentDocument?.elementFromPoint(190, 170)?.id)
+      .toBe('a')
+  })
+
+  it('answers nothing on a page showing other bytes', async () => {
+    const frame = await mount(TWO)
+
+    expect(
+      await landing(frame, { x: 1, y: 1 }, FIRST, 'd'.repeat(64)),
+    ).toBeNull()
+  })
+
+  it('carries a block as wide as its parent at the width it drew', async () => {
+    const frame = await mount('<div style="height:40px"></div>')
+
+    expect(await carry(frame, { x: 5, y: 5 })).toMatchObject({ width: 400 })
+  })
+
+  it('hugs one line of text to its words, which stay under the pointer', async () => {
+    const frame = await mount('<p style="text-align:center">Hi</p>')
+    const words = document.createRange()
+    const text = frame.contentDocument?.querySelector('p')?.firstChild
+    if (!text) throw new Error('No text drawn')
+    words.selectNodeContents(text)
+    const { left } = words.getBoundingClientRect()
+
+    const box = await carry(frame, { x: 10, y: 30 })
+
+    expect(box?.x).toBe(Math.round(left + 10))
+    expect(await landing(frame, { x: 10, y: 30 })).toMatchObject({
+      line: 'nowrap',
+    })
+  })
+
+  it('keeps wrapped text at its width', async () => {
+    const frame = await mount(
+      `<p style="width:100px">${'Doors open at eight '.repeat(3)}</p>`,
+    )
+
+    expect(await landing(frame, { x: 0, y: 0 })).toMatchObject({
+      line: 'wrap',
+      width: 100,
+    })
+  })
+})
+
+describe('carrying a child of flex', () => {
+  const CARD =
+    '<section style="display:flex;width:200px;height:60px"><div id="a" style="width:80px"></div><div id="b" style="width:80px"></div></section>'
+  const CHILD = FIRST + 1
+
+  it('follows the pointer over a plain container outside it', async () => {
+    const frame = await mount(CARD)
+
+    const box = await carry(
+      frame,
+      { x: 100, y: 150 },
+      { x: 140, y: 200 },
+      CHILD,
+    )
+
+    expect(box).toEqual({ x: 100, y: 150, width: 80, height: 60 })
+  })
+
+  it('goes back among its siblings over its own container', async () => {
+    const frame = await mount(CARD)
+    await carry(frame, { x: 100, y: 150 }, { x: 140, y: 200 }, CHILD)
+
+    const box = await carry(frame, { x: 110, y: 0 }, { x: 150, y: 20 }, CHILD)
+
+    expect(box).toMatchObject({ x: 80, y: 0 })
+    expect(
+      frame.contentDocument?.querySelector<HTMLElement>('#a')?.style.position,
+    ).toBe('')
+  })
+
+  it('stays in place over a gap of another flex container, whose line shows it', async () => {
+    const frame = await mount(
+      `${CARD}<footer style="display:flex;height:60px"><i style="width:50px"></i></footer>`,
+    )
+
+    const box = await carry(frame, { x: 20, y: 80 }, { x: 60, y: 90 }, CHILD)
+
+    expect(box).toMatchObject({ x: 0, y: 0 })
+  })
+})
+
+describe('how a drag carries an element', () => {
+  it.each([
+    ['a shape in the body', '<div></div>', FIRST, 'free'],
+    ['a paragraph', '<p>Words</p>', FIRST, 'free'],
+    ['a picture beside shapes', '<img alt=""><div></div>', FIRST, 'free'],
+    ['a link on its own', '<a href="#">Link</a>', FIRST, 'free'],
+    [
+      'a link inside a paragraph',
+      '<p>Read <a href="#">this</a></p>',
+      FIRST + 1,
+      'text',
+    ],
+    ['code filling a paragraph', '<p><code>run</code></p>', FIRST + 1, 'text'],
+    [
+      'a word beside words in a block',
+      '<div>Words <b>bold</b></div>',
+      FIRST + 1,
+      'text',
+    ],
+    [
+      'a button beside another',
+      '<div><button>One</button> <button>Two</button></div>',
+      FIRST + 1,
+      'free',
+    ],
+    [
+      'a badge beside a label',
+      '<div><span>Label</span> <b style="display:inline-flex">3</b></div>',
+      FIRST + 2,
+      'free',
+    ],
+    [
+      'a button inside a sentence',
+      '<div>Press <button>Go</button> now</div>',
+      FIRST + 1,
+      'text',
+    ],
+    [
+      'a child of flex',
+      '<div style="display:flex"><i></i></div>',
+      FIRST + 1,
+      null,
+    ],
+    [
+      'a child of grid',
+      '<div style="display:grid"><i></i></div>',
+      FIRST + 1,
+      null,
+    ],
+    ['a placed shape', '<div style="position:absolute"></div>', FIRST, null],
+    [
+      'a table row',
+      '<table><tbody><tr><td>x</td></tr></tbody></table>',
+      FIRST + 2,
+      null,
+    ],
+  ])('reads %s', async (_case, body, index, as) => {
+    expect(await carriedAs(await mount(body), index)).toBe(as)
+  })
+
+  it('never moves words out of their text', async () => {
+    const frame = await mount('<p>Read <a href="#">this</a></p>')
+    const before = frame.contentDocument?.body.innerHTML
+
+    await carry(frame, { x: 50, y: 70 }, undefined, FIRST + 1)
+
+    expect(frame.contentDocument?.body.innerHTML).toBe(before)
+  })
+})

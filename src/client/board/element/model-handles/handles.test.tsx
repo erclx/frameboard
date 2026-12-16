@@ -13,7 +13,6 @@ import { BRIDGE } from '@/test/frame-bridge'
 import { request } from '../../bridge/channel'
 import { modeStore } from '../../mode'
 import { clear, selectElement, selectionStore } from '../../selection'
-import { heldOutline, holdOutline } from '../held'
 import type { PlacedMove } from '../resize'
 import { stopTurn, turnStore } from '../turn'
 import { ModelHandles } from './handles'
@@ -40,7 +39,6 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => stopTurn())
-  act(() => holdOutline(null))
   act(() => clear(selectionStore))
   act(() => handlesStore.setState({ mode: 'move', links: {} }))
   act(() => themeStore.setState({ flipped: new Set() }))
@@ -98,6 +96,7 @@ async function selected({
   let cancels = 0
   const move: PlacedMove = {
     preview: (offsets) => previews.push(offsets),
+    holdFor: () => {},
     commit: (offsets) => {
       commits.push(offsets)
       return Promise.resolve(written)
@@ -112,7 +111,6 @@ async function selected({
       element={VIEWER}
       box={over.box ?? BOX}
       placed={placed}
-      read={null}
       locked={over.locked ?? false}
       container={layer}
       writes={{
@@ -324,15 +322,6 @@ describe('ModelHandles', () => {
       await release()
 
       expect(pin.style.translate).toBe('')
-    })
-
-    it('holds the outline at the drop until the page measures it', async () => {
-      await selected()
-
-      const release = await drag('x', 40, 0)
-      await release()
-
-      expect(heldOutline()?.box).toEqual({ ...BOX, x: 140 })
     })
 
     it('puts the place back on Esc', async () => {

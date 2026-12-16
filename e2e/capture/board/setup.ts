@@ -1189,3 +1189,24 @@ export async function webappKits(page: Page): Promise<void> {
     })
   })
 }
+
+/** Serves the free frame with its text and shape in the flow of its column, laid out as flex or with no auto layout. */
+export function shapesInFlow(
+  layout: 'flex' | 'plain',
+): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.route('**/frames/marketing/states/free.html*', async (route) => {
+      const response = await route.fetch()
+      const body = (await response.text())
+        .replace(
+          'position: absolute; left: 24px; top: 120px; margin: 0',
+          'margin: 0',
+        )
+        .replace('position: absolute; left: 24px; top: 180px; width', 'width')
+      await route.fulfill({
+        response,
+        body: layout === 'flex' ? body : body.replace('display: flex; ', ''),
+      })
+    })
+  }
+}

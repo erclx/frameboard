@@ -696,14 +696,11 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   useEffect(() => {
     if (held && (!holds || settled)) holdOutline(null)
   }, [held, holds, settled])
-  const box =
-    holds && !settled
-      ? held.box
-      : at && rect
-        ? { ...rect, x: at.x + rect.x, y: at.y + rect.y }
-        : null
-  if (!box) return null
-  const read = holds && !settled ? held.read : (measure?.read ?? null)
+  // A measure wins, since each step of a drag answers one, and the hold spans the bytes a release left until they are measured.
+  const drawn = rect ?? (holds ? held.box : null)
+  if (!at || !drawn) return null
+  const box = { ...drawn, x: at.x + drawn.x, y: at.y + drawn.y }
+  const read = rect ? (measure?.read ?? null) : (held?.read ?? null)
   // A placed Text open for typing draws a caret alone, its box kept for a press to read.
   const bare = typing !== null && sameKey(typing, element)
   // A text open for typing takes the edit ring, further off it, with no marks or chip.
@@ -720,19 +717,16 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   return (
     <>
       <CanvasMediaBar element={element} box={box} container={container} />
-      {at ? (
-        <TurnSurface
-          element={element}
-          box={box}
-          frame={at}
-          container={container}
-        />
-      ) : null}
+      <TurnSurface
+        element={element}
+        box={box}
+        frame={at}
+        container={container}
+      />
       <ModelHandles
         element={element}
         box={box}
         placed={measure?.placed ?? null}
-        read={read}
         locked={locked}
         container={container}
       />

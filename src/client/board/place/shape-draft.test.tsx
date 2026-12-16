@@ -148,7 +148,7 @@ describe('ShapeDraft', () => {
       .toBe('120 × 80')
   })
 
-  it('fills a shape with the raw grey when the project sets no color token', async () => {
+  it('fills a shape with the grey the theme check accepts when the project sets no color token', async () => {
     act(() => {
       modeStore.setState({ mode: 'edit', tool: 'shape' })
       shapeStore.setState({ shape: 'rectangle' })
@@ -162,7 +162,7 @@ describe('ShapeDraft', () => {
         const fill = container.querySelector<HTMLElement>('[data-shape-fill]')
         return fill ? getComputedStyle(fill).backgroundColor : null
       })
-      .toBe('rgb(217, 217, 217)')
+      .toBe('rgb(128, 128, 128)')
   })
 
   it('draws no shape for a press on bare canvas, where a release places nothing', async () => {

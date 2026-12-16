@@ -18,6 +18,8 @@ import { type ShownGap, shownGapSchema } from './gap'
 import {
   type FrameOverflow,
   frameOverflowSchema,
+  type LiftedBox,
+  liftedBoxSchema,
   liveBodySchema,
   type LiveElement,
   liveElementsSchema,
@@ -25,6 +27,8 @@ import {
   memberMeasuresSchema,
   type PinCorner,
   pinCornersSchema,
+  type ShownMeasure,
+  shownMeasureSchema,
 } from './live-element'
 import {
   type MediaAct,
@@ -122,6 +126,12 @@ export interface ScrollView {
 export type ScrollAct =
   | { act: 'page'; toward: -1 | 1 }
   | { act: 'to'; top: number }
+
+/** One inline declaration a preview sets on a live element. */
+export interface PreviewDeclaration {
+  property: string
+  value: string
+}
 
 /** Which bindings a frame takes for the board, and whether a press in one of its fields stays with the page. */
 export interface KeyBindings {
@@ -262,7 +272,7 @@ export interface BridgeOps {
   /**
    * The gap a placement lands in under a frame point, with the hash it was
    * read at, or for a `carried` element the gap it moves to, null where the
-   * move would change nothing.
+   * move would change nothing, as it never does for one carried free.
    */
   'gap-at': {
     /** `nests` lets a placement go inside an empty shape, as a Text does, where a drawn shape lands beside it. */
@@ -271,13 +281,19 @@ export interface BridgeOps {
     push: never
   }
   /**
-   * Moves a carried element of a flex or grid container to the gap under a
-   * frame point among its siblings, writing nothing, or puts it back over any
-   * other gap or on a null point. Answers whether it moved.
+   * Draws a carried element where its drop would land, answering where it draws:
+   * among its siblings in its own flex or grid container, or `by` from its place
+   * in a plain one or past the frame on a null `at`. No `by` puts it back.
    */
   'preview-move': {
-    args: ElementAddress & { at: FramePoint | null }
-    value: boolean
+    args: ElementAddress & { at: FramePoint | null; by?: FramePoint }
+    value: ShownMeasure | null
+    push: never
+  }
+  /** Where a placement `by` from its place in the flow stands an element, previewed there or not, null when the frame shows other bytes or nothing there to place. */
+  'lift-at': {
+    args: ElementAddress & { by: FramePoint }
+    value: LiftedBox | null
     push: never
   }
   /** Forgets the frame's previews once a write of what they show landed with no reload. */
@@ -286,6 +302,16 @@ export interface BridgeOps {
   'preview-style': {
     args: { index: number; property: string; value: string | null }
     value: null
+    push: never
+  }
+  /**
+   * Previews every declaration of one drag step on the element at an index, in
+   * place of the last step's, or puts that one back on an empty list, checking
+   * no hash. Answers where the element draws then, null where none does.
+   */
+  'preview-styles': {
+    args: { index: number; declarations: PreviewDeclaration[] }
+    value: ShownMeasure | null
     push: never
   }
   /** Moves the frame's stamp to a hash whose bytes it already shows, answering whether it held one to move. */
@@ -452,6 +478,7 @@ const OPS: readonly string[] = [
   'hold-animations',
   'keep-previews',
   'keys',
+  'lift-at',
   'live-body',
   'live-element',
   'measure',
@@ -472,6 +499,7 @@ const OPS: readonly string[] = [
   'pointer-move',
   'preview-move',
   'preview-style',
+  'preview-styles',
   'restamp',
   'scroll',
   'scroll-act',
@@ -484,6 +512,13 @@ const OPS: readonly string[] = [
   'text-written',
   'theme',
 ] satisfies readonly BridgeOp[]
+
+/** When a message left the frame on its page's own clock, or null for one that does not say. */
+export function sentAt(data: unknown): number | null {
+  return isRecord(data) && Number.isFinite(data.sent)
+    ? (data.sent as number)
+    : null
+}
 
 /**
  * The bridge message an event carries, or null for one from any origin but
@@ -700,8 +735,15 @@ const SCHEMAS: {
   },
   paint: { args: z.object({ fill: z.string() }), value: z.string().nullable() },
   'preview-move': {
-    args: addressSchema.extend({ at: pointSchema.nullable() }),
-    value: z.boolean(),
+    args: addressSchema.extend({
+      at: pointSchema.nullable(),
+      by: pointSchema.optional(),
+    }),
+    value: shownMeasureSchema,
+  },
+  'lift-at': {
+    args: addressSchema.extend({ by: pointSchema }),
+    value: liftedBoxSchema,
   },
   'preview-style': {
     args: z.object({
@@ -710,6 +752,15 @@ const SCHEMAS: {
       value: z.string().nullable(),
     }),
     value: z.null(),
+  },
+  'preview-styles': {
+    args: z.object({
+      index: indexSchema,
+      declarations: z.array(
+        z.object({ property: z.string(), value: z.string() }),
+      ),
+    }),
+    value: shownMeasureSchema,
   },
   restamp: { args: z.object({ hash: z.string() }), value: z.boolean() },
   'text-edit': {

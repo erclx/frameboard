@@ -25,6 +25,7 @@ import type { FramePoint } from '@/shared/frame-bridge/messages'
 import { drawnExtent } from '@/shared/frame-widths'
 import type { Finding } from '@/shared/records/check'
 import type { Claim } from '@/shared/records/claims'
+import type { Centered } from '@/shared/records/edit'
 import type { FrameRecord, PageRecord } from '@/shared/records/list'
 
 import { useDwell } from './changes/dwell'
@@ -836,6 +837,8 @@ export function Canvas({
     key: ElementKey,
     waits: boolean,
     at?: FramePoint,
+    /** What a placed Text's insert wrote on its shape, taken back once it ends unused. */
+    uncenter?: Centered,
   ): Promise<boolean> => {
     if (!layer) return Promise.resolve(false)
     // A text with a break carries its white-space beside it, as one undo step.
@@ -859,8 +862,8 @@ export function Canvas({
           write,
           selectionStore,
           (leaving) => {
-            if (leaving) deleteOnLeave(key)
-            else void deleteElement(page.ref, key)
+            if (leaving) deleteOnLeave(key, uncenter)
+            else void deleteElement(page.ref, key, { uncenter })
           },
         ),
       }
@@ -1140,7 +1143,9 @@ export function Canvas({
                     { size: draft?.size, corner: draft?.at },
                   ).then((placed) => {
                     // A placed Text opens for typing once its frame shows it.
-                    if (placed && kind === 'text') void editText(placed, true)
+                    if (!placed || kind !== 'text') return
+                    const { centered, ...key } = placed
+                    void editText(key, true, undefined, centered)
                   })
                   return
                 }

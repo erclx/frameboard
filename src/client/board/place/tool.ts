@@ -12,7 +12,6 @@ import { createStore } from 'zustand/vanilla'
 
 import { refreshActions, registerActions } from '@/client/actions/registry'
 import { liveStore } from '@/client/live/store'
-import type { Gap } from '@/shared/frame-bridge/gap'
 
 import type { PlaceableFile } from '../assets/drag'
 import type { Box } from '../geometry/box'
@@ -65,15 +64,6 @@ export const SHAPES = [
 export const shapeStore = createStore<{ shape: ShapeKind }>()(() => ({
   shape: 'rectangle',
 }))
-
-/**
- * Whether an element added at `gap` lands out of the flow, only in a
- * container laying out neither flex nor grid, where a flow insert would land
- * away from the point, and never nested in a shape, whose flow centers it.
- */
-export function placesFree(gap: Pick<Gap, 'flow' | 'nested'>): boolean {
-  return !gap.flow && !gap.nested
-}
 
 /** The file the Image tool places, chosen in the picker, null until one is. */
 export const armedStore = createStore<{ file: PlaceableFile | null }>()(() => ({

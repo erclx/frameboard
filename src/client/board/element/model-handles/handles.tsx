@@ -11,7 +11,7 @@ import { useStore } from 'zustand'
 import { cn } from '@/client/lib/cn'
 import { useLive } from '@/client/live/store'
 import { useFrameTheme } from '@/client/theme/store'
-import type { Offsets, ResizeRead } from '@/shared/frame-bridge/live-element'
+import type { Offsets } from '@/shared/frame-bridge/live-element'
 import type { ModelReading, ModelTransform } from '@/shared/frame-bridge/model'
 
 import type { Box } from '../../geometry/box'
@@ -22,7 +22,6 @@ import { refreshCorners } from '../../pin-corner'
 import { usePreview } from '../../preview/store'
 import { type ElementKey, useSelection } from '../../selection'
 import { canvasView } from '../../view'
-import { heldOutline, holdOutline } from '../held'
 import {
   holdAndWrite,
   type LiveModel,
@@ -92,8 +91,6 @@ interface ModelHandlesProps {
   box: Box
   /** Its `left` and `top` while it is placed, null in the flow. */
   placed: Offsets | null
-  /** How it takes a corner resize, which its held outline keeps after a drop. */
-  read: ResizeRead | null
   locked: boolean
   container: HTMLElement | null
   writes?: HandleWrites
@@ -182,7 +179,6 @@ function Gizmo({
   element,
   box,
   placed,
-  read,
   container,
   model,
   writes = WRITES,
@@ -194,7 +190,6 @@ function Gizmo({
   const gizmo = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const [held, setHeld] = useState<Axis | null>(null)
-  const [shift, setShift] = useState<Vector>({ x: 0, y: 0 })
   const elsewhere = useDraggedElsewhere(gizmo)
   // The latest reading's acts, which a drag outliving its render still reaches.
   const latest = useRef(model)
@@ -220,18 +215,12 @@ function Gizmo({
     [theme, previewed, element.hash, mode],
   )
 
-  /** Shifts the outline and the model's pins with a drag, or puts them back on null. */
-  const shiftOutline = (by: Vector | null) => {
-    setShift(by ?? { x: 0, y: 0 })
+  /** Shifts the model's pins with a drag, or puts them back on null. */
+  const shiftPins = (by: Vector | null) => {
     const canvas = container?.parentElement
     if (!canvas) return
     shiftElementPins(canvas, element, by?.x ?? 0, by?.y ?? 0)
     if (!by) refreshCorners()
-    const outline = canvas.querySelector<HTMLElement>(
-      '[data-element-selection]',
-    )
-    if (!outline) return
-    outline.style.transform = by ? `translate(${by.x}px, ${by.y}px)` : ''
   }
 
   /** Moves a placed model on the page along one of its sides. */
@@ -242,24 +231,19 @@ function Gizmo({
     const to = () => ({ left: from.left + by.x, top: from.top + by.y })
     const putBack = () => {
       move.cancel()
-      shiftOutline(null)
+      shiftPins(null)
     }
     return {
       move: ({ x, y }) => {
         const pixels = Math.round((axis === 'x' ? x : y) / canvasView.zoom())
         by = axis === 'x' ? { x: pixels, y: 0 } : { x: 0, y: pixels }
         move.preview(to())
-        shiftOutline(by)
+        shiftPins(by)
       },
       release: () => {
         if (by.x === 0 && by.y === 0) return putBack()
-        const dropped = { ...box, x: box.x + by.x, y: box.y + by.y }
-        shiftOutline(null)
-        // Held until the page measures the model again, since a move resizes nothing.
-        holdOutline({ key: element, box: dropped, read })
-        void move.commit(to()).then((landed) => {
-          if (!landed && heldOutline()?.key === element) holdOutline(null)
-        })
+        shiftPins(null)
+        void move.commit(to())
       },
       cancel: putBack,
     }
@@ -401,8 +385,8 @@ function Gizmo({
       hidden={elsewhere}
       className="absolute"
       style={{
-        left: box.x + shift.x,
-        top: box.y + shift.y,
+        left: box.x,
+        top: box.y,
         width: box.width,
         height: box.height,
       }}

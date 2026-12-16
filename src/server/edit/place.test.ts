@@ -136,6 +136,44 @@ describe('placeElement', () => {
     })
   })
 
+  it.each([
+    ['a percentage', 'width: 100%', { width: '100%' }, 'width: 240px'],
+    ['an auto size', 'width: auto', { width: 'auto' }, 'width: 240px'],
+    ['no stated length', 'width: 12em', undefined, 'width: 12em'],
+  ])(
+    'pins the rendered width over %s a drag would count from its new parent',
+    (_case, stated, counted, kept) => {
+      const source = `<body><div style="${stated}"><i></i></div></body>`
+
+      const placed = placeElement(
+        source,
+        3,
+        { left: 1, top: 2, width: 240, pin: true },
+        factsFor(source, { 3: { width: true, ...(counted && { counted }) } }),
+      )
+
+      expect(placed).toMatchObject({
+        ok: true,
+        html: `<body><div style="${kept}; position: absolute; left: 1px; top: 2px"><i></i></div></body>`,
+      })
+    },
+  )
+
+  it('pins a percentage on one line of text, which aligns in it, and lets an auto one hug', () => {
+    const line = (width: string) => {
+      const source = `<body><p style="width: ${width}">Hi</p></body>`
+      const placed = placeElement(
+        source,
+        3,
+        { left: 1, top: 2, width: 240, line: 'nowrap', pin: true },
+        factsFor(source, { 3: { width: true, counted: { width } } }),
+      )
+      return placed.ok && placed.sized
+    }
+
+    expect([line('100%'), line('auto')]).toEqual([['width'], []])
+  })
+
   it('leaves a hugging static parent hugging what stays in its flow, writing only its position', () => {
     const source =
       '<body><div style="display: flex; flex-direction: column"><p>Hi</p><div></div></div></body>'

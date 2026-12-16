@@ -2,6 +2,7 @@ import { act, render } from '@testing-library/react'
 import { Profiler } from 'react'
 
 import type {
+  CarriedAs,
   ElementSize,
   ResizeKind,
   ResizeRead,
@@ -73,6 +74,7 @@ export function setup(
       sizing: null,
     },
     placed,
+    carriedAs = null,
     ghost,
     pick = () => null,
     depth = () => null,
@@ -110,6 +112,8 @@ export function setup(
     resizeRead?: ResizeRead | null
     /** The selected element is placed at these offsets, out of the flow. */
     placed?: PlacedOffsets
+    /** How a drag carries the selected element in the flow, among its siblings by default. */
+    carriedAs?: CarriedAs | null
     /** An element's ghost drawn past its frame's edge, at a canvas box. */
     ghost?: { key: ElementKey; box: Box }
     /** What a Shift-click picks at each point, null by default. */
@@ -163,6 +167,10 @@ export function setup(
   const moves: { page: string; at: Point; key: ElementKey }[] = []
   /** Each point a carry previewed its element at, null where it put it back. */
   const reorders: (Point | null)[] = []
+  /** How far each of those previews carried the element, null where it put it back. */
+  const carried: (Point | null)[] = []
+  /** How far the drag carried each element or copy dropped in the flow's place. */
+  const drops: Point[] = []
   const crossings: {
     page: string
     at: Point
@@ -211,6 +219,7 @@ export function setup(
     key: ElementKey
     previews: PlacedOffsets[]
     commits: PlacedOffsets[]
+    heldFor: Promise<boolean>[]
     cancelled: boolean
   }[] = []
   const view = render(
@@ -393,19 +402,24 @@ export function setup(
       },
       openFindings: (ref) => opened.push(ref),
       splitAt: (clientX) => splits.push(clientX - origin.left),
-      moveElement: async (_layer, page, _frames, at, key) => {
+      moveElement: async (_layer, page, _frames, at, key, by) => {
         moves.push({ page, at, key })
-        return null
+        drops.push(by)
+        return lands ? key : null
       },
-      previewMove: (_layer, _frames, at) => {
+      carriedAs: () => carriedAs,
+      previewMove: async (_layer, _frames, at, _key, by) => {
         reorders.push(at)
+        carried.push(by ?? null)
+        return null
       },
       crossElements: async (_layer, page, _frames, at, elements) => {
         crossings.push({ page, at, elements })
         return lands ? elements.map(({ key }) => key) : null
       },
-      copyElement: async (_layer, page, _frames, at, key) => {
+      copyElement: async (_layer, page, _frames, at, key, by) => {
         copies.push({ page, key, at })
+        drops.push(by)
         return null
       },
       copyPlaced: async (page, key, offsets) => {
@@ -484,11 +498,14 @@ export function setup(
           key,
           previews: [] as PlacedOffsets[],
           commits: [] as PlacedOffsets[],
+          /** Each write into another frame the outline was held through, and whether it landed. */
+          heldFor: [] as Promise<boolean>[],
           cancelled: false,
         }
         placedMoves.push(move)
         return {
           preview: (offsets) => move.previews.push(offsets),
+          holdFor: (landing) => move.heldFor.push(landing),
           commit: async (offsets) => {
             move.commits.push(offsets)
             return lands
@@ -533,6 +550,8 @@ export function setup(
     moves,
     crossings,
     reorders,
+    carried,
+    drops,
     extracts,
     copies,
     groupCopies,

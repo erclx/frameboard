@@ -30,6 +30,7 @@ import {
   readyWhen,
   ROW_FRAMES,
   SERVED_BOARD,
+  shapesInFlow,
   STATE_ONLY,
   themedFor,
   WRITES_GRANTED,
@@ -427,22 +428,6 @@ function heldBy(
       },
     )
   }
-}
-
-/** Serves the free frame with its text and shape in the column's flow, so its title has siblings to pass. */
-async function columnInFlow(page: Page): Promise<void> {
-  await page.route('**/frames/marketing/states/free.html*', async (route) => {
-    const response = await route.fetch()
-    await route.fulfill({
-      response,
-      body: (await response.text())
-        .replace(
-          'position: absolute; left: 24px; top: 120px; margin: 0',
-          'margin: 0',
-        )
-        .replace('position: absolute; left: 24px; top: 180px; width', 'width'),
-    })
-  })
 }
 
 /**
@@ -1361,6 +1346,24 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
       ),
     },
     {
+      // A shape in no auto layout held where a release lands it, its outline on it and no line drawn.
+      section: 'drag-free',
+      theme,
+      route: '/p/marketing/states',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          asWriter,
+          shapesInFlow('plain'),
+          elementInFrame('marketing/states/free', '[data-name="Free shape"]'),
+          heldBy('marketing/states/free', { x: 200, y: -40 }),
+          readyWhen('[data-layer][data-carrying]'),
+        ),
+      ),
+    },
+    {
       // A title held past its first sibling in a column, the siblings slid up and the line at the drop.
       section: 'drag-reorder',
       theme,
@@ -1371,7 +1374,7 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
       setup: themed(
         both(
           asWriter,
-          columnInFlow,
+          shapesInFlow('flex'),
           elementInFrame('marketing/states/free', 'h1'),
           heldBy('marketing/states/free', { x: 0, y: 90 }),
           readyWhen('[data-drop-line]'),

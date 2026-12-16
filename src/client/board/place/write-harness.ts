@@ -24,6 +24,11 @@ export const ABOUT_HASH = 'e'.repeat(64)
 // Indices: html 0, head 1, the injected style is skipped, body 2, main 3, then its divs 4 and 5.
 export const COLUMN =
   '<main><div style="height:40px"></div><div style="height:40px"></div></main>'
+/** The same two, in a flex column, where a drag moves one among its siblings. */
+export const STACK = COLUMN.replace(
+  '<main>',
+  '<main style="display:flex;flex-direction:column">',
+)
 export const ROW =
   '<main style="display:flex"><div style="width:100px;height:40px"></div><div style="width:100px;height:40px"></div></main>'
 
@@ -82,15 +87,17 @@ export function bareLayer(): HTMLDivElement {
   return layer
 }
 
-/** A server answering every request with `status` and `body`, keeping each request's body. */
+/** A server answering every request with `status` and `body`, keeping each request's body and address. */
 export function server(status: number, body: unknown) {
   const sent: unknown[] = []
-  const send: typeof fetch = async (_url, init) => {
+  const urls: string[] = []
+  const send: typeof fetch = async (url, init) => {
+    urls.push(String(url))
     sent.push(JSON.parse(String(init?.body)))
     return new Response(JSON.stringify(body), {
       status,
       headers: { 'content-type': 'application/json' },
     })
   }
-  return { sent, send }
+  return { sent, urls, send }
 }

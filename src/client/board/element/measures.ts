@@ -1,17 +1,21 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
 import type {
+  CarriedAs,
   FrameOverflow,
   MemberMeasure,
+  ShownMeasure,
 } from '@/shared/frame-bridge/live-element'
+import type { PreviewDeclaration } from '@/shared/frame-bridge/messages'
 
-import { follow } from '../bridge/channel'
+import { follow, onBoardClock, request } from '../bridge/channel'
 import { followFrame, shownHashOf } from '../bridge/shown'
+import { liveIframe } from '../frame-dom'
 import type { ElementKey } from '../selection'
 
 // What the frame pushes about the selection and the page's ghosts, held so a
-// press reads it at once. A push lands after the frame lays out, so the
-// held copy trails the page by a frame.
+// press reads it at once. A push lands after the frame lays out, so the held
+// copy trails the page by a frame, except where a drag step answers its own.
 
 /** The selection's members as measured, under the key they were measured for. */
 interface HeldSelection {
@@ -33,6 +37,11 @@ function listen(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** How a drag carries the element, null until it is measured and for one its siblings make room for. */
+export function heldCarriedAs(key: ElementKey): CarriedAs | null {
+  return heldMeasures([key])?.[0]?.carriedAs ?? null
+}
+
 /** Whether the page draws a measured element, as it does not one with display none. */
 export function hasBox({ unboxed }: Pick<MemberMeasure, 'unboxed'>): boolean {
   return !unboxed
@@ -51,6 +60,68 @@ export function heldMeasures(
     return member && ref === frame ? [member] : []
   })
   return found.length === keys.length ? found : null
+}
+
+/**
+ * Shows one drag step's declarations on the element's live node in place of
+ * the last step's, or puts that back on none, answering where the frame draws
+ * it, which the outline moves to in the paint that shows it.
+ */
+export async function previewStep(
+  key: ElementKey,
+  declarations: PreviewDeclaration[],
+): Promise<ShownMeasure | null> {
+  const iframe = liveIframe(key.frame)
+  if (!iframe) return null
+  const shown = await request(iframe, 'preview-styles', {
+    index: key.index,
+    declarations,
+  })
+  if (shown) void holdAtPaint(key.frame, iframe, shown)
+  return shown
+}
+
+/** How long the board waits on a paint at most, since a hidden tab paints none. */
+const PAINT_WAIT_MS = 100
+
+/** Resolves in the first paint at or past `at`, which a frame's own page shows the step in too. */
+function paintAt(at: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, PAINT_WAIT_MS)
+    const tick = (time: number) => {
+      if (time < at) {
+        requestAnimationFrame(tick)
+        return
+      }
+      clearTimeout(timer)
+      resolve()
+    }
+    requestAnimationFrame(tick)
+  })
+}
+
+/** Holds a drag step's measure from the paint its frame shows the step in. */
+export async function holdAtPaint(
+  frame: string,
+  iframe: HTMLIFrameElement,
+  shown: ShownMeasure,
+): Promise<void> {
+  if (shown.at !== undefined) await paintAt(onBoardClock(iframe, shown.at))
+  holdMeasure(frame, shown)
+}
+
+/** Takes one member's newer measure into the held selection, dropping one of another element or other bytes. */
+function holdMeasure(frame: string, { hash, measure }: ShownMeasure): void {
+  if (selection?.frame !== frame || selection.hash !== hash) return
+  if (!selection.members.some(({ index }) => index === measure.index)) return
+  const { nested: _alone, ...own } = measure
+  selection = {
+    ...selection,
+    members: selection.members.map((member) =>
+      member.index === measure.index ? { ...member, ...own } : member,
+    ),
+  }
+  changed()
 }
 
 /** The ghost held for the element `key` names, past its frame's edge, or null for none. */

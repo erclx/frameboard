@@ -5,19 +5,40 @@ import {
   isUnrendered,
   renderedHash,
 } from '@/shared/frame-bridge/elements'
-import type { Gap, GapLine, ShownGap } from '@/shared/frame-bridge/gap'
+import {
+  type Gap,
+  type GapLine,
+  placesFree,
+  type ShownGap,
+} from '@/shared/frame-bridge/gap'
 import type { FramePoint, PickedElement } from '@/shared/frame-bridge/messages'
 
+import { carriedAs, endLift, inFlow, isLiftable, lift, overHome } from './carry'
 import type { Handlers } from './handler'
-import { endPreviewMove, inFileOrder, previewMove } from './preview-move'
+import { shownMeasure } from './measure'
+import {
+  endPreviewMove,
+  inFileOrder,
+  isReordered,
+  previewMove,
+} from './preview-move'
+import { drawTogether, showPending, withPending } from './shared-paint'
 
 /** The page's root and wrapper elements, a point on which picks no element. */
 const FRAME_LEVEL = new Set(['html', 'body'])
 
-/** The topmost element under a frame point, or the topmost no lock holds when `unlocked`. */
-function topAt({ x, y }: FramePoint, unlocked: boolean): Element | null {
+/** The topmost element under a frame point past `over` and what it holds, or the topmost no lock holds when `unlocked`. */
+function topAt(
+  { x, y }: FramePoint,
+  unlocked: boolean,
+  over: Element | null = null,
+): Element | null {
   const drawn = document.elementsFromPoint(x, y)
-  return drawn.find((element) => !(unlocked && isLocked(element))) ?? null
+  return (
+    drawn.find(
+      (element) => !(unlocked && isLocked(element)) && !over?.contains(element),
+    ) ?? null
+  )
 }
 
 /** The element under a frame point and each ancestor below `body`, empty over the root or wrapper. */
@@ -202,17 +223,27 @@ function sitsBefore(
 }
 
 /**
- * The container and gap under a point, a point over an element that cannot
- * hold one taking its parent's gap and a locked one what sits behind it, read
- * along x in a row or grid, else y. A nested gap inside a shape says so.
+ * The container and gap under a point, read along x in a row or grid, else y.
+ * An element that cannot hold one gives its parent's gap, and a locked one or
+ * `free`, carried over the point, what sits behind it.
  */
-export function gapAt(at: FramePoint, nests: Nesting = 'none'): Gap | null {
+export function gapAt(
+  at: FramePoint,
+  nests: Nesting = 'none',
+  free: Element | null = null,
+): Gap | null {
   const body = document.body
   if (!body) return null
-  let container = topAt(at, true)
+  // An element carried free sits under its own pointer, and its parent holds it whatever else is there.
+  const home = free?.parentElement ?? null
+  let container = topAt(at, true, free)
   if (!container || !body.contains(container)) container = body
-  while (container && !holds(container, nests, at)) {
+  while (container && container !== home && !holds(container, nests, at)) {
     container = container.parentElement
+  }
+  // A parent that closed up without the element still takes it back over the box it drew.
+  if (free && home && container?.contains(home) && overHome(free, at)) {
+    container = home
   }
   const parent = container && elementIndex(document, container)
   if (!container || parent === null || parent === undefined) return null
@@ -300,8 +331,21 @@ function lineAt(
  * where the move would change nothing or could not land.
  */
 function moveGapAt(at: FramePoint, index: number): Gap | null {
-  const gap = gapAt(at, 'middle')
   const element = elementAt(document, index)
+  // Read as drawn, since a free element is out of the flow from its first step to its drop.
+  if (element && carriedAs(element) === 'free') {
+    return gapAt(at, 'none', element)
+  }
+  return inFlow(() => inFileOrder(() => siblingGapAt(at, element, index)))
+}
+
+/** The gap an element of a flex or grid container could move to, read with the page as its file has it. */
+function siblingGapAt(
+  at: FramePoint,
+  element: Element | null,
+  index: number,
+): Gap | null {
+  const gap = gapAt(at, 'middle')
   const parent = gap ? elementAt(document, gap.parent) : null
   if (!gap || !element || !parent || element.contains(parent)) return null
   const next = element.nextElementSibling
@@ -337,23 +381,43 @@ export const gapHandlers: Handlers = {
     const gap =
       carried === undefined
         ? gapAt(at, nests === true ? 'whole' : 'none')
-        : inFileOrder(() => moveGapAt(at, carried))
+        : moveGapAt(at, carried)
     return hash && gap ? { hash, gap } : null
   },
-  'preview-move': ({ index, hash, at }) => {
+  'preview-move': ({ index, hash, at, by }) => {
     const element =
       renderedHash(document) === hash ? elementAt(document, index) : null
-    const gap = at && element ? inFileOrder(() => moveGapAt(at, index)) : null
-    const parent = gap?.flow ? elementAt(document, gap.parent) : null
-    if (!gap || !element || !parent || parent !== element.parentElement) {
+    if (!element) {
+      showPending()
+      endLift()
       endPreviewMove()
-      return false
+      return null
     }
-    previewMove(
-      element,
-      gap.before === null ? null : elementAt(document, gap.before),
-    )
-    return true
+    const gap = at && withPending(() => moveGapAt(at, index))
+    const parent = gap?.flow ? elementAt(document, gap.parent) : null
+    if (gap && parent !== null && parent === element.parentElement) {
+      showPending()
+      endLift()
+      previewMove(
+        element,
+        gap.before === null ? null : elementAt(document, gap.before),
+      )
+      return shownMeasure(index)
+    }
+    const as = withPending(() => carriedAs(element))
+    const out = as === 'free' || !at || (gap !== null && placesFree(gap))
+    const step = () => {
+      if (by && as !== 'text' && out && isLiftable(element)) lift(element, by)
+      else endLift()
+      return shownMeasure(index)
+    }
+    // A reorder moves nodes rather than one style, so leaving it shows at once.
+    if (isReordered() || !isLiftable(element)) {
+      endPreviewMove()
+      return step()
+    }
+    const { value, at: shows } = drawTogether(element, step)
+    return value && { ...value, at: shows }
   },
   paint: ({ fill }) => paintOf(fill),
 }

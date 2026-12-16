@@ -10,15 +10,18 @@ import type { PlaceableKind } from '@/shared/asset-kinds'
 import { isComponentName } from '@/shared/components'
 import { LOCKED_ATTRIBUTE } from '@/shared/element-marks'
 import { VIEWER_FILE, VIEWER_TAG } from '@/shared/model-viewer'
+import type { Centered } from '@/shared/records/edit'
 import type { TokenRow } from '@/shared/records/tokens'
 import type { ShapePaint } from '@/shared/shape-paint'
 import { STARTER_FONTS } from '@/shared/starter-tokens'
 
 import { type Element, type FrameTree, hasTag, parseFrame } from './address'
 import { applyEdit, type EditRefused, refuse } from './apply'
+import { rawAttribute } from './attribute'
 import { type ElementSpan, spanText } from './element-span'
 import { statedName } from './elements'
 import type { Placed } from './place'
+import { declaredValues } from './style'
 
 /** What a placement tool writes, as `POST /api/frames/insert` names it. */
 export type InsertKind =
@@ -1133,13 +1136,30 @@ export function relocateMoved(
   }
 }
 
+/** What centers a text both ways in the shape holding it. */
+const CENTERING = [
+  { property: 'display', value: 'flex' },
+  { property: 'align-items', value: 'center' },
+  { property: 'justify-content', value: 'center' },
+] as const
+
+/** A placement, with the centering it added to the shape it went in. */
+export type CenteredPlaced =
+  | (Extract<Placed, { ok: true }> & { readonly centered?: Centered })
+  | EditRefused
+
 /**
  * Centers a text just placed into an empty `div`, as a drawn shape is, both
  * ways in the shape's flow, with no margin on the text, leaving a parent that
- * holds anything else as it was.
+ * holds anything else as it was. Answers what it added to the shape.
  */
-export function centerInShape(source: string, index: number): Placed {
-  const unchanged: Placed = { ok: true, html: source, spans: [], sized: [] }
+export function centerInShape(source: string, index: number): CenteredPlaced {
+  const unchanged: CenteredPlaced = {
+    ok: true,
+    html: source,
+    spans: [],
+    sized: [],
+  }
   const tree = parseFrame(source)
   const element = tree.elements[index]
   const parent = element?.parentNode
@@ -1154,17 +1174,18 @@ export function centerInShape(source: string, index: number): Placed {
         node.value.trim() === ''),
   )
   if (!alone) return unchanged
+  const shape = tree.elements.indexOf(parent)
+  const style = rawAttribute(source, parent, 'style') ?? ''
+  const declarations = CENTERING.flatMap((each) => {
+    const was = declaredValues(style, each.property).at(-1)
+    return was === each.value
+      ? []
+      : [{ ...each, ...(was === undefined ? {} : { was }) }]
+  })
   const shaped = applyEdit(
     source,
-    { index: tree.elements.indexOf(parent) },
-    {
-      kind: 'styles',
-      declarations: [
-        { property: 'display', value: 'flex' },
-        { property: 'align-items', value: 'center' },
-        { property: 'justify-content', value: 'center' },
-      ],
-    },
+    { index: shape },
+    { kind: 'styles', declarations: CENTERING },
   )
   if (!shaped.ok) return shaped
   const bare = applyEdit(
@@ -1178,5 +1199,34 @@ export function centerInShape(source: string, index: number): Placed {
     html: bare.html,
     spans: [shaped.span, bare.span],
     sized: [],
+    ...(declarations.length > 0
+      ? { centered: { index: shape, declarations } }
+      : {}),
   }
+}
+
+/**
+ * Takes back the centering an unused Text left on its shape, dropping only a
+ * declaration the shape still states as written, null where none is.
+ */
+export function uncenterShape(
+  source: string,
+  { index, declarations }: Centered,
+): Placed | null {
+  const shape = parseFrame(source).elements[index]
+  const style = shape ? (rawAttribute(source, shape, 'style') ?? '') : ''
+  const left = declarations.flatMap(({ property, value, was = '' }) =>
+    declaredValues(style, property).at(-1) === value
+      ? [{ property, value: was }]
+      : [],
+  )
+  if (left.length === 0) return null
+  const written = applyEdit(
+    source,
+    { index },
+    { kind: 'styles', declarations: left },
+  )
+  return written.ok
+    ? { ok: true, html: written.html, spans: [written.span], sized: [] }
+    : written
 }

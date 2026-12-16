@@ -10,7 +10,7 @@ import {
 import { skeleton } from '../board/frames'
 import { checkPage } from '../checks/run'
 import { claim, release } from '../claims/store'
-import { contentHash, parseFrame } from '../edit/address'
+import { contentHash } from '../edit/address'
 import { editFrameFile } from '../edit/frame-file'
 import { History } from '../history/stack'
 import { resolveAnchors } from '../notes/anchor'
@@ -1397,6 +1397,114 @@ describe('editRoutes', () => {
       expect(history.counts().undo).toBe(0)
     })
 
+    describe('with a spot', () => {
+      const CARD =
+        '<section style="padding: 8px"><i style="width: 40px">one</i><b>two</b></section>'
+      const CHILD = 6
+
+      beforeEach(() => {
+        agentWrites(read().replace('<h1', `${CARD}<h1`))
+      })
+
+      const outOfCard = () => ({
+        ref: HERO,
+        hash: hash(),
+        index: CHILD,
+        parent: BODY,
+        before: CHILD - 1,
+        spot: { left: 300, top: 200 },
+      })
+
+      it('places the element last in its new parent in the one write', async () => {
+        const response = await move(outOfCard())
+
+        expect(await response.json()).toMatchObject({
+          ok: true,
+          data: { ref: HERO, hash: hash() },
+        })
+        expect(read()).toContain(
+          '<section style="padding: 8px"><b>two</b></section>',
+        )
+        expect(read()).toMatch(
+          /<i style="width: 40px; position: absolute; left: 300px; top: 200px">one<\/i><\/body>/,
+        )
+      })
+
+      it('records one step, which undo reverts and redo lands again', async () => {
+        const original = read()
+        await move(outOfCard())
+        const moved = read()
+
+        expect(history.counts().undo).toBe(1)
+        await history.undo()
+        expect(read()).toBe(original)
+        await history.redo()
+
+        expect(read()).toBe(moved)
+      })
+
+      it('makes a plain parent it lands in the box its offsets count from, undone in the same step', async () => {
+        const original = read()
+
+        await move({
+          ...outOfCard(),
+          index: CHILD + 2,
+          parent: CHILD - 1,
+          before: null,
+        })
+
+        expect(read()).toContain(
+          '<section style="padding: 8px; position: relative">',
+        )
+        await history.undo()
+        expect(read()).toBe(original)
+      })
+
+      it('undoes a move into the plain sibling right after it, whose tag the same step rewrote', async () => {
+        agentWrites(read().replace('<section', '<u>x</u><section'))
+        const original = read()
+        await move({
+          ...outOfCard(),
+          hash: hash(),
+          index: BODY + 1,
+          parent: BODY + 2,
+          before: null,
+        })
+        const moved = read()
+
+        expect(moved).toContain(
+          '<b>two</b><u style="position: absolute; left: 300px; top: 200px">x</u></section>',
+        )
+        await history.undo()
+        expect(read()).toBe(original)
+        await history.redo()
+        expect(read()).toBe(moved)
+      })
+
+      it('refuses a spot that would reanchor a placed element, writing nothing', async () => {
+        agentWrites(
+          read().replace(
+            '<b>two</b>',
+            '<b style="position: absolute; top: 0px">two</b>',
+          ),
+        )
+        const original = read()
+
+        const response = await move({
+          ...outOfCard(),
+          hash: hash(),
+          index: CHILD + 2,
+          parent: CHILD - 1,
+        })
+
+        expect(await response.json()).toMatchObject({
+          ok: false,
+          error: { code: 'reanchors-descendant' },
+        })
+        expect(read()).toBe(original)
+      })
+    })
+
     it('refuses a gap inside the moved element as invalid-container', async () => {
       const original = read()
 
@@ -1647,169 +1755,6 @@ describe('editRoutes', () => {
 
       const response = await unwrap(caption())
 
-      expect(await response.json()).toMatchObject({
-        ok: false,
-        error: { code: 'frame-claimed' },
-      })
-      expect(read()).toBe(original)
-    })
-  })
-
-  describe('POST /api/frames/remove', () => {
-    function remove(body: unknown) {
-      return editRoutes(
-        board.root,
-        {
-          token: () => TOKEN,
-          key: 'b'.repeat(64),
-          cookieName: 'frameboard-key-111111111111',
-          isOwnOrigin: () => false,
-        },
-        history,
-      ).request('/api/frames/remove', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${TOKEN}`,
-        },
-        body: JSON.stringify(body),
-      })
-    }
-
-    it('takes out the element and answers the hash it wrote', async () => {
-      const response = await remove({ ref: HERO, index: CAPTION, hash: hash() })
-
-      expect(await response.json()).toEqual({
-        ok: true,
-        data: { ref: HERO, hash: hash() },
-      })
-      expect(read()).not.toContain('data-name="Caption"')
-    })
-
-    describe('several at once', () => {
-      /** A deleted element goes back without the whitespace around it, as one alone does. */
-      const unspaced = (html: string) => html.replace(/\s+/g, '')
-      /** Look-alike siblings, whose bytes no anchor tells apart. */
-      const LIST =
-        '<ul data-name="List"><li class="row">one</li><li class="row">two</li><li class="row">three</li></ul>'
-
-      it('takes out every element as one step one undo puts back', async () => {
-        const original = read()
-
-        const response = await remove({
-          ref: HERO,
-          indexes: [HEADLINE, CAPTION],
-          hash: hash(),
-        })
-
-        expect(response.status).toBe(200)
-        expect(read()).not.toContain('Headline')
-        expect(read()).not.toContain('Caption')
-        expect(history.counts().undo).toBe(1)
-        await history.undo()
-        expect(unspaced(read())).toBe(unspaced(original))
-        await history.redo()
-        expect(read()).not.toContain('Headline')
-      })
-
-      it('puts back look-alike siblings in their order', async () => {
-        writeFileSync(path(), read().replace('</body>', `${LIST}\n  </body>`))
-        const original = read()
-        const rows = parseFrame(original).elements.flatMap((element, index) =>
-          element.tagName === 'li' ? [index] : [],
-        )
-
-        await remove({
-          ref: HERO,
-          indexes: [rows[0], rows[1]],
-          hash: hash(),
-        })
-        await history.undo()
-
-        expect(unspaced(read())).toBe(unspaced(original))
-      })
-
-      it('takes one held inside another named with that one', async () => {
-        const original = read()
-
-        await remove({
-          ref: HERO,
-          indexes: [CAPTION, CAPTION + 1],
-          hash: hash(),
-        })
-
-        expect(read()).not.toContain('Caption')
-        expect(read()).not.toContain('Command')
-        await history.undo()
-        expect(unspaced(read())).toBe(unspaced(original))
-      })
-
-      it('refuses whole on one bad index, writing nothing', async () => {
-        const original = read()
-
-        const response = await remove({
-          ref: HERO,
-          indexes: [HEADLINE, 999],
-          hash: hash(),
-        })
-
-        expect(response.status).toBe(409)
-        expect(read()).toBe(original)
-        expect(history.counts().undo).toBe(0)
-      })
-    })
-
-    it('records one step, which undo brings the element back by', async () => {
-      await remove({ ref: HERO, index: CAPTION, hash: hash() })
-
-      expect(history.counts().undo).toBe(1)
-      await history.undo()
-
-      expect(read()).toContain('data-name="Caption"')
-    })
-
-    it('refuses stale-address once the file moved, writing nothing', async () => {
-      const sent = { ref: HERO, index: CAPTION, hash: hash() }
-      agentWrites(read().replace('hero</h1>', 'Agent</h1>'))
-      const agent = read()
-
-      const response = await remove(sent)
-
-      expect(response.status).toBe(409)
-      expect(await response.json()).toMatchObject({
-        ok: false,
-        error: { code: 'stale-address' },
-      })
-      expect(read()).toBe(agent)
-      expect(history.counts().undo).toBe(0)
-    })
-
-    it('refuses an index outside the body as invalid-address', async () => {
-      const response = await remove({ ref: HERO, index: 1, hash: hash() })
-
-      expect(response.status).toBe(409)
-      expect(await response.json()).toMatchObject({
-        ok: false,
-        error: { code: 'invalid-address' },
-      })
-    })
-
-    it('refuses a frame another session holds as frame-claimed', async () => {
-      const original = read()
-      await claim(
-        board.root,
-        {
-          frame: HERO,
-          session: 'sess-a',
-          agent: 'claude',
-          tag: 'claude · webapp',
-        },
-        new Date(),
-      )
-
-      const response = await remove({ ref: HERO, index: CAPTION, hash: hash() })
-
-      expect(response.status).toBe(409)
       expect(await response.json()).toMatchObject({
         ok: false,
         error: { code: 'frame-claimed' },

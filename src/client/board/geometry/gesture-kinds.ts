@@ -1,4 +1,8 @@
-import type { ResizeRead } from '@/shared/frame-bridge/live-element'
+import type {
+  CarriedAs,
+  ResizeRead,
+  ShownMeasure,
+} from '@/shared/frame-bridge/live-element'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 
 import type { GroupMember, MemberEdit } from '../element/group'
@@ -92,8 +96,22 @@ export type Gesture =
       /** Whether Alt is down, so the drag draws a copy and the element holds. */
       copying: boolean
     }
-  /** A drag carrying the selected element, dropped into the gap under release, or over bare canvas into a frame of its own. */
-  | { kind: 'carry'; key: ElementKey; box: Box | null }
+  /**
+   * A drag carrying the selected element in the flow, dropped where it draws in
+   * a plain container, into the gap under release in flex or grid, or over
+   * bare canvas into a frame of its own.
+   */
+  | {
+      kind: 'carry'
+      key: ElementKey
+      box: Box | null
+      /** Whether it follows the pointer, never moves as words of a run do, or moves among its siblings when null. */
+      as: CarriedAs | null
+      /** How far the drag carried it, in its frame's whole pixels, which the drop lands it by. */
+      by: Point
+      /** Where the frame draws the last step, so the outline holds there after a release. */
+      drawn: Promise<ShownMeasure | null>
+    }
   /** A press on a corner of several selected elements' box, which a drag turns into a scale of them. */
   | { kind: 'group-corner'; corner: Corner }
   /** A drag of several selected elements, each free one moved as far, written as one step on release. */

@@ -7,6 +7,7 @@ import {
   readBridgeMessage,
   REFUSED,
   replyValue,
+  sentAt,
 } from '@/shared/frame-bridge/messages'
 
 /**
@@ -22,6 +23,28 @@ interface Open {
   origin: string
   resolve: (value: unknown) => void
   onPush?: (value: unknown) => void
+}
+
+/** How far the board's clock runs ahead of each frame page's, at most, off its quickest message yet. */
+const aheadOf = new WeakMap<Window, number>()
+
+/**
+ * A moment on a frame page's own clock as the board's clock reads it. The gap
+ * comes off the messages the page sent, since a wall clock stepped while a
+ * tab is open parts the epochs two pages started with.
+ */
+export function onBoardClock(iframe: HTMLIFrameElement, at: number): number {
+  const page = iframe.contentWindow
+  return at + ((page && aheadOf.get(page)) ?? 0)
+}
+
+/** Takes one message's gap, whose crossing only adds to it, so the smallest one seen is the closest. */
+function readClock(event: MessageEvent): void {
+  const sent = sentAt(event.data)
+  const page = event.source as Window | null
+  if (sent === null || !page) return
+  const gap = performance.now() - sent
+  aheadOf.set(page, Math.min(aheadOf.get(page) ?? Infinity, gap))
 }
 
 const open = new Map<string, Open>()
@@ -169,6 +192,7 @@ function listen(): void {
     const held = typeof id === 'string' ? open.get(id) : undefined
     if (!held || event.source !== held.target) return
     const message = readBridgeMessage(event, held.origin)
+    if (message) readClock(event)
     if (message?.kind === 'reply') {
       const value = message.ok ? replyValue(held.op, message.value) : REFUSED
       if (!held.onPush || value === REFUSED) open.delete(message.id)
@@ -206,6 +230,11 @@ function heardShown(event: MessageEvent): void {
   const message = readBridgeMessage(event, originOf(iframe))
   if (message?.kind !== 'shown') return
   if (message.hash === null) pages.delete(message.page)
-  else pages.set(message.page, iframe)
+  else {
+    // A page heard first starts a clock of its own, though it shows in the same window.
+    if (!known && iframe.contentWindow) aheadOf.delete(iframe.contentWindow)
+    pages.set(message.page, iframe)
+    readClock(event)
+  }
   for (const listener of shownListeners) listener(iframe, message.hash)
 }

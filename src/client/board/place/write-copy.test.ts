@@ -13,7 +13,15 @@ import {
   forgetDuplicate,
   pasteHeldElements,
 } from './write'
-import { ANSWERED, COLUMN, HASH, HERO, mount, server } from './write-harness'
+import {
+  ANSWERED,
+  COLUMN,
+  HASH,
+  HERO,
+  mount,
+  server,
+  STACK,
+} from './write-harness'
 
 describe('copying an element on an Alt drag', () => {
   const FIRST_DIV = { frame: HERO.ref, index: 4, hash: HASH }
@@ -50,8 +58,10 @@ describe('copying an element on an Alt drag', () => {
     })
 
   describe('in the flow', () => {
+    const BY = { x: 30, y: 60 }
+
     it('sends a copy to the gap under the point and selects it, keeping the original', async () => {
-      const container = await mount(COLUMN)
+      const container = await mount(STACK)
       const selection = createSelectionStore()
       const { sent, send } = server(200, {
         ok: true,
@@ -64,6 +74,7 @@ describe('copying an element on an Alt drag', () => {
         [HERO],
         { x: HERO.box.x + 50, y: HERO.box.y + 70 },
         FIRST_DIV,
+        BY,
         { selection, live: createLiveStore(), send, tree: treeOf() },
       )
 
@@ -81,7 +92,7 @@ describe('copying an element on an Alt drag', () => {
     })
 
     it('lands the copy right after the original released at its own place', async () => {
-      const container = await mount(COLUMN)
+      const container = await mount(STACK)
       const { sent, send } = server(200, {
         ok: true,
         data: { ref: HERO.ref, index: 5, hash: ANSWERED },
@@ -93,6 +104,7 @@ describe('copying an element on an Alt drag', () => {
         [HERO],
         { x: HERO.box.x + 50, y: HERO.box.y + 30 },
         FIRST_DIV,
+        BY,
         {
           selection: createSelectionStore(),
           live: createLiveStore(),
@@ -105,7 +117,7 @@ describe('copying an element on an Alt drag', () => {
     })
 
     it('refuses a release outside its own frame, sending nothing', async () => {
-      const container = await mount(COLUMN)
+      const container = await mount(STACK)
       const { sent, send } = server(200, {})
       const told: string[] = []
 
@@ -115,6 +127,7 @@ describe('copying an element on an Alt drag', () => {
         [HERO],
         { x: 10, y: 10 },
         FIRST_DIV,
+        BY,
         {
           selection: createSelectionStore(),
           live: createLiveStore(),
@@ -125,6 +138,47 @@ describe('copying an element on an Alt drag', () => {
       )
 
       expect([copied, sent, told]).toEqual([null, [], ['Nothing duplicated']])
+    })
+
+    it('lands the copy where the drag drew it in a plain container, at the size it drew', async () => {
+      const container = await mount(COLUMN)
+      const { sent, send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, index: 6, hash: ANSWERED },
+      })
+
+      await copyElement(
+        container,
+        'studio/home',
+        [HERO],
+        { x: HERO.box.x + 80, y: HERO.box.y + 75 },
+        FIRST_DIV,
+        BY,
+        {
+          selection: createSelectionStore(),
+          live: createLiveStore(),
+          send,
+          tree: treeOf(),
+        },
+      )
+
+      expect(sent).toEqual([
+        {
+          ref: HERO.ref,
+          hash: HASH,
+          parent: 3,
+          before: null,
+          element: { kind: 'copy', index: 4 },
+          at: { left: 30, top: 60, width: 400, height: 40, pin: true },
+        },
+      ])
+      // The original stands in the flow again, as an Alt drag holds it.
+      expect(
+        container
+          .querySelector('iframe')
+          ?.contentDocument?.querySelector('main > div')
+          ?.getAttribute('style'),
+      ).toBe('height:40px')
     })
   })
 

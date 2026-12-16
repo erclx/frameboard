@@ -16,9 +16,11 @@ import {
   type PinCorner,
   type ResizeKind,
   type ResizeRead,
+  type ShownMeasure,
 } from '@/shared/frame-bridge/live-element'
 import type { FrameBox } from '@/shared/frame-bridge/messages'
 
+import { carriedAs } from './carry'
 import { drawnRect, drawsBox } from './drawn-box'
 import type { Handlers } from './handler'
 import { readLayout } from './live-element'
@@ -217,19 +219,31 @@ function measured(
   indexes: readonly number[],
   elements: readonly Element[],
 ): MemberMeasure[] {
-  return elements.map((element, at) => ({
-    index: indexes[at] ?? 0,
-    box: rounded(element),
-    read: readResize(element),
-    ...(takesTurn(element) ? { turns: true } : {}),
-    placed: placedIn(element, []),
-    nested: elements.some(
-      (other) => other !== element && other.contains(element),
-    ),
-    margin: marginsOf(element),
-    ...(isLocked(element) ? { locked: true } : {}),
-    ...(drawsBox(element) ? {} : { unboxed: true }),
-  }))
+  return elements.map((element, at) => {
+    const carried = carriedAs(element)
+    return {
+      index: indexes[at] ?? 0,
+      box: rounded(element),
+      read: readResize(element),
+      ...(takesTurn(element) ? { turns: true } : {}),
+      placed: placedIn(element, []),
+      nested: elements.some(
+        (other) => other !== element && other.contains(element),
+      ),
+      ...(carried ? { carriedAs: carried } : {}),
+      margin: marginsOf(element),
+      ...(isLocked(element) ? { locked: true } : {}),
+      ...(drawsBox(element) ? {} : { unboxed: true }),
+    }
+  })
+}
+
+/** The element at `index` as the page draws it now, null for a page never stamped or holding none there. */
+export function shownMeasure(index: number): ShownMeasure | null {
+  const hash = renderedHash(document)
+  const element = elementAt(document, index)
+  const [measure] = element ? measured([index], [element]) : []
+  return hash !== null && measure ? { hash, measure } : null
 }
 
 /**

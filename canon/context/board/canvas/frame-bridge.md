@@ -41,6 +41,16 @@ Holds the contract both sides import, since the frame bundle may import nothing 
 - A step's meaning sits one level up in `src/shared/present-steps.ts`, which the presented page, the server's element tree, and the Steps list all call, so a number or a bad value never means two things
 - `model-transform` pushes the attributes to write, since it waits on a viewer that frames its camera on a load and never on a live scale, and holds only what that framing would not answer
 
+### `src/frame-bridge/shared-paint.ts`
+
+Owns the timing contract between a drag's shape and its outline, since the frame and the board paint in processes of their own. `drawTogether` draws a step, measures it, and puts it back in one task, then shows it in the first paint at or past the `at` its answer names.
+
+- The board moves the outline in that same paint, through `holdAtPaint` in `src/client/board/element/measures.ts`
+- `at` is on the frame page's own clock, and `onBoardClock` in the channel reads the gap off the quickest message that page sent, since a stepped wall clock parts the epochs two pages started with
+- `at` is 6 ms past the answer, which one core needs for it to cross and which keeps the shape in the paint it had before
+- `preview-styles` and `preview-move` wait this way, `gap-at` and `lift-at` read the waiting step and leave it, and any other op shows it at once
+- A reorder moves nodes rather than one style, so it shows at once, and a page painting nothing shows a step after 100 ms
+
 ## Gotchas
 
 - A source run builds the bridge in memory once per process, so a change under `src/frame-bridge/` needs `bun run dev` restarted to reach a frame

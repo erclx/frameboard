@@ -2,11 +2,13 @@ import { toast } from '@/client/components/ui/toast'
 import { type LiveStore, liveStore } from '@/client/live/store'
 import { type Held, type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
+import { placesFree } from '@/shared/frame-bridge/gap'
 import type { Placement } from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
 import { clearOf, drawnExtent } from '@/shared/frame-widths'
 import { elementFrameName, NAME_MAX_LENGTH, nextFreeName } from '@/shared/names'
 import type {
+  Centered,
   ExtractResult,
   InsertResult,
   MoveResult,
@@ -55,8 +57,14 @@ import {
 } from './asset-size'
 import { crossInto } from './cross'
 import type { FlowGuess } from './flow-guess'
-import { type FrameGap, gapUnder, moveGapUnder } from './gap'
-import { placesFree } from './tool'
+import {
+  type FrameGap,
+  gapUnder,
+  type LandedSpot,
+  landingAt,
+  moveGapUnder,
+  spotIn,
+} from './gap'
 
 /** What a placement tool writes, as `POST /api/frames/insert` names it. */
 export type PlacedKind =
@@ -95,6 +103,11 @@ interface PlaceFileDeps extends PlaceDeps {
 /** The side a Rectangle or an Ellipse takes with no drag, as the insert route writes it. */
 const SHAPE_SIDE = 100
 
+/** An element a tool placed, with the centering a Text wrote on the shape it landed in. */
+export interface PlacedKey extends ElementKey {
+  centered?: Centered
+}
+
 /**
  * Places one element at the gap under a point in the frame's turn, free where
  * `placesFree` says so. A held frame or an unloaded iframe is refused with
@@ -117,7 +130,7 @@ export async function placeElement(
     corner,
     component,
   }: PlaceDeps = {},
-): Promise<ElementKey | null> {
+): Promise<PlacedKey | null> {
   const under = await gapUnder(container, frames, at, kind === 'text')
   if (!under || (kind === 'asset' && !asset)) return null
   if (kind === 'component' && component === undefined) return null
@@ -469,9 +482,9 @@ function pageFrames(
 }
 
 /**
- * Moves the selected element to the gap under a point, in its own frame or
- * into the other one there, sending nothing where the move would change
- * nothing or a frame is held.
+ * Lands the selected element where a drag `by` this far dropped it, in its own
+ * frame or another: free in a plain container, else in the gap. Sends nothing
+ * for no change, a page reloaded to other bytes, or a held frame.
  */
 export async function moveElement(
   container: ParentNode,
@@ -479,6 +492,7 @@ export async function moveElement(
   frames: readonly FrameRecord[],
   at: BoardPoint,
   key: ElementKey,
+  by: BoardPoint,
   {
     selection = selectionStore,
     live = liveStore,
@@ -486,16 +500,36 @@ export async function moveElement(
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
   }: Omit<PlaceDeps, 'mode' | 'size'> = {},
 ): Promise<ElementKey | null> {
-  const under = await moveGapUnder(container, frames, at, key)
+  const deps = { selection, live, send, notify }
+  // Asked together, so both read the page the release left.
+  const [under, landing] = await Promise.all([
+    moveGapUnder(container, frames, at, key),
+    landingAt(container, frames, key, by),
+  ])
   if (!under) return null
-  if (under.frame.ref !== key.frame) {
-    const crossed = await crossInto(under, page, [{ key, box: null }], {
-      selection,
-      live,
-      send,
-      notify,
+  const free = placesFree(under.gap)
+  const own = under.frame.ref === key.frame
+  if ((free && !landing) || (own && under.hash !== key.hash)) {
+    notify({
+      title: 'Nothing moved',
+      description: 'The frame changed during the drag, so nothing was written.',
     })
+    return null
+  }
+  if (!own) {
+    const crossed = await crossInto(
+      under,
+      page,
+      [{ key, box: null, landing: free ? landing : null }],
+      deps,
+    )
     return crossed?.[0] ?? null
+  }
+  const spot = free && landing ? spotIn(under, landing) : null
+  if (spot && landing?.parent === under.gap.parent) {
+    if (by.x === 0 && by.y === 0) return null
+    const placed = await placeFree(page, key, spot, deps)
+    return placed ? (selection.getState().element ?? null) : null
   }
   return writeAtGap(
     under,
@@ -507,7 +541,8 @@ export async function moveElement(
         hash: from,
         index: key.index,
         parent: under.gap.parent,
-        before: under.gap.before,
+        before: spot ? null : under.gap.before,
+        ...(spot ? { spot } : {}),
       },
     }),
     (moved) => selectElement(selection, page, moved),
@@ -549,7 +584,7 @@ async function sendCopy(
   page: string,
   key: ElementKey,
   gap: { parent: number; before: number | null },
-  at: { left: number; top: number } | undefined,
+  at: { left: number; top: number } | LandedSpot | undefined,
   {
     selection = selectionStore,
     live = liveStore,
@@ -581,9 +616,9 @@ async function sendCopy(
 }
 
 /**
- * Lands one copy of an element in the flow at the gap under a point in its own
- * frame, or right after it where that gap is its own place, keeping the
- * original where it was. An Alt drag's release, refused outside its frame.
+ * Lands one copy of an element where an Alt drag `by` this far dropped it, as
+ * `moveElement` lands it, or right after the original where the gap there is
+ * its own place. Refused outside its frame.
  */
 export async function copyElement(
   container: ParentNode,
@@ -591,6 +626,7 @@ export async function copyElement(
   frames: readonly FrameRecord[],
   at: BoardPoint,
   key: ElementKey,
+  by: BoardPoint,
   {
     tree = treeAtHash,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
@@ -606,7 +642,19 @@ export async function copyElement(
   }
   const source = await copySource(key, tree)
   if (typeof source === 'string') return refuse(source)
-  const under = await moveGapUnder(container, frames, at, key)
+  const [under, landing] = await Promise.all([
+    moveGapUnder(container, frames, at, key),
+    landingAt(container, frames, key, by),
+  ])
+  if (under && landing && placesFree(under.gap)) {
+    return sendCopy(
+      page,
+      key,
+      { parent: under.gap.parent, before: null },
+      spotIn(under, landing),
+      { ...deps, notify },
+    )
+  }
   const gap =
     under?.gap ?? gapAfter(source.held.elements, key.index, source.held.body)
   if (!gap)
@@ -1099,7 +1147,7 @@ async function writeAtGap(
   request: (from: string) => { url: string; body: unknown },
   land: (key: ElementKey) => void,
   deps: Required<Pick<PlaceDeps, 'live' | 'send' | 'notify'>>,
-): Promise<ElementKey | null> {
+): Promise<PlacedKey | null> {
   const keyOf = ({ index, hash }: InsertResult | MoveResult) => ({
     frame: ref,
     index,
@@ -1113,7 +1161,9 @@ async function writeAtGap(
     (written) => land(keyOf(written)),
     deps,
   )
-  return answer && keyOf(answer)
+  if (!answer) return null
+  const centered = 'centered' in answer ? answer.centered : undefined
+  return { ...keyOf(answer), ...(centered ? { centered } : {}) }
 }
 
 /**
@@ -1173,6 +1223,11 @@ async function writeShifting<T extends { hash: string }>(
   return landed
 }
 
+type DeleteDeps = Omit<PlaceDeps, 'mode'> & {
+  /** The centering one unused Text wrote on its shape, taken back in the same step. */
+  uncenter?: Centered
+}
+
 /**
  * Deletes the selected element and its subtree in the frame's turn, waiting
  * under a claim as an element edit does rather than racing that session.
@@ -1180,7 +1235,7 @@ async function writeShifting<T extends { hash: string }>(
 export function deleteElement(
   page: string,
   key: ElementKey,
-  deps: Omit<PlaceDeps, 'mode'> = {},
+  deps: DeleteDeps = {},
 ): Promise<boolean> {
   return deleteElements(page, [key], deps)
 }
@@ -1190,12 +1245,21 @@ export function deleteElement(
  * the browser keeps past the page, since the frame's turn and a claim's
  * wait would hold it until the page is gone. A refusal goes unread.
  */
-export function deleteOnLeave(key: ElementKey, send: typeof fetch = fetch) {
+export function deleteOnLeave(
+  key: ElementKey,
+  uncenter?: Centered,
+  send: typeof fetch = fetch,
+) {
   void send('/api/frames/remove', {
     method: 'POST',
     keepalive: true,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ref: key.frame, index: key.index, hash: key.hash }),
+    body: JSON.stringify({
+      ref: key.frame,
+      index: key.index,
+      hash: key.hash,
+      ...(uncenter ? { uncenter } : {}),
+    }),
   }).catch(() => {})
 }
 
@@ -1233,7 +1297,8 @@ export async function deleteElements(
     live = liveStore,
     send = fetch,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
-  }: Omit<PlaceDeps, 'mode'> = {},
+    uncenter,
+  }: DeleteDeps = {},
 ): Promise<boolean> {
   const [key] = keys
   if (!key) return false
@@ -1260,7 +1325,12 @@ export async function deleteElements(
             return await writeBoard<RemoveResult>(
               '/api/frames/remove',
               keys.length === 1
-                ? { ref, index: key.index, hash: from }
+                ? {
+                    ref,
+                    index: key.index,
+                    hash: from,
+                    ...(uncenter ? { uncenter } : {}),
+                  }
                 : { ref, indexes: keys.map(({ index }) => index), hash: from },
               'POST',
               send,
@@ -1330,6 +1400,8 @@ export interface FreeSpot {
   height?: number
   /** For text alone, `nowrap` keeps one line on its line and `wrap` keeps wrapped lines at the rendered width. */
   line?: 'nowrap' | 'wrap'
+  /** Writes the size over a rule counting from the parent too, as a drag does. */
+  pin?: boolean
   /** The parent's CSS size on each axis the element held in the flow, which the placement freezes. */
   parent?: { width?: number; height?: number }
 }
