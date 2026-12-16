@@ -17,33 +17,50 @@ interface CheckState {
   latest: NewRelease | null
 }
 
+export interface ReleaseAnswer {
+  /** The newest release this check or the last one knew, null when the app runs it. */
+  release: NewRelease | null
+  /** When a request last got an answer, null before any did. */
+  checkedAt: string | null
+  failed: boolean
+}
+
 export interface ReleaseCheckOptions {
   /** The running app's version. */
   version: string
   /** Where the last check is kept, so the app asks at most once a day. */
   statePath: string
+  /** Asks whatever the daily limit says, as a person's own check does. */
+  forced?: boolean
   fetch?: typeof globalThis.fetch
   now?: Date
 }
 
 /**
  * The latest GitHub release when it is newer than the app, asked at most once
- * a day. It never downloads, and a failed request reads as no news.
+ * a day unless forced. It never downloads, and a failed request keeps what the
+ * last one learned.
  */
 export async function checkRelease({
   version,
   statePath,
+  forced = false,
   fetch = globalThis.fetch,
   now = new Date(),
-}: ReleaseCheckOptions): Promise<NewRelease | null> {
+}: ReleaseCheckOptions): Promise<ReleaseAnswer> {
   const last = await readState(statePath)
-  if (last && now.getTime() - Date.parse(last.checkedAt) < DAY_MS) {
-    return newerOf(last.latest, version)
+  const known = {
+    release: newerOf(last?.latest ?? null, version),
+    checkedAt: last?.checkedAt ?? null,
+  }
+  if (!forced && last && now.getTime() - Date.parse(last.checkedAt) < DAY_MS) {
+    return { ...known, failed: false }
   }
   const latest = await fetchLatest(fetch)
-  if (latest === undefined) return newerOf(last?.latest ?? null, version)
-  await writeState(statePath, { checkedAt: now.toISOString(), latest })
-  return newerOf(latest, version)
+  if (latest === undefined) return { ...known, failed: true }
+  const checkedAt = now.toISOString()
+  await writeState(statePath, { checkedAt, latest })
+  return { release: newerOf(latest, version), checkedAt, failed: false }
 }
 
 /** True when `candidate` is a later `major.minor.patch` than `current`, a leading `v` allowed. */

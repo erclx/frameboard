@@ -1,4 +1,4 @@
-import { CircleHelp, Keyboard } from 'lucide-react'
+import { CircleHelp, Keyboard, Settings } from 'lucide-react'
 
 import {
   characterKeysOn,
@@ -14,7 +14,7 @@ import {
 import { openOverlay } from './overlay'
 
 /**
- * Registers the palette and help actions app-wide, `?` binding the symbol,
+ * Registers the palette, settings, and help actions app-wide, `?` binding the symbol,
  * which a layout without Shift+Slash still types.
  */
 export function registerPaletteActions(): () => void {
@@ -34,6 +34,19 @@ export function registerPaletteActions(): () => void {
       keys: ['Shift+?'],
       run: () => openOverlay('shortcuts'),
       command: { label: 'Keyboard shortcuts', icon: CircleHelp },
+    },
+    {
+      id: 'settings.open',
+      label: 'Settings',
+      group: 'help',
+      // The symbol rather than its code, so every layout's comma opens it.
+      keys: ['$mod+,'],
+      run: () => openOverlay('settings'),
+      command: {
+        label: 'Settings',
+        icon: Settings,
+        keywords: ['preferences', 'options', 'version', 'updates', 'about'],
+      },
     },
     {
       id: 'help.characterKeys',

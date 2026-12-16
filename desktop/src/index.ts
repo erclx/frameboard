@@ -9,6 +9,7 @@ import {
   dialog,
   ipcMain,
   type IpcMainInvokeEvent,
+  Menu,
   Notification,
   shell,
 } from 'electron'
@@ -16,20 +17,39 @@ import { AppImageUpdater, type AppUpdater, NsisUpdater } from 'electron-updater'
 
 import { openFolderTarget } from '@/server/board/root'
 import { listServers } from '@/server/servers/registry'
-import { DESKTOP_AGENT_TOKEN } from '@/shared/desktop-pick'
+import {
+  type CaptureBrowserState,
+  DESKTOP_AGENT_TOKEN,
+  type DesktopMessage,
+} from '@/shared/desktop-pick'
 import { FrameboardError } from '@/shared/errors'
 
-import { installCaptureBrowser } from './capture-browser'
-import { boardPick, desktopPick, isLoopback, launch, startBoards } from './main'
-import { offerLabel, setAppMenu } from './menu'
+import { hasCaptureBrowser, installCaptureBrowser } from './capture-browser'
+import { LINKS } from './links'
+import {
+  boardRequest,
+  desktopRequest,
+  isBoardPage,
+  isLoopback,
+  launch,
+  messageScript,
+  startBoards,
+} from './main'
+import { type MenuSheet, menuTemplate, offerLabel } from './menu'
+import { readAutomaticUpdates, writeAutomaticUpdates } from './preferences'
 import { checkRelease } from './release-check'
 import { appSpawn, createServers, runsOn } from './servers'
 import type { OpenResult } from './start/preload'
+import { updateDialog } from './update-dialog'
 import {
+  createUpdates,
   firstNotice,
+  installSource,
+  linkSource,
+  offerOf,
   updateMode,
   type UpdateOffer,
-  watchUpdates,
+  type Updates,
 } from './updates'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -59,8 +79,22 @@ const servers = createServers({
 })
 let window: BrowserWindow | null = null
 let firstLaunch = false
-let offer: UpdateOffer | null = null
+let updates: Updates | null = null
 let updater: AppUpdater | null = null
+let captureBrowser: CaptureBrowserState = 'missing'
+/** One page a window shows, from its navigation on. */
+interface Visit {
+  /** The board's own origin, null on the start card, which takes no message, and until the board is confirmed. */
+  origin: string | null
+  /** Settles once the board is confirmed and its page listens. */
+  ready: Promise<void>
+}
+
+const shown = new Map<BrowserWindow, Visit>()
+let focused: BrowserWindow | null = null
+/** Whether the menu was last built for a window on a board, so a focus change rebuilds it only when that turns. */
+let onBoardInMenu = false
+let checkingFromMenu = false
 // Held so a clicked notification is not collected before its click arrives.
 let notice: Notification | null = null
 let restartIntoUpdate = false
@@ -83,7 +117,15 @@ async function ready(): Promise<void> {
     app.setAppUserModelId('dev.frameboard.desktop')
   // Lets a board page tell it runs inside the app, which routes the rail's opens here.
   app.userAgentFallback = `${app.userAgentFallback} ${DESKTOP_AGENT_TOKEN}${app.getVersion()}`
+  app.setAboutPanelOptions({
+    applicationName: 'Frameboard',
+    applicationVersion: app.getVersion(),
+    website: LINKS.repository,
+    // The copy `asarUnpack` leaves outside the archive, which the panel cannot read into.
+    iconPath: join(here, 'icon.png').replace('app.asar', 'app.asar.unpacked'),
+  })
   handleStartCard()
+  updates = await createAppUpdates()
   menu()
   window = createWindow()
   await launch({
@@ -91,7 +133,8 @@ async function ready(): Promise<void> {
     showBoard: (url) => show(url),
     showStart: () => showStart(),
   })
-  startUpdates()
+  updates.start(DAY_MS)
+  await readCaptureBrowser()
 }
 
 function createWindow(): BrowserWindow {
@@ -115,14 +158,31 @@ function createWindow(): BrowserWindow {
   created.on('closed', () => {
     window = null
   })
+  connectWindow(created)
+  return created
+}
+
+/**
+ * Wires a window to the app: the links it may follow, the requests its board
+ * page makes, and the state that page hears. Every window gets the same, since
+ * a board opened in a new tab is the same board.
+ */
+function connectWindow(created: BrowserWindow): void {
+  shown.set(created, { origin: null, ready: Promise.resolve() })
+  created.on('closed', () => {
+    shown.delete(created)
+    if (focused === created) focused = null
+  })
+  created.webContents.on('did-navigate', (_event, url) =>
+    noteShown(created, url),
+  )
   created.webContents.on('will-navigate', (event, url) => {
-    const pick = desktopPick(url)
-    if (pick) {
+    if (desktopRequest(url)) {
       event.preventDefault()
-      // Only a board's own page opens it, never a frame's direct link or its page loaded into the window.
+      // Only a board's own page asks, never a frame's direct link or its page loaded into the window.
       const main = created.webContents.mainFrame
       if (event.initiator?.frameTreeNodeId === main.frameTreeNodeId) {
-        void pickFromBoard(url, main.url)
+        void answerBoard(url, main.url, created)
       }
       return
     }
@@ -135,7 +195,64 @@ function createWindow(): BrowserWindow {
     else openOutside(url)
     return { action: 'deny' }
   })
-  return created
+}
+
+/** The window the menu acts on, the one last used or else the first. */
+function usedWindow(): BrowserWindow | null {
+  return focused ?? window
+}
+
+/** Keeps which board a window shows, which the menu's board items and every message wait on. */
+function noteShown(created: BrowserWindow, url: string): void {
+  const listening = new Promise<void>((resolve) => {
+    created.webContents.once('dom-ready', () => resolve())
+  })
+  const confirm = async () => {
+    const onBoard = isBoardPage(url, await listServers())
+    // A later navigation or a closed window has put this visit behind it.
+    if (shown.get(created) !== visit) return
+    visit.origin = onBoard ? new URL(url).origin : null
+    menu()
+    await listening
+    tellState([created])
+  }
+  const visit: Visit = { origin: null, ready: Promise.resolve() }
+  shown.set(created, visit)
+  visit.ready = confirm()
+}
+
+/** Opens a sheet once the window's page can hear it, so a pick made as a board loads still lands. */
+async function openSheet(
+  target: BrowserWindow,
+  sheet: MenuSheet,
+  byKey: boolean,
+): Promise<void> {
+  const visit = shown.get(target)
+  await visit?.ready
+  if (shown.get(target) === visit) tell(target, { type: 'open', sheet, byKey })
+}
+
+/** Raises a message in a window's own page while that page is a running board's. */
+function tell(target: BrowserWindow, message: DesktopMessage): void {
+  const origin = shown.get(target)?.origin
+  if (!origin) return
+  const main = target.webContents.mainFrame
+  if (!isBoardPage(main.url, [{ url: origin }])) return
+  // A page gone before the script lands hears the state again on its next load.
+  main.executeJavaScript(messageScript(message)).catch(() => {})
+}
+
+function tellState(targets: Iterable<BrowserWindow> = shown.keys()): void {
+  if (!updates) return
+  const message: DesktopMessage = {
+    type: 'state',
+    state: {
+      version: app.getVersion(),
+      update: updates.state(),
+      captureBrowser,
+    },
+  }
+  for (const target of targets) tell(target, message)
 }
 
 /** A frame or board a page opens in a new tab, in a window of its own with no preload. */
@@ -146,10 +263,7 @@ function openBoardWindow(url: string): void {
     ...windowIcon,
     webPreferences: { sandbox: true, contextIsolation: true },
   })
-  opened.webContents.setWindowOpenHandler(({ url: next }) => {
-    openOutside(next)
-    return { action: 'deny' }
-  })
+  connectWindow(opened)
   void opened.loadURL(url)
 }
 
@@ -159,6 +273,7 @@ async function show(url: string): Promise<void> {
 
 async function showStart(populated?: string): Promise<void> {
   if (!window) window = createWindow()
+  else if (window.isVisible()) window.focus()
   await window.loadFile(startPage, populated ? { query: { populated } } : {})
 }
 
@@ -184,7 +299,11 @@ function handleStartCard(): void {
   )
 }
 
-async function chooseAndOpen(kind: 'open' | 'new'): Promise<OpenResult> {
+/** Picks a folder and opens it in `into`, the first window unless a board window asked. */
+async function chooseAndOpen(
+  kind: 'open' | 'new',
+  into: BrowserWindow | null = window,
+): Promise<OpenResult> {
   const options: Electron.OpenDialogOptions = {
     title:
       kind === 'new'
@@ -193,18 +312,22 @@ async function chooseAndOpen(kind: 'open' | 'new'): Promise<OpenResult> {
     buttonLabel: kind === 'new' ? 'Create board' : 'Open',
     properties: ['openDirectory', 'createDirectory'],
   }
-  const picked = window
-    ? await dialog.showOpenDialog(window, options)
+  const picked = into
+    ? await dialog.showOpenDialog(into, options)
     : await dialog.showOpenDialog(options)
   const folder = picked.filePaths[0]
   if (picked.canceled || folder === undefined) {
     return { ok: false, reason: 'cancelled' }
   }
-  return openPicked(folder)
+  return openPicked(folder, undefined, into)
 }
 
 /** Opens a picked folder as Open folder does on the board, asking a name for a populated one. */
-async function openPicked(folder: string, name?: string): Promise<OpenResult> {
+async function openPicked(
+  folder: string,
+  name?: string,
+  into: BrowserWindow | null = window,
+): Promise<OpenResult> {
   let target: string
   try {
     target = await openFolderTarget(
@@ -228,10 +351,13 @@ async function openPicked(folder: string, name?: string): Promise<OpenResult> {
           : `Frameboard could not read ${folder}. Check that the app may open it, or pick another folder.`,
     }
   }
-  return openRoot(target)
+  return openRoot(target, into)
 }
 
-async function openRoot(root: string): Promise<OpenResult> {
+async function openRoot(
+  root: string,
+  into: BrowserWindow | null = window,
+): Promise<OpenResult> {
   const url = await servers.open(root)
   if (url === null) {
     return {
@@ -240,27 +366,54 @@ async function openRoot(root: string): Promise<OpenResult> {
       message: `Frameboard could not start the board in ${root}. Try again, or open another folder.`,
     }
   }
-  if (!window) window = createWindow()
+  if (into && !into.isDestroyed()) {
+    await into.loadURL(url)
+    return { ok: true }
+  }
+  window ??= createWindow()
   await window.loadURL(url)
   return { ok: true }
 }
 
-/** Opens the system picker when the page that asked is a running board's own. */
-async function pickFromBoard(target: string, from: string): Promise<void> {
-  const kind = boardPick(target, from, await listServers())
-  if (kind) await openFromMenu(kind)
+/** Does what a board page asked for, once the page that asked proves a running board's own. */
+async function answerBoard(
+  target: string,
+  from: string,
+  asking: BrowserWindow,
+): Promise<void> {
+  switch (boardRequest(target, from, await listServers())) {
+    case 'pick/open':
+      return openFromMenu('open', asking)
+    case 'pick/new':
+      return openFromMenu('new', asking)
+    case 'update/check':
+      await updates?.check()
+      return
+    case 'update/restart':
+      return restartToUpdate()
+    case 'updates/on':
+      return setAutomaticUpdates(true)
+    case 'updates/off':
+      return setAutomaticUpdates(false)
+    case 'capture-browser/install':
+      return installFromPage()
+    case null:
+  }
 }
 
 /** The menu's opens, which have no card to report to, so a refusal shows in a dialog. */
-async function openFromMenu(kind: 'open' | 'new'): Promise<void> {
-  const result = await chooseAndOpen(kind)
+async function openFromMenu(
+  kind: 'open' | 'new',
+  into: BrowserWindow | null,
+): Promise<void> {
+  const result = await chooseAndOpen(kind, into)
   if (result.ok || result.reason === 'cancelled') return
   if (result.reason === 'populated') return showStart(result.folder)
   void dialog.showMessageBox({ type: 'error', message: result.message })
 }
 
 async function installFromMenu(): Promise<void> {
-  const result = await installCaptureBrowser(playwrightCli)
+  const result = await installBrowser()
   void dialog.showMessageBox(
     result.ok
       ? {
@@ -271,64 +424,122 @@ async function installFromMenu(): Promise<void> {
   )
 }
 
+/** Installs for the settings sheet, whose row shows a success, so only a failure takes a dialog. */
+async function installFromPage(): Promise<void> {
+  const result = await installBrowser({ again: captureBrowser === 'installed' })
+  if (!result.ok)
+    void dialog.showMessageBox({ type: 'error', message: result.message })
+}
+
+async function installBrowser(
+  options?: Parameters<typeof installCaptureBrowser>[1],
+): ReturnType<typeof installCaptureBrowser> {
+  captureBrowser = 'installing'
+  tellState()
+  const result = await installCaptureBrowser(playwrightCli, options)
+  await readCaptureBrowser()
+  return result
+}
+
+async function readCaptureBrowser(): Promise<void> {
+  captureBrowser = (await hasCaptureBrowser(playwrightCli))
+    ? 'installed'
+    : 'missing'
+  tellState()
+}
+
+/** Checks and shows the answer, again for as long as the person retries. One dialog answers two presses in a row. */
+async function checkFromMenu(): Promise<void> {
+  if (!updates || checkingFromMenu) return
+  checkingFromMenu = true
+  try {
+    for (;;) {
+      const { options, press } = updateDialog(
+        await updates.check(),
+        app.getVersion(),
+      )
+      const used = usedWindow()
+      const { response } = used
+        ? await dialog.showMessageBox(used, options)
+        : await dialog.showMessageBox(options)
+      if (press === null || response !== 0) return
+      if (press !== 'retry') return takeUpdate(press)
+    }
+  } finally {
+    checkingFromMenu = false
+  }
+}
+
 function menu(): void {
-  setAppMenu(
+  const used = usedWindow()
+  onBoardInMenu = used !== null && !!shown.get(used)?.origin
+  const template = menuTemplate(
     {
-      newBoard: () => void openFromMenu('new'),
-      openFolder: () => void openFromMenu('open'),
+      platform: process.platform,
+      version: app.getVersion(),
+      offer: offerOf(updates?.state().known ?? null),
+      onBoard: onBoardInMenu,
+    },
+    {
+      newBoard: () => void openFromMenu('new', usedWindow()),
+      openFolder: () => void openFromMenu('open', usedWindow()),
       showStart: () => void showStart(),
+      openSheet: (sheet, byKey, picked) => {
+        const target = picked instanceof BrowserWindow ? picked : usedWindow()
+        if (target) void openSheet(target, sheet, byKey)
+      },
+      openPage: openOutside,
       installCaptureBrowser: () => void installFromMenu(),
+      checkForUpdates: () => void checkFromMenu(),
+      showAbout: () => app.showAboutPanel(),
       takeUpdate,
     },
-    offer,
   )
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
 /** Downloads updates where this copy can install them, and links the release elsewhere. */
-function startUpdates(): void {
+async function createAppUpdates(): Promise<Updates> {
   const mode = updateMode(process.platform, process.env)
-  if (mode === 'off') return
-  if (mode === 'auto') {
-    // Built per platform rather than through `autoUpdater`, so a deb never reaches its updater.
+  // Built per platform rather than through `autoUpdater`, so a deb never reaches its updater.
+  if (mode === 'auto')
     updater =
       process.platform === 'win32' ? new NsisUpdater() : new AppImageUpdater()
-    watchUpdates({
-      updater,
-      onReady: (version) => void offerUpdate({ action: 'restart', version }),
-      everyMs: DAY_MS,
-    })
-    return
-  }
-  void checkReleases()
+  return createUpdates({
+    mode,
+    automatic: await readAutomaticUpdates(inProfile('preferences.json')),
+    source: updater
+      ? installSource(updater)
+      : linkSource((forced) =>
+          checkRelease({
+            version: app.getVersion(),
+            statePath: inProfile('release-check.json'),
+            forced,
+          }),
+        ),
+    onChange: () => {
+      menu()
+      tellState()
+    },
+    onOffer: (offer, { asked }) => void notifyOffer(offer, asked),
+  })
 }
 
-async function checkReleases(): Promise<void> {
-  const check = async () => {
-    const release = await checkRelease({
-      version: app.getVersion(),
-      statePath: join(app.getPath('userData'), 'release-check.json'),
-    })
-    if (release) await offerUpdate({ action: 'download', ...release })
-  }
-  await check()
-  setInterval(() => void check(), DAY_MS).unref()
-}
-
-/** Shows the offer in the menu, and in a notification the first time its version is seen. */
-async function offerUpdate(next: UpdateOffer): Promise<void> {
-  offer = next
-  menu()
-  const noticePath = join(app.getPath('userData'), 'update-notice.json')
-  if (!(await firstNotice(next.version, noticePath))) return
-  if (!Notification.isSupported()) return
+/** Shows an offer in one notification the first time its version is seen, unless a person just asked. */
+async function notifyOffer(offer: UpdateOffer, asked: boolean): Promise<void> {
+  const fresh = await firstNotice(
+    offer.version,
+    inProfile('update-notice.json'),
+  )
+  if (!fresh || asked || !Notification.isSupported()) return
   notice = new Notification({
-    title: offerLabel(next),
+    title: offerLabel(offer),
     body:
-      next.action === 'restart'
+      offer.action === 'restart'
         ? 'The new version is downloaded. Restart to install it.'
         : 'A new version is out. Download it from the release page.',
   })
-  notice.on('click', () => takeUpdate(next))
+  notice.on('click', () => takeUpdate(offer))
   notice.show()
 }
 
@@ -341,9 +552,26 @@ function takeUpdate(taken: UpdateOffer): void {
   app.quit()
 }
 
+/** Restarts for a page only while an update is downloaded, since a restart quits the app. */
+function restartToUpdate(): void {
+  const offer = offerOf(updates?.state().known ?? null)
+  if (offer?.action === 'restart') takeUpdate(offer)
+}
+
+async function setAutomaticUpdates(on: boolean): Promise<void> {
+  if (!updates || updates.state().mode === 'off') return
+  updates.setAutomatic(on)
+  await writeAutomaticUpdates(inProfile('preferences.json'), on)
+}
+
+/** A file in the user data folder, which every choice and record of the app sits in. */
+function inProfile(name: string): string {
+  return join(app.getPath('userData'), name)
+}
+
 /** True on the very first launch, leaving a mark so the hint shows once. */
 async function markLaunched(): Promise<boolean> {
-  const mark = join(app.getPath('userData'), 'launched')
+  const mark = inProfile('launched')
   if (existsSync(mark)) return false
   try {
     await mkdir(dirname(mark), { recursive: true })
@@ -373,6 +601,17 @@ app.on('before-quit', (event) => {
     if (restartIntoUpdate && updater) updater.quitAndInstall(false, true)
     app.quit()
   })
+})
+
+// An update the app installs on a plain quit goes last, once every window has closed.
+app.on('quit', (_event, code) => {
+  if (code !== 0 || restartIntoUpdate || !updates?.installsOnQuit()) return
+  updater?.quitAndInstall(true, false)
+})
+
+app.on('browser-window-focus', (_event, used) => {
+  focused = used
+  if (onBoardInMenu !== !!shown.get(used)?.origin) menu()
 })
 
 app.on('window-all-closed', () => app.quit())

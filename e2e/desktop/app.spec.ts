@@ -1,5 +1,11 @@
 import { spawn } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -32,6 +38,7 @@ interface Sandbox {
 function newSandbox(root: string): Sandbox {
   const home = join(root, 'home')
   const state = join(root, 'state')
+  const browsers = join(root, 'browsers')
   const sandbox = {
     root,
     alpha: join(root, 'boards', 'alpha'),
@@ -44,6 +51,7 @@ function newSandbox(root: string): Sandbox {
       XDG_CONFIG_HOME: join(root, 'config'),
       LOCALAPPDATA: state,
       APPDATA: join(root, 'config'),
+      PLAYWRIGHT_BROWSERS_PATH: browsers,
       // A packaged Windows drive would otherwise download and run an installer.
       FRAMEBOARD_UPDATES: 'off',
     } as Record<string, string>,
@@ -52,7 +60,25 @@ function newSandbox(root: string): Sandbox {
   }
   for (const folder of [root, home, state, sandbox.alpha, sandbox.beta])
     mkdirSync(folder, { recursive: true })
+  installedBrowser(browsers)
   return sandbox
+}
+
+/** Leaves the mark of a finished install, all the app reads to call the capture browser installed. */
+function installedBrowser(browsers: string): void {
+  const { browsers: pinned } = JSON.parse(
+    readFileSync(
+      join(
+        import.meta.dirname,
+        '../../node_modules/playwright-core/browsers.json',
+      ),
+      'utf8',
+    ),
+  ) as { browsers: { name: string; revision: string }[] }
+  const shell = pinned.find(({ name }) => name === 'chromium-headless-shell')
+  const place = join(browsers, `chromium_headless_shell-${shell?.revision}`)
+  mkdirSync(place, { recursive: true })
+  writeFileSync(join(place, 'INSTALLATION_COMPLETE'), '')
 }
 
 let box: Sandbox
@@ -170,6 +196,72 @@ function unlessRefused<T>(
   return Promise.race([work, refused])
 }
 
+/** The part of Electron's menu this spec reads, whose types only `desktop/` installs. */
+interface MenuItem {
+  label: string
+  type: string
+  enabled: boolean
+  click: (event: { triggeredByAccelerator?: boolean }, picked?: unknown) => void
+  submenu?: { items: MenuItem[] }
+}
+
+/** A menu's items as the running app built them, separators left out. */
+function menuItems(
+  target: ElectronApplication,
+  menu: string,
+): Promise<{ label: string; enabled: boolean }[]> {
+  return target.evaluate(
+    ({ Menu }, name) =>
+      (
+        ((Menu.getApplicationMenu()?.items ?? []) as MenuItem[]).find(
+          (item) => item.label === name,
+        )?.submenu?.items ?? []
+      )
+        .filter((item) => item.type !== 'separator')
+        .map(({ label, enabled }) => ({ label, enabled })),
+    menu,
+  )
+}
+
+/** The menu holding Settings, the app's own on macOS and File elsewhere. */
+const SETTINGS_MENU = process.platform === 'darwin' ? 'Frameboard' : 'File'
+
+/** Whether the running app's Settings item can be picked. */
+async function settingsEnabled(): Promise<boolean | undefined> {
+  const items = await menuItems(running(), SETTINGS_MENU)
+  return items.find((item) => item.label === 'Settings…')?.enabled
+}
+
+/** Picks Settings from the menu, as used in the app's first window or the second it opened. */
+async function pickSettings(used: 'first' | 'second' = 'first'): Promise<void> {
+  await running().evaluate(
+    ({ Menu, BrowserWindow }, { name, at }) => {
+      const windows = (BrowserWindow.getAllWindows() as { id: number }[]).sort(
+        (a, b) => a.id - b.id,
+      )
+      const items = (Menu.getApplicationMenu()?.items ?? []) as MenuItem[]
+      items
+        .find((item) => item.label === name)
+        ?.submenu?.items.find((item) => item.label === 'Settings…')
+        ?.click({}, windows[at])
+    },
+    { name: SETTINGS_MENU, at: used === 'first' ? 0 : 1 },
+  )
+}
+
+/** Reloads the second window, answering as its new page commits rather than once it loads. */
+async function reloadSecond(): Promise<void> {
+  await running().evaluate(({ BrowserWindow }) => {
+    const second = BrowserWindow.getAllWindows().sort(
+      (a: { id: number }, b: { id: number }) => a.id - b.id,
+    )[1]
+    return new Promise<void>((resolve) => {
+      second.webContents.once('did-navigate', () => resolve())
+      second.webContents.reload()
+    })
+  })
+}
+
 /** Quits through the app's own path, killing its process when it has not closed in time. */
 async function quit(running: ElectronApplication): Promise<boolean> {
   const closed = new Promise<boolean>((resolve) => {
@@ -217,6 +309,22 @@ test('opens, reopens, switches through the rail, and stops its servers on quit',
       first.getByRole('button', { name: 'Open folder…' }),
     ).toBeVisible()
     return first
+  })
+
+  await test.step('hold Settings back on the start card and offer Help', async () => {
+    expect(await settingsEnabled()).toBe(false)
+    const help = await menuItems(running(), 'Help')
+    expect(
+      help.filter((item) => item.enabled).map((item) => item.label),
+    ).toEqual(
+      expect.arrayContaining([
+        'Frameboard Help',
+        expect.stringMatching(/^What's New in \d+\.\d+\.\d+$/),
+        'Report a Bug…',
+        'Request a Feature…',
+        'Install Capture Browser',
+      ]),
+    )
   })
 
   await test.step('open a folder as a board', async () => {
@@ -295,6 +403,48 @@ test('opens, reopens, switches through the rail, and stops its servers on quit',
     const rail = window.getByRole('navigation', { name: 'Boards' })
     await rail.getByRole('button', { name: /^alpha,/ }).click()
     await expect.poll(() => portOf(window), { timeout: 60_000 }).toBe(alphaPort)
+  })
+
+  await test.step("open settings on the board with the app's version", async () => {
+    const version = await running().evaluate(({ app: electron }) =>
+      electron.getVersion(),
+    )
+    const sheet = window.getByRole('dialog', { name: 'Settings' })
+    await expect.poll(settingsEnabled).toBe(true)
+
+    await window.keyboard.press('ControlOrMeta+,')
+    await expect(sheet.getByText(`Version ${version}`)).toBeVisible()
+    // Only the app's own state names the setting this run launched it with.
+    await expect(sheet.getByText(/FRAMEBOARD_UPDATES/)).toBeVisible()
+    await window.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+
+    await pickSettings()
+    await expect(sheet).toBeVisible()
+    // The app asks the installer, whose answer comes only once its process exits.
+    await expect(
+      sheet.getByText(/pictures on home\. Installed\./),
+    ).toBeVisible()
+    await window.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+  })
+
+  await test.step('speak to a board opened in a window of its own', async () => {
+    const opening = running().waitForEvent('window')
+    await window.evaluate(() => void globalThis.open('/', '_blank'))
+    const second = await opening
+    const sheet = second.getByRole('dialog', { name: 'Settings' })
+    await expect(
+      second.getByRole('heading', { name: 'Projects' }),
+    ).toBeVisible()
+
+    // The reload leaves the app confirming the board again, when a pick must still land.
+    await reloadSecond()
+    await pickSettings('second')
+
+    await expect(sheet.getByText(/FRAMEBOARD_UPDATES/)).toBeVisible()
+    await expect(window.getByRole('dialog', { name: 'Settings' })).toBeHidden()
+    await second.close()
   })
 
   await test.step('quit stops every server the app started', async () => {

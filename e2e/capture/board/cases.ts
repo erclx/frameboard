@@ -17,6 +17,7 @@ import { HOME_BUNDLE_CASES, homeCases } from './home'
 import { inspectorCases } from './inspector'
 import { menusCases } from './menus'
 import { serversCases } from './servers'
+import { settingsCases } from './settings'
 import { SERVED_BOARD } from './setup'
 
 /** Every case in run order, before the writing sections are pulled to the end. */
@@ -32,6 +33,7 @@ const CASES: CaptureCase[] = [
     ...menusCases(theme),
     ...componentsCases(theme),
     ...serversCases(theme),
+    ...settingsCases(theme),
   ]),
   ...HOME_BUNDLE_CASES,
 ]

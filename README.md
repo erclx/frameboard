@@ -43,7 +43,9 @@ The app opens your last board on launch and needs no terminal or Node install. D
   - The AppImage needs FUSE 2, which Ubuntu 22.04 and later leave out, so install `libfuse2t64` first on 24.04 or `libfuse2` on 22.04.
 - **Windows:** run the `.exe`, which installs for your user alone with no admin prompt. The app carries no certificate, so SmartScreen warns once. Choose More info, then Run anyway.
 
-On Windows and the AppImage, the app downloads a new version in the background and installs it when you quit or choose Restart to Update. On macOS and the deb, it links the new release for you to download. Either way, a notification and the Help menu tell you once a new version is out.
+On Windows and the AppImage, the app downloads a new version in the background and installs it when you quit or choose Restart to Update. On macOS and the deb, it links the new release for you to download.
+
+Either way, a notification and the Help menu tell you once a new version is out, and [Settings](docs/board/settings.md) turns the automatic part off.
 
 ## How it works
 

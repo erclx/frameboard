@@ -15,6 +15,7 @@ import { Kbd, KbdGroup } from '@/client/components/ui/kbd'
 import { cn } from '@/client/lib/cn'
 
 import { openOverlay, useOverlay } from './overlay'
+import { Switch } from './switch'
 
 /**
  * One line of the sheet, naming actions or a gesture no action carries, such
@@ -80,6 +81,7 @@ const SECTIONS: readonly Section[] = [
       { label: 'Hide UI', actions: ['view.hideUi'] },
       { label: 'Undo', actions: ['edit.undo'] },
       { label: 'Redo', actions: ['edit.redo'] },
+      { label: 'Settings', actions: ['settings.open'] },
     ],
   },
   {
@@ -162,6 +164,7 @@ const HOME_SECTIONS: readonly Section[] = [
     title: 'General',
     rows: [
       { label: 'Command palette', actions: ['palette.open'] },
+      { label: 'Settings', actions: ['settings.open'] },
       { label: 'This list', actions: ['help.shortcuts'] },
       { label: 'Undo', actions: ['edit.undo'] },
       { label: 'Redo', actions: ['edit.redo'] },
@@ -241,21 +244,7 @@ function CharacterKeysSwitch() {
   return (
     <label className="ml-auto flex items-center gap-2 text-body text-muted-foreground">
       Single-key shortcuts
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        onClick={() => setCharacterKeys(!on)}
-        className="relative h-4 w-7 shrink-0 rounded-full bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-checked:bg-primary"
-      >
-        <span
-          aria-hidden
-          className={cn(
-            'absolute top-0.5 left-0.5 size-3 rounded-full bg-background shadow-sm transition-transform motion-reduce:transition-none',
-            on && 'translate-x-3',
-          )}
-        />
-      </button>
+      <Switch on={on} onTurn={() => setCharacterKeys(!on)} />
     </label>
   )
 }

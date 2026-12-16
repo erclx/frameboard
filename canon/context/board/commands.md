@@ -7,7 +7,7 @@ description: The action registry, the command palette and shortcuts sheet, and u
 
 ## Overview
 
-Owns how every button, menu item, and key reaches the board, being the action registry, the Cmd+K palette and `?` shortcuts sheet that list it, and the undo and redo actions. What an action does belongs to the entry owning its surface.
+Owns how every button, menu item, and key reaches the board, being the action registry, the Cmd+K palette and `?` shortcuts sheet that list it, the settings sheet, and the undo and redo actions. What an action does belongs to the entry owning its surface.
 
 ## Layout
 
@@ -23,13 +23,20 @@ Owns the action registry every toolbar button, menu item, and key runs through, 
 
 ### `src/client/palette/`
 
-Owns Cmd+K's command palette and the `?` shortcuts sheet, mounted once over both routes. With nothing typed the palette opens on Recent, then the actions fitting the selection, then pages, and a query searches frames and pages, then every action, then projects.
+Owns Cmd+K's command palette, the `?` shortcuts sheet, and the settings sheet on Cmd or Ctrl and comma, mounted once over both routes. With nothing typed the palette opens on Recent, then the actions fitting the selection, then pages, and a query searches frames and pages, then every action, then projects.
 
 - `recent.ts` keeps the last 5 action ids run from the palette in `localStorage`, and a refused write keeps none, so a blocked store shows no Recent group
 - A frame row sets the selection on its page, navigates, and runs `view.zoomToSelection` once the page's canvas attaches
 - A hidden frame's row shows the frame first and jumps once the board holds it shown, since `pruneSelection` would drop it sooner, and a read-only tab greys it
-- `palette.open`, `help.shortcuts`, and `help.characterKeys` register at the app level in `main.tsx`, and `overlay.ts` holds which overlay is open
+- `palette.open`, `help.shortcuts`, `settings.open`, and `help.characterKeys` register at the app level in `main.tsx`, and `overlay.ts` holds which of the three overlays is open
 - The sheet reads each key from the registry and greys an unregistered row, and it sits outside the routes, so a test rendering it needs a `Router` on the path it means
+
+### `src/client/palette/settings.tsx`
+
+Owns the settings sheet, whose update rows fit the desktop app's state, per `canon/context/development/desktop.md`. A browser tab names the terminal command instead, and a published copy drops the version.
+
+- The theme and single-key choices belong to the viewer, so the sheet opens in a read-only tab too
+- Its one version button changes what it does with the state rather than being replaced, so an answer never drops focus
 
 ### `src/client/board/assets/open-dialog.ts`
 

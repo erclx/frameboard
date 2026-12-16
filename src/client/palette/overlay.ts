@@ -1,9 +1,9 @@
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
 
-export type Overlay = 'commands' | 'shortcuts'
+export type Overlay = 'commands' | 'shortcuts' | 'settings'
 
-/** Which of the two overlays is open, one at a time, null with neither. */
+/** Which of the three overlays is open, one at a time, null with none. */
 export const overlayStore = createStore<{ open: Overlay | null }>()(() => ({
   open: null,
 }))

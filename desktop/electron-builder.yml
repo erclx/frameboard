@@ -8,6 +8,9 @@ directories:
 files:
   - out/**
   - package.json
+# GTK draws the About panel's icon from a plain file, never one in the archive.
+asarUnpack:
+  - out/icon.png
 # The built CLI runs as Node beside the app, so it ships outside the archive,
 # with the root manifest marking its bundle as a module and playwright-core
 # where its dynamic import resolves.

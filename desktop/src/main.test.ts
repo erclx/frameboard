@@ -6,13 +6,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { recordBoard } from '@/server/servers/recent'
 import { writeServerEntry } from '@/server/servers/registry'
+import type { DesktopMessage } from '@/shared/desktop-pick'
 import type { AddressFile } from '@/shared/records/address'
 
 import {
-  boardPick,
-  desktopPick,
+  boardRequest,
+  desktopRequest,
   isBoardPage,
   launch,
+  messageScript,
   startBoards,
 } from './main'
 
@@ -189,31 +191,57 @@ function liveAddress(root: string): AddressFile {
   }
 }
 
-describe('desktopPick', () => {
-  it('reads each kind off the reserved loopback path', () => {
-    expect(desktopPick('http://127.0.0.1:4321/_desktop/pick/open')).toBe('open')
-    expect(desktopPick('http://localhost:4321/_desktop/pick/new')).toBe('new')
-    expect(desktopPick('http://[::1]:4321/_desktop/pick/new')).toBe('new')
+/** Every request a board page can make, beside the path it navigates to. */
+const REQUESTS = [
+  ['pick/open', '/_desktop/pick/open'],
+  ['pick/new', '/_desktop/pick/new'],
+  ['update/check', '/_desktop/update/check'],
+  ['update/restart', '/_desktop/update/restart'],
+  ['updates/on', '/_desktop/updates/on'],
+  ['updates/off', '/_desktop/updates/off'],
+  ['capture-browser/install', '/_desktop/capture-browser/install'],
+] as const
+
+describe('desktopRequest', () => {
+  it.each(REQUESTS)('reads %s off its reserved path', (request, path) => {
+    expect(desktopRequest(`http://127.0.0.1:4321${path}`)).toBe(request)
+  })
+
+  it('reads a request off every loopback name', () => {
+    expect([
+      desktopRequest('http://localhost:4321/_desktop/pick/new'),
+      desktopRequest('http://[::1]:4321/_desktop/pick/new'),
+    ]).toEqual(['pick/new', 'pick/new'])
   })
 
   it('reads nothing off a host that is not loopback', () => {
-    expect(desktopPick('https://127.0.0.1:4321/_desktop/pick/open')).toBeNull()
-    expect(desktopPick('http://example.com/_desktop/pick/open')).toBeNull()
-  })
-
-  it('reads nothing off an unreserved path', () => {
-    expect(desktopPick('http://127.0.0.1:4321/')).toBeNull()
-    expect(desktopPick('http://127.0.0.1:4321/_desktop/pick/delete')).toBeNull()
-    expect(desktopPick('http://127.0.0.1:4321/p/_desktop/pick/open')).toBeNull()
-    expect(desktopPick('not a url')).toBeNull()
-  })
-
-  it('reads nothing when the reserved path carries a query or a fragment', () => {
     expect(
-      desktopPick('http://127.0.0.1:4321/_desktop/pick/open?x=1'),
+      desktopRequest('https://127.0.0.1:4321/_desktop/update/restart'),
     ).toBeNull()
-    expect(desktopPick('http://127.0.0.1:4321/_desktop/pick/new#a')).toBeNull()
+    expect(
+      desktopRequest('http://example.com/_desktop/update/restart'),
+    ).toBeNull()
   })
+
+  it.each([
+    'http://127.0.0.1:4321/',
+    'http://127.0.0.1:4321/_desktop/pick/delete',
+    'http://127.0.0.1:4321/_desktop/update',
+    'http://127.0.0.1:4321/p/_desktop/pick/open',
+    'not a url',
+  ])('reads nothing off the unreserved %s', (url) => {
+    expect(desktopRequest(url)).toBeNull()
+  })
+
+  it.each(REQUESTS)(
+    'reads nothing for %s off a path carrying a query or a fragment',
+    (_request, path) => {
+      expect([
+        desktopRequest(`http://127.0.0.1:4321${path}?x=1`),
+        desktopRequest(`http://127.0.0.1:4321${path}#a`),
+      ]).toEqual([null, null])
+    },
+  )
 })
 
 describe('isBoardPage', () => {
@@ -247,27 +275,85 @@ describe('isBoardPage', () => {
   })
 })
 
-describe('boardPick', () => {
+describe('boardRequest', () => {
   const boards = [{ url: 'http://127.0.0.1:4173' }]
-  const pick = 'http://127.0.0.1:4173/_desktop/pick/new'
 
-  it("answers a pick a running board's own page starts", () => {
-    expect(boardPick(pick, 'http://127.0.0.1:4173/', boards)).toBe('new')
-  })
+  it.each(REQUESTS)(
+    "answers %s when a running board's own page asks",
+    (request, path) => {
+      expect(
+        boardRequest(
+          `http://127.0.0.1:4173${path}`,
+          'http://127.0.0.1:4173/',
+          boards,
+        ),
+      ).toBe(request)
+    },
+  )
 
-  it("refuses a frame's page in the window aiming at the board's own pick address", () => {
+  it.each(REQUESTS)(
+    "refuses %s from a frame's page aiming at the board's own address",
+    (_request, path) => {
+      expect(
+        boardRequest(
+          `http://127.0.0.1:4173${path}`,
+          'http://127.0.0.1:4174/frames/web/home/a.html',
+          boards,
+        ),
+      ).toBeNull()
+    },
+  )
+
+  it('refuses a page outside every running board', () => {
     expect(
-      boardPick(pick, 'http://127.0.0.1:4174/frames/web/home/a.html', boards),
+      boardRequest(
+        'http://127.0.0.1:4173/_desktop/update/restart',
+        'https://example.com/',
+        boards,
+      ),
     ).toBeNull()
   })
 
-  it('refuses a board page navigating anywhere but the reserved path', () => {
+  it('refuses a board page navigating anywhere but a reserved path', () => {
     expect(
-      boardPick(
+      boardRequest(
         'http://127.0.0.1:4173/p/web/home',
         'http://127.0.0.1:4173/',
         boards,
       ),
     ).toBeNull()
+  })
+})
+
+describe('messageScript', () => {
+  it('hands the message to a listener in the page as it was sent', () => {
+    const message: DesktopMessage = {
+      type: 'state',
+      state: {
+        version: '0.73.0',
+        update: {
+          mode: 'link',
+          automatic: true,
+          known: {
+            status: 'available',
+            version: '0.74.0',
+            url: 'https://github.com/a?b="</script>\u2028',
+          },
+          checking: false,
+          failed: false,
+          checkedAt: '2026-12-16T09:12:00.000Z',
+        },
+        captureBrowser: 'installed',
+      },
+    }
+    const page = new EventTarget()
+    const heard: unknown[] = []
+    page.addEventListener('frameboard:desktop', (event) =>
+      heard.push((event as CustomEvent).detail),
+    )
+
+    new Function('window', messageScript(message))(page)
+
+    expect(heard).toEqual([message])
   })
 })

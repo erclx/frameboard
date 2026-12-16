@@ -20,6 +20,7 @@ import { connectLive } from './live/socket'
 import { liveStore } from './live/store'
 import { registerPaletteActions } from './palette/actions'
 import { landCarry } from './servers/carry'
+import { connectDesktop } from './servers/desktop'
 import { registerBoardListActions } from './servers/servers'
 import { registerThemeActions } from './theme/actions'
 import { connectTheme, themeStore, windowThemeHost } from './theme/store'
@@ -59,6 +60,8 @@ registerBoardListActions()
 registerThemeActions()
 registerHistoryActions()
 registerPaletteActions()
+// Before the page finishes loading, which is when the desktop app first speaks to it.
+connectDesktop(window)
 bindKeys(window)
 createRoot(root).render(
   <StrictMode>
