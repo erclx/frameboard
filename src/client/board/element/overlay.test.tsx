@@ -1,7 +1,7 @@
 import '../../styles.css'
 
 import { act, fireEvent, render, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { liveStore } from '@/client/live/store'
 import { flipFrame, themeStore } from '@/client/theme/store'
@@ -419,6 +419,175 @@ describe('ElementOverlay', () => {
 
       expect(children(drawn)).toHaveLength(0)
       act(() => holdHover(false))
+    })
+  })
+
+  describe("outlining a selection's parent", () => {
+    // html 0, head 1, body 2, the card 3, its title 4 and row 5, the row's squares 6 and 7.
+    const CARD = SOURCE.replace(
+      '<h1>Hello, world</h1>',
+      '<div style="padding:20px"><p style="margin:0">Title</p><div style="display:flex;gap:10px;width:110px"><i style="width:50px;height:50px"></i><b style="width:50px;height:50px"></b></div></div>',
+    )
+    const ROWS = [
+      [3, null],
+      [4, 3],
+      [5, 3],
+      [6, 5],
+      [7, 5],
+    ] as const
+    const key = (index: number) => ({ frame: HERO.ref, index, hash: HASH })
+
+    beforeEach(() => {
+      trees.store.setState({
+        byRef: {
+          [HERO.ref]: {
+            status: 'ready',
+            version: 0,
+            tree: {
+              ref: HERO.ref,
+              hash: HASH,
+              body: 2,
+              elements: ROWS.map(([index, parent]) => ({
+                index,
+                parent,
+                tag: 'div',
+                name: 'div',
+                textOnly: false,
+                layout: 'block',
+                round: false,
+                placed: false,
+              })),
+            },
+          },
+        },
+      })
+    })
+
+    afterEach(() => {
+      act(() => {
+        holdHover(false)
+        hoverElement(null)
+      })
+      trees.store.setState({ byRef: {} })
+    })
+
+    function parents(drawn: HTMLElement): HTMLElement[] {
+      return [...drawn.querySelectorAll<HTMLElement>('[data-element-parent]')]
+    }
+
+    /** The overlay over the card with these elements selected, once their own outline draws. */
+    async function selecting(indexes: readonly number[], source = CARD) {
+      const mounted = await mountFrame(source)
+      act(() => selectElements(selectionStore, 'studio/home', indexes.map(key)))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={mounted} />,
+      )
+      await waitFor(() => expect(outline(drawn)).not.toBeNull())
+      const iframe = mounted.querySelector('iframe')
+      if (!iframe) throw new Error('expected the frame')
+      // The page answers in order, so a later reply means the parent's read has landed.
+      await act(() => request(iframe, 'element-box', { index: 0, hash: '' }))
+      return drawn
+    }
+
+    it('dots the direct parent alone, under the selection and as far off it, so the solid line covers an edge they share', async () => {
+      const drawn = await selecting([7])
+
+      expect(parents(drawn)).toHaveLength(1)
+      const [row] = parents(drawn)
+      const own = outline(drawn)
+      expect(row?.style.width).toBe('110px')
+      expect(getComputedStyle(row as HTMLElement).outlineStyle).toBe('dotted')
+      expect(row?.style.outlineOffset).toBe(own?.style.outlineOffset)
+      expect(Number(row?.style.zIndex)).toBeLessThan(Number(own?.style.zIndex))
+    })
+
+    it("dots nothing for the frame's own child", async () => {
+      const drawn = await selecting([3])
+
+      expect(parents(drawn)).toHaveLength(0)
+    })
+
+    it('dots the one parent several share', async () => {
+      const drawn = await selecting([6, 7])
+
+      expect(parents(drawn).map(({ style }) => style.width)).toEqual(['110px'])
+    })
+
+    it('dots nothing for several in different parents', async () => {
+      const drawn = await selecting([4, 7])
+
+      expect(parents(drawn)).toHaveLength(0)
+    })
+
+    it('covers a parent the size of its child with the selection', async () => {
+      const drawn = await selecting(
+        [6],
+        CARD.replace('gap:10px;width:110px', 'width:50px').replace(
+          '<b style="width:50px;height:50px"></b>',
+          '',
+        ),
+      )
+
+      const [row] = parents(drawn)
+      const own = outline(drawn)
+      const place = ({ style }: HTMLElement) => [
+        style.left,
+        style.top,
+        style.width,
+        style.height,
+        style.outlineOffset,
+      ]
+      expect(place(row as HTMLElement)).toEqual(place(own as HTMLElement))
+    })
+
+    it("cuts the line at the frame's edge", async () => {
+      const drawn = await selecting(
+        [7],
+        CARD.replace('width:110px', 'width:600px'),
+      )
+
+      // 20 px in, so 220 of the row's 600 sit past the frame's 400.
+      expect(parents(drawn)[0]?.style.clipPath).toContain(
+        'calc(220px - calc(3px / var(--zoom, 1)))',
+      )
+    })
+
+    it('keeps the line as far off as the ring of a text open for typing', async () => {
+      act(() => editingTextStore.setState({ key: key(4) }))
+
+      const drawn = await selecting([4])
+
+      expect(parents(drawn)[0]?.style.outlineOffset).toBe(
+        'calc(3px / var(--zoom, 1))',
+      )
+    })
+
+    it.each([
+      ['the parent, whose hover line is solid', 5],
+      ['what holds the parent, which dots it as a child', 3],
+    ])('leaves the line to a hover on %s', async (_case, hovered) => {
+      const drawn = await selecting([7])
+
+      act(() => hoverElement(key(hovered)))
+
+      expect(parents(drawn)).toHaveLength(0)
+    })
+
+    it('keeps the line through a hover on a sibling', async () => {
+      const drawn = await selecting([7])
+
+      act(() => hoverElement(key(6)))
+
+      expect(parents(drawn)).toHaveLength(1)
+    })
+
+    it('draws no line while a canvas drag runs', async () => {
+      const drawn = await selecting([7])
+
+      act(() => holdHover(true))
+
+      expect(parents(drawn)).toHaveLength(0)
     })
   })
 

@@ -15,7 +15,7 @@ import type { Box } from '../geometry/box'
 import { OUTLINE, screen, sizeLabel } from '../geometry/draw'
 import { CHIP, OVERLAY_Z } from '../geometry/overlay'
 import { usePendingBox } from '../geometry/write'
-import { useHovered } from '../hover'
+import { hoverStore, useHovered } from '../hover'
 import { useMode } from '../mode'
 import { carriedStore } from '../place/tool'
 import { usePreview } from '../preview/store'
@@ -36,7 +36,7 @@ import {
 } from './overflow'
 import { rotatingStore } from './rotate'
 import { editingTextStore, newTextStore } from './text-in-place'
-import { useElementTree } from './tree'
+import { useElementTree, useHolder } from './tree'
 import { TurnSurface } from './turn-surface'
 
 const CORNERS = [
@@ -307,6 +307,7 @@ export function ElementOverlay({ frames, container }: ElementOverlayProps) {
   return (
     <>
       <HoverOutline frames={frames} container={container} />
+      <ParentOutline frames={frames} container={container} />
       {several ? (
         <GroupOutline
           elements={several}
@@ -327,11 +328,66 @@ export function ElementOverlay({ frames, container }: ElementOverlayProps) {
 /** The hovered element's line, thinner than a selection's and with nothing on it. */
 const HOVER_OUTLINE = `${screen(1)} solid var(--primary)`
 
-/** The dotted line on each of the hovered element's direct children, under its own. */
+/** The dotted line on each of the hovered element's direct children, and on the selection's parent. */
 const CHILD_OUTLINE = `${screen(1)} dotted var(--primary)`
 
-/** A clip edge `cut` pixels into the element, eased out by the line's width so the line outside its edge still shows. */
-const past = (cut: number) => `calc(${cut}px - ${screen(1)})`
+/** A 1 px line the overlay draws, each under a selection's outline, which a hover beside it never covers. */
+const LINES = {
+  hover: {
+    mark: { 'data-element-hover': '' },
+    outline: HOVER_OUTLINE,
+    zIndex: OVERLAY_Z - 1,
+  },
+  child: {
+    mark: { 'data-element-hover-child': '' },
+    outline: CHILD_OUTLINE,
+    zIndex: OVERLAY_Z - 2,
+  },
+  parent: {
+    mark: { 'data-element-parent': '' },
+    outline: CHILD_OUTLINE,
+    zIndex: OVERLAY_Z - 2,
+  },
+} as const
+
+/**
+ * The container holding the selection, dotted as far off as the selection's
+ * own line, which covers it on an edge the two share. It stands aside while a
+ * drag runs and while a hover draws a line on that container itself.
+ */
+function ParentOutline({ frames, container }: ElementOverlayProps) {
+  const element = useSelection((state) => state.element ?? null)
+  const several = useSelection((state) => state.elements)
+  const holder = useHolder(several ?? (element ? [element] : []))
+  const dragging = useStore(hoverStore, (state) => state.dragging)
+  const hovered = useHovered()
+  const typing = useStore(editingTextStore, (state) => state.key)
+  const frame = frames.find((candidate) => candidate.ref === element?.frame)
+  const pending = usePendingBox(frame?.ref ?? '')
+  const index = holder?.index ?? null
+  const [measure] =
+    useFollowed(
+      container,
+      frame && index !== null ? element : null,
+      index === null ? '' : String(index),
+    ) ?? []
+  const marked =
+    hovered !== null &&
+    hovered.frame === element?.frame &&
+    (hovered.index === index || hovered.index === holder?.within)
+  const shown = pending ?? frame?.box
+  const page = shown && pageBox(shown, frame?.device, frame?.turn)
+  if (!page || !measure || !hasBox(measure) || dragging || marked) return null
+  const ringed = typing !== null && sameKey(typing, element)
+  return (
+    <EdgeLine
+      line="parent"
+      box={measure.box}
+      page={page}
+      offset={ringed ? EDIT_OFFSET : OUTLINE_OFFSET}
+    />
+  )
+}
 
 /**
  * The element a click would select, in a 1 px line cut 1 px past its frame's
@@ -372,9 +428,9 @@ function HoverOutline({ frames, container }: ElementOverlayProps) {
   })
   return (
     <>
-      <HoverLine box={read.own.box} page={page} />
+      <EdgeLine line="hover" box={read.own.box} page={page} />
       {children.map((child) => (
-        <HoverLine key={child.index} box={child.box} page={page} child />
+        <EdgeLine key={child.index} line="child" box={child.box} page={page} />
       ))}
       {alt && read.against && hasBox(read.against) ? (
         <Distances
@@ -386,17 +442,19 @@ function HoverOutline({ frames, container }: ElementOverlayProps) {
   )
 }
 
-interface HoverLineProps {
+interface EdgeLineProps {
+  line: keyof typeof LINES
   /** The element's box in its frame's own pixels. */
   box: MemberMeasure['box']
   /** The frame's page on the board. */
   page: Box
-  /** A direct child of the hovered element, dotted and under the hovered one's line. */
-  child?: boolean
+  /** How far off the box it sits, in screen pixels. */
+  offset?: number
 }
 
-/** One hover line at an element's box, cut 1 px past its frame's edge, nothing once the cut takes all of it. */
-function HoverLine({ box: measured, page, child = false }: HoverLineProps) {
+/** One line around an element's box, cut just past its frame's edge, nothing once the cut takes all of it. */
+function EdgeLine({ line, box: measured, page, offset = 0 }: EdgeLineProps) {
+  const { mark, outline, zIndex } = LINES[line]
   const box = {
     ...measured,
     x: page.x + measured.x,
@@ -411,11 +469,11 @@ function HoverLine({ box: measured, page, child = false }: HoverLineProps) {
   if (cut.left + cut.right >= box.width || cut.top + cut.bottom >= box.height) {
     return null
   }
+  // Each edge eases out by the line's reach, so the line outside the box still shows.
+  const past = (cut: number) => `calc(${cut}px - ${screen(offset + 1)})`
   return (
     <div
-      {...(child
-        ? { 'data-element-hover-child': '' }
-        : { 'data-element-hover': '' })}
+      {...mark}
       aria-hidden
       className="pointer-events-none absolute"
       style={{
@@ -423,11 +481,10 @@ function HoverLine({ box: measured, page, child = false }: HoverLineProps) {
         top: box.y,
         width: box.width,
         height: box.height,
-        outline: child ? CHILD_OUTLINE : HOVER_OUTLINE,
-        outlineOffset: 0,
+        outline,
+        outlineOffset: offset === 0 ? 0 : screen(offset),
         clipPath: `inset(${past(cut.top)} ${past(cut.right)} ${past(cut.bottom)} ${past(cut.left)})`,
-        // Under a selection's outline, which a hover beside it never covers.
-        zIndex: child ? OVERLAY_Z - 2 : OVERLAY_Z - 1,
+        zIndex,
       }}
     />
   )
@@ -450,41 +507,63 @@ function useHoverMeasure(
   key: ElementKey | null,
   against: number | null,
 ): HoverRead | null {
+  const entry = useElementTree(key?.frame ?? null)
+  const tree = entry?.status === 'ready' ? entry.tree : null
+  const children =
+    key && tree?.hash === key.hash
+      ? tree.elements
+          .filter((element) => element.parent === key.index)
+          .map((element) => element.index)
+      : []
+  const indexes = key
+    ? [
+        ...new Set([
+          key.index,
+          ...children,
+          ...(against === null ? [] : [against]),
+        ]),
+      ]
+    : []
+  const measures = useFollowed(container, key, indexes.join(','))
+  if (!key || !measures) return null
+  const at = (wanted: number) =>
+    measures.find((measure) => measure.index === wanted) ?? null
+  return {
+    own: at(key.index),
+    children: measures.filter((measure) => children.includes(measure.index)),
+    against: against === null ? null : at(against),
+  }
+}
+
+/**
+ * Follows the measures of the elements at `indexes`, joined by commas so a
+ * tree re-read at the same bytes follows nothing again, in the frame and at
+ * the bytes `key` names. Null until they answer, and for a null key.
+ */
+function useFollowed(
+  container: HTMLElement | null,
+  key: Pick<ElementKey, 'frame' | 'hash'> | null,
+  indexes: string,
+): MemberMeasure[] | null {
   const [held, setHeld] = useState<{
-    key: ElementKey
+    at: string
     measures: MemberMeasure[] | null
   } | null>(null)
   const frame = key?.frame
-  const index = key?.index
   const hash = key?.hash
-  const entry = useElementTree(frame ?? null)
-  const tree = entry?.status === 'ready' ? entry.tree : null
-  // A string, so a tree re-read at the same bytes follows nothing again.
-  const children =
-    tree && tree.hash === hash
-      ? tree.elements
-          .filter((element) => element.parent === index)
-          .map((element) => element.index)
-          .join(',')
-      : ''
+  const at = `${frame}\n${hash}\n${indexes}`
   useEffect(() => {
-    if (!container || frame === undefined || index === undefined) return
-    if (hash === undefined) return
-    const at = { frame, index, hash }
-    const indexes = [
-      ...new Set([
-        index,
-        ...(children === '' ? [] : children.split(',').map(Number)),
-        ...(against === null ? [] : [against]),
-      ]),
-    ]
+    if (!container || frame === undefined || hash === undefined) return
     const stop = followFrame(
       container,
       frame,
       (iframe) => {
         if (shownHashOf(iframe) !== hash) return null
-        return follow(iframe, 'measure', { hash, indexes }, (read) =>
-          setHeld({ key: at, measures: read }),
+        return follow(
+          iframe,
+          'measure',
+          { hash, indexes: indexes.split(',').map(Number) },
+          (measures) => setHeld({ at, measures }),
         )
       },
       () => setHeld(null),
@@ -493,20 +572,9 @@ function useHoverMeasure(
       stop()
       setHeld(null)
     }
-  }, [container, frame, index, hash, children, against])
-  // A read for the element hovered before draws nothing for this one.
-  if (!held || !key || !sameKey(held.key, key)) return null
-  const measures = held.measures ?? []
-  const at = (wanted: number) =>
-    measures.find((measure) => measure.index === wanted) ?? null
-  const childIndexes = new Set(
-    children === '' ? [] : children.split(',').map(Number),
-  )
-  return {
-    own: at(key.index),
-    children: measures.filter((measure) => childIndexes.has(measure.index)),
-    against: against === null ? null : at(against),
-  }
+  }, [container, frame, hash, indexes, at])
+  // A read for what was followed before draws nothing for this.
+  return key && held?.at === at ? held.measures : null
 }
 
 interface GroupOutlineProps extends ElementOverlayProps {
