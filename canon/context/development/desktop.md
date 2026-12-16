@@ -57,7 +57,7 @@ Picks how a copy updates and holds the one update state the menu, its dialogs, a
 - A check on demand always answers, sharing a check already out and asking nothing once an update is downloaded. A failed one keeps the last known state, and a failed download links the release instead.
 - Turned off in `preferences.json`, automatic updates stop the app's own checks, the download, and the install on quit, so a check on demand only tells about a release
 - Each new version shows in Help and in one notification, noted in `update-notice.json` so a relaunch stays quiet, and one a person's own check found notifies nobody
-- A downloaded update installs on quit, or on Restart to Update, only after `stopStarted` resolves
+- A downloaded update installs on quit, or on Restart to Update, only after `stopStarted` resolves. The app runs that quit install itself, since the updater settles its own as a download ends.
 - `FRAMEBOARD_UPDATES=off` turns it all off, and the drive's sandbox sets it so a packaged Windows drive never runs an installer
 
 ### `desktop/electron-builder.yml`
@@ -74,9 +74,9 @@ Holds the channel between the app and a board page, which never gets a preload b
 
 - `will-navigate` cancels every reserved path, and `boardRequest` honors one only from a running board's own main frame, with no query or fragment
 - The requests open a picker, check for updates, switch automatic updates, restart, and install the capture browser, and the restart is ignored unless an update is downloaded
-- The app sends its version, update state, and capture browser on each load and change, through `messageScript` and only while the window shows a running board
+- The app sends its version, update state, and capture browser to every window on each load and change, through `messageScript` and only while that window shows a running board
 - `src/client/servers/desktop.ts` is the page's side, which no message reaches in a browser tab, so a null state means no app
-- The menu's sheets open over the palette but over no other dialog, and the key alone stays with a frame holding focus
+- The menu's sheets open in the window the menu was used in, over the palette but over no other dialog, and the key alone stays with a frame holding focus
 
 ### `desktop/build/`
 
@@ -110,7 +110,8 @@ A dispatch setting `windows_drive_repeat` builds Windows alone and drives it tha
 ## Gotchas
 
 - Launching the app from source needs the Electron binary, which `ELECTRON_SKIP_BINARY_DOWNLOAD=1` skips, so run `node desktop/node_modules/electron/install.js` before `bunx electron desktop`
-- A window the board opens in a new tab gets a window of its own with no preload, and an outside link opens in the system browser
+- A board opened in a new tab gets a window of its own, with no preload and the same links, requests, and state as the first, and an outside link opens in the system browser
+- A script run through `utilityProcess` never exits by itself, so `capture-browser.ts` runs the installer on the app's binary under `ELECTRON_RUN_AS_NODE`, as `serve` runs
 - electron-builder 26 reads `mac.sign` as a custom sign function, so an object there skips signing without an error and ships Electron's broken seal
 - Playwright waits out its timeout on a press that asks the app for something, since the cancelled navigation never finishes, so send that press from inside the page
 - The `FrameboardDesktop/` token the app adds to `app.userAgentFallback` only routes the rail, since any browser can send it
