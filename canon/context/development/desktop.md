@@ -25,7 +25,7 @@ Owns the Electron app, a second project with its own `package.json`, `bun.lock`,
 
 `desktop/src/index.ts` is the main process, and `main.ts` picks what the window shows, the newest recorded board whose folder exists or the start card. `servers.ts` starts `serve` through the server's `spawnBoard` and mints a write link with the board's bearer.
 
-- `serve` runs on the app's own binary under `ELECTRON_RUN_AS_NODE`, so no Node install is needed, and the flag reaches every board the home rail starts from that server
+- `serve` and the capture browser's installer run on the app's own binary under `ELECTRON_RUN_AS_NODE`, so no Node install is needed. A `utilityProcess` script never exits by itself, so none is used.
 - A board a terminal serves is reused and left running on quit, and every server on the app's own binary stops through `POST /api/shutdown`, so a board the rail started inside the app stops too
 - A crash skips that stop, and the server runs on like any hand-run `serve`, listed by `frameboard servers` and the palette
 - `runsOn` reads that binary off `ps` on macOS and Linux, and off the `tasklist` image name on Windows, which a terminal `serve` on `node.exe` never matches
@@ -111,7 +111,6 @@ A dispatch setting `windows_drive_repeat` builds Windows alone and drives it tha
 
 - Launching the app from source needs the Electron binary, which `ELECTRON_SKIP_BINARY_DOWNLOAD=1` skips, so run `node desktop/node_modules/electron/install.js` before `bunx electron desktop`
 - A board opened in a new tab gets a window of its own, with no preload and the same links, requests, and state as the first, and an outside link opens in the system browser
-- A script run through `utilityProcess` never exits by itself, so `capture-browser.ts` runs the installer on the app's binary under `ELECTRON_RUN_AS_NODE`, as `serve` runs
 - electron-builder 26 reads `mac.sign` as a custom sign function, so an object there skips signing without an error and ships Electron's broken seal
 - Playwright waits out its timeout on a press that asks the app for something, since the cancelled navigation never finishes, so send that press from inside the page
 - The `FrameboardDesktop/` token the app adds to `app.userAgentFallback` only routes the rail, since any browser can send it
