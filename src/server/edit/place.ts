@@ -38,7 +38,7 @@ export interface PlaceFacts {
   readonly position: string | null
   readonly width: boolean
   readonly height: boolean
-  /** The size of a rule on each axis that counts from the parent, as `auto` or a percentage written, absent for a length. */
+  /** The size of a rule on each axis that counts from the parent, as `auto`, a percentage, or a percentage limit on a length, absent for any other. */
   readonly counted?: { readonly width?: string; readonly height?: string }
   /** Its `transform` and `translate` as written, absent when no author rule sets one. */
   readonly transform?: string

@@ -29,6 +29,10 @@ const PLACE_PROPERTIES: ReadonlySet<string> = new Set([
   'position',
   'width',
   'height',
+  'min-width',
+  'min-height',
+  'max-width',
+  'max-height',
   'transform',
   'translate',
   'display',
@@ -154,7 +158,7 @@ export function elementPlaceFacts(
     position: own(element, 'position'),
     width: own(element, 'width') !== null,
     height: own(element, 'height') !== null,
-    ...countedOf(own(element, 'width'), own(element, 'height')),
+    ...countedOf((property) => own(element, property)),
     ...shiftOf(own(element, 'transform'), own(element, 'translate')),
     ...(/^\s*none\b/i.test(own(element, 'display') ?? '')
       ? { undrawn: true as const }
@@ -163,20 +167,26 @@ export function elementPlaceFacts(
   }))
 }
 
-/** The sizes an author rule counts from the parent, left out where neither axis does. */
+/**
+ * The sizes an author rule counts from the parent, a stated length among them
+ * where a percentage limit cuts it, left out where neither axis does.
+ */
 function countedOf(
-  width: string | null,
-  height: string | null,
+  own: (property: string) => string | null,
 ): Pick<PlaceFacts, 'counted'> {
-  const counts = (value: string | null): value is string =>
-    value !== null && (value.trim() === 'auto' || value.includes('%'))
-  if (!counts(width) && !counts(height)) return {}
-  return {
-    counted: {
-      ...(counts(width) ? { width: width.trim() } : {}),
-      ...(counts(height) ? { height: height.trim() } : {}),
-    },
+  const counted = (axis: 'width' | 'height') => {
+    const size = own(axis)?.trim()
+    if (size === undefined) return {}
+    const held =
+      size === 'auto' || size.includes('%')
+        ? size
+        : [own(`max-${axis}`), own(`min-${axis}`)].find((limit) =>
+            limit?.includes('%'),
+          )
+    return held ? { [axis]: held.trim() } : {}
   }
+  const sizes = { ...counted('width'), ...counted('height') }
+  return Object.keys(sizes).length > 0 ? { counted: sizes } : {}
 }
 
 /** The shifts an author rule sets, each left out where none does. */

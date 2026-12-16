@@ -520,6 +520,12 @@ describe('elementPlaceFacts', () => {
     })
   })
 
+  it('names a length a percentage limit cuts, which the parent holds too', () => {
+    expect(
+      factsOf('<div id="t" style="width: 300px; max-width: 100%"></div>'),
+    ).toMatchObject({ width: true, counted: { width: '100%' } })
+  })
+
   it('reads a position and a width the style attribute sets', () => {
     expect(
       factsOf('<div id="t" style="position: absolute; width: 40px"></div>'),

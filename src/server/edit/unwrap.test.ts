@@ -223,6 +223,27 @@ describe('unwrapElement', () => {
       expect(placed.ok && placed.html).toContain('width: 180px; height: 80px')
     })
 
+    it('writes over a length its container’s percentage limit cut', () => {
+      const source =
+        '<body><div style="position: absolute"><b style="position: absolute; width: 300px; max-width: 100%"><i></i></b></div></body>'
+      const cut = { 4: { position: 'absolute' } }
+
+      const placed = unwrapElement(
+        source,
+        3,
+        factsFor(source, { ...cut, 3: { position: 'absolute' } }),
+        {
+          places: [{ index: 4, left: 1, top: 2, width: 100, pin: true }],
+          factsOf: (html) =>
+            factsFor(html, { 3: { width: true, counted: { width: '100%' } } }),
+        },
+      )
+
+      expect(placed.ok && placed.html).toContain(
+        'width: 100px; max-width: 100%',
+      )
+    })
+
     it('refuses a place for an element the container does not hold', () => {
       const placed = unwrapElement(
         SOURCE,

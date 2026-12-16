@@ -463,6 +463,11 @@ describe('where the children of a removed container stand', () => {
       'left:10px;top:10px;width:50%;height:50%',
       { left: 70, top: 130, width: 100, height: 50 },
     ],
+    [
+      'a percentage limit on a length',
+      'left:10px;top:10px;width:300px;max-width:100%;height:20px',
+      { left: 70, top: 130, width: 200 },
+    ],
   ])(
     'sends the size a placed child takes from the container by %s',
     async (_case, style, place) => {
