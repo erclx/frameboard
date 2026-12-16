@@ -18,8 +18,8 @@ Moving and resizing an element once placed is in `canon/context/board/canvas/han
 Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which drop one element at the gap `gap.ts` reads, and the drop of a tile or an element over bare canvas, which makes a frame, an element's through `POST /api/frames/extract` under its source's head and kit. `write.ts` posts a kind, never markup, then selects what landed.
 
 - A point over a leaf, an inline element, text, an empty box, or an SVG takes its parent's gap beside it, but a Text nests in an empty `div` and one carried out of flex or grid in its middle half
-- `placesFree` in `tool.ts` lands an element free and last at the point, unless its container is flex, grid, or a nesting shape, which centers a Text, and a Divider joins the flow
-- A point over a leaf, inline element, text, empty box, or SVG takes its parent's gap beside it, but a Text nests in an empty `div`, as one carried out of flex or grid does in its middle half
+- `placesFree` in `src/shared/frame-bridge/gap.ts` lands an element free and last at the point, unless its container is flex, grid, or a nesting shape, which centers a Text. A Divider joins the flow.
+- `drop-line.tsx` marks the gap with a 2px blue line, never over a loading frame, a carried element's own spot, or where it lands free, and gives way to `drop-ghost.tsx` on bare canvas or a free click
 - A placed Text opens as an empty `p`, read as text-only, under a bare caret, deleted left blank once the edit ends or the page leaves. A break is a newline, never a `<br>`, with `white-space: pre-line`
 - `asset-size.ts` caps a file at its container and, placed free, at the frame past the point, and `asset-drop.ts` swallows a system file dropped on the hit layer so it never opens in place of the board
 
@@ -36,7 +36,8 @@ Owns the drop of one element or several over another frame, which moves them int
 Owns the free drag, lifting a carried element out of the flow under the pointer in the frame's own document, so its siblings close up as the drop will have them. `carriedAs` reads `free` in a parent with no flex or grid, `text` for part of a run of words, which no drag moves, and null where it reorders.
 
 - A flex or grid child lifts too once the pointer leaves its container for a plain one or its frame
-- The lift sets the declarations a placement writes, then measures the shape and corrects its offsets, so no margin, hugging line, or containing block moves it off the pointer
+- The lift sets what a placement writes, then measures the shape and a probe beside it, so no margin, hugging line, or filtered ancestor moves it off the pointer
+- One inside a cropping card draws `fixed` until the drop, so it shows past the card
 - `lift-at` answers where the drop stands it at the key's bytes, so a page that reloaded during the drag answers null and nothing is written
 - A drop's spot carries `pin`, which has `placeElement` write the drawn size over an `auto` or percentage rule, since either would count from the new parent
 

@@ -85,7 +85,7 @@ Owns what a drag reads while it runs, following Alt, Shift, and Ctrl the moment 
 
 - Alt down on an element drag holds each original and draws its copy's picture under the pointer, and letting go of Alt moves the element again
 - An Alt release lands one copy of each dragged frame or element as one undo step, never of a locked one, a part of a component copy, or into another frame
-- Shift down on a frame, a placed element, or a group locks the drag to an axis or 45 degrees, with no snap to pull it off
+- Shift down on a frame, a placed element, one carried free, or a group locks the drag to an axis or 45 degrees, with no snap to pull it off
 - Esc during any drag puts everything back and writes nothing, and a cancelled resize redraws from its start boxes, since `drawRest` clears only a move's transform
 - A handle dragged past the opposite side flips the element as `scale`, an edge's double-click hugs that axis, and a press 8 to 20 screen px past a corner turns it, Shift snapping to 15 degrees
 
