@@ -3,7 +3,12 @@ import { z } from 'zod'
 // Every record reads through looseObject, so a newer Frameboard's keys survive
 // an older writer.
 
-export const boardFileSchema = z.looseObject({ version: z.literal(1) })
+export const boardFileSchema = z.looseObject({
+  version: z.literal(1),
+  // The name lists show for the board, absent for its folder's. A value of
+  // another type parses as written and reads as none, as a project's does.
+  title: z.union([z.string(), z.unknown()]).optional(),
+})
 
 export type BoardFile = z.infer<typeof boardFileSchema>
 

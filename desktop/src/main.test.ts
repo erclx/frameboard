@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -139,6 +139,21 @@ describe('startBoards', () => {
         folder: join('~', 'client-site'),
         running: false,
       },
+    ])
+  })
+
+  it("shows a board's title, and the folder's name for an untitled one", async () => {
+    const roots = await record('client-site', 'Portfolio')
+    await writeFile(
+      join(roots.Portfolio ?? '', 'board.json'),
+      '{ "version": 1, "title": "Spring work" }',
+    )
+
+    const boards = await startBoards({ env, find: async () => null })
+
+    expect(boards.map((board) => [board.name, board.folder])).toEqual([
+      ['Spring work', join('~', 'Portfolio')],
+      ['client-site', join('~', 'client-site')],
     ])
   })
 

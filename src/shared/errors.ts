@@ -18,6 +18,7 @@ export const EXIT_CODES = {
   'name-taken': 4,
   'layout-invalid': 5,
   'project-file-invalid': 5,
+  'board-file-invalid': 5,
   'notes-invalid': 5,
   'lock-timeout': 6,
   // `edit` refusals, each leaving the frame file as it was.

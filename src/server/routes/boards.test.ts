@@ -1,6 +1,8 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -118,6 +120,14 @@ describe('boards routes', () => {
     live.push(address)
     await writeServerEntry(address, env)
     return address
+  }
+
+  /** Titles a board through its own file, as a rename leaves it. */
+  function titled(root: string, title: string) {
+    writeFileSync(
+      join(root, 'board.json'),
+      JSON.stringify({ version: 1, title }),
+    )
   }
 
   function routes(options: BoardsRouteOptions = {}) {
@@ -334,10 +344,106 @@ describe('boards routes', () => {
       ])
     })
 
+    it("shows a board's title in place of its folder's name, running or stopped", async () => {
+      await recordBoard(canon, env, { temps })
+      await recordBoard(compass, env, { temps })
+      await runningBoard(compass)
+      titled(compass, 'North <b>star</b>')
+      titled(canon, 'Opening week')
+
+      const response = await post('/api/boards/list')
+
+      const { data } = await response.json()
+      expect(
+        data.boards.map(
+          ({ name, folder }: { name: string; folder: string }) => [
+            name,
+            folder,
+          ],
+        ),
+      ).toEqual([
+        ['frameboard', join('~', 'repos', 'frameboard')],
+        ['North <b>star</b>', join('~', 'repos', 'compass')],
+        ['Opening week', join('~', 'repos', 'canon')],
+      ])
+    })
+
     it('refuses a reading tab', async () => {
       const response = await post('/api/boards/list', {}, { headers: READER })
 
       expect(response.status).toBe(401)
+    })
+  })
+
+  describe('POST /api/boards/rename', () => {
+    const rename = (root: string, title: string) =>
+      post('/api/boards/rename', { root, title })
+    const stored = (root: string) =>
+      JSON.parse(readFileSync(join(root, 'board.json'), 'utf8'))
+
+    it('titles this board and answers the name it now shows', async () => {
+      const response = await rename(own, ' Bakery opening ')
+
+      expect(await response.json()).toEqual({
+        ok: true,
+        data: { root: own, name: 'Bakery opening' },
+      })
+      expect(stored(own).title).toBe('Bakery opening')
+    })
+
+    it('titles a stopped recorded board, starting nothing', async () => {
+      await recordBoard(canon, env, { temps })
+
+      const response = await rename(canon, 'Opening week')
+
+      expect(response.status).toBe(200)
+      expect(stored(canon).title).toBe('Opening week')
+      expect(spawned).toEqual([])
+    })
+
+    it('titles a running board the record lacks', async () => {
+      await runningBoard(compass)
+
+      await rename(compass, 'North star')
+
+      expect(stored(compass).title).toBe('North star')
+    })
+
+    it("answers the folder's name once the title is blank", async () => {
+      await rename(own, 'Bakery opening')
+
+      const response = await rename(own, '   ')
+
+      expect((await response.json()).data.name).toBe('frameboard')
+    })
+
+    it('refuses a root off the list and writes nothing', async () => {
+      const response = await rename(canon, 'Opening week')
+
+      expect(response.status).toBe(404)
+      expect(stored(canon)).toEqual({ version: 1 })
+    })
+
+    it('refuses a recorded board whose folder is gone, making none', async () => {
+      await recordBoard(canon, env, { temps })
+      rmSync(canon, { recursive: true })
+
+      const response = await rename(canon, 'Opening week')
+
+      expect(response.status).toBe(404)
+      expect((await response.json()).error.code).toBe('board-not-found')
+      expect(existsSync(canon)).toBe(false)
+    })
+
+    it('refuses a reading tab and writes nothing', async () => {
+      const response = await post(
+        '/api/boards/rename',
+        { root: own, title: 'Bakery opening' },
+        { headers: READER },
+      )
+
+      expect(response.status).toBe(401)
+      expect(stored(own)).toEqual({ version: 1 })
     })
   })
 

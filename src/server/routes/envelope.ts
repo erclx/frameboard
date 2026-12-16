@@ -29,6 +29,7 @@ const STATUS: Partial<Record<ErrorCode, ContentfulStatusCode>> = {
   'frame-locked': 423,
   'layout-invalid': 422,
   'project-file-invalid': 422,
+  'board-file-invalid': 422,
   'fit-unbounded': 422,
   'fit-scroll': 422,
   'claims-invalid': 422,

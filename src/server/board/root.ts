@@ -11,10 +11,11 @@ import {
   TOKEN_FILE,
 } from '@/shared/board-files'
 import { FrameboardError } from '@/shared/errors'
-import { isValidName } from '@/shared/names'
+import { isValidName, TITLE_MAX_LENGTH } from '@/shared/names'
 
-import { isCode, writeRecord } from './json-record'
-import { BOARD_FILE, listProjects, PROJECT_FILE } from './scan'
+import { isCode, readRecord, updateRecord, writeRecord } from './json-record'
+import { boardFilePath, boardSpec } from './marker'
+import { BOARD_FILE, listProjects, PROJECT_FILE, titleOf } from './scan'
 
 export { DEFAULT_BOARD_FOLDER, START_PAGE, START_PROJECT }
 
@@ -97,6 +98,36 @@ export async function startBoard(
     created = true
   }
   return { root: await realpath(target), created }
+}
+
+/**
+ * The title a board was given, null for none. A file that cannot be read has
+ * none too, since a list still names that board by its folder.
+ */
+export async function boardTitle(root: string): Promise<string | null> {
+  try {
+    return titleOf((await readRecord(boardFilePath(root), boardSpec)).title)
+  } catch {
+    return null
+  }
+}
+
+/** Sets the name a board shows, a blank one taking it back to its folder's. */
+export async function renameBoard(root: string, title: string): Promise<void> {
+  const trimmed = title.trim()
+  if (trimmed.length > TITLE_MAX_LENGTH) {
+    throw new FrameboardError(
+      'invalid-name',
+      `A board name holds at most ${TITLE_MAX_LENGTH} characters.`,
+      { title: trimmed },
+    )
+  }
+  await updateRecord(
+    boardFilePath(root),
+    boardSpec,
+    ({ title: _title, ...rest }) =>
+      trimmed === '' ? rest : { ...rest, title: trimmed },
+  )
 }
 
 export interface OpenFolder {

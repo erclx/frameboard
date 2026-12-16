@@ -17,7 +17,7 @@ import { carryFor } from './carry'
 export interface RunningBoard {
   url: string
   root: string
-  /** The folder the board belongs to, such as `compass` for `compass/.frameboard`. */
+  /** The board's title, else the folder it belongs to, such as `compass` for `compass/.frameboard`. */
   name: string
   /** Where that folder sits, with the home folder as `~`. */
   folder: string

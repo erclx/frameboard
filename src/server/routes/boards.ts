@@ -13,7 +13,7 @@ import type { AddressFile } from '@/shared/records/address'
 import { type Access, requireWriter } from '../access/guard'
 import { findLiveServer } from '../address'
 import { isCode } from '../board/json-record'
-import { openFolderTarget, strayEntries } from '../board/root'
+import { openFolderTarget, renameBoard, strayEntries } from '../board/root'
 import {
   forgetBoard,
   isScratchRoot,
@@ -31,7 +31,7 @@ export const BROWSE_LIMIT = 500
 /** A board the home rail lists, recorded or running. */
 export interface BoardRow {
   root: string
-  /** The folder the board belongs to, the one above any dot-named folder holding it. */
+  /** The board's title, else the folder it belongs to, the one above any dot-named folder holding it. */
   name: string
   /** Where that folder sits, with the home folder as `~`. */
   folder: string
@@ -80,6 +80,8 @@ export interface BoardsRouteOptions {
 }
 
 const RootBody = z.object({ root: z.string().min(1) })
+/** Any characters, since a title never names a folder, and the write refuses one past its limit. */
+const RenameBody = z.object({ root: z.string().min(1), title: z.string() })
 const BrowseBody = z.object({ path: z.string().min(1).optional() })
 const OpenBody = z.object({
   folder: z.string().min(1),
@@ -87,8 +89,8 @@ const OpenBody = z.object({
 })
 
 /**
- * Lists the boards served on this machine, browses folders, and opens or
- * starts a board. Each route lists folders on disk or starts a process, so
+ * Lists the boards served on this machine, browses folders, and opens,
+ * starts, or renames a board. Each route lists folders on disk or starts a process, so
  * every one mounts the writer guard, and start serves only a recorded root.
  */
 export function boardsRoutes(
@@ -144,7 +146,7 @@ export function boardsRoutes(
         const running = live.has(each)
         return {
           root: each,
-          ...boardLabel(each, home),
+          ...(await boardLabel(each, home)),
           running,
           self: each === root,
           missing: !running && !(await exists(join(each, BOARD_FILE))),
@@ -170,32 +172,16 @@ export function boardsRoutes(
 
   app.post('/api/boards/start', async (c) => {
     const { root: wanted } = await parseBody(c.req.raw, RootBody)
-    // A running board the record lacks opens too, since `launch` finds it live and spawns nothing.
-    const [recent, running] = await Promise.all([
-      readRecentBoards(env),
-      listServers({ env, find }),
-    ])
-    const listed =
-      wanted === root ||
-      [...recent, ...running].some((entry) => entry.root === wanted)
-    if (!listed) {
-      throw new FrameboardError(
-        'board-not-found',
-        `${wanted} is not on the recent boards, so it cannot be started from here.`,
-        { root: wanted },
-      )
-    }
-    // Serving a deleted folder would recreate an empty board there.
-    const live =
-      wanted === root || running.some((entry) => entry.root === wanted)
-    if (!live && !(await exists(join(wanted, BOARD_FILE)))) {
-      throw new FrameboardError(
-        'board-not-found',
-        `${wanted} holds no board any more, so it cannot be started.`,
-        { root: wanted },
-      )
-    }
+    await assertListed(wanted, 'started')
     return opened(c, wanted, await launch(wanted))
+  })
+
+  app.post('/api/boards/rename', async (c) => {
+    const { root: wanted, title } = await parseBody(c.req.raw, RenameBody)
+    await assertListed(wanted, 'renamed')
+    await renameBoard(wanted, title)
+    const { name } = await boardLabel(wanted, home)
+    return c.json({ ok: true, data: { root: wanted, name } })
   })
 
   app.post('/api/boards/forget', async (c) => {
@@ -205,6 +191,37 @@ export function boardsRoutes(
     })
     return c.json({ ok: true, data: { root: wanted, forgotten } })
   })
+
+  /**
+   * Refuses a root the rail does not list, and a stopped one whose folder
+   * holds no board any more, since acting on either would make a board there.
+   */
+  async function assertListed(
+    wanted: string,
+    act: 'started' | 'renamed',
+  ): Promise<void> {
+    // A running board the record lacks is listed too.
+    const [recent, running] = await Promise.all([
+      readRecentBoards(env),
+      listServers({ env, find }),
+    ])
+    const live =
+      wanted === root || running.some((entry) => entry.root === wanted)
+    if (!live && !recent.some((entry) => entry.root === wanted)) {
+      throw new FrameboardError(
+        'board-not-found',
+        `${wanted} is not on the recent boards, so it cannot be ${act} from here.`,
+        { root: wanted },
+      )
+    }
+    if (!live && !(await exists(join(wanted, BOARD_FILE)))) {
+      throw new FrameboardError(
+        'board-not-found',
+        `${wanted} holds no board any more, so it cannot be ${act}.`,
+        { root: wanted },
+      )
+    }
+  }
 
   /** The board's live server, started when none answers, or null when it never did. */
   async function launch(target: string): Promise<AddressFile | null> {
