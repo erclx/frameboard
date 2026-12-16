@@ -428,14 +428,18 @@ export function editTextWhenShown(
       return
     }
     if (!free) return
+    const letter = pressed.toLowerCase()
+    const mod = event.ctrlKey || event.metaKey
     const unplaces =
-      pressed.toLowerCase() === 'z' &&
-      (event.ctrlKey || event.metaKey) &&
-      !event.shiftKey &&
-      key.hash === placed.hash
+      letter === 'z' && mod && !event.shiftKey && key.hash === placed.hash
     if (pressed === 'Delete' || pressed === 'Backspace' || unplaces) {
       take(() => end(true))
+      return
     }
+    // A copy or a wrap of no words would stay behind as a box nobody can see.
+    const copies = mod && ['c', 'x', 'd'].includes(letter)
+    const wraps = !mod && event.shiftKey && letter === 'a'
+    if (copies || wraps) take(() => {})
   }
   const pagehide = () => end(true, true)
   const removal = new MutationObserver(() => {

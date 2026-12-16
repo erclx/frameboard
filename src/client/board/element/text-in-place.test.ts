@@ -1229,6 +1229,22 @@ describe('editTextWhenShown waiting on the inspector', () => {
     expect(removed).toHaveLength(1)
   })
 
+  it.each([
+    ['c', { ctrlKey: true }],
+    ['x', { ctrlKey: true }],
+    ['d', { metaKey: true }],
+    ['A', { shiftKey: true }],
+  ])(
+    'keeps %s from copying or wrapping a Text of no words',
+    async (pressed, over) => {
+      const { removed } = await waiting('panel')
+
+      expect(keyOn(document.body, pressed, over)).toBe(true)
+
+      expect(removed).toEqual([])
+    },
+  )
+
   it('leaves an undo of a style it was given to the board', async () => {
     const { styled, removed } = await waiting('panel')
     await styled()
