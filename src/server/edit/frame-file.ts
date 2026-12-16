@@ -42,7 +42,7 @@ import {
   type Spot,
 } from './place'
 import { type Recolor, recolorElements } from './recolor'
-import { unwrapElement } from './unwrap'
+import { type Placing, unwrapElement } from './unwrap'
 import { wrapElements, type WrapFlow } from './wrap'
 
 export type FrameFileEdit =
@@ -865,19 +865,21 @@ export type FrameFileUnwrap =
   | EditRefused
 
 /**
- * Puts a container's children in its place and drops it, refused as stale on
- * a moved hash, since the index names nothing once the file moved.
+ * Puts a container's children in its place and drops it, each one `placing`
+ * names standing where it says, refused as stale on a moved hash, since the
+ * indices name nothing once the file moved.
  */
 export function unwrapFrameFile(
   path: string,
   hash: string,
   index: number,
   facts: readonly PlaceFacts[] = [],
+  placing?: Placing,
 ): FrameFileUnwrap {
   const read = readSource(path)
   if (!read.ok) return read
   if (read.hash !== hash) return stale(path)
-  const unwrapped = unwrapElement(read.source, index, facts)
+  const unwrapped = unwrapElement(read.source, index, facts, placing)
   if (!unwrapped.ok) return unwrapped
   if (!replaceFile(path, hash, unwrapped.html)) return stale(path)
   return {

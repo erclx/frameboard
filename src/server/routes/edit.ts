@@ -342,6 +342,11 @@ const unwrapSchema = z.object({
   hash: z.string().regex(/^[0-9a-f]{64}$/),
   /** The container to remove, by its index in the bytes `hash` names. */
   index: z.int().min(0),
+  /** Where its children stand with it gone, by their index in the same bytes. A child left out joins the flow. */
+  places: z
+    .array(spotShape.extend({ index: z.int().min(0) }))
+    .max(BATCH)
+    .optional(),
 })
 
 const recolorSchema = z.object({
@@ -1061,7 +1066,20 @@ export function editRoutes(
       contentHash(source.html) === body.hash
         ? elementPlaceFacts(source, tokenSheets(frame))
         : []
-    const result = unwrapFrameFile(frame.path, body.hash, body.index, facts)
+    const { places } = body
+    const result = unwrapFrameFile(
+      frame.path,
+      body.hash,
+      body.index,
+      facts,
+      places?.length
+        ? {
+            places,
+            factsOf: (html) =>
+              elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
+          }
+        : undefined,
+    )
     if (!result.ok) {
       return c.json(
         {

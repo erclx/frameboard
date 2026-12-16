@@ -395,7 +395,10 @@ export function compileSelector(
   }
 }
 
-function specificityOf(selector: string): [number, number, number] | null {
+/** A selector's specificity as its three counts, or null for one that does not parse. */
+export function specificityOf(
+  selector: string,
+): [number, number, number] | null {
   try {
     const [first] = Specificity.calculate(selector)
     return first ? first.toArray() : null

@@ -37,8 +37,8 @@ Owns the free drag, lifting a carried element out of the flow under the pointer 
 
 - A flex or grid child lifts too once the pointer leaves its container for a plain one or its frame
 - The lift sets what a placement writes, then measures the shape and a probe beside it, so no margin, hugging line, or filtered ancestor moves it off the pointer
-- One inside a cropping card draws `fixed` until the drop, so it shows past the card
-- `lift-at` answers where the drop stands it at the key's bytes, so a page that reloaded during the drag answers null and nothing is written
+- `lift-at` answers where the drop stands it at the key's bytes, and null on others, so a page that reloaded during the drag writes nothing
+- A component copy lifts `free` in a box `standCopy` gives it, its width pinned only where its main fills what holds it. One `canStand` refuses, such as a table row, is never lifted or placed.
 - A drop's spot carries `pin`, which has `placeElement` write the drawn size over an `auto` or percentage rule, since either would count from the new parent
 
 ### `src/frame-bridge/preview-move.ts`
@@ -53,4 +53,5 @@ Owns the live reorder, moving a carried element among its siblings in the frame'
 Owns what each landing writes. `placeInFrame` lands a file at the center of one named frame's part in view, whatever is stacked above it, and answers null for a frame with no live page.
 
 - `moveElement` sends one request, being `placeFree` in the plain parent the element keeps, the move route with a `spot` in one it enters, and the gap alone in flex or grid
+- Remove container on a placed one sends where `unwrap-places` read each child, unturned, so they land free in the same write. In the flow, or under flex or grid, they join it.
 - A blank Text's removal hands back the `centered` its insert answered, so the shape it nested in reads as it did before

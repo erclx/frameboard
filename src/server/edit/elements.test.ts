@@ -455,6 +455,60 @@ describe('elementPlaceFacts', () => {
     })
   })
 
+  it('reads an element a rule keeps from drawing', () => {
+    expect(
+      factsOf('<p id="t" hidden>x</p>', '[hidden] { display: none }'),
+    ).toMatchObject({ undrawn: true })
+  })
+
+  it.each([
+    ['gives its tag a box', ':host { display: flex }', { boxed: true }],
+    ['states no display', 'i { color: red }', { boxed: true }],
+    [
+      'lists others beside the host',
+      ':host, i { display: grid }',
+      { boxed: true },
+    ],
+    [
+      'draws no box for its tag',
+      ':host { display: contents } :host([wide]) { display: flex }',
+      {},
+    ],
+    [
+      'gives a variant the copy names a box',
+      ':host([wide]) { display: flex } :host { display: contents }',
+      { boxed: true },
+      'wide',
+    ],
+    [
+      'gives its tag a box the copy’s variant drops',
+      ':host([bare]) { display: contents } :host { display: flex }',
+      {},
+      'bare',
+    ],
+  ])('reads a copy whose main %s', (_case, css, expected, attribute = '') => {
+    board = writeBoard({
+      'tokens.css': '',
+      'site/home/hero.html': `<body><fb-row ${attribute}></fb-row></body>`,
+      'site/assets/components/fb-row.html': `<!doctype html><html><head><style>${css}</style></head><body><i></i></body></html>`,
+    })
+    const source = readFrame({
+      root: board.root,
+      project: 'site',
+      page: 'home',
+      name: 'hero',
+    })
+
+    const facts = elementPlaceFacts(source, tokenSheets(board.root, 'site'))
+
+    expect(facts[3]).toEqual({
+      position: null,
+      width: false,
+      height: false,
+      ...expected,
+    })
+  })
+
   it('names a size that counts from the parent, leaving out a length', () => {
     expect(
       factsOf('<div id="t" style="width: 100%; height: 40px"></div>'),
@@ -463,6 +517,17 @@ describe('elementPlaceFacts', () => {
       width: true,
       height: true,
       counted: { width: '100%' },
+    })
+  })
+
+  it('names a percentage limit apart from a size that counts from the parent', () => {
+    expect(
+      factsOf('<div id="t" style="width: 300px; max-width: 100%"></div>'),
+    ).toEqual({
+      position: null,
+      width: true,
+      height: false,
+      limited: { width: '100%' },
     })
   })
 

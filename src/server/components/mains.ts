@@ -3,7 +3,9 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { type DefaultTreeAdapterMap, parse } from 'parse5'
+import postcss, { Rule } from 'postcss'
 
+import { compileSelector, specificityOf } from '@/server/checks/cascade'
 import { frameFrom, type FrameSource } from '@/server/checks/frame-source'
 import { ASSETS_FOLDER, FRAME_EXTENSION } from '@/shared/board-files'
 import { COMPONENTS_FOLDER, isComponentName } from '@/shared/components'
@@ -121,6 +123,56 @@ export function usedMains(source: FrameSource): FrameSource[] {
   }
   visit(source)
   return [...reached.values()]
+}
+
+/** A selector naming the host alone, with the one it has to match in brackets. */
+const HOST = /^:host(?:\((.+)\))?$/s
+
+/**
+ * Whether a main gives this copy's tag a box, as any `:host` display but
+ * `contents` does, a variant's rule counting where the copy's attributes
+ * match it. A main stating none leaves the tag an inline box.
+ */
+export function boxesTag(
+  main: FrameSource,
+  copy: FrameSource['elements'][number],
+): boolean {
+  let won: { display: string; weight: number[] } | undefined
+  for (const { css } of main.sheets) {
+    let root
+    try {
+      root = postcss.parse(css)
+    } catch {
+      continue
+    }
+    for (const rule of root.nodes) {
+      if (!(rule instanceof Rule)) continue
+      for (const selector of rule.selectors) {
+        const host = HOST.exec(selector.trim())
+        if (!host) continue
+        const [, inner] = host
+        if (inner !== undefined && !compileSelector(inner)?.(copy)) continue
+        const weight = inner === undefined ? [] : (specificityOf(inner) ?? [])
+        rule.walkDecls(/^display$/i, ({ value, important }) => {
+          const next = {
+            display: value.trim().toLowerCase(),
+            weight: [important ? 1 : 0, ...weight],
+          }
+          if (!won || !outweighs(won.weight, next.weight)) won = next
+        })
+      }
+    }
+  }
+  return won?.display !== 'contents'
+}
+
+/** Whether one rule's weight beats another's, a tie going to the later. */
+function outweighs(one: readonly number[], other: readonly number[]): boolean {
+  for (let at = 0; at < Math.max(one.length, other.length); at++) {
+    const difference = (one[at] ?? 0) - (other[at] ?? 0)
+    if (difference !== 0) return difference > 0
+  }
+  return false
 }
 
 /** The distinct tags a frame or main holds whose main exists, in document order. */

@@ -111,6 +111,27 @@ describe('addComponent', () => {
     ).toContain('<div class="card"><h2>Title</h2></div>')
   })
 
+  it('leaves a placed element’s place on its copy, its main keeping the look alone', async () => {
+    const { root, frame, hash } = await heroOf(
+      '<div data-name="Card" style="position: absolute; left: 40px; top: 60px; width: 300px; padding: 8px"><i></i></div>',
+    )
+    const placed: LiftRules = async () => ({
+      ...(await noRules(frame, 5)),
+      place: { left: 40, top: 60 },
+    })
+
+    await addComponent(root, frame, { index: 5, hash, name: 'fb-card' }, placed)
+
+    expect(readFileSync(frame.path, 'utf8')).toContain(
+      '<body><fb-card data-name="Card" style="position: absolute; left: 40px; top: 60px; display: block"></fb-card></body>',
+    )
+    expect(
+      readFileSync(join(root, 'site/assets/components/fb-card.html'), 'utf8'),
+    ).toContain(
+      '<div data-name="Card" style="position: relative; width: 300px; padding: 8px; inset: auto"><i></i></div>',
+    )
+  })
+
   it('refuses a name no custom element may take and writes nothing', async () => {
     const { root, frame, hash } = await heroOf('<button>Go</button>')
 
@@ -220,6 +241,43 @@ describe.skipIf(shell === null)(
         ':host .btn { padding: 4px; }',
         ':host .btn .icon { width: 8px; }',
       ])
+    })
+
+    describe('where its copy stands', () => {
+      const placeOf = async (body: string, index = 5) =>
+        (await lifted(body, index)).place
+
+      it('reads the place an element’s own style gives it, its margin left in the main', async () => {
+        expect(
+          await placeOf(
+            '<div style="position: absolute; left: 40px; top: 60px; width: 80px; height: 24px; margin: 5px"></div>',
+          ),
+        ).toEqual({ left: 40, top: 60 })
+      })
+
+      it('reads the corner a rule centers an element on', async () => {
+        expect(
+          await placeOf(
+            '<style>.dialog { position: absolute; left: 200px; top: 100px; width: 80px; height: 40px; transform: translate(-50%, -50%) }</style><div class="dialog"></div>',
+            6,
+          ),
+        ).toEqual({ left: 160, top: 80 })
+      })
+
+      it('keeps the box of an element its insets alone stretch', async () => {
+        expect(
+          await placeOf(
+            '<main style="position: relative; width: 400px; height: 300px"><section style="position: absolute; inset: 10px"></section></main>',
+            6,
+          ),
+        ).toEqual({ left: 10, top: 10, width: 380, size: { height: 280 } })
+      })
+
+      it('answers none for an element in the flow', async () => {
+        expect(
+          await placeOf('<div style="height: 40px"></div>'),
+        ).toBeUndefined()
+      })
     })
 
     it('drops a rule only a sibling outside the element reaches, naming it', async () => {

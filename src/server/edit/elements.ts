@@ -2,6 +2,8 @@ import type { DefaultTreeAdapterTypes } from 'parse5'
 
 import { buildCascade, type Cascade } from '@/server/checks/cascade'
 import type { FrameSource, Sheet } from '@/server/checks/frame-source'
+import { boxesTag, readMain } from '@/server/components/mains'
+import { isComponentName } from '@/shared/components'
 import { LOCKED_ATTRIBUTE, UNRENDERED_TAGS } from '@/shared/element-marks'
 import { stepAttributes, stepOf } from '@/shared/present-steps'
 import type { Layout, TreeElement } from '@/shared/records/elements'
@@ -22,13 +24,18 @@ export const LAYOUT_PROPERTIES: ReadonlySet<string> = new Set([
 
 const ROUND_PROPERTIES: ReadonlySet<string> = new Set(['border-radius'])
 
-/** What a placement reads: where an element is anchored and which axes a rule sizes. */
+/** What a placement reads: where an element is anchored, which axes a rule sizes, and whether one hides it or gives a copy a box. */
 const PLACE_PROPERTIES: ReadonlySet<string> = new Set([
   'position',
   'width',
   'height',
+  'min-width',
+  'min-height',
+  'max-width',
+  'max-height',
   'transform',
   'translate',
+  'display',
 ])
 
 /**
@@ -133,12 +140,31 @@ export function elementPlaceFacts(
     const specified = cascade.specified(element, property)
     return specified && !specified.userAgent ? specified.value : null
   }
+  const mains = new Map<string, FrameSource | null>()
+  /** Whether a copy's tag draws a box with no placement, by the frame's own rule or its main's. */
+  const boxed = (element: FrameSource['elements'][number]): boolean => {
+    const { name } = element
+    if (!isComponentName(name)) return false
+    const ruled = own(element, 'display')?.trim().toLowerCase()
+    if (ruled !== undefined && !/^(?:none|contents)\b/.test(ruled)) return true
+    let main = mains.get(name)
+    if (main === undefined) {
+      main = readMain(source.root, source.project, name)
+      mains.set(name, main)
+    }
+    return main === null || boxesTag(main, element)
+  }
   return source.elements.map((element) => ({
     position: own(element, 'position'),
     width: own(element, 'width') !== null,
     height: own(element, 'height') !== null,
     ...countedOf(own(element, 'width'), own(element, 'height')),
+    ...limitedOf((property) => own(element, property)),
     ...shiftOf(own(element, 'transform'), own(element, 'translate')),
+    ...(/^\s*none\b/i.test(own(element, 'display') ?? '')
+      ? { undrawn: true as const }
+      : {}),
+    ...(boxed(element) ? { boxed: true as const } : {}),
   }))
 }
 
@@ -156,6 +182,20 @@ function countedOf(
       ...(counts(height) ? { height: height.trim() } : {}),
     },
   }
+}
+
+/** The axes a percentage limit can cut, left out where none does. */
+function limitedOf(
+  own: (property: string) => string | null,
+): Pick<PlaceFacts, 'limited'> {
+  const limit = (axis: 'width' | 'height') => {
+    const held = [own(`max-${axis}`), own(`min-${axis}`)].find((value) =>
+      value?.includes('%'),
+    )
+    return held ? { [axis]: held.trim() } : {}
+  }
+  const limited = { ...limit('width'), ...limit('height') }
+  return Object.keys(limited).length > 0 ? { limited } : {}
 }
 
 /** The shifts an author rule sets, each left out where none does. */

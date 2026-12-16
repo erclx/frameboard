@@ -40,7 +40,7 @@ Check that the box carries `border-radius: 12px` and `background: var(--primary)
 5. Click bare canvas, then click the text once and double-click it twice, pressing Escape once it opens for typing, then press Enter.
 6. Click bare canvas, hover the box, then drag from the frame's empty body below the container.
 
-Check that one container holds both, with `display: flex`, `gap: 16px`, both centering keys, `width: fit-content`, and no fixed height. Remove container left the text and the box straight in the frame, and the undo brought the container back whole.
+Check that one container holds both, with `display: flex`, `gap: 16px`, both centering keys, and no fixed width or height. Remove container left the text and the box straight in the frame, and the undo brought the container back whole.
 
 Check that the click selected the container, the first double-click the text with no caret, and the second opened it for typing, as Enter did again on the selected text. The hover outlined the container and tinted its Layers row, and the drag moved nothing and drew no marquee.
 
@@ -156,7 +156,7 @@ Check in the file that the first drop wrote `position: absolute` with offsets in
 5. Drag the three copies over `signup` and release, then press Ctrl+Z.
 6. Press Delete, then Ctrl+Z.
 
-Check that Shift-click and the marquee each selected three, that all three share a `left` with even gaps, and that the corner drag scaled all three. Check that the Alt drag left six rectangles with the copies selected.
+Check that Shift-click and the marquee each selected three, that all three share a `left` in the file and on screen with even gaps, and that the corner drag scaled all three. Check that the Alt drag left six rectangles with the copies selected.
 
 Check that the drop moved the three copies into `signup` looking as they did, with no outline or picture left behind, and that one undo moved all three back. Check that Delete took out what was selected and one undo returned it.
 

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { FramePoint } from '@/shared/frame-bridge/messages'
-import { ask, bridgedFrame } from '@/test/frame-bridge'
+import { ask, bridgedFrame, COPY_TAGS } from '@/test/frame-bridge'
 
 const HASH = 'c'.repeat(64)
 /** The first element of the body. Indices past the stamp and bridge: html 0, head 1, style 2, body 3. */
@@ -222,6 +222,87 @@ describe('carrying an element out of the flow', () => {
   })
 })
 
+describe('carrying a component copy', () => {
+  it('draws it as far as the pointer went, in the box its place needs', async () => {
+    const frame = await mount(`${COPY_TAGS}<fb-card></fb-card><div></div>`)
+
+    const box = await carry(frame, { x: 50, y: 70 })
+
+    expect(await carriedAs(frame)).toBe('free')
+    expect(box).toEqual({ x: 50, y: 70, width: 80, height: 40 })
+    expect(await landing(frame, { x: 50, y: 70 })).toEqual({
+      hash: HASH,
+      parent: FIRST - 1,
+      x: 50,
+      y: 70,
+    })
+  })
+
+  it('puts it back as it was', async () => {
+    const frame = await mount(`${COPY_TAGS}<fb-card></fb-card>`)
+    const before = frame.contentDocument?.body.innerHTML
+    await carry(frame, { x: 50, y: 70 })
+
+    const box = await carry(frame, undefined, null)
+
+    expect(box).toEqual({ x: 0, y: 0, width: 80, height: 40 })
+    expect(frame.contentDocument?.body.innerHTML).toBe(before)
+  })
+
+  it('keeps the width of one whose main fills its parent', async () => {
+    const frame = await mount(`${COPY_TAGS}<fb-fill></fb-fill>`)
+
+    expect(await carry(frame, { x: 5, y: 5 })).toMatchObject({ width: 400 })
+    expect(await landing(frame, { x: 5, y: 5 })).toMatchObject({ width: 400 })
+  })
+
+  it('follows the pointer from where a main holding its own place draws', async () => {
+    const frame = await mount(`${COPY_TAGS}<fb-old></fb-old>`)
+
+    expect(await carry(frame, { x: 10, y: 20 })).toEqual({
+      x: 50,
+      y: 80,
+      width: 80,
+      height: 40,
+    })
+    expect(await landing(frame, { x: 10, y: 20 })).toMatchObject({
+      x: 10,
+      y: 20,
+    })
+  })
+
+  it('still carries one a placement left with no box', async () => {
+    const frame = await mount(
+      `${COPY_TAGS}<fb-card style="position:absolute;left:240px;top:270px"></fb-card>`,
+    )
+
+    expect(await carriedAs(frame)).toBe('free')
+    expect(await carry(frame, { x: 50, y: 70 })).toMatchObject({ x: 50, y: 70 })
+  })
+
+  it.each([
+    [
+      'a wrapper drawing no box',
+      '<div style="display:contents"><i></i></div>',
+      FIRST,
+    ],
+    [
+      'a table row',
+      '<table><tbody><tr><td>x</td></tr></tbody></table>',
+      FIRST + 2,
+    ],
+  ])('never lifts or places %s', async (_case, body, index) => {
+    const frame = await mount(body)
+    const before = frame.contentDocument?.body.innerHTML
+
+    await carry(frame, { x: 50, y: 200 }, undefined, index)
+
+    expect(await carriedAs(frame, index)).toBeNull()
+    expect(frame.contentDocument?.body.innerHTML).toBe(before)
+    expect(await landing(frame, { x: 50, y: 200 }, index)).toBeNull()
+  })
+})
+
 describe('carrying a child of flex', () => {
   const CARD =
     '<section style="display:flex;width:200px;height:60px"><div id="a" style="width:80px"></div><div id="b" style="width:80px"></div></section>'
@@ -312,6 +393,12 @@ describe('how a drag carries an element', () => {
       FIRST + 1,
       null,
     ],
+    [
+      'a copy drawn as a badge in a sentence',
+      `${COPY_TAGS}<p>New <fb-chip></fb-chip></p>`,
+      FIRST + 1,
+      'text',
+    ],
     ['a placed shape', '<div style="position:absolute"></div>', FIRST, null],
     [
       'a table row',
@@ -330,5 +417,126 @@ describe('how a drag carries an element', () => {
     await carry(frame, { x: 50, y: 70 }, undefined, FIRST + 1)
 
     expect(frame.contentDocument?.body.innerHTML).toBe(before)
+  })
+})
+
+describe('where the children of a removed container stand', () => {
+  async function placesOf(body: string, index = FIRST) {
+    const frame = await mount(body)
+    const before = frame.contentDocument?.body.innerHTML
+    const { reply } = await ask(frame, 'unwrap-places', { index, hash: HASH })
+    expect(frame.contentDocument?.body.innerHTML).toBe(before)
+    return 'value' in reply ? reply.value : reply.error
+  }
+
+  const AT = 'position:absolute;left:60px;top:120px'
+  const ROW =
+    '<div style="width:40px;height:30px"></div><div style="width:50px;height:30px"></div>'
+
+  it('counts the container’s border, padding, and margin, and each child’s size', async () => {
+    const places = await placesOf(
+      `<main style="${AT};display:flex;gap:10px;margin:2px;border:3px solid;padding:5px">${ROW}</main>`,
+    )
+
+    expect(places).toEqual([
+      { index: FIRST + 1, left: 70, top: 130, width: 40, height: 30 },
+      { index: FIRST + 2, left: 120, top: 130, width: 50, height: 30 },
+    ])
+  })
+
+  it('shifts a placed child’s own offsets and leaves its size to its file', async () => {
+    const places = await placesOf(
+      `<main style="${AT};width:200px;height:80px;border:3px solid"><i style="position:absolute;left:10px;top:20px;width:9px"></i></main>`,
+    )
+
+    expect(places).toEqual([{ index: FIRST + 1, left: 73, top: 143 }])
+  })
+
+  it.each([
+    [
+      'both sides of an inset',
+      'inset:10px',
+      { left: 70, top: 130, width: 180, height: 80 },
+    ],
+    [
+      'a percentage',
+      'left:10px;top:10px;width:50%;height:50%',
+      { left: 70, top: 130, width: 100, height: 50 },
+    ],
+    [
+      'a percentage limit on a length',
+      'left:10px;top:10px;width:300px;max-width:100%;height:20px',
+      { left: 70, top: 130, width: 200 },
+    ],
+  ])(
+    'sends the size a placed child takes from the container by %s',
+    async (_case, style, place) => {
+      const places = await placesOf(
+        `<main style="${AT};width:200px;height:100px"><i style="position:absolute;${style}"><b></b></i></main>`,
+      )
+
+      expect(places).toEqual([{ index: FIRST + 1, ...place }])
+    },
+  )
+
+  it('keeps the lines a container wraps a placed child’s text on', async () => {
+    const places = await placesOf(
+      `<main style="${AT};width:60px;height:80px"><p style="position:absolute;left:0;top:0">Doors open at eight</p></main>`,
+    )
+
+    expect(places).toMatchObject([{ width: 60, line: 'wrap' }])
+  })
+
+  it('reads a child copy with no box of its own where it draws, not at its offsets', async () => {
+    const places = await placesOf(
+      `<main style="${AT};width:200px;height:80px"><fb-card style="position:absolute;left:10px;top:10px"></fb-card></main>${COPY_TAGS}`,
+    )
+
+    expect(places).toEqual([{ index: FIRST + 1, left: 60, top: 120 }])
+  })
+
+  it('keeps a line of text on its line', async () => {
+    const places = await placesOf(`<main style="${AT}"><p>Hi there</p></main>`)
+
+    expect(places).toEqual([
+      { index: FIRST + 1, left: 60, top: 120, line: 'nowrap' },
+    ])
+  })
+
+  it.each([
+    ['turned', 'rotate:30deg'],
+    ['flipped', 'scale:-1 1'],
+    ['turned by a transform', 'transform:rotate(30deg)'],
+  ])('reads a container %s as it stands unturned', async (_case, look) => {
+    const places = await placesOf(
+      `<main style="${AT};display:flex;${look}">${ROW}</main>`,
+    )
+
+    expect(places).toMatchObject([
+      { left: 60, top: 120 },
+      { left: 100, top: 120 },
+    ])
+  })
+
+  it('keeps the shift that centers a container', async () => {
+    const places = await placesOf(
+      `<main style="position:absolute;left:200px;top:100px;display:flex;transform:translate(-50%, -50%)">${ROW}</main>`,
+    )
+
+    expect(places).toMatchObject([
+      { left: 155, top: 85 },
+      { left: 195, top: 85 },
+    ])
+  })
+
+  it.each([
+    ['a container in the flow', `<main>${ROW}</main>`, FIRST],
+    [
+      'a container flex lays out around',
+      `<section style="display:flex;position:relative"><main style="${AT}">${ROW}</main></section>`,
+      FIRST + 1,
+    ],
+  ])('answers none for %s, whose children join it', async (_c, body, index) => {
+    expect(await placesOf(body, index)).toEqual([])
   })
 })

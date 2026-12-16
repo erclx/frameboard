@@ -106,6 +106,16 @@ export interface PickedElement {
   tag: string
 }
 
+/** A child's `left` and `top` once the element holding it is gone, with the size it drew at where that holds its look. */
+export interface UnwrapPlace extends Pick<
+  LiftedBox,
+  'width' | 'height' | 'line'
+> {
+  index: number
+  left: number
+  top: number
+}
+
 /** What sits under a point in a frame. */
 export interface PickAt {
   /** The hash of the bytes the frame shows, null for a page the route never stamped. */
@@ -261,6 +271,22 @@ export interface BridgeOps {
   }
   /** The color a paint resolves to in the page's own theme, null for a page with no body. */
   paint: { args: { fill: string }; value: string | null; push: never }
+  /**
+   * Where a new copy's tag lands in the container at `parent` for it to draw
+   * centered on a point, `step` down and right past each sibling drawn from
+   * that corner. Null when the frame shows other bytes or no element there.
+   */
+  'copy-corner': {
+    args: {
+      name: string
+      hash: string
+      parent: number
+      at: FramePoint
+      step: number
+    }
+    value: FramePoint | null
+    push: never
+  }
   /** What sits under a frame point, hit-tested as the page draws, passing over locked elements when `unlocked`. */
   'pick-at': {
     args: { at: FramePoint; unlocked?: boolean }
@@ -294,6 +320,16 @@ export interface BridgeOps {
   'lift-at': {
     args: ElementAddress & { by: FramePoint }
     value: LiftedBox | null
+    push: never
+  }
+  /**
+   * Where each child of a placed element stands once that element is gone,
+   * empty where its children join a flow instead, null when the frame shows
+   * other bytes or nothing there.
+   */
+  'unwrap-places': {
+    args: ElementAddress
+    value: UnwrapPlace[] | null
     push: never
   }
   /** Forgets the frame's previews once a write of what they show landed with no reload. */
@@ -468,6 +504,7 @@ const OPS: readonly string[] = [
   'controls',
   'controls-act',
   'controls-edits',
+  'copy-corner',
   'element-box',
   'element-boxes',
   'focus-keys',
@@ -511,6 +548,7 @@ const OPS: readonly string[] = [
   'text-edit',
   'text-written',
   'theme',
+  'unwrap-places',
 ] satisfies readonly BridgeOp[]
 
 /** When a message left the frame on its page's own clock, or null for one that does not say. */
@@ -691,6 +729,16 @@ const SCHEMAS: {
     value: pinCornersSchema,
     push: pinCornersSchema,
   },
+  'copy-corner': {
+    args: z.object({
+      name: z.string(),
+      hash: z.string(),
+      parent: indexSchema,
+      at: pointSchema,
+      step: z.number().finite().positive(),
+    }),
+    value: pointSchema.nullable(),
+  },
   'pick-at': {
     args: z.object({ at: pointSchema, unlocked: z.boolean().optional() }),
     value: z.object({
@@ -744,6 +792,21 @@ const SCHEMAS: {
   'lift-at': {
     args: addressSchema.extend({ by: pointSchema }),
     value: liftedBoxSchema,
+  },
+  'unwrap-places': {
+    args: addressSchema,
+    value: z
+      .array(
+        z.object({
+          index: indexSchema,
+          left: z.number().finite(),
+          top: z.number().finite(),
+          width: z.number().finite().optional(),
+          height: z.number().finite().optional(),
+          line: z.enum(['nowrap', 'wrap']).optional(),
+        }),
+      )
+      .nullable(),
   },
   'preview-style': {
     args: z.object({

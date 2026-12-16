@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { drawnRect, drawsBox } from './drawn-box'
 import { readLayout } from './live-element'
+import { readResize } from './measure'
 
 let host: HTMLDivElement | undefined
 
@@ -26,6 +27,84 @@ function copy(): HTMLElement {
   document.body.append(host)
   return element
 }
+
+let defined = 0
+
+/** A copy at `style`, its main's markup in a shadow root, in a 300 by 200 box at 30 by 40. */
+function placedCopy(main: string, style: string): HTMLElement {
+  const name = `fb-drawn-${++defined}`
+  customElements.define(
+    name,
+    class extends HTMLElement {
+      constructor() {
+        super()
+        this.attachShadow({ mode: 'open' }).innerHTML = main
+      }
+    },
+  )
+  host = document.createElement('div')
+  host.style.cssText =
+    'position:absolute;left:30px;top:40px;width:300px;height:200px'
+  const element = document.createElement(name)
+  element.style.cssText = style
+  host.append(element)
+  document.body.append(host)
+  return element
+}
+
+const CONTENTS = '<style>:host { display: contents; }</style>'
+const AT = 'position:absolute;left:10px;top:20px;display:block'
+
+describe('drawnRect of a placed copy', () => {
+  it('measures one whose main holds a place of its own where that main draws', () => {
+    const element = placedCopy(
+      `${CONTENTS}<div style="position:absolute;left:40px;top:60px;width:80px;height:24px"></div>`,
+      AT,
+    )
+
+    const { left, top, width, height } = drawnRect(element)
+
+    expect(element.getBoundingClientRect()).toMatchObject({
+      width: 0,
+      height: 0,
+    })
+    expect([left, top, width, height]).toEqual([80, 120, 80, 24])
+  })
+
+  it('leaves out the margin its main keeps inside the box', () => {
+    const element = placedCopy(
+      `${CONTENTS}<div style="margin:12px;width:80px;height:24px"></div>`,
+      AT,
+    )
+
+    const { left, top, width } = drawnRect(element)
+
+    expect([left, top, width]).toEqual([52, 72, 80])
+  })
+
+  it('keeps the box a main gives its own tag, padding and all', () => {
+    const element = placedCopy(
+      '<style>:host { display: flex; padding: 10px; }</style><div style="width:80px;height:24px"></div>',
+      'position:absolute;left:10px;top:20px',
+    )
+
+    const { width, height } = drawnRect(element)
+
+    expect([width, height]).toEqual([100, 44])
+  })
+})
+
+describe('readResize of a placed copy', () => {
+  it('answers no corners, since its size is its main’s', () => {
+    const element = placedCopy(
+      `${CONTENTS}<button><slot>Go</slot></button>`,
+      AT,
+    )
+    element.textContent = 'Save'
+
+    expect(readResize(element)).toBeNull()
+  })
+})
 
 describe('drawnRect', () => {
   it('measures a display: contents copy by the button its shadow root draws', () => {

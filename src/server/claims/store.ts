@@ -34,17 +34,25 @@ export function claimsPath(root: string): string {
   return join(root, RUN_FOLDER, CLAIMS_FILE)
 }
 
+/** Who holds a frame and until when, the time as the machine's own clock shows it. */
+export function claimedMessage(
+  { tag, expiresAt }: Pick<Claim, 'tag' | 'expiresAt'>,
+  frame: string,
+): string {
+  const until = new Date(expiresAt)
+    .toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    // ICU sets a narrow no-break space ahead of AM and PM, which a terminal font can miss.
+    .replace(/\s/g, ' ')
+  return `${tag} is editing ${frame} until ${until}.`
+}
+
 function claimedError(holder: Claim, frame: string): FrameboardError {
-  return new FrameboardError(
-    'frame-claimed',
-    `${holder.tag} is editing ${frame} until ${holder.expiresAt}.`,
-    {
-      frame: holder.frame,
-      session: holder.session,
-      tag: holder.tag,
-      expiresAt: holder.expiresAt,
-    },
-  )
+  return new FrameboardError('frame-claimed', claimedMessage(holder, frame), {
+    frame: holder.frame,
+    session: holder.session,
+    tag: holder.tag,
+    expiresAt: holder.expiresAt,
+  })
 }
 
 function isLive(claim: Claim, now: Date): boolean {

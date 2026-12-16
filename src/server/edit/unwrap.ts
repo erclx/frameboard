@@ -4,7 +4,18 @@ import { type Element, hasTag, parseFrame } from './address'
 import { type EditRefused, refuse } from './apply'
 import { type ElementSpan, spanText } from './element-span'
 import { isPlaced } from './elements'
-import type { PlaceFacts } from './place'
+import { placeElement, type PlaceFacts, type Spot } from './place'
+
+/** Where one child of the container stands once it is gone, by its index in the source. */
+export interface ChildPlace extends Spot {
+  readonly index: number
+}
+
+/** The places a removal writes, with the facts of the file it left, whose rules may no longer reach a child. */
+export interface Placing {
+  readonly places: readonly ChildPlace[]
+  readonly factsOf: (html: string) => readonly PlaceFacts[]
+}
 
 export type Unwrapped =
   | {
@@ -83,14 +94,44 @@ function indentBefore(source: string, offset: number): string | null {
 }
 
 /**
+ * Writes each child's place over the source the removal left. A length the
+ * container's limit cut takes the size it drew, as one it counted does.
+ */
+function withPlaces(
+  source: string,
+  parent: number,
+  { places, factsOf }: Placing,
+  remap: (index: number) => number,
+): { readonly ok: true; readonly html: string } | EditRefused {
+  // The places count from what the container's own did, so a parent anchoring nothing is left so.
+  const facts = factsOf(source).map((each, at) =>
+    at === parent && !isAnchor(each)
+      ? { ...each, position: 'relative' }
+      : { ...each, counted: { ...each.limited, ...each.counted } },
+  )
+  let html = source
+  for (const { index, ...spot } of places) {
+    const placed = placeElement(html, remap(index), spot, facts)
+    if (!placed.ok) return placed
+    html = placed.html
+  }
+  return { ok: true, html }
+}
+
+function isAnchor({ position }: PlaceFacts): boolean {
+  return !['', 'static'].includes(position?.trim().toLowerCase() ?? '')
+}
+
+/**
  * Puts a container's children in its place in order and drops it with its own
- * styles, the inverse of a wrap, refusing `verify-failed` unless only the
- * parent's contents changed.
+ * styles, the inverse of a wrap, each one `placing` names standing where it
+ * says. Refuses `verify-failed` unless only the parent's contents changed.
  */
 export function unwrapElement(
   source: string,
   index: number,
   facts: readonly PlaceFacts[] = [],
+  placing?: Placing,
 ): Unwrapped {
   const tree = parseFrame(source)
   const container = Number.isInteger(index) ? tree.elements[index] : undefined
@@ -129,13 +170,21 @@ export function unwrapElement(
       `the <${container.tagName}> holds text of its own, which would land loose, so nothing was written`,
     )
   }
-  const positioned = !['', 'static'].includes(
-    facts[index]?.position?.trim().toLowerCase() ?? '',
-  )
+  const places = placing?.places ?? []
+  const held = children(container).map((child) => tree.elements.indexOf(child))
+  if (places.some((place) => !held.includes(place.index))) {
+    return refuse(
+      'invalid-address',
+      'a removal places children of the container alone',
+    )
+  }
+  const own = facts[index]
+  const positioned = own !== undefined && isAnchor(own)
   if (
     positioned &&
-    children(container).some((child) =>
-      isPlaced(facts[tree.elements.indexOf(child)]),
+    held.some(
+      (child) =>
+        isPlaced(facts[child]) && !places.some(({ index }) => index === child),
     )
   ) {
     return refuse(
@@ -179,32 +228,35 @@ export function unwrapElement(
   const remap = (old: number): number | null =>
     old < index ? old : old === index ? null : old - 1
   const written = parseFrame(html)
-  const after = written.elements[parentIndex]
+  const standing = written.elements[parentIndex]
   const end = stated.endOffset
   const unchanged =
     written.elements.length === tree.elements.length - 1 &&
-    after?.tagName === parent.tagName &&
+    standing?.tagName === parent.tagName &&
     html.slice(0, stated.startTag.endOffset) ===
       source.slice(0, stated.startTag.endOffset) &&
     html.slice(html.length - (source.length - end)) === source.slice(end)
-  if (!after || !unchanged) {
+  if (!unchanged) {
     return refuse(
       'verify-failed',
       'removing the container would change more than its parent’s contents, so nothing was written',
     )
   }
+  const placed = placing
+    ? withPlaces(html, parentIndex, placing, (old) => remap(old) ?? index)
+    : { ok: true as const, html }
+  if (!placed.ok) return placed
+  const after = parseFrame(placed.html).elements[parentIndex] ?? parent
   return {
     ok: true,
-    html,
-    children: children(container).map(
-      (child) => remap(tree.elements.indexOf(child)) ?? index,
-    ),
+    html: placed.html,
+    children: held.map((child) => remap(child) ?? index),
     span: {
       scope: 'element',
       index: parentIndex,
       count: written.elements.length,
       before: spanText(source, parent, 'element'),
-      after: spanText(html, after, 'element'),
+      after: spanText(placed.html, after, 'element'),
     },
     remap,
   }

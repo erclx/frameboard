@@ -10,11 +10,16 @@ import { join } from 'node:path'
 import type { Browser } from 'playwright-core'
 
 import { openFrame, pageSize } from '@/server/capture/render'
+import { frameFrom } from '@/server/checks/frame-source'
+import { frameKit, tokenSheets } from '@/server/checks/tokens'
 import { contentHash, parseFrame } from '@/server/edit/address'
-import type { EditRefused } from '@/server/edit/apply'
+import { applyEdit, type EditRefused } from '@/server/edit/apply'
 import { escapeAttribute } from '@/server/edit/attribute'
+import { spanText } from '@/server/edit/element-span'
+import { elementPlaceFacts } from '@/server/edit/elements'
 import { type Remap, swapFrameFile } from '@/server/edit/frame-file'
 import { type ExtractedElement, extractElement } from '@/server/edit/insert'
+import { placeElement, type PlaceFacts, standInFlow } from '@/server/edit/place'
 import { ASSETS_FOLDER } from '@/shared/board-files'
 import { COMPONENTS_FOLDER, isComponentName } from '@/shared/components'
 import { FrameboardError } from '@/shared/errors'
@@ -31,6 +36,18 @@ export interface LiftedRules {
   dropped: string[]
   /** The kit sheets reaching the element, relative to `assets/components/`, which the main links. */
   sheets: string[]
+  /** Where the element stands when it is out of the flow, absent for one in it. */
+  place?: LiftedPlace
+}
+
+/** A placed element's corner, which its copy takes, and the sizes its main needs to draw it as it was. */
+export interface LiftedPlace {
+  left: number
+  top: number
+  /** The copy's width, where the element fills whatever holds it. */
+  width?: number
+  /** The element's own sizes in the main, on an axis it drew from its place alone, such as both sides of an inset. */
+  size?: { width?: number; height?: number }
 }
 
 /** Reads the rules reaching element `index` of a frame, rendered in its page. */
@@ -52,7 +69,11 @@ export function liftThrough(browser: Browser, baseUrl: string): LiftRules {
       theme,
     })
     try {
-      return await opened.page.evaluate(liftRules, index)
+      const rules = await opened.page.evaluate(liftRules, index)
+      // The theme moves nothing, so one read of the place holds for both.
+      const place =
+        theme === 'light' ? await opened.page.evaluate(placeOf, index) : null
+      return { ...rules, ...(place ? { place } : {}) }
     } finally {
       await opened.close()
     }
@@ -75,7 +96,7 @@ export interface ComponentAdd {
 
 /**
  * Writes a main from one element of a frame and its own rules, then swaps the
- * element for a copy, taking the main back if the swap is refused.
+ * element for a copy standing where it stood, taking the main back if the swap is refused.
  * Refuses `invalid-component-name`, `component-exists`, and every refusal of the edit writer.
  */
 export async function addComponent(
@@ -105,12 +126,21 @@ export async function addComponent(
   if (contentHash(source) !== hash) stale(frame, index)
   const taken = extractElement(source.toString('utf8'), index)
   if (!taken.ok) refused(frame, index, taken)
-  const { body, text } = liftedParts(taken)
   const label =
     taken.name === null ? '' : ` data-name="${escapeAttribute(taken.name)}"`
-  const copy = `<${name}${label}>${text}</${name}>`
 
   const lifted = await lift(frame, index)
+  const stood = lifted.place
+    ? standAlone(
+        taken,
+        lifted.place,
+        placeFacts(root, frame, source.toString('utf8'), index),
+      )
+    : taken
+  if (!stood.ok) refused(frame, index, stood)
+  const { body, text } = liftedParts(stood)
+  const copy = placedCopy(`<${name}${label}>${text}</${name}>`, lifted.place)
+  if (!copy.ok) refused(frame, index, copy)
   mkdirSync(componentsDir(projectDir), { recursive: true })
   try {
     writeFileSync(path, mainFile(lifted, body), { flag: 'wx' })
@@ -118,7 +148,7 @@ export async function addComponent(
     if (isCode(error, 'EEXIST')) throw exists()
     throw error
   }
-  const swapped = swapFrameFile(frame.path, hash, index, () => copy)
+  const swapped = swapFrameFile(frame.path, hash, index, () => copy.markup)
   if (!swapped.ok) {
     rmSync(path, { force: true })
     refused(frame, index, swapped)
@@ -151,6 +181,77 @@ function refused(
     ref: frame.ref,
     index,
   })
+}
+
+/** What the frame's rules say of a placed element, whose place the page read even where no rule here shows it. */
+function placeFacts(
+  root: string,
+  frame: FrameRecord,
+  source: string,
+  index: number,
+): PlaceFacts {
+  const target = {
+    root,
+    project: frame.project,
+    page: frame.page,
+    name: frame.name,
+  }
+  const facts = elementPlaceFacts(
+    frameFrom(target, source),
+    tokenSheets(root, frame.project, undefined, frameKit(target)),
+  )[index]
+  return { width: false, height: false, ...facts, position: 'absolute' }
+}
+
+/** The element standing in its main's flow with the size it drew, since its copy holds its place. */
+function standAlone(
+  taken: ExtractedElement,
+  { size }: LiftedPlace,
+  own: PlaceFacts,
+): ExtractedElement | EditRefused {
+  const facts: PlaceFacts[] = []
+  facts[taken.index] = own
+  const stood = standInFlow(taken.frame, taken.index, facts)
+  if (!stood.ok) return stood
+  const declarations = Object.entries(size ?? {}).map(([property, value]) => ({
+    property,
+    value: `${value}px`,
+  }))
+  const sized =
+    declarations.length === 0
+      ? stood
+      : applyEdit(
+          stood.html,
+          { index: taken.index },
+          { kind: 'styles', declarations },
+        )
+  if (!sized.ok) return sized
+  const element = parseFrame(sized.html).elements[taken.index]
+  const markup = element ? spanText(sized.html, element, 'element') : ''
+  return { ...taken, frame: sized.html, span: { ...taken.span, markup } }
+}
+
+const BODY = ['<body>', '</body>'] as const
+
+/** The copy's markup holding the element's place, or as it is for one in the flow. */
+function placedCopy(
+  markup: string,
+  place: LiftedPlace | undefined,
+): { ok: true; markup: string } | EditRefused {
+  if (!place) return { ok: true, markup }
+  const { left, top, width } = place
+  // Alone in a body, so the one writer of a place writes this one too.
+  const alone = `${BODY[0]}${markup}${BODY[1]}`
+  const index = parseFrame(alone).elements.findIndex(({ tagName }) =>
+    isComponentName(tagName),
+  )
+  const placed = placeElement(alone, index, { left, top, width }, [])
+  return placed.ok
+    ? {
+        ok: true,
+        markup: placed.html.slice(BODY[0].length, -BODY[1].length),
+      }
+    : placed
 }
 
 /**
@@ -381,5 +482,68 @@ function liftRules(index: number): LiftedRules {
     ].join('\n'),
     dropped,
     sheets,
+  }
+}
+
+/**
+ * Where a placed element's copy has to stand, found by standing the element
+ * in a tag at the corner and reading how far it moved. Runs in the page, as
+ * `liftRules` does, and leaves it changed, since it closes after.
+ */
+function placeOf(index: number): LiftedPlace | null {
+  const root = [...document.querySelectorAll<HTMLElement>('*')].filter(
+    (element) => !element.closest('[data-frameboard]'),
+  )[index]
+  if (!root?.parentElement) return null
+  const computed = getComputedStyle(root)
+  const { position, display, width, height, transform } = computed
+  if (position !== 'absolute' && position !== 'fixed') return null
+  if (display === 'none' || display === 'contents') return null
+  const margins =
+    (parseFloat(computed.marginLeft) || 0) +
+    (parseFloat(computed.marginRight) || 0)
+  const from = root.getBoundingClientRect()
+  const { width: drawnWidth, height: drawnHeight } = from
+
+  const tag = document.createElement('lift-host')
+  tag.style.cssText = 'position: absolute; left: 0; top: 0; display: block'
+  root.before(tag)
+  tag.append(root)
+  const set = (property: string, value: string) =>
+    root.style.setProperty(property, value, 'important')
+  set('position', 'relative')
+  set('inset', 'auto')
+  set('translate', 'none')
+  if (transform !== 'none') {
+    const unshifted = new DOMMatrix(transform)
+    unshifted.m41 = 0
+    unshifted.m42 = 0
+    unshifted.m43 = 0
+    set('transform', unshifted.toString())
+  }
+  const differs = (axis: 'width' | 'height', drawn: number) =>
+    Math.abs(root.getBoundingClientRect()[axis] - drawn) > 0.5
+
+  const place: LiftedPlace = { left: 0, top: 0 }
+  const size: { width?: number; height?: number } = {}
+  if (differs('width', drawnWidth)) {
+    const filled = Math.round((parseFloat(width) + margins) * 100) / 100
+    tag.style.width = `${filled}px`
+    if (differs('width', drawnWidth)) {
+      tag.style.width = ''
+      set('width', width)
+      size.width = parseFloat(width)
+    } else place.width = filled
+  }
+  if (differs('height', drawnHeight)) {
+    set('height', height)
+    size.height = parseFloat(height)
+  }
+  const to = root.getBoundingClientRect()
+  return {
+    ...place,
+    left: from.left - to.left,
+    top: from.top - to.top,
+    ...(Object.keys(size).length > 0 ? { size } : {}),
   }
 }

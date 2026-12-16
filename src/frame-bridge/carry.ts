@@ -4,9 +4,9 @@ import {
   renderedHash,
 } from '@/shared/frame-bridge/elements'
 import type { CarriedAs, LiftedBox } from '@/shared/frame-bridge/live-element'
-import type { FramePoint } from '@/shared/frame-bridge/messages'
+import type { FramePoint, UnwrapPlace } from '@/shared/frame-bridge/messages'
 
-import { drawnRect } from './drawn-box'
+import { drawnRect, drawsBox, isCopy, standCopy } from './drawn-box'
 import type { Handlers } from './handler'
 import { linesOf, textAlone } from './live-element'
 import { tellMoved } from './preview-move'
@@ -51,9 +51,19 @@ function isWords(node: Node): boolean {
   return node instanceof Element && getComputedStyle(node).display === 'inline'
 }
 
+/** How an element lays out beside its siblings, a copy whose tag draws no box as the first thing its main draws. */
+function displayOf(element: Element): string {
+  const { display } = getComputedStyle(element)
+  if (display !== 'contents' || !isCopy(element)) return display
+  const drawn = [...(element.shadowRoot?.children ?? [])].find(
+    (child) => getComputedStyle(child).display !== 'none',
+  )
+  return drawn ? getComputedStyle(drawn).display : 'inline'
+}
+
 /** Whether the element is part of a run of words, as a link in a paragraph is and a button beside another is not. */
 function inText(element: Element, parent: Element): boolean {
-  const { display } = getComputedStyle(element)
+  const display = displayOf(element)
   if (!display.startsWith('inline')) return false
   if (PHRASING.has(parent.localName) && !PICTURES.has(element.localName)) {
     return true
@@ -76,14 +86,37 @@ export function carriedAs(element: Element): CarriedAs | null {
   const parent = element.parentElement
   if (!parent || !document.body?.contains(parent)) return null
   const { display, position } = getComputedStyle(element)
-  if (position === 'absolute' || position === 'fixed') return null
+  // A tag drawing no box sits in the flow whatever its position says.
+  if (
+    (position === 'absolute' || position === 'fixed') &&
+    display !== 'contents'
+  ) {
+    return null
+  }
   const around = getComputedStyle(parent).display
   if (around.endsWith('flex') || around.endsWith('grid')) return null
   if (inText(element, parent)) return 'text'
-  // A table's parts and a child of no box have nowhere to stand on their own.
-  if (display.startsWith('table-') || display === 'contents') return null
-  if (around === 'contents' || parent.closest('svg, math')) return null
-  return isLiftable(element) ? 'free' : null
+  return canStand(element) ? 'free' : null
+}
+
+/**
+ * Whether an element can stand out of the flow on its own, which a table's
+ * parts, a child of no box, and a tag drawing no box but a copy's cannot.
+ */
+export function canStand(
+  element: Element,
+): element is HTMLElement | SVGElement {
+  const parent = element.parentElement
+  if (!parent || !isLiftable(element)) return false
+  const { display } = getComputedStyle(element)
+  if (display.startsWith('table-')) return false
+  if (display === 'contents' && !(isCopy(element) && drawsBox(element))) {
+    return false
+  }
+  return (
+    getComputedStyle(parent).display !== 'contents' &&
+    !parent.closest('svg, math')
+  )
 }
 
 /** Whether the element can stand out of the flow, which a `style` attribute of its own places. */
@@ -139,25 +172,22 @@ function originUnder(parent: Element, position: string): FramePoint {
   return { x: left, y: top }
 }
 
-function begin(element: HTMLElement | SVGElement): Lifted {
-  const attribute = element.getAttribute('style')
+/** Takes the element out of the flow at the corner its offsets count from, answering what of its size the drop writes. */
+function stand(
+  element: HTMLElement | SVGElement,
+  position: 'absolute' | 'fixed',
+  line: LiftedBox['line'],
+): Lifted['size'] {
   const style = getComputedStyle(element)
   const px = (length: string) => {
     const value = Number.parseFloat(length)
     // A side drawing nothing states no size to keep.
     return value >= 0.5 ? Math.round(value) : undefined
   }
-  const lines = textAlone(element) ? linesOf(element) : 0
-  const line = lines === 0 ? undefined : lines > 1 ? 'wrap' : 'nowrap'
   const pinned = line === undefined || line === 'wrap'
   const width =
     pinned || countsFromParent(element) ? px(style.width) : undefined
   const height = line === undefined ? px(style.height) : undefined
-  const at = startOf(element, line)
-  const parent = element.parentElement
-  const home = parent?.getBoundingClientRect() ?? null
-  // Fixed passes a cropping ancestor, which still lists nothing past the frame's own edge.
-  const position = isCropped(element) ? 'fixed' : 'absolute'
   const set = (property: string, value: string) =>
     element.style.setProperty(property, value, 'important')
   set('position', position)
@@ -166,13 +196,29 @@ function begin(element: HTMLElement | SVGElement): Lifted {
   if (width !== undefined) set('width', `${width}px`)
   if (height !== undefined) set('height', `${height}px`)
   if (line === 'nowrap') set('white-space', 'nowrap')
+  return { width, height, line }
+}
+
+function begin(element: HTMLElement | SVGElement): Lifted {
+  const attribute = element.getAttribute('style')
+  const copy = isCopy(element)
+  const lines = !copy && textAlone(element) ? linesOf(element) : 0
+  const line = lines === 0 ? undefined : lines > 1 ? 'wrap' : 'nowrap'
+  const at = startOf(element, line)
+  const parent = element.parentElement
+  const home = parent?.getBoundingClientRect() ?? null
+  // Fixed passes a cropping ancestor, which still lists nothing past the frame's own edge.
+  const position = isCropped(element) ? 'fixed' : 'absolute'
+  const size = copy
+    ? { width: standCopy(element, position) }
+    : stand(element, position, line)
   const now = startOf(element, line)
   return {
     element,
     attribute,
     rest: { x: at.x - now.x, y: at.y - now.y },
     origin: parent ? originUnder(parent, position) : { x: 0, y: 0 },
-    size: { width, height, line },
+    size,
     home,
   }
 }
@@ -204,9 +250,19 @@ export function lift(element: HTMLElement | SVGElement, by: FramePoint): void {
   tellMoved()
 }
 
+/** Puts an element's `style` attribute back as it was read. */
+function restyle(element: Element, attribute: string | null): void {
+  if (attribute !== null) {
+    element.setAttribute('style', attribute)
+    return
+  }
+  // Read first, since Chromium leaves an empty attribute on one it never wrote out.
+  element.getAttribute('style')
+  element.removeAttribute('style')
+}
+
 function putBack({ element, attribute }: Lifted): void {
-  if (attribute === null) element.removeAttribute('style')
-  else element.setAttribute('style', attribute)
+  restyle(element, attribute)
 }
 
 /** Puts a lifted element back in the flow, its style as it was. */
@@ -244,13 +300,132 @@ function boxOf(
   return { x: origin.x + rest.x + by.x, y: origin.y + rest.y + by.y, ...size }
 }
 
+/** Stands an element unturned and unflipped, at the shift its transform gives it. */
+function unturn(element: HTMLElement | SVGElement): void {
+  const { transform } = getComputedStyle(element)
+  const set = (property: string, value: string) =>
+    element.style.setProperty(property, value, 'important')
+  set('rotate', 'none')
+  set('scale', 'none')
+  if (transform === 'none') return
+  const { m41, m42 } = new DOMMatrix(transform)
+  set('transform', `translate(${m41}px, ${m42}px)`)
+}
+
+/** A placed element's own offsets in pixels, null for one in the flow. */
+function offsetsOf(element: Element): FramePoint | null {
+  const { position, left, top, display } = getComputedStyle(element)
+  // A tag drawing no box sits in the flow, its offsets moving nothing.
+  if (position !== 'absolute' || display === 'contents') return null
+  const at = { x: parseFloat(left), y: parseFloat(top) }
+  return Number.isNaN(at.x) || Number.isNaN(at.y) ? null : at
+}
+
+/**
+ * The sizes a placed child takes from the box its offsets count from, which
+ * another box would change: a percentage, both sides of an inset, or a hug
+ * that box cuts short. Empty for one that sizes itself.
+ */
+function heldSizes(child: Element): Lifted['size'] {
+  const map = (child as { computedStyleMap?: () => StylePropertyMapReadOnly })
+    .computedStyleMap
+  const stated = map?.call(child)
+  if (!stated || !isLiftable(child)) return {}
+  const says = (property: string) => stated.get(property)?.toString() ?? ''
+  const held = (axis: 'width' | 'height', from: string, to: string) => {
+    const size = says(axis)
+    const counts = [size, says(`min-${axis}`), says(`max-${axis}`)]
+    if (counts.some((each) => each.includes('%'))) return true
+    if (size !== 'auto') return false
+    if (says(from) !== 'auto' && says(to) !== 'auto') return true
+    return axis === 'width' && hugsShort(child)
+  }
+  const { width, height } = getComputedStyle(child)
+  const px = (length: string) => Math.round(parseFloat(length))
+  const wide = held('width', 'left', 'right')
+  return {
+    ...(wide ? { width: px(width) } : {}),
+    ...(held('height', 'top', 'bottom') ? { height: px(height) } : {}),
+    // The server leaves text alone to hug unless it says it wraps.
+    ...(wide && textAlone(child) ? { line: 'wrap' as const } : {}),
+  }
+}
+
+/** Whether an element hugging its content would draw wider with more room. */
+function hugsShort(element: HTMLElement | SVGElement): boolean {
+  const attribute = element.getAttribute('style')
+  const drawn = parseFloat(getComputedStyle(element).width)
+  element.style.setProperty('width', 'max-content', 'important')
+  const full = parseFloat(getComputedStyle(element).width)
+  restyle(element, attribute)
+  return full - drawn > 0.5
+}
+
+/**
+ * Where each child of a placed `holder` stands with it gone, against the box
+ * the holder's own offsets count from and as the holder draws unturned. Empty
+ * where flex or grid takes the children, or one could not stand on its own.
+ */
+function unwrapPlaces(holder: HTMLElement | SVGElement): UnwrapPlace[] {
+  const parent = holder.parentElement
+  const { position, display } = getComputedStyle(holder)
+  if (!parent || (position !== 'absolute' && position !== 'fixed')) return []
+  if (display === 'none' || display === 'contents') return []
+  const around = getComputedStyle(parent).display
+  if (around.endsWith('flex') || around.endsWith('grid')) return []
+  const attribute = holder.getAttribute('style')
+  unturn(holder)
+  try {
+    const origin = originUnder(parent, 'absolute')
+    const box = holder.getBoundingClientRect()
+    // Where a placed child's offsets count from, inside the border.
+    const inner = {
+      x: box.left + holder.clientLeft - holder.scrollLeft,
+      y: box.top + holder.clientTop - holder.scrollTop,
+    }
+    const places: UnwrapPlace[] = []
+    for (const child of holder.children) {
+      const index = elementIndex(document, child)
+      if (index === null) continue
+      const at = (x: number, y: number) => ({
+        index,
+        left: Math.round(x - origin.x),
+        top: Math.round(y - origin.y),
+      })
+      const own = offsetsOf(child)
+      if (own) {
+        places.push({
+          ...at(inner.x + own.x, inner.y + own.y),
+          ...heldSizes(child),
+        })
+        continue
+      }
+      // One drawing nothing, as a hidden one does, holds no place to keep.
+      if (!drawsBox(child)) continue
+      if (!canStand(child)) return []
+      const once = begin(child)
+      const { x, y, ...size } = boxOf(once, { x: 0, y: 0 })
+      putBack(once)
+      places.push({ ...at(x, y), ...size })
+    }
+    return places
+  } finally {
+    restyle(holder, attribute)
+  }
+}
+
 export const carryHandlers: Handlers = {
+  'unwrap-places': ({ index, hash }) => {
+    const holder =
+      renderedHash(document) === hash ? elementAt(document, index) : null
+    return holder && isLiftable(holder) ? unwrapPlaces(holder) : null
+  },
   'lift-at': ({ index, hash, by }) => {
     const element =
       renderedHash(document) === hash ? elementAt(document, index) : null
     const parent =
       element?.parentElement && elementIndex(document, element.parentElement)
-    if (!element || typeof parent !== 'number' || !isLiftable(element)) {
+    if (!element || typeof parent !== 'number' || !canStand(element)) {
       return null
     }
     if (lifted?.element === element) {

@@ -18,7 +18,13 @@ Owns reading a project's mains with their variants and slots, building its scrip
 - The script rebases each relative link in a main against `assets/components/` from its own URL, so the board, the phone link, and a published copy resolve them alike
 - `frameLoads` counts a copy's main and each load the main makes, nested mains included, so the link check, `board-route`, references sync, publish, and asset usage all read it
 - A tag load carries no location, so renaming a main rewrites no frame, and a custom tag with no main, such as `<model-viewer>`, counts as no load
-- `component add` writes the main, then swaps the element for a copy, taking the main back when the swap is refused, and starts the capture browser only once the name and hash pass
+
+### `src/server/components/lift.ts`
+
+Owns making a main from an element, which `component add` and the board's Create component both run.
+
+- It writes the main, then swaps the element for a copy, taking the main back when the swap is refused, and starts the capture browser only once the name and hash pass
+- A placed element's place goes on its copy, read in the rendered frame, and its main stands in the flow through `standInFlow`, sized where it drew from its insets alone
 - The lift reads both themes, links the kit sheets reaching the element, rewrites an ungated outside ancestor to `:host`, and answers the rest as `dropped`
 
 ### `src/server/edit/part-rule.ts`

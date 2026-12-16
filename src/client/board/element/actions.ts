@@ -32,6 +32,7 @@ import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import { notesUi } from '../notes/tool'
 import { guessFlow } from '../place/flow-guess'
+import { unwrapElement } from '../place/unwrap'
 import {
   cutElements,
   deleteElements,
@@ -39,7 +40,6 @@ import {
   duplicateElements,
   moveElementTo,
   pasteHeldElements,
-  unwrapElement,
   type WrapRequest,
   wrapSelection,
 } from '../place/write'
@@ -361,9 +361,12 @@ export function elementActions(context: ElementContext): Action[] {
           unmoved('These shapes already line up.')
           return
         }
-        context
-          .editGroup(found.page, found.keys)
-          ?.commit(edits)
+        const edit = context.editGroup(found.page, found.keys)
+        if (!edit) return
+        // The write lands with no reload, so the canvas and the next press read what is drawn here.
+        edit.preview(edits)
+        edit
+          .commit(edits)
           .catch((error: unknown) =>
             unmoved(error instanceof Error ? error.message : String(error)),
           )

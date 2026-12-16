@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { createLiveStore } from '@/client/live/store'
-import type { Claim } from '@/shared/records/claims'
 
 import { writeElement } from '../inspector/element/write'
 import { elementRowKey, leftTabStore } from '../left-panel/tab-store'
 import { createSelectionStore, selectElement } from '../selection'
-import { unwrapElement, wrapSelection } from './write'
+import { wrapSelection } from './write'
 import { ANSWERED, HASH, HERO, server } from './write-harness'
 
 describe('wrapSelection', () => {
@@ -179,87 +178,6 @@ describe('wrapSelection', () => {
     expect(wrapped).toBe(false)
     expect(told).toEqual([
       'A wrap takes stated sibling elements of one parent, each named once.',
-    ])
-  })
-})
-
-describe('unwrapElement', () => {
-  const CONTAINER = { frame: HERO.ref, index: 4, hash: HASH }
-
-  it('sends the container and selects its former children where they landed', async () => {
-    const selection = createSelectionStore()
-    selectElement(selection, 'studio/home', CONTAINER)
-    const { sent, send } = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, children: [4, 5], hash: ANSWERED },
-    })
-
-    const unwrapped = await unwrapElement('studio/home', CONTAINER, {
-      selection,
-      live: createLiveStore(),
-      send,
-      catchUp: async () => {},
-    })
-
-    expect(unwrapped).toBe(true)
-    expect(sent).toEqual([{ ref: HERO.ref, hash: HASH, index: 4 }])
-    expect(selection.getState().elements).toEqual([
-      { frame: HERO.ref, index: 4, hash: ANSWERED },
-      { frame: HERO.ref, index: 5, hash: ANSWERED },
-    ])
-  })
-
-  it('sends nothing for a frame an agent holds and says who holds it', async () => {
-    const told: string[] = []
-    const live = createLiveStore()
-    live.setState({
-      claims: {
-        [HERO.ref]: {
-          frame: HERO.ref,
-          session: 's-1',
-          agent: 'claude',
-          tag: 'claude · s-1',
-          claimedAt: '2026-10-19T10:00:00.000Z',
-          expiresAt: '2999-01-01T00:00:00.000Z',
-        } satisfies Claim,
-      },
-    })
-    const { sent, send } = server(200, {})
-
-    const unwrapped = await unwrapElement('studio/home', CONTAINER, {
-      selection: createSelectionStore(),
-      live,
-      send,
-      notify: ({ description }) => told.push(description),
-    })
-
-    expect([unwrapped, sent]).toEqual([false, []])
-    expect(told).toEqual([
-      'claude · s-1 is editing hero, so nothing was written.',
-    ])
-  })
-
-  it('tells why and answers false when the server refuses it', async () => {
-    const told: string[] = []
-    const { send } = server(409, {
-      ok: false,
-      error: {
-        code: 'invalid-container',
-        message:
-          'a component copy stays closed to hand edits, so nothing was written',
-      },
-    })
-
-    const unwrapped = await unwrapElement('studio/home', CONTAINER, {
-      selection: createSelectionStore(),
-      live: createLiveStore(),
-      send,
-      notify: ({ description }) => told.push(description),
-    })
-
-    expect(unwrapped).toBe(false)
-    expect(told).toEqual([
-      'A component copy stays closed to hand edits, so nothing was written.',
     ])
   })
 })

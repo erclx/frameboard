@@ -53,6 +53,14 @@ describe('refuseClaimed', () => {
     })
   })
 
+  it('says the time a claim ends the way a person reads it', async () => {
+    await expect(
+      refuseClaimed(board.root, ['webapp/home/hero'], MINUTE_LATER),
+    ).rejects.toThrow(
+      /^claude · webapp is editing webapp\/home\/hero until \d{1,2}[:.]\d{2}( [AP]M)?\.$/i,
+    )
+  })
+
   it('refuses a page ref for a claim on a frame under it', async () => {
     await expect(
       refuseClaimed(board.root, ['webapp/home'], MINUTE_LATER),

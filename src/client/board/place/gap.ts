@@ -124,6 +124,36 @@ export async function previewMove(
   return shown
 }
 
+/**
+ * The `left` and `top` a new copy of a component takes in a gap's container
+ * to draw centered on a board point, `step` board pixels past each sibling
+ * drawn from that corner. Null when the page shows other bytes than the gap.
+ */
+export async function copySpotIn(
+  container: ParentNode,
+  { frame, hash, gap }: FrameGap,
+  at: BoardPoint,
+  name: string,
+  step: number,
+): Promise<{ left: number; top: number } | null> {
+  const iframe = iframeOf(container, frame.ref)
+  if (!iframe) return null
+  const page = pageBox(frame.box, frame.device, frame.turn)
+  const corner = await request(iframe, 'copy-corner', {
+    name,
+    hash,
+    parent: gap.parent,
+    at: { x: at.x - page.x, y: at.y - page.y },
+    step,
+  })
+  return (
+    corner && {
+      left: Math.round(corner.x - gap.origin.x),
+      top: Math.round(corner.y - gap.origin.y),
+    }
+  )
+}
+
 /** Where a free drop lands an element on the board, its `left` and `top` as a board point, and the size it drew at. */
 export interface FreeLanding {
   /** The index of the element holding it in its file. */
