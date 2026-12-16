@@ -139,6 +139,51 @@ test.describe('desktop app installers', () => {
     ['.deb for Linux', 'Frameboard-linux-amd64.deb'],
   ] as const
 
+  test('the hero button lands on the list clear of the bar, and Tab moves on from there', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const list = page.locator('[data-installers]')
+
+    await page
+      .locator('#hero')
+      .getByRole('link', { name: 'Download the app' })
+      .click()
+
+    await expect(list).toBeInViewport({ ratio: 1 })
+    const [listBox, barBox] = await Promise.all([
+      list.boundingBox(),
+      page.locator('[data-bar]').boundingBox(),
+    ])
+    if (!listBox || !barBox) throw new Error('the list or the bar has no box')
+    expect(listBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height)
+
+    await page.keyboard.press('Tab')
+    await expect(
+      list.getByRole('link', { name: 'Download .exe for Windows' }),
+    ).toBeFocused()
+  })
+
+  test('the hero button reaches the list with scripts off', async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      baseURL,
+      javaScriptEnabled: false,
+    })
+    const page = await context.newPage()
+    await page.goto('/')
+
+    await page
+      .locator('#hero')
+      .getByRole('link', { name: 'Download the app' })
+      .click()
+
+    await expect(page.locator('[data-installers]')).toBeInViewport({ ratio: 1 })
+    await context.close()
+  })
+
   for (const [name, file] of INSTALLERS) {
     test(`${name} links the latest release's file`, async ({ page }) => {
       await page.goto('/')

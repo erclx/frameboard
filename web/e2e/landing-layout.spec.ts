@@ -86,6 +86,18 @@ for (const size of WIDTHS) {
       expect(overflow).toBe(0)
     })
 
+    test('the hero sets its two actions side by side, or stacks them on a phone', async ({
+      page,
+    }) => {
+      await page.goto('/')
+      const command = await box(page, '#hero [data-copy]')
+      const download = await box(page, '#hero a[href="#close"]')
+
+      const isStacked = download.y >= command.y + command.height
+
+      expect(isStacked).toBe(size.columns === 1)
+    })
+
     test('the close lists the three systems in the settled columns', async ({
       page,
     }) => {
