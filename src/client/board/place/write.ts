@@ -1200,8 +1200,30 @@ export function deleteOnLeave(key: ElementKey, send: typeof fetch = fetch) {
 }
 
 /**
+ * Where each element of `before` sits in `after`, the same frame's tree once
+ * the elements at `deleted` went with all they hold. Rows pair by their place
+ * in the file, since an index also counts elements no row lists.
+ */
+function keptIndices(
+  before: ElementTree,
+  after: ElementTree,
+  deleted: ReadonlySet<number>,
+): ReadonlyMap<number, number> {
+  const gone = new Set(deleted)
+  const kept = before.elements.filter(({ index, parent }) => {
+    if (parent !== null && gone.has(parent)) gone.add(index)
+    return !gone.has(index)
+  })
+  if (kept.length !== after.elements.length) return new Map()
+  return new Map(
+    kept.map(({ index }, at) => [index, after.elements[at]?.index ?? index]),
+  )
+}
+
+/**
  * Deletes these elements of one frame as `deleteElement` does one, as one
- * write and one undo step, refused whole, then selects their frame.
+ * write and one undo step, refused whole. Their frame is selected while the
+ * selection still names one, and an element picked since is kept at its new index.
  */
 export async function deleteElements(
   page: string,
@@ -1217,12 +1239,14 @@ export async function deleteElements(
   if (!key) return false
   const ref = key.frame
   const landed = await inFrameTurn(ref, async (prior): Promise<Landed> => {
-    const before = prior ? await prior : undefined
-    if (before === null) return null
+    const queued = prior ? await prior : undefined
+    if (queued === null) return null
     // Rebases only past an in-place edit, as a placement's gap does.
     const rebased =
-      before !== undefined && before.from.includes(key.hash) && !before.shifted
-    const from = rebased ? before.to : key.hash
+      queued !== undefined && queued.from.includes(key.hash) && !queued.shifted
+    const from = rebased ? queued.to : key.hash
+    const deleted = new Set(keys.map(({ index }) => index))
+    const tree = treeOf(ref)
     let done = () => {}
     try {
       const answer = await whenFree(
@@ -1249,9 +1273,36 @@ export async function deleteElements(
         { live },
       )
       rememberHash(ref, answer.hash)
-      void catchUpTree(ref, answer.hash)
-      select(selection, page, [ref])
-      return { from: [from], to: answer.hash, at: new Map(), shifted: true }
+      /** The elements selected at the bytes the deletion read, which its landing left stale. */
+      const stale = () => {
+        const held = selectedElements(selection.getState())
+        return held.filter(
+          (each) =>
+            each.frame === ref &&
+            (each.hash === from || each.hash === key.hash),
+        )
+      }
+      const before = [tree, treeOf(ref)].find((read) => read?.hash === from)
+      if (stale().some(({ index }) => deleted.has(index))) {
+        select(selection, page, [ref])
+      }
+      done()
+      await catchUpTree(ref, answer.hash)
+      const now = treeOf(ref)
+      const at =
+        before && now?.hash === answer.hash
+          ? keptIndices(before, now, deleted)
+          : new Map<number, number>()
+      const held = stale()
+      const moved = held.flatMap((each) => {
+        const index = at.get(each.index)
+        return index === undefined
+          ? []
+          : [{ frame: ref, index, hash: answer.hash }]
+      })
+      if (moved.length > 0) selectElements(selection, page, moved)
+      else if (held.length > 0) select(selection, page, [ref])
+      return { from: [from], to: answer.hash, at, shifted: true }
     } catch (error) {
       if (!(error instanceof WaitDropped)) {
         notify({

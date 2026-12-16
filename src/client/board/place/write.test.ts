@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { createLiveStore } from '@/client/live/store'
 import type { Gap } from '@/shared/frame-bridge/gap'
@@ -6,9 +6,15 @@ import type { Claim } from '@/shared/records/claims'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
 import { boardOf, frameOf, pageOf } from '@/test/board'
 
+import { trees } from '../element/tree'
 import { writeElement } from '../inspector/element/write'
 import { createModeStore } from '../mode'
-import { createSelectionStore, selectElement } from '../selection'
+import {
+  clear,
+  createSelectionStore,
+  selectElement,
+  type SelectionStore,
+} from '../selection'
 import type { FrameGap } from './gap'
 import {
   deleteElement,
@@ -1178,6 +1184,90 @@ describe('deleteElement', () => {
     expect(deleted).toBe(false)
     expect(notes).toEqual(['Nothing deleted'])
     expect(selection.getState().element).toEqual(KEY)
+  })
+
+  describe('over a selection made while it is out', () => {
+    const row = (index: number, parent: number | null): TreeElement => ({
+      index,
+      parent,
+      tag: 'div',
+      name: 'div',
+      textOnly: false,
+      layout: 'block',
+      round: false,
+      placed: false,
+    })
+    // main 3 holding the deleted 4 with its child 5, then 7 past an unlisted 6, and 8.
+    const BEFORE = [row(3, null), row(4, 3), row(5, 4), row(7, 3), row(8, null)]
+    const AFTER = [row(3, null), row(5, 3), row(6, null)]
+    const hold = (hash: string, elements: TreeElement[]) =>
+      trees.store.setState({
+        byRef: {
+          [HERO.ref]: {
+            status: 'ready',
+            version: 0,
+            tree: { ref: HERO.ref, hash, elements },
+          },
+        },
+      })
+
+    afterEach(() => {
+      trees.store.setState({ byRef: {} })
+    })
+
+    /** Deletes the element, running `meanwhile` on the selection before the server answers. */
+    async function deleteWhile(
+      meanwhile: (selection: SelectionStore) => void,
+    ): Promise<SelectionStore> {
+      const selection = createSelectionStore()
+      selectElement(selection, 'studio/home', KEY)
+      hold(HASH, BEFORE)
+      const { send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, hash: ANSWERED },
+      })
+      await deleteElement('studio/home', KEY, {
+        selection,
+        live: createLiveStore(),
+        send: async (url, init) => {
+          meanwhile(selection)
+          hold(ANSWERED, AFTER)
+          return send(url, init)
+        },
+      })
+      return selection
+    }
+
+    it.each([
+      ['before it at its own index', 3, 3],
+      ['after it at the index the deletion left', 7, 5],
+      ['last in the frame at the index the deletion left', 8, 6],
+    ])('keeps an element %s', async (_where, picked, landed) => {
+      const selection = await deleteWhile((store) =>
+        selectElement(store, 'studio/home', { ...KEY, index: picked }),
+      )
+
+      expect(selection.getState().elements).toEqual([
+        { ...KEY, index: landed, hash: ANSWERED },
+      ])
+    })
+
+    it('selects the frame for an element the deletion took with it', async () => {
+      const selection = await deleteWhile((store) =>
+        selectElement(store, 'studio/home', { ...KEY, index: 5 }),
+      )
+
+      expect(selection.getState()).toMatchObject({
+        frames: [HERO.ref],
+        element: null,
+      })
+    })
+
+    it('leaves a cleared selection clear', async () => {
+      const selection = await deleteWhile((store) => clear(store))
+
+      expect(selection.getState().frames).toEqual([])
+    })
   })
 })
 

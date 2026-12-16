@@ -611,8 +611,21 @@ describe('attachGestures', () => {
       await vi.waitFor(() => expect(selectedRefs()).toEqual([]))
     })
 
+    it('clears on white space though the frame reloads before the release', async () => {
+      let reads = true
+      const canvas = setup(undefined, { bare: () => true, read: () => reads })
+      detach = canvas.detach
+      select(selectionStore, PAGE, [RIGHT.ref])
+
+      canvas.pointer.down(150, 150)
+      reads = false
+      canvas.pointer.up(150, 150)
+
+      await vi.waitFor(() => expect(selectedRefs()).toEqual([]))
+    })
+
     it('keeps the selection on a click on the body of a frame yet to answer', async () => {
-      const canvas = setup(undefined, { read: false })
+      const canvas = setup(undefined, { read: () => false })
       detach = canvas.detach
       select(selectionStore, PAGE, [RIGHT.ref])
 

@@ -2,7 +2,7 @@ import type { ResizeRead } from '@/shared/frame-bridge/live-element'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 
 import type { GroupMember, MemberEdit } from '../element/group'
-import type { Touching } from '../element/pick'
+import type { Ground, Touching } from '../element/pick'
 import type {
   DragSize,
   ElementResize,
@@ -14,6 +14,12 @@ import type { ElementRotate } from '../element/rotate'
 import type { ElementKey } from '../selection'
 import type { Box, Point } from './box'
 import type { Corner, Handle } from './resize'
+
+/** What a frame answers for a press on its body: the element picked, and what lies there when none is. */
+export interface BodyRead {
+  key: Promise<ElementKey | null>
+  ground: Promise<Ground>
+}
 
 /** A press or drag in progress, by what it acts on, and what its release reads. */
 export type Gesture =
@@ -37,7 +43,7 @@ export type Gesture =
       frame: FrameRecord
       /** The pick, undefined until the frame answers. */
       picked: ElementKey | null | undefined
-      answer: Promise<ElementKey | null>
+      lands: BodyRead
       /** Whether the frame or an element of it was selected, where a bare-body drag marquees. */
       marquees: boolean
       /** Whether the press found the frame unselected, which a click reveals. */

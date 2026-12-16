@@ -1998,8 +1998,8 @@ describe('attachGestures', () => {
         ])
       })
 
-      describe("when the field's write reloads the frame under the press", () => {
-        const LANDED = { ...OTHER, hash: 'd'.repeat(64) }
+      describe('when an earlier write reloads the frame under the press', () => {
+        const LANDED = { ...OTHER, index: 5, hash: 'd'.repeat(64) }
 
         /** A press on the element, whose key the landed write then moves to its new bytes. */
         async function pressThroughReload() {
