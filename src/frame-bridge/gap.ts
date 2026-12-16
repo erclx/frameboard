@@ -28,7 +28,7 @@ import {
 } from './carry'
 import { drawnRect, isCopy, standCopy } from './drawn-box'
 import type { Handlers } from './handler'
-import { shownMeasure } from './measure'
+import { resizeKindOf, shownMeasure } from './measure'
 import { cornerUnder, mirrorsIn, paddingCorner } from './mirrored'
 import {
   endPreviewMove,
@@ -130,6 +130,37 @@ function isEmptyShape(element: Element): boolean {
   }
   const display = getComputedStyle(element).display
   return !display.startsWith('inline') && display !== 'contents'
+}
+
+/**
+ * Whether only the Text tool laid `element` out, centering the one text in its
+ * flow, so its own style states those three declarations with no direction,
+ * wrap, or gap anywhere.
+ */
+function isCenteredByText(element: Element): boolean {
+  if (!(element instanceof HTMLElement)) return false
+  const { display, alignItems, justifyContent } = element.style
+  if (
+    display !== 'flex' ||
+    alignItems !== 'center' ||
+    justifyContent !== 'center'
+  ) {
+    return false
+  }
+  const style = getComputedStyle(element)
+  if (
+    style.flexDirection !== 'row' ||
+    style.flexWrap !== 'nowrap' ||
+    style.rowGap !== 'normal' ||
+    style.columnGap !== 'normal'
+  ) {
+    return false
+  }
+  const held = [...element.children].filter((child) => {
+    const { display: shown, position } = getComputedStyle(child)
+    return shown !== 'none' && position !== 'absolute' && position !== 'fixed'
+  })
+  return held.length === 1 && resizeKindOf(held[0] ?? null) === 'text'
 }
 
 /**
@@ -261,7 +292,9 @@ export function gapAt(
   if (!container || parent === null || parent === undefined) return null
 
   const style = getComputedStyle(container)
-  const { row, reverse: written, flow } = flowOf(style)
+  const { row, reverse: written, flow: laidOut } = flowOf(style)
+  // A second Text joining the row would slide the first off the center it was given.
+  const flow = laidOut && !(nests === 'whole' && isCenteredByText(container))
   const mirrored = mirrorsIn(container)
   // A mirrored container draws its children the other way about, as a reversed one does.
   const reverse = written !== (row ? mirrored.x : mirrored.y)

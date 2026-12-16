@@ -18,7 +18,7 @@ export interface Gap {
   before: number | null
   /** Whether the container lays its children out along x, where a divider draws vertical. */
   row: boolean
-  /** Whether the container lays its children out as flex or grid, where a placed element joins that flow. */
+  /** Whether a placed element joins the container's flex or grid flow, false for a Text in a shape only the Text tool centered. */
   flow: boolean
   /**
    * Where a free element's `left` and `top` count from, the container's padding

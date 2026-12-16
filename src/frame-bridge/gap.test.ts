@@ -297,6 +297,64 @@ describe('gap-at', () => {
   })
 })
 
+describe('gap-at for a second Text', () => {
+  const CENTERED = 'display:flex;align-items:center;justify-content:center'
+
+  /** The gap the Text tool reads near the edge of a 200 by 100 container, off any words it holds. */
+  async function textGap(body: string) {
+    const asked = await ask(await mount(body), 'gap-at', {
+      at: { x: 190, y: 90 },
+      nests: true,
+    })
+    return 'value' in asked.reply ? asked.reply.value?.gap : undefined
+  }
+  const shape = (style: string, held = '<p style="margin:0">One</p>') =>
+    `<div style="width:200px;height:100px;${style}">${held}</div>`
+
+  it.each([
+    ['the three declarations alone', CENTERED],
+    [
+      'a look, a place, and a flip beside them',
+      `position:relative;background:gray;border-radius:8px;padding:4px;scale:-1 1;${CENTERED}`,
+    ],
+  ])('lands free in a shape centered by %s', async (_name, style) => {
+    expect(await textGap(shape(style))).toMatchObject({
+      parent: 4,
+      flow: false,
+    })
+  })
+
+  it('lands free past a second Text that already did', async () => {
+    const free = '<p style="position:absolute;left:0;top:0;margin:0">Two</p>'
+
+    expect(
+      await textGap(shape(CENTERED, `<p style="margin:0">One</p>${free}`)),
+    ).toMatchObject({ flow: false })
+  })
+
+  it.each([
+    ['a gap', `${CENTERED};gap:8px`],
+    ['a direction', `${CENTERED};flex-direction:column`],
+    ['a wrap', `${CENTERED};flex-wrap:wrap`],
+    ['another alignment', 'display:flex;align-items:center'],
+  ])('joins the flow of a container laid out with %s', async (_name, style) => {
+    expect(await textGap(shape(style))).toMatchObject({ flow: true })
+  })
+
+  it.each([
+    ['an icon', '<svg width="20" height="20"></svg>'],
+    ['two texts', '<p style="margin:0">One</p><p style="margin:0">Two</p>'],
+  ])('joins the flow of a shape centering %s', async (_name, held) => {
+    expect(await textGap(shape(CENTERED, held))).toMatchObject({ flow: true })
+  })
+
+  it('leaves a shape or a file joining the row it centers', async () => {
+    const frame = await mount(shape(CENTERED))
+
+    expect(await gapAt(frame, { x: 190, y: 90 })).toMatchObject({ flow: true })
+  })
+})
+
 describe('gap-at for a carried element', () => {
   it('answers the gap it would move to, with the hash it was read at', async () => {
     const frame = await mount('<div></div><div></div><div></div>')
