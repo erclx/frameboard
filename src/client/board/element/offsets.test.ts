@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { carriedBy, redrawnAt } from './offsets'
+import { carriedBy, redrawnAt, travelled } from './offsets'
 
 const PLACED = { left: 20, top: 30 }
 const ACROSS = { x: true, y: false }
@@ -24,6 +24,21 @@ describe('carriedBy', () => {
     const once = carriedBy({ ...PLACED, mirrored: ACROSS }, 5, 0)
 
     expect(carriedBy(once, 5, 0)).toMatchObject({ left: 10 })
+  })
+})
+
+describe('travelled', () => {
+  it.each([
+    ['upright', undefined],
+    ['mirrored across', ACROSS],
+    ['mirrored both ways', BOTH],
+  ])('reads back the travel in a parent %s', (_name, mirrored) => {
+    const placed = { ...PLACED, mirrored }
+
+    expect(travelled(placed, carriedBy(placed, 5, -7))).toEqual({
+      dx: 5,
+      dy: -7,
+    })
   })
 })
 

@@ -18,7 +18,7 @@ import {
 } from '../element/group'
 import { holdThrough } from '../element/held'
 import { heldCarriedAs, heldMeasures } from '../element/measures'
-import { carriedBy } from '../element/offsets'
+import { carriedBy, travelled } from '../element/offsets'
 import {
   elementsIn,
   type Ground,
@@ -1574,11 +1574,8 @@ export function attachGestures(
         if (made) {
           leave(stores.extractElement(target.page, key, made.box))
         } else if (gesture.box && overOther(point, key.frame)) {
-          const box = shiftBox(
-            gesture.box,
-            to.left - start.left,
-            to.top - start.top,
-          )
+          const { dx, dy } = travelled(start, to)
+          const box = shiftBox(gesture.box, dx, dy)
           leave(
             stores.crossElements(
               target.layer,

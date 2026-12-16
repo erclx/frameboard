@@ -5,7 +5,7 @@ import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { bindKeys, registerActions } from '@/client/actions/registry'
-import type { CarriedAs } from '@/shared/frame-bridge/live-element'
+import type { CarriedAs, Offsets } from '@/shared/frame-bridge/live-element'
 
 import type { GroupMember } from '../element/group'
 import { heldOutline, holdOutline } from '../element/held'
@@ -1171,10 +1171,14 @@ describe('attachGestures', () => {
     describe('that is placed', () => {
       const PLACED = { left: 40, top: 30 }
 
-      function setupPlaced(live?: string, lands = true) {
+      function setupPlaced(
+        live?: string,
+        lands = true,
+        placed: Offsets = PLACED,
+      ) {
         const canvas = setup(undefined, {
           elementBox: ELEMENT_BOX,
-          placed: PLACED,
+          placed,
           live,
           lands,
         })
@@ -1257,6 +1261,22 @@ describe('attachGestures', () => {
         await answered()
         expect(canvas.placedMoves[0]?.cancelled).toBe(false)
         expect(await canvas.placedMoves[0]?.heldFor[0]).toBe(true)
+      })
+
+      it('moves one of a flipped parent into another frame where the drag drew it', async () => {
+        const canvas = setupPlaced(undefined, true, {
+          left: 60,
+          top: 40,
+          mirrored: { x: true, y: true },
+        })
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+
+        canvas.pointer.drag([200, 175], [450, 205])
+        await answered()
+
+        expect(canvas.crossings[0]?.elements).toEqual([
+          { key: ELEMENT, box: { x: 400, y: 180, width: 100, height: 50 } },
+        ])
       })
 
       it('goes back where it was when the other frame refuses it', async () => {

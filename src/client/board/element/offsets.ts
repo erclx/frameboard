@@ -16,6 +16,18 @@ export function carriedBy(placed: Offsets, dx: number, dy: number): Offsets {
   }
 }
 
+/** How far across the page a placed element drew between two offsets, the travel `carriedBy` took it by. */
+export function travelled(
+  from: Offsets,
+  to: Offsets,
+): { dx: number; dy: number } {
+  const { mirrored } = to
+  return {
+    dx: mirrored?.x ? from.left - to.left : to.left - from.left,
+    dy: mirrored?.y ? from.top - to.top : to.top - from.top,
+  }
+}
+
 /**
  * The offsets of a placed element that drew at `from` and is to draw at `to`.
  * On a mirrored axis they count to its far side, which a new size moves too.
