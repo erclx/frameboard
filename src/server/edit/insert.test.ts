@@ -45,6 +45,24 @@ describe('elementMarkup', () => {
     expect(elementMarkup({ kind: 'text' }, PAINT, FONT)).toBe(TEXT)
   })
 
+  it.each(['32px', '1.5rem', 'var(--text-lg)'])(
+    'should state the %s a text starts at',
+    (size) => {
+      expect(elementMarkup({ kind: 'text', size }, PAINT, FONT)).toBe(
+        `<p data-name="Text" style="font-family: var(--font-text); font-size: ${size}; width: fit-content"></p>`,
+      )
+    },
+  )
+
+  it.each(['32', 'large', '32px; color: red', 'var(--a, 4px)'])(
+    'should refuse %s, no length or token, as a text size',
+    (size) => {
+      expect(() => elementMarkup({ kind: 'text', size }, PAINT, FONT)).toThrow(
+        'Unexpected text size',
+      )
+    },
+  )
+
   it('should write a 100 by 100 box in the fill for a rectangle', () => {
     expect(elementMarkup({ kind: 'rectangle' }, PAINT, FONT)).toBe(
       '<div data-name="Rectangle" style="width: 100px; height: 100px; background: var(--muted)"></div>',

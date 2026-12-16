@@ -52,6 +52,7 @@ import {
   elementMarkup,
   type InsertKind,
   type Placement,
+  TEXT_SIZE,
   textFont,
 } from '@/server/edit/insert'
 import { keptReading, mirrorsAbove, UPRIGHT } from '@/server/edit/mirror'
@@ -172,7 +173,11 @@ const insertOneSchema = z.object({
   parent: z.int().min(0),
   before: z.int().min(0).nullable(),
   element: z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('text') }),
+    z.object({
+      kind: z.literal('text'),
+      /** The `font-size` it states, left out to take its frame's own. */
+      size: z.string().regex(TEXT_SIZE).max(128).optional(),
+    }),
     z.object({
       kind: z.literal('rectangle'),
       width: side.optional(),

@@ -1103,6 +1103,21 @@ describe('editRoutes', () => {
       })
     })
 
+    it('writes the size a Text starts at, refusing one that is no length or token', async () => {
+      const text = (size: string) => ({
+        ...rectangle(),
+        element: { kind: 'text', size },
+      })
+      await insert(text('32px'))
+      expect(read()).toContain('font-size: 32px; width: fit-content')
+      const written = read()
+
+      const refused = await insert({ ...text('red'), hash: hash() })
+
+      expect(refused.status).toBe(400)
+      expect(read()).toBe(written)
+    })
+
     it('writes the width and height a drag gave a shape', async () => {
       await insert({
         ...rectangle(),

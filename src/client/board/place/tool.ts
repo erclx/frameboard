@@ -18,6 +18,7 @@ import type { Box } from '../geometry/box'
 import { modeStore, type Tool } from '../mode'
 import type { BoardPoint } from '../notes/pick'
 import type { ElementKey } from '../selection'
+import { fetchTokenTable } from '../tokens'
 import type { DropGhost } from './asset-drop'
 import type { PlacedKind } from './write'
 
@@ -64,6 +65,35 @@ export const SHAPES = [
 export const shapeStore = createStore<{ shape: ShapeKind }>()(() => ({
   shape: 'rectangle',
 }))
+
+/** The size a new Text starts at until a hand edit sets one in this tab. */
+export const FIRST_TEXT_SIZE = '32px'
+
+/** The last font size a hand edit wrote on any text in this tab, which a reload forgets. */
+let textSize = FIRST_TEXT_SIZE
+
+/** Keeps the font size a hand edit wrote for the next Text, a token as its token, and starts over once one is cleared. */
+export function noteTextSize(value: string): void {
+  textSize = value === '' ? FIRST_TEXT_SIZE : value
+}
+
+/**
+ * The size the next Text in `project` starts at, being the last one set. A
+ * token another project named falls back to the first size, since nothing
+ * would resolve it here.
+ */
+export async function nextTextSize(
+  project: string,
+  load: typeof fetchTokenTable = fetchTokenTable,
+): Promise<string> {
+  const token = /^var\((--[\w-]+)\)$/.exec(textSize)?.[1]
+  if (!token) return textSize
+  const size = textSize
+  const table = await load(project).catch(() => null)
+  return table?.tokens.some(({ name }) => name === token)
+    ? size
+    : FIRST_TEXT_SIZE
+}
 
 /** The file the Image tool places, chosen in the picker, null until one is. */
 export const armedStore = createStore<{ file: PlaceableFile | null }>()(() => ({

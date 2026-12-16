@@ -66,6 +66,7 @@ import {
   offsetsIn,
   spotIn,
 } from './gap'
+import { nextTextSize } from './tool'
 
 /** What a placement tool writes, as `POST /api/frames/insert` names it. */
 export type PlacedKind =
@@ -162,19 +163,21 @@ export async function placeElement(
       }
     : undefined
   const element =
-    kind === 'component'
-      ? { kind, name: component }
-      : kind === 'asset' && asset
-        ? {
-            kind,
-            path: asset.path,
-            ...(size ?? fit?.size ?? placedSize(asset.natural, gap.room)),
-          }
-        : kind === 'divider'
-          ? { kind, vertical: gap.row }
-          : kind === 'text' || !size
-            ? { kind }
-            : { kind, ...size }
+    kind === 'text'
+      ? { kind, size: await nextTextSize(page.split('/')[0] ?? page) }
+      : kind === 'component'
+        ? { kind, name: component }
+        : kind === 'asset' && asset
+          ? {
+              kind,
+              path: asset.path,
+              ...(size ?? fit?.size ?? placedSize(asset.natural, gap.room)),
+            }
+          : kind === 'divider'
+            ? { kind, vertical: gap.row }
+            : !size
+              ? { kind }
+              : { kind, ...size }
   return writeAtGap(
     under,
     'Nothing placed',

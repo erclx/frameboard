@@ -25,7 +25,8 @@ import { declaredValues } from './style'
 
 /** What a placement tool writes, as `POST /api/frames/insert` names it. */
 export type InsertKind =
-  | { readonly kind: 'text' }
+  /** `size` is the `font-size` it states, one `TEXT_SIZE` matches, left out to take its frame's own. */
+  | { readonly kind: 'text'; readonly size?: string }
   | ({ readonly kind: 'rectangle' } & ShapeSize)
   | ({ readonly kind: 'ellipse' } & ShapeSize)
   /** `vertical` draws the line down the left, as a divider in a row does. */
@@ -104,6 +105,10 @@ export type Inserted =
 
 const SHAPE_SIZE = 100
 const TEXT_FONT_TOKEN = '--font-text'
+
+/** A font size a new Text may state, a length or a token. */
+export const TEXT_SIZE =
+  /^(?:\d+(?:\.\d+)?(?:px|pt|rem|em|vw|vh|cqw)|var\(--[\w-]+\))$/
 
 const PAINT_VALUE = /^(?:var\(--[\w-]+\)|#[0-9a-f]{6})$/i
 
@@ -244,8 +249,14 @@ export function elementMarkup(
   }
   const box = (shape: ShapeSize) => `${size(shape)}; background: ${fill}`
   switch (element.kind) {
-    case 'text':
-      return `<p data-name="Text" style="font-family: ${font}; width: fit-content"></p>`
+    case 'text': {
+      const { size: type } = element
+      if (type !== undefined && !TEXT_SIZE.test(type)) {
+        throw new Error(`Unexpected text size ${type}`)
+      }
+      const sized = type === undefined ? '' : `font-size: ${type}; `
+      return `<p data-name="Text" style="font-family: ${font}; ${sized}width: fit-content"></p>`
+    }
     case 'rectangle':
       return `<div data-name="Rectangle" style="${box(element)}"></div>`
     case 'ellipse':

@@ -18,6 +18,7 @@ import {
   whenSettled,
 } from '../selection'
 import type { FrameGap } from './gap'
+import { noteTextSize } from './tool'
 import {
   deleteElement,
   elementGhost,
@@ -132,7 +133,7 @@ describe('placeElement', () => {
           hash: HASH,
           parent: 4,
           before: null,
-          element: { kind: 'text' },
+          element: { kind: 'text', size: '32px' },
         },
       ])
     })
@@ -380,6 +381,24 @@ describe('placeElement under each placing mode', () => {
     const sent = await sendAt(WORDS_COLUMN, 'text', { x: 80, y: 70 })
 
     expect(sent).toMatchObject({ at: { left: 80, top: 70 } })
+  })
+
+  it('starts text at the size a hand edit last wrote on one', async () => {
+    const { send } = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 4, hash: ANSWERED },
+    })
+    await writeElement(
+      'studio/home',
+      { frame: HERO.ref, index: 4, hash: HASH },
+      { kind: 'style', property: 'font-size', value: '20px' },
+      { selection: createSelectionStore(), send },
+    )
+
+    const sent = await sendAt(WORDS_COLUMN, 'text', { x: 80, y: 70 })
+    noteTextSize('')
+
+    expect(sent).toMatchObject({ element: { kind: 'text', size: '20px' } })
   })
 
   it('joins a flex parent at the gap with no spot', async () => {
