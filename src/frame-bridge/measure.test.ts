@@ -281,6 +281,51 @@ describe('measure', () => {
     })
   })
 
+  it.each([
+    ['a parent flipped across', 'scale:-1 1', '', { x: true, y: false }],
+    ['one flipped both ways', 'scale:-1 -1', '', { x: true, y: true }],
+    [
+      'one flip inside another',
+      'scale:-1 1',
+      'scale:-1 -1',
+      { x: false, y: true },
+    ],
+    [
+      'a flip written as a transform',
+      '',
+      'transform:scaleY(-1)',
+      { x: false, y: true },
+    ],
+  ])(
+    'answers the axes %s mirrors a placed element on',
+    async (_name, outer, inner, mirrored) => {
+      const frame = await frameOf(
+        `<div style="${outer}"><div style="position:relative;height:200px;${inner}">${at(10, 20, ';scale:-1 1')}</div></div>`,
+      )
+
+      const asked = await ask(frame, 'measure', { hash: HASH, indexes: [5] })
+      asked.close()
+
+      expect(asked.reply).toMatchObject({
+        value: [{ placed: { left: 10, top: 20, mirrored } }],
+      })
+    },
+  )
+
+  it('answers no axes for an element flipped on its own, or inside two flips that cancel', async () => {
+    const frame = await frameOf(
+      `<div style="scale:-1 1"><div style="position:relative;height:200px;scale:-1 1">${at(10, 20, ';scale:-1 1')}</div></div>`,
+    )
+
+    const asked = await ask(frame, 'measure', { hash: HASH, indexes: [5] })
+    asked.close()
+
+    expect(asked.reply).toMatchObject({ value: [{ placed: { left: 10 } }] })
+    expect(
+      'value' in asked.reply && asked.reply.value?.[0]?.placed?.mirrored,
+    ).toBeUndefined()
+  })
+
   it('marks a locked member and one a locked element holds', async () => {
     const frame = await frameOf(
       '<div data-locked=""><p>Held</p></div><p>Free</p>',

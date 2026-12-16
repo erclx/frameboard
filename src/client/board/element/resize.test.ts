@@ -124,6 +124,18 @@ describe('resizedOffsets', () => {
     ).toEqual({ left: -40, top: -10 })
   })
 
+  it('moves the offset an east drag grows away from in a parent mirrored across', () => {
+    expect(
+      resizedOffsets(
+        { ...PLACED, mirrored: { x: true, y: false } },
+        BOX,
+        'e',
+        { width: 240, height: 100 },
+        false,
+      ),
+    ).toMatchObject({ left: -20, top: 30 })
+  })
+
   it('answers null for a drag pinning the top left', () => {
     expect(
       resizedOffsets(PLACED, BOX, 'se', { width: 240, height: 120 }, false),

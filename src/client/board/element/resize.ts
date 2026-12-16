@@ -30,6 +30,7 @@ import { type ElementKey, lastWritten, sharesIndices } from '../selection'
 import type { GroupMember, MemberEdit } from './group'
 import { holdThrough } from './held'
 import { hasBox, heldGhost, heldMeasures, previewStep } from './measures'
+import { offsetDeclarations, redrawnAt } from './offsets'
 import { newTextStore } from './text-in-place'
 
 /** What a corner drag's write reads off the element it resizes. */
@@ -167,9 +168,15 @@ export function resizedOffsets(
   crossed?: Crossed,
 ): PlacedOffsets | null {
   const box = anchorBox(start, handle, size, fromCenter, crossed)
-  const left = placed.left + box.x - Math.round(start.x)
-  const top = placed.top + box.y - Math.round(start.y)
-  return left === placed.left && top === placed.top ? null : { left, top }
+  const [x, y] = [Math.round(start.x), Math.round(start.y)]
+  const drew = {
+    x,
+    y,
+    width: Math.round(start.x + start.width) - x,
+    height: Math.round(start.y + start.height) - y,
+  }
+  const moved = redrawnAt(placed, drew, box)
+  return moved.left === placed.left && moved.top === placed.top ? null : moved
 }
 
 /**
@@ -301,12 +308,7 @@ export function startElementResize(
   ) => [
     ...resizeDeclarations(read, size),
     ...flipDeclarations(turned, size.crossed),
-    ...(offsets
-      ? [
-          { property: 'left', value: `${offsets.left}px` },
-          { property: 'top', value: `${offsets.top}px` },
-        ]
-      : []),
+    ...(offsets ? offsetDeclarations(offsets) : []),
   ]
   const done = () => {
     if (resizingStore.getState()?.key === key) resizingStore.setState(null)
@@ -436,15 +438,11 @@ export function startPlacedMove(
     })
     return null
   }
-  const declarations = ({ left, top }: PlacedOffsets) => [
-    { property: 'left', value: `${left}px` },
-    { property: 'top', value: `${top}px` },
-  ]
   let drawn: Promise<ShownMeasure | null> = Promise.resolve(null)
   const putBack = () => void previewStep(key, [])
   return {
     preview: (offsets) => {
-      drawn = previewStep(key, declarations(offsets))
+      drawn = previewStep(key, offsetDeclarations(offsets))
     },
     holdFor: (landing) => holdThrough(key, drawn, landing),
     commit: async (offsets) => {
@@ -452,7 +450,7 @@ export function startPlacedMove(
       const landing = writeElement(
         page,
         key,
-        { kind: 'styles', declarations: declarations(offsets) },
+        { kind: 'styles', declarations: offsetDeclarations(offsets) },
         { previewed: true },
       )
       holdThrough(key, drawn, landing)
@@ -560,8 +558,11 @@ export function startGroupEdit(
     commit: async (edits) => {
       const settles = edits.flatMap(({ index, declarations }) => {
         const key = keyOf.get(index)
-        const offsets =
-          key && (statedOffsets(declarations) ?? placedOffsets(document, key))
+        if (!key) return []
+        const held = placedOffsets(document, key)
+        const stated = statedOffsets(declarations)
+        // A release writes no axis, which the next drag still turns on.
+        const offsets = stated ? { ...held, ...stated } : held
         return offsets ? [holdDrop(key, offsets)] : []
       })
       const written = await writeElements(

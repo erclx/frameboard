@@ -685,7 +685,7 @@ export async function copyElement(
 export async function copyPlaced(
   page: string,
   key: ElementKey,
-  offsets: { left: number; top: number },
+  { left, top }: { left: number; top: number },
   {
     tree = treeAtHash,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
@@ -703,7 +703,7 @@ export async function copyPlaced(
     page,
     key,
     { parent: row.parent ?? body, before: null },
-    offsets,
+    { left, top },
     { ...deps, notify },
   )
 }
@@ -747,7 +747,7 @@ export async function copyGroup(
           kind: 'copies',
           items: elements.map(({ key: { index }, at }) => ({
             index,
-            ...(at ? { at } : {}),
+            ...(at ? { at: { left: at.left, top: at.top } } : {}),
           })),
         },
       },

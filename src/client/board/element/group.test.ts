@@ -63,6 +63,20 @@ describe('moveMembers', () => {
     ])
   })
 
+  it('turns the shift on an axis the member’s parent mirrors', () => {
+    const members = [
+      member({
+        index: 1,
+        placed: { left: 10, top: 10, mirrored: { x: true, y: false } },
+      }),
+    ]
+
+    expect(moveMembers(members, 5, 5)[0]?.declarations).toEqual([
+      { property: 'left', value: '5px' },
+      { property: 'top', value: '15px' },
+    ])
+  })
+
   it('writes nothing on a member in the flow', () => {
     const members = [
       member({ index: 1, placed: { left: 0, top: 0 } }),
