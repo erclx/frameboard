@@ -160,6 +160,28 @@ describe('placeElement', () => {
     },
   )
 
+  it('keeps a length a percentage limit cuts through a drag and back in flow', () => {
+    const source =
+      '<body><div style="width: 300px; max-width: 100%"><i></i></div></body>'
+    const facts = factsFor(source, {
+      3: { width: true, limited: { width: '100%' } },
+    })
+
+    const placed = placeElement(
+      source,
+      3,
+      { left: 1, top: 2, width: 100, pin: true },
+      facts,
+    )
+
+    const back = placed.ok
+      ? placeElement(placed.html, 3, null, facts, placed.sized)
+      : placed
+
+    expect(placed).toMatchObject({ ok: true, sized: [] })
+    expect(back).toMatchObject({ ok: true, html: source })
+  })
+
   it('pins a percentage on one line of text, which aligns in it, and lets an auto one hug', () => {
     const line = (width: string) => {
       const source = `<body><p style="width: ${width}">Hi</p></body>`

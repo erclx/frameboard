@@ -93,7 +93,10 @@ function indentBefore(source: string, offset: number): string | null {
   return /\n([ \t]*)$/.exec(source.slice(0, offset))?.[1] ?? null
 }
 
-/** Writes each child's place over the source the removal left. */
+/**
+ * Writes each child's place over the source the removal left. A length the
+ * container's limit cut takes the size it drew, as one it counted does.
+ */
 function withPlaces(
   source: string,
   parent: number,
@@ -102,7 +105,9 @@ function withPlaces(
 ): { readonly ok: true; readonly html: string } | EditRefused {
   // The places count from what the container's own did, so a parent anchoring nothing is left so.
   const facts = factsOf(source).map((each, at) =>
-    at === parent && !isAnchor(each) ? { ...each, position: 'relative' } : each,
+    at === parent && !isAnchor(each)
+      ? { ...each, position: 'relative' }
+      : { ...each, counted: { ...each.limited, ...each.counted } },
   )
   let html = source
   for (const { index, ...spot } of places) {

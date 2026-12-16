@@ -235,7 +235,7 @@ describe('unwrapElement', () => {
         {
           places: [{ index: 4, left: 1, top: 2, width: 100, pin: true }],
           factsOf: (html) =>
-            factsFor(html, { 3: { width: true, counted: { width: '100%' } } }),
+            factsFor(html, { 3: { width: true, limited: { width: '100%' } } }),
         },
       )
 

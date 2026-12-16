@@ -158,7 +158,8 @@ export function elementPlaceFacts(
     position: own(element, 'position'),
     width: own(element, 'width') !== null,
     height: own(element, 'height') !== null,
-    ...countedOf((property) => own(element, property)),
+    ...countedOf(own(element, 'width'), own(element, 'height')),
+    ...limitedOf((property) => own(element, property)),
     ...shiftOf(own(element, 'transform'), own(element, 'translate')),
     ...(/^\s*none\b/i.test(own(element, 'display') ?? '')
       ? { undrawn: true as const }
@@ -167,26 +168,34 @@ export function elementPlaceFacts(
   }))
 }
 
-/**
- * The sizes an author rule counts from the parent, a stated length among them
- * where a percentage limit cuts it, left out where neither axis does.
- */
+/** The sizes an author rule counts from the parent, left out where neither axis does. */
 function countedOf(
-  own: (property: string) => string | null,
+  width: string | null,
+  height: string | null,
 ): Pick<PlaceFacts, 'counted'> {
-  const counted = (axis: 'width' | 'height') => {
-    const size = own(axis)?.trim()
-    if (size === undefined) return {}
-    const held =
-      size === 'auto' || size.includes('%')
-        ? size
-        : [own(`max-${axis}`), own(`min-${axis}`)].find((limit) =>
-            limit?.includes('%'),
-          )
+  const counts = (value: string | null): value is string =>
+    value !== null && (value.trim() === 'auto' || value.includes('%'))
+  if (!counts(width) && !counts(height)) return {}
+  return {
+    counted: {
+      ...(counts(width) ? { width: width.trim() } : {}),
+      ...(counts(height) ? { height: height.trim() } : {}),
+    },
+  }
+}
+
+/** The axes a percentage limit can cut, left out where none does. */
+function limitedOf(
+  own: (property: string) => string | null,
+): Pick<PlaceFacts, 'limited'> {
+  const limit = (axis: 'width' | 'height') => {
+    const held = [own(`max-${axis}`), own(`min-${axis}`)].find((value) =>
+      value?.includes('%'),
+    )
     return held ? { [axis]: held.trim() } : {}
   }
-  const sizes = { ...counted('width'), ...counted('height') }
-  return Object.keys(sizes).length > 0 ? { counted: sizes } : {}
+  const limited = { ...limit('width'), ...limit('height') }
+  return Object.keys(limited).length > 0 ? { limited } : {}
 }
 
 /** The shifts an author rule sets, each left out where none does. */
