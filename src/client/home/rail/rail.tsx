@@ -229,15 +229,15 @@ function BoardRow({ board, picks, acts, calls, group }: BoardRowProps) {
   if (renaming) {
     return (
       <li
-        className="flex items-center gap-2.5 rounded-md bg-accent py-[7px] pr-2 pl-2.5"
+        className="flex items-center gap-2.5 rounded-md bg-accent py-1 pr-2 pl-2.5"
         onKeyDownCapture={(event) => {
           endedByKey.current = event.key === 'Enter' || event.key === 'Escape'
         }}
       >
         <RunningDot running={board.running} />
-        <span className="grid min-w-0 flex-1">
-          {/* The name's own line box, so the row keeps its height. */}
-          <span className="flex h-lh items-center">
+        {/* The inset gives up what the field adds, so the row keeps its height with the folder line clear of the ring. */}
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className="flex font-medium">
             <RenameField
               name={board.name}
               label={`Rename ${board.name}`}

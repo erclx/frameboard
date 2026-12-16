@@ -724,6 +724,19 @@ describe('renaming a board', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps the row its height, with the folder line clear of the field', async () => {
+    renderHome([SELF, PORTFOLIO])
+    const target = await row(/open here/)
+    const rest = target.closest('li')?.getBoundingClientRect().height
+
+    await pressF2(/open here/)
+
+    const input = (await field('Frameboard')).getBoundingClientRect()
+    const folder = within(rail()).getByText('~/Documents/Frameboard')
+    expect(folder.closest('li')?.getBoundingClientRect().height).toBe(rest)
+    expect(folder.getBoundingClientRect().top).toBeGreaterThan(input.bottom)
+  })
+
   it("edits the name in place from the row's menu", async () => {
     renderHome([SELF, PORTFOLIO])
     fireEvent.contextMenu(await row(/^Portfolio,/))
