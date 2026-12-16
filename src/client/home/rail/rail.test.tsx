@@ -277,6 +277,17 @@ describe('board rail', () => {
     ).toBeInTheDocument()
   })
 
+  it("leaves the first row's whole focus ring inside the scroll box", async () => {
+    renderHome([SELF, CLIENT])
+    const row = await within(rail()).findByRole('button', { name: /open here/ })
+    const list = within(rail()).getByRole('list')
+
+    const ring = 3
+    expect(
+      row.getBoundingClientRect().top - list.getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(ring)
+  })
+
   it('names the open board in the header once the list answers', async () => {
     renderHome([SELF, CLIENT])
 

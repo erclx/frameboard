@@ -140,10 +140,11 @@ export function BoardRail({ calls = servers, ...handed }: BoardRailProps) {
           <Mark />
           Frameboard
         </div>
-        <p className="px-4 pt-1 pb-1.5 text-label font-medium text-muted-foreground">
+        <p className="px-4 pt-1 pb-[5px] text-label font-medium text-muted-foreground">
           Boards
         </p>
-        <ul className="grid min-h-0 content-start gap-0.5 overflow-y-auto px-2 py-0.5">
+        {/* The inset is the focus ring's 3px, which the scroll box would clip on the first and last rows. */}
+        <ul className="grid min-h-0 content-start gap-0.5 overflow-y-auto px-2 py-[3px]">
           {shown.map((board) => (
             <BoardRow
               key={board.root}
