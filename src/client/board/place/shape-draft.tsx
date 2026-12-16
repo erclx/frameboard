@@ -3,7 +3,8 @@ import { useStore } from 'zustand'
 
 import type { FrameRecord } from '@/shared/records/list'
 import type { TokenRow } from '@/shared/records/tokens'
-import { RAW_GREY, shapePaint } from '@/shared/shape-paint'
+import { shapePaint } from '@/shared/shape-paint'
+import { TOKENLESS_COLOR } from '@/shared/theme'
 
 import { request } from '../bridge/channel'
 import type { Box } from '../geometry/box'
@@ -257,7 +258,7 @@ async function fillUnder(
   const color = iframe
     ? await request(iframe, 'paint', { fill: shapePaint(tokens).fill })
     : null
-  return color || RAW_GREY
+  return color || TOKENLESS_COLOR
 }
 
 function rectFrom(a: BoardPoint, b: BoardPoint): Box {

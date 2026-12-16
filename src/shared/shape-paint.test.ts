@@ -29,8 +29,11 @@ describe('shapePaint', () => {
     ).toBe('var(--brand)')
   })
 
-  it('should fill with a raw grey when the project sets no color token', () => {
-    expect(shapePaint([token('--radius', 'radius')]).fill).toBe('#d9d9d9')
+  it('should draw the fill and the line in the grey the theme check accepts when the project sets no color token', () => {
+    expect(shapePaint([token('--radius', 'radius')])).toEqual({
+      fill: '#808080',
+      line: '#808080',
+    })
   })
 
   it('should draw the line in the border token first', () => {
