@@ -224,6 +224,10 @@ describe('the hint in a new Text', () => {
       expect(opacityOn(background, color)).toBe('0.6')
     })
 
+    it('is only as soft as a grey fill lets it read', () => {
+      expect(opacityOn('#ddd')).toBe('0.7')
+    })
+
     it.each([
       ['a fill close to it', '#999', '#333'],
       ['a picture', 'linear-gradient(#fff, #fff)', '#111'],

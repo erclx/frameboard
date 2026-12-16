@@ -8,9 +8,9 @@ import type { ElementKey } from '../selection'
  */
 export const newTextStore = createStore<{
   key: ElementKey | null
-  /** Whether it takes the edit ring, from its first caret on, since its box is nothing until the hint draws. */
-  ringed: boolean
-}>()(() => ({ key: null, ringed: false }))
+  /** How many pages have drawn its hint, its box being nothing until the first, which the edit ring waits for. */
+  drawn: number
+}>()(() => ({ key: null, drawn: 0 }))
 
 /** Whether `key` names the placed Text not yet used, whatever its writes left its hash at. */
 export function isNewText(
@@ -28,6 +28,6 @@ export function isNewText(
 /** Keeps the placed Text once words are written in it some other way than its caret, as the Text field does. */
 export function keepNewText(key: ElementKey): void {
   if (isNewText(newTextStore.getState(), key)) {
-    newTextStore.setState({ key: null, ringed: false })
+    newTextStore.setState({ key: null, drawn: 0 })
   }
 }

@@ -301,11 +301,12 @@ export function editTextWhenShown(
     for (const stop of stops) stop()
     drop()
     if (isNewText(newTextStore.getState(), key)) {
-      newTextStore.setState({ key: null, ringed: false })
+      newTextStore.setState({ key: null, drawn: 0 })
     }
     if (blank) remove(leaving, key)
   }
-  const ring = () => newTextStore.setState({ ringed: true })
+  const ring = () =>
+    newTextStore.setState(({ drawn }) => ({ drawn: drawn + 1 }))
 
   /** Shows the caret or the hint once the frame shows the Text's bytes, which each reload asks again. */
   const show = () => {
@@ -443,7 +444,7 @@ export function editTextWhenShown(
     if (!shownFrame(container, key.frame)) end(true)
   })
 
-  newTextStore.setState({ key, ringed: false })
+  newTextStore.setState({ key, drawn: 0 })
   board.addEventListener('pointerdown', pointerdown, true)
   board.addEventListener('keydown', keydown, true)
   board.addEventListener('pagehide', pagehide)

@@ -5,8 +5,8 @@ import { cornerUnder, mirrorsIn, offsetsTo } from './mirrored'
 /** Marks the new Text the hint draws in, on the live page alone. */
 const HINT = 'data-frameboard-hint'
 
-/** How faint the hint draws in the text's own color, where that still reads. */
-const SOFT = 0.6
+/** How faint the hint may draw in the text's own color, faintest first, the first that still reads being taken. */
+const SOFT = [0.6, 0.7, 0.8, 0.9]
 
 /** The contrast text needs against what is behind it. */
 const READABLE = 4.5
@@ -70,13 +70,15 @@ function fillBehind(element: Element): Rgba | null {
   )
 }
 
-/** The hint's opacity, the text's own color in full where a softer one would not read on its fill. */
+/** The hint's opacity, the text's own color in full where no softer one reads on its fill. */
 function hintOpacity(element: Element): number {
   const behind = fillBehind(element)
   if (!behind) return 1
   const [red, green, blue, alpha] = painted(getComputedStyle(element).color)
-  const soft = blended([red, green, blue, alpha * SOFT], behind)
-  return contrast(soft, behind) >= READABLE ? SOFT : 1
+  const reads = (opacity: number) =>
+    contrast(blended([red, green, blue, alpha * opacity], behind), behind) >=
+    READABLE
+  return SOFT.find(reads) ?? 1
 }
 
 /** A hint held in a Text, which a page can draw but a file never holds. */

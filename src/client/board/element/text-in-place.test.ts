@@ -35,7 +35,7 @@ afterEach(() => {
   vi.useRealTimers()
   container?.remove()
   container = undefined
-  newTextStore.setState({ key: null, ringed: false })
+  newTextStore.setState({ key: null, drawn: 0 })
 })
 
 /** A page that announces its bytes and then answers nothing. */
@@ -1121,7 +1121,7 @@ describe('editTextWhenShown waiting on the inspector', () => {
 
       expect(removed).toEqual([])
       expect(edit.isOpen()).toBe(true)
-      expect(newTextStore.getState().ringed).toBe(true)
+      expect(newTextStore.getState().drawn).toBeGreaterThan(0)
     },
   )
 

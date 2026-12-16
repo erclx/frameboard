@@ -44,7 +44,7 @@ let layer: HTMLDivElement | undefined
 
 afterEach(() => {
   act(() => holdOutline(null))
-  act(() => newTextStore.setState({ key: null, ringed: false }))
+  act(() => newTextStore.setState({ key: null, drawn: 0 }))
   act(() => editingTextStore.setState({ key: null }))
   act(() => clear(selectionStore))
   layer?.remove()
@@ -826,11 +826,13 @@ describe('ElementOverlay', () => {
 
     describe('a placed Text not yet used', () => {
       const key = { frame: HERO.ref, index: 3, hash: HASH }
-      const placed = (ringed: boolean, hash = HASH) =>
-        act(() => newTextStore.setState({ key: { ...key, hash }, ringed }))
+      const placed = (hints: number, hash = HASH) =>
+        act(() =>
+          newTextStore.setState({ key: { ...key, hash }, drawn: hints }),
+        )
 
       it('draws no outline, marks, or chip until its first caret', async () => {
-        placed(false)
+        placed(0)
 
         const drawn = await selecting('<h1>Hello, world</h1>')
 
@@ -850,7 +852,7 @@ describe('ElementOverlay', () => {
       ])(
         'takes the edit ring alone %s',
         async (_name, caret, hash?: string) => {
-          placed(true, hash)
+          placed(1, hash)
           act(() => editingTextStore.setState({ key: caret }))
 
           const drawn = await selecting('<h1>Hello, world</h1>')
@@ -898,12 +900,12 @@ describe('ElementOverlay', () => {
       act(() =>
         newTextStore.setState({
           key: { frame: HERO.ref, index: 3, hash: HASH },
-          ringed: true,
+          drawn: 1,
         }),
       )
       const drawn = await selecting('<h1>Hello, world</h1>')
 
-      act(() => newTextStore.setState({ key: null, ringed: false }))
+      act(() => newTextStore.setState({ key: null, drawn: 0 }))
 
       expect(outline(drawn)?.style.outline).toContain('solid')
       expect(marks(drawn)).toBe(4)

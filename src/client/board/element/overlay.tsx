@@ -676,7 +676,7 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   const rect = measure && hasBox(measure) ? measure.box : null
   const held = useStore(heldStore, (state) => state.held)
   const isNew = useStore(newTextStore, (state) => isNewText(state, element))
-  const ringed = useStore(newTextStore, (state) => state.ringed)
+  const ringed = useStore(newTextStore, (state) => state.drawn > 0)
   const edited = useStore(editingTextStore, (state) => state.key)
   // A canvas turn shows its angle where the size sits, as a resize shows its size.
   const turned = useStore(rotatingStore, (state) =>

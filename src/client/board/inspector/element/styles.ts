@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useStore } from 'zustand'
 
 import type { LiveElement, Placement } from '@/shared/frame-bridge/live-element'
 import type { FrameStyles, UsedColor } from '@/shared/records/elements'
 
 import { follow, request } from '../../bridge/channel'
 import { followFrame, shownHashOf } from '../../bridge/shown'
+import { isNewText, newTextStore } from '../../element/new-text'
 import { liveIframe } from '../../frame-dom'
 import type { FreeSpot } from '../../place/write'
 import type { ElementKey } from '../../selection'
@@ -81,6 +83,10 @@ export function useLiveElement(key: ElementKey | null): LiveElement | null {
   const index = key?.index
   const hash = key?.hash
   const at = key ? `${frame}:${index}` : null
+  // A new Text's hint gives it the box its first words will, past when its page first showed it.
+  const hints = useStore(newTextStore, (state) =>
+    isNewText(state, key) ? state.drawn : 0,
+  )
 
   useEffect(() => {
     if (frame === undefined || index === undefined || hash === undefined) {
@@ -90,7 +96,7 @@ export function useLiveElement(key: ElementKey | null): LiveElement | null {
     return readShown(frame, hash, [index], ([live]) => {
       if (live) setHeld({ at, live })
     })
-  }, [frame, index, hash, at])
+  }, [frame, index, hash, at, hints])
 
   return held?.at === at ? held.live : null
 }
