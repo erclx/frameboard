@@ -20,14 +20,14 @@ Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which d
 - A point over a leaf, an inline element, text, an empty box, or an SVG takes its parent's gap beside it, but a Text nests in an empty `div` and one carried out of flex or grid in its middle half
 - `placesFree` in `src/shared/frame-bridge/gap.ts` lands an element free and last at the point, unless its container is flex, grid, or a nesting shape, which centers a Text. A Divider joins the flow.
 - `drop-line.tsx` marks the gap with a 2px blue line, never over a loading frame, a carried element's own spot, or where it lands free, and gives way to `drop-ghost.tsx` on bare canvas or a free click
-- A shape whose own style holds only the three centering declarations around one text in its flow reads as plain to the Text tool, so a second Text lands free, and any gap, direction, or wrap has it join
+- A shape whose own style holds only the three centering declarations around one text in its flow reads as plain to the Text tool, so a second Text lands free, while any gap, direction, or wrap joins it
 - `asset-size.ts` caps a file at its container and, placed free, at the frame past the point, and `asset-drop.ts` swallows a system file dropped on the hit layer so it never opens in place of the board
 
-### A new Text
+### New text
 
 `editTextWhenShown` in `src/client/board/element/text-in-place.ts` owns a placed Text from its insert to its first words, an empty `p` read as text-only. `src/frame-bridge/text-hint.ts` draws its hint on the live page alone, so no file, capture, or export holds one.
 
-- A press in the inspector, or in a menu or picker it opened, trades the caret for the hint, which each style write's reload draws again, and Enter in a field or a press on the Text brings the caret back
+- A press in the inspector, or in a menu or picker it opened, trades the caret for the hint, which each reload draws again, and Enter in a field or a press on the Text brings the caret back
 - Any other way out deletes a blank one with the `centered` and `step` its insert answered, and `recordUnused` in `history/stack.ts` drops both steps once the frame holds the bytes it had before
 - The hint's margins give back the width it adds, so nothing beside the Text moves before its first letter
 - `tool.ts` holds the size it starts at, 32 px, then the last `font-size` a hand edit landed in this tab, unless that is a token the project lacks
