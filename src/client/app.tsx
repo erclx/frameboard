@@ -19,6 +19,7 @@ import { Home } from './home/home'
 import { HomeLoading } from './home/loading'
 import { useLive } from './live/store'
 import { CommandPalette } from './palette/commands'
+import { SettingsSheet } from './palette/settings'
 import { ShortcutsSheet } from './palette/shortcuts'
 import { ICON_STROKE, SHELL_BOX } from './shell/frame'
 import { useTabTitle } from './title/use-tab-title'
@@ -39,6 +40,7 @@ export function App() {
           <Shell />
           <CommandPalette />
           <ShortcutsSheet />
+          <SettingsSheet />
         </Toaster>
       </TooltipProvider>
     </LucideProvider>

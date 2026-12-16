@@ -423,6 +423,25 @@ describe('ShortcutsSheet', () => {
     })
   })
 
+  it.each([
+    ['a board', '/p/sketch/home'],
+    ['home', '/'],
+  ])('lists Settings with its key on %s', async (_where, path) => {
+    cleanups.push(registerPaletteActions())
+    render(
+      <Router hook={memoryLocation({ path }).hook}>
+        <ShortcutsSheet />
+      </Router>,
+    )
+
+    act(() => openOverlay('shortcuts'))
+    await screen.findByRole('dialog')
+
+    expect(row('Settings').querySelector('kbd')?.textContent).toMatch(
+      /^(?:⌘|Ctrl) ,$/,
+    )
+  })
+
   it('opens on ?', async () => {
     cleanups.push(registerPaletteActions(), bindKeys(window))
     renderOnBoard(<ShortcutsSheet />)

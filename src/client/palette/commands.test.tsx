@@ -24,6 +24,7 @@ import type { FrameChange } from '@/shared/records/changes'
 import { boardOf, frameOf, pageOf } from '@/test/board'
 import { resizeWindow } from '@/test/viewport'
 
+import { registerPaletteActions } from './actions'
 import { CommandPalette } from './commands'
 import { openOverlay } from './overlay'
 import { RECENT_KEY, recentStore } from './recent'
@@ -153,6 +154,20 @@ describe('CommandPalette', () => {
       await resizeWindow(1280, 800)
     }
   })
+
+  it.each(['settings', 'update', 'version'])(
+    'finds Settings by %s',
+    async (query) => {
+      cleanups.push(registerPaletteActions())
+      render(<CommandPalette />)
+
+      await userEvent.type(await openPalette(), query)
+
+      expect(
+        screen.getByRole('option', { name: /^Settings/ }),
+      ).toBeInTheDocument()
+    },
+  )
 
   it('filters frames, pages, actions, and projects as the query is typed', async () => {
     register(
