@@ -3,7 +3,7 @@ import { type LiveStore, liveStore } from '@/client/live/store'
 import { type Held, type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
 import { placesFree } from '@/shared/frame-bridge/gap'
-import type { Placement } from '@/shared/frame-bridge/live-element'
+import type { Offsets, Placement } from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
 import { clearOf, drawnExtent } from '@/shared/frame-widths'
 import { elementFrameName, NAME_MAX_LENGTH, nextFreeName } from '@/shared/names'
@@ -24,6 +24,7 @@ import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
 import { reservedOn } from '../claims/reservations'
 import { WaitDropped, whenFree } from '../claims/waiting'
+import { carriedBy, travelled } from '../element/offsets'
 import { catchUpTree, fetchTree, readTree, treeOf } from '../element/tree'
 import { afterGap, gapAfter, partOfCopy, siblingGap } from '../element/walk'
 import { liveIframe } from '../frame-dom'
@@ -720,7 +721,7 @@ export async function copyPlaced(
 /** One of several elements an Alt drag copies, and where its copy sits when it is out of the flow. */
 export interface CopiedElement {
   key: ElementKey
-  at?: { left: number; top: number }
+  at?: Offsets
 }
 
 /**
@@ -770,16 +771,16 @@ export async function copyGroup(
 /** A selected element Ctrl+D copies, with the `left` and `top` it holds when placed out of the flow. */
 export interface DuplicatedElement {
   key: ElementKey
-  placed: { left: number; top: number } | null
+  placed: Offsets | null
 }
 
 /**
  * The copies the last Ctrl+D landed, where each placed one landed, and how far
- * from its original, kept in this tab while the selection stays on them.
+ * across the page from its original, kept in this tab while the selection stays on them.
  */
 let lastDuplicate: {
   frame: string
-  landed: ReadonlyMap<number, { left: number; top: number } | null>
+  landed: ReadonlyMap<number, Offsets | null>
   step: { dx: number; dy: number }
   stop: () => void
 } | null = null
@@ -817,10 +818,8 @@ function repeatStep(elements: readonly DuplicatedElement[]): {
   for (const { key, placed } of elements) {
     const landed = last.landed.get(key.index)
     if (placed && landed) {
-      return {
-        dx: last.step.dx + placed.left - landed.left,
-        dy: last.step.dy + placed.top - landed.top,
-      }
+      const { dx, dy } = travelled(landed, placed)
+      return { dx: last.step.dx + dx, dy: last.step.dy + dy }
     }
   }
   return last.step
@@ -842,9 +841,7 @@ export async function duplicateElements(
     .toSorted((a, b) => a.key.index - b.key.index)
     .map(({ key, placed }) => ({
       key,
-      ...(placed
-        ? { at: { left: placed.left + step.dx, top: placed.top + step.dy } }
-        : {}),
+      ...(placed ? { at: carriedBy(placed, step.dx, step.dy) } : {}),
     }))
   const copied = await copyGroup(page, items, deps)
   forgetDuplicate()
