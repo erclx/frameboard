@@ -205,12 +205,16 @@ export async function elementsIn(
 
 /**
  * What a point that picks no element lands on: the `bare` body beside what a
- * frame holds, the body of an `empty` frame, or `unread` where the page shows
- * other bytes than its tree, as one reloading does, or none.
+ * frame holds, the body of an `empty` frame or of a `closed` one no press can
+ * pick inside, or `unread` while the page shows other bytes than its tree.
  */
-export type Ground = 'bare' | 'empty' | 'unread'
+export type Ground = 'bare' | 'empty' | 'closed' | 'unread'
 
-/** What lies under a point in a frame, where an element there is no ground and answers `unread`. */
+/**
+ * What lies under a point in a frame, an element there answering `unread`. A
+ * frame drawn with no live page is `closed`, and so is one whose tree the
+ * server refuses, as a published copy does each, since `read` waits on any other.
+ */
 export async function groundAt(
   container: ParentNode,
   frames: readonly FrameRecord[],
@@ -218,8 +222,14 @@ export async function groundAt(
   read: (ref: string) => Promise<ElementTree | null>,
 ): Promise<Ground> {
   const pick = await readPick(container, frames, at, { unlocked: true })
-  const tree = pick?.shown ? await read(pick.frame.ref) : null
-  if (!pick || !tree || pick.shown?.hash !== tree.hash) return 'unread'
+  if (!pick) return 'unread'
+  const { ref } = pick.frame
+  if (!container.querySelector(`[data-frame="${CSS.escape(ref)}"] iframe`)) {
+    return 'closed'
+  }
+  const tree = await read(ref)
+  if (!tree) return 'closed'
+  if (pick.shown?.hash !== tree.hash) return 'unread'
   if (tree.elements.length === 0) return 'empty'
   // The page's own answer, since a pick names no element until the page has loaded.
   return pick.shown?.chain.length === 0 ? 'bare' : 'unread'

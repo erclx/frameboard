@@ -682,7 +682,18 @@ describe('elementsIn', () => {
         { ...BOXES_TREE, hash: 'd'.repeat(64) },
         'unread',
       ],
-      ['unread while no tree is held', BESIDE, null, 'unread'],
+      [
+        'closed in a frame whose tree the server refuses',
+        BESIDE,
+        null,
+        'closed',
+      ],
+      [
+        'closed on an element no refused tree vouches for',
+        ON_BOX,
+        null,
+        'closed',
+      ],
       ['unread on an element', ON_BOX, BOXES_TREE, 'unread'],
     ])('reads a point as %s', async (_case, at, tree, expected) => {
       const container = await mount(1, BOXES)
@@ -690,6 +701,20 @@ describe('elementsIn', () => {
       const ground = await groundAt(container, [HERO], at, async () => tree)
 
       expect(ground).toBe(expected)
+    })
+
+    it('reads a frame drawn with no live page as closed', async () => {
+      const container = await mount(1, BOXES)
+      container.querySelector('iframe')?.remove()
+
+      const ground = await groundAt(
+        container,
+        [HERO],
+        BESIDE,
+        async () => BOXES_TREE,
+      )
+
+      expect(ground).toBe('closed')
     })
 
     it('reads a point on an element as unread while its page is still loading', async () => {

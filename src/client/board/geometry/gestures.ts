@@ -1344,7 +1344,7 @@ export function attachGestures(
     const ground = await lands.ground
     if (turn !== presses) return
     if (ground === 'bare') clear(selection)
-    if (ground === 'empty') {
+    if (ground === 'empty' || ground === 'closed') {
       select(selection, target.page, [frame.ref])
       if (fresh) revealLater(frame)
     }

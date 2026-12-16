@@ -11,7 +11,7 @@ How you pick what to edit on the board, and how an undo treats an agent's later 
 
 On the board, a click selects the frame's own child under the pointer, and a double-click steps one level in. From there a click stays as deep as it can, so with a chip in a card's row selected, the card's title is one click away. Cmd-click, or Ctrl-click on Windows and Linux, selects the deepest element.
 
-- A click on a frame's label selects the frame, as does a click inside one that holds nothing yet
+- A click on a frame's label selects the frame, as does a click inside one that holds nothing yet or one in a published copy
 - A click on a frame's white space selects nothing, as bare canvas does, and a right-click there still opens the frame's menu
 - A click on white space or bare canvas that leaves an inspector field applies the field and keeps what you were editing
 

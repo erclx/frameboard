@@ -646,6 +646,16 @@ describe('attachGestures', () => {
       expect(selectedRefs()).toEqual([LEFT.ref])
     })
 
+    it('selects a frame no press can pick inside on a click anywhere in it', async () => {
+      const canvas = setup(undefined, { closed: true })
+      detach = canvas.detach
+      select(selectionStore, PAGE, [RIGHT.ref])
+
+      canvas.pointer.click(150, 150)
+
+      await vi.waitFor(() => expect(selectedRefs()).toEqual([LEFT.ref]))
+    })
+
     it('selects a frame holding nothing on a click inside it', async () => {
       const canvas = setup()
       detach = canvas.detach

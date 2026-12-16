@@ -75,7 +75,7 @@ Ctrl+D, C, X, and V on a selected element run `element.duplicate`, `element.copy
 Owns turning pointer and keys into frame boxes apart from pan and zoom, with `gestures.ts` binding `d3-drag`, `draw.ts` drawing the overlay, pure `snap.ts`, `resize.ts`, and `hit.ts`, and `write.ts` sending every box through `POST /api/frames/boxes`. A press while an inspector field has focus blurs and applies it, then picks as any press does.
 
 - A frame snaps to other frames' edges and centers unless Ctrl is held, and a box edit on a held frame waits for the claim, then goes with the first `expected` it started from
-- A click on a frame's white space clears the selection once the frame's tree vouches for it, and one leaving a field keeps it. An empty frame selects from inside, and one yet to answer changes nothing.
+- A click on a frame's white space clears the selection once the frame's tree vouches for it, or keeps it when leaving a field. An empty frame or one with a refused tree selects from inside.
 - The chip takes no pointer, so its controls carry `data-label-control` for the gestures to click on release, and a drag's readout goes into `[data-move-chip]`
 - A section's corner drag resizes the box alone, a crossed frame joining or leaving it by its center, and a refused section write puts the box back
 

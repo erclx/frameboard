@@ -105,6 +105,17 @@ describe('askThroughReload', () => {
     await expect(answer).resolves.toBe(2)
   })
 
+  it('asks once in a frame whose tree the server refused, whatever its page shows', async () => {
+    announce(null)
+    trees.store.setState({
+      byRef: { [REF]: { status: 'refused', message: 'no tree', version: 0 } },
+    })
+
+    const answer = await askThroughReload(REF, () => asking())
+
+    expect(answer).toBe(1)
+  })
+
   it('asks once over bare canvas', async () => {
     const answer = await askThroughReload(undefined, () => asking())
 

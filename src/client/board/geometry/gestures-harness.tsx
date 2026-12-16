@@ -79,6 +79,7 @@ export function setup(
     measured = () => true,
     bare = () => false,
     read = () => true,
+    closed = false,
     inner = [],
     outlines = [],
     group,
@@ -125,6 +126,8 @@ export function setup(
     bare?: (at: Point) => boolean
     /** Whether a frame has answered what a press on its body lands on, true by default. */
     read?: () => boolean
+    /** Whether no press can pick inside a frame, as one whose tree the server refuses, false by default. */
+    closed?: boolean
     /** The elements a marquee inside a frame touches, none by default. */
     inner?: { key: ElementKey; box: Box }[]
     /** Outlines drawn for several selected elements, last picked last. */
@@ -424,7 +427,7 @@ export function setup(
       onBareFrame: (_layer, _frames, at) =>
         bare(at) ? Promise.resolve(true) : false,
       groundAt: async (_layer, _frames, at) =>
-        !read() ? 'unread' : bare(at) ? 'bare' : 'empty',
+        closed ? 'closed' : !read() ? 'unread' : bare(at) ? 'bare' : 'empty',
       elementsIn: async () => () => inner,
       resizeOf: () => (shape === undefined ? null : resizeRead),
       turnOf: () => shape !== undefined,

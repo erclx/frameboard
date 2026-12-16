@@ -5,8 +5,9 @@ import { treeOf, trees } from './tree'
 /** How long a question waits at most on a frame that never shows its page again. */
 const RELOAD_WAIT_MS = 2000
 
-/** Whether a frame's page is up and shows the bytes its tree names, where one is held. */
+/** Whether a frame's page is up and shows the bytes its tree names, at once for a tree the server refused. */
 function settled(ref: string, iframe: HTMLIFrameElement): boolean {
+  if (trees.store.getState().byRef[ref]?.status === 'refused') return true
   const shown = shownHashOf(iframe)
   const tree = treeOf(ref)
   return shown !== null && (tree === null || tree.hash === shown)
