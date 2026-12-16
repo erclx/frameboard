@@ -27,6 +27,58 @@ describe('scanBoard', () => {
       expect(listResultSchema.safeParse(result).success).toBe(true)
     })
 
+    it('names every folder by name with the time it was made, recorded or read off a project', async () => {
+      board = copyFixtureBoard('basic')
+      writeFileSync(
+        join(board.root, 'board.json'),
+        JSON.stringify({
+          version: 1,
+          folders: [
+            { name: 'Kept', createdAt: '2026-12-01T08:00:00.000Z' },
+            { name: 'dev', createdAt: 'yesterday' },
+            { name: ' ' },
+            7,
+          ],
+        }),
+      )
+      const file = (name: string, keys: object) =>
+        writeFileSync(
+          join(board.root, name, 'project.json'),
+          JSON.stringify({ version: 1, pages: [], ...keys }),
+        )
+      file('webapp', { group: 'Client', createdAt: '2026-09-02T08:00:00.000Z' })
+      file('marketing', { group: 'Old', archived: true })
+
+      const { folders } = await scanBoard(board.root)
+
+      expect(folders).toEqual([
+        { name: 'Client', createdAt: '2026-09-02T08:00:00.000Z' },
+        { name: 'dev', createdAt: null },
+        { name: 'Kept', createdAt: '2026-12-01T08:00:00.000Z' },
+      ])
+    })
+
+    it('reads folders off the projects alone where the board file does not parse', async () => {
+      board = copyFixtureBoard('basic')
+      writeFileSync(join(board.root, 'board.json'), '{ broken')
+      writeFileSync(
+        join(board.root, 'webapp', 'project.json'),
+        JSON.stringify({ version: 1, pages: [], group: 'Client' }),
+      )
+
+      const { folders } = await scanBoard(board.root)
+
+      expect(folders).toEqual([{ name: 'Client', createdAt: null }])
+    })
+
+    it('names no folders on a list of one project', async () => {
+      board = copyFixtureBoard('basic')
+
+      expect(
+        await scanBoard(board.root, { project: 'webapp' }),
+      ).not.toHaveProperty('folders')
+    })
+
     it('lists projects by name and pages in project.json order', async () => {
       board = copyFixtureBoard('basic')
 

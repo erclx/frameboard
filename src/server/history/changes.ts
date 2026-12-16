@@ -18,6 +18,7 @@ import {
   TEMP_SUFFIX,
   writeRecord,
 } from '@/server/board/json-record'
+import { boardSpec, folderEntry, withFolder } from '@/server/board/marker'
 import { filingOf, withOff } from '@/server/board/projects'
 import {
   emptyProject,
@@ -48,7 +49,11 @@ import {
 } from '@/server/look/token-edit'
 import { FRAME_EXTENSION } from '@/shared/board-files'
 import { type ErrorCode, FrameboardError } from '@/shared/errors'
-import type { LayoutEntry, SectionEntry } from '@/shared/records/board'
+import type {
+  FolderEntry,
+  LayoutEntry,
+  SectionEntry,
+} from '@/shared/records/board'
 
 import { takeOut, trashSlot } from './trash'
 
@@ -87,6 +92,14 @@ export type Change =
       file: string
       before: ProjectFiling
       after: ProjectFiling
+    }
+  /** One home folder's entry in the board file, undefined when it has none, with its title and every other folder left as they stand. */
+  | {
+      kind: 'folder'
+      file: string
+      name: string
+      before: FolderEntry | undefined
+      after: FolderEntry | undefined
     }
   /** A file or folder renamed from `from` to `to`. */
   | { kind: 'moved'; from: string; to: string }
@@ -172,7 +185,11 @@ export function lockPaths(change: Change): string[] {
   ) {
     return [change.layout]
   }
-  if (change.kind === 'pages' || change.kind === 'project') {
+  if (
+    change.kind === 'pages' ||
+    change.kind === 'project' ||
+    change.kind === 'folder'
+  ) {
     return [change.file]
   }
   return []
@@ -196,6 +213,7 @@ export async function holds(change: Change, side: Side): Promise<boolean> {
 const UNREADABLE = new Set<ErrorCode>([
   'layout-invalid',
   'project-file-invalid',
+  'board-file-invalid',
 ])
 
 async function reads(change: Change, side: Side): Promise<boolean> {
@@ -223,6 +241,10 @@ async function reads(change: Change, side: Side): Promise<boolean> {
     case 'project': {
       const file = await readRecord(change.file, projectSpec)
       return isDeepStrictEqual(filingOf(file), change[side])
+    }
+    case 'folder': {
+      const file = await readRecord(change.file, boardSpec)
+      return isDeepStrictEqual(folderEntry(file, change.name), change[side])
     }
     case 'moved': {
       const [present, absent] =
@@ -356,6 +378,14 @@ export async function restore(
       } = file
       const { off, ...filing } = change[side]
       await writeRecord(change.file, withOff({ ...rest, ...filing }, off))
+      return
+    }
+    case 'folder': {
+      const file = await readRecord(change.file, boardSpec)
+      await writeRecord(
+        change.file,
+        withFolder(file, change.name, change[side]),
+      )
       return
     }
     case 'moved':
@@ -595,6 +625,15 @@ export class StepJournal implements Journal {
 
   project(file: string, before: ProjectFiling, after: ProjectFiling): void {
     this.changes.push({ kind: 'project', file, before, after })
+  }
+
+  folder(
+    file: string,
+    name: string,
+    before: FolderEntry | undefined,
+    after: FolderEntry | undefined,
+  ): void {
+    this.changes.push({ kind: 'folder', file, name, before, after })
   }
 
   async moved(from: string, to: string): Promise<void> {

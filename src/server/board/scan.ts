@@ -11,6 +11,7 @@ import {
   PROJECT_FILE,
 } from '@/shared/board-files'
 import { FrameboardError } from '@/shared/errors'
+import { foldersOf } from '@/shared/folders'
 import {
   type Device,
   deviceForWidth,
@@ -37,6 +38,7 @@ import {
   transitionOf,
 } from '@/shared/present-transition'
 import {
+  type BoardFile,
   type LayoutEntry,
   type LayoutFile,
   layoutFileSchema,
@@ -47,6 +49,7 @@ import {
   speakerNotesOf,
 } from '@/shared/records/board'
 import type {
+  FolderRecord,
   FrameRecord,
   ListResult,
   PageRecord,
@@ -57,6 +60,7 @@ import { membersOf } from '@/shared/sections'
 
 import { projectKits } from '../kits/project'
 import { isCode, readRecord, type RecordSpec } from './json-record'
+import { boardFilePath, boardSpec, folderEntries } from './marker'
 import { listTransitionNames } from './transitions'
 
 export { ASSETS_FOLDER, BOARD_FILE, FRAME_EXTENSION, LAYOUT_FILE, PROJECT_FILE }
@@ -341,11 +345,42 @@ export async function scanBoard(
   root: string,
   { project }: { project?: string } = {},
 ): Promise<ListResult> {
-  const names = project ? [project] : await listProjects(root)
-  return {
-    root,
-    projects: await Promise.all(names.map((name) => scanProject(root, name))),
+  if (project) return { root, projects: [await scanProject(root, project)] }
+  const names = await listProjects(root)
+  const [file, projects] = await Promise.all([
+    readBoardFile(root),
+    Promise.all(names.map((name) => scanProject(root, name))),
+  ])
+  return { root, projects, folders: foldersOf(recordedFolders(file), projects) }
+}
+
+/** The board file, or an empty one where it does not read, since a board still lists by its projects. */
+async function readBoardFile(root: string): Promise<BoardFile> {
+  try {
+    return await readRecord(boardFilePath(root), boardSpec)
+  } catch (error) {
+    if (!(error instanceof FrameboardError)) throw error
+    return { version: 1 }
   }
+}
+
+/** The folders a board file records, a time that is not one reading as none. */
+export function recordedFolders(file: BoardFile): FolderRecord[] {
+  return folderEntries(file).map(({ name, createdAt }) => ({
+    name: name.trim(),
+    createdAt: isTime(createdAt) ? createdAt : null,
+  }))
+}
+
+/** Every folder on the board, read off each project file beside what the board file records. */
+export async function scanFolders(
+  root: string,
+  file: BoardFile,
+): Promise<FolderRecord[]> {
+  const projects = await Promise.all(
+    (await listProjects(root)).map((name) => readPageOrder(join(root, name))),
+  )
+  return foldersOf(recordedFolders(file), projects)
 }
 
 export async function scanProject(

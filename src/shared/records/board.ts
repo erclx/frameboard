@@ -8,9 +8,20 @@ export const boardFileSchema = z.looseObject({
   // The name lists show for the board, absent for its folder's. A value of
   // another type parses as written and reads as none, as a project's does.
   title: z.union([z.string(), z.unknown()]).optional(),
+  // The folders home files projects under, kept here so one outlives its last
+  // project. An entry or a whole value of another shape parses as written and
+  // reads as none.
+  folders: z.unknown().optional(),
 })
 
 export type BoardFile = z.infer<typeof boardFileSchema>
+
+export const folderEntrySchema = z.looseObject({
+  name: z.string(),
+  createdAt: z.unknown().optional(),
+})
+
+export type FolderEntry = z.infer<typeof folderEntrySchema>
 
 /** A project's own check rules, absent meaning the built-in rules alone. */
 export const projectChecksSchema = z.looseObject({

@@ -11,6 +11,7 @@ const STATUS: Partial<Record<ErrorCode, ContentfulStatusCode>> = {
   'project-required': 400,
   'project-not-found': 404,
   'page-not-found': 404,
+  'group-not-found': 404,
   'frame-not-found': 404,
   'section-not-found': 404,
   'asset-not-found': 404,

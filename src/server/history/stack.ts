@@ -246,13 +246,14 @@ function standingAt(change: Change, later: Change[], side: Side): Change {
   return file === change.file ? change : { ...change, file }
 }
 
-/** What a refusal names as overtaken, being a frame, a section, a page, the slide transition, the page order, or a filed project. */
+/** What a refusal names as overtaken, being a frame, a section, a page, the slide transition, the page order, a filed project, or a home folder. */
 function nameOf(change: Change): string {
   if (change.kind === 'entry') return change.frame
   if (change.kind === 'section') return `section ${change.section}`
   if (change.kind === 'pages') return 'the page order'
   if (change.kind === 'present') return 'the slide transition'
   if (change.kind === 'project') return basename(dirname(change.file))
+  if (change.kind === 'folder') return `the folder ${change.name}`
   if (change.kind === 'token') return change.name
   const path = change.kind === 'moved' ? change.to : change.path
   return basename(path, FRAME_EXTENSION)

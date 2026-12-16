@@ -141,9 +141,20 @@ export const projectRecordSchema = z.object({
 
 export type ProjectRecord = z.infer<typeof projectRecordSchema>
 
+/** One home folder, holding every project whose group reads as its name in any case. */
+export const folderRecordSchema = z.object({
+  name: z.string(),
+  /** When the folder was made, its first project's time for one no one recorded, null for neither. */
+  createdAt: z.string().nullable(),
+})
+
+export type FolderRecord = z.infer<typeof folderRecordSchema>
+
 export const listResultSchema = z.object({
   root: z.string(),
   projects: z.array(projectRecordSchema),
+  /** Every home folder by name, an empty one included, absent on a list of one project and from an older Frameboard. */
+  folders: z.array(folderRecordSchema).optional(),
 })
 
 export type ListResult = z.infer<typeof listResultSchema>

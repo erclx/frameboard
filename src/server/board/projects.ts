@@ -4,20 +4,29 @@ import { basename, dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
 import { FrameboardError } from '@/shared/errors'
+import { folderKey } from '@/shared/folders'
 import { nextFreeName, TITLE_MAX_LENGTH, titledFolder } from '@/shared/names'
-import type { ProjectFile } from '@/shared/records/board'
-import type { ProjectRecord } from '@/shared/records/list'
+import type {
+  BoardFile,
+  FolderEntry,
+  ProjectFile,
+} from '@/shared/records/board'
+import type { FolderRecord, ProjectRecord } from '@/shared/records/list'
 
-import type { JournalOptions, ProjectFiling } from './journal'
+import type { Journal, JournalOptions, ProjectFiling } from './journal'
 import { readRecord, withLocks, writeRecord } from './json-record'
+import { boardFilePath, boardSpec, folderEntry, withFolder } from './marker'
 import { isCopied } from './pages'
 import { assertValidName, matchName, resolveProject } from './refs'
 import { START_PAGE } from './root'
 import {
   emptyProject,
+  groupOf,
   listProjects,
   PROJECT_FILE,
   projectSpec,
+  readPageOrder,
+  scanFolders,
   scanProject,
 } from './scan'
 
@@ -35,12 +44,14 @@ export async function addProject(
 ): Promise<ProjectRecord> {
   assertValidName('project', name)
   await assertFree(root, name)
+  const folder = group?.trim() || null
+  await recordFolders(root, [folder], now, journal)
   await mkdir(join(root, name, START_PAGE), { recursive: true })
   await writeRecord(join(root, name, PROJECT_FILE), {
     version: 1,
     pages: [START_PAGE],
     createdAt: now.toISOString(),
-    ...(group?.trim() ? { group: group.trim() } : {}),
+    ...(folder ? { group: folder } : {}),
   })
   await journal?.created(join(root, name))
   return scanProject(root, name)
@@ -138,7 +149,20 @@ export async function duplicateProject(
   return scanProject(root, copy)
 }
 
+/** Deletes a project, recording the folder it leaves so an emptied one stays. */
 export async function deleteProject(
+  root: string,
+  name: string,
+  { journal, now = new Date() }: FilingOptions = {},
+): Promise<{ deleted: string }> {
+  const project = await resolveProject(root, name)
+  const { group, archived } = await readPageOrder(project.path)
+  await recordFolders(root, [archived ? null : group], now, journal)
+  return removeProject(root, project.name, { journal })
+}
+
+/** Deletes a project and leaves the folder records alone. */
+export async function removeProject(
   root: string,
   name: string,
   { journal }: JournalOptions = {},
@@ -152,14 +176,55 @@ export async function deleteProject(
 /** What one filing sets: a folder, `null` taking the project out of one, or the archive flag. */
 export type Filing = { group: string | null } | { archived: boolean }
 
+export interface FilingOptions extends JournalOptions {
+  /** When a folder the write first records was made, the present unless a test names it. */
+  now?: Date
+}
+
 /**
- * Files projects at once under each file's lock, refusing all on an unparsed
- * file, and puts the times back, since a filing must not move the Edited sort.
+ * Files projects at once, recording the folder they go into and each they
+ * leave, so a folder outlives its last project.
  */
 export async function fileProjects(
   root: string,
   names: string[],
   filing: Filing,
+  { journal, now = new Date() }: FilingOptions = {},
+): Promise<ProjectRecord[]> {
+  return writeFiling(
+    root,
+    names,
+    filing,
+    (held, changed) => unrecorded(held, foldersReached(changed, filing), now),
+    { journal },
+  )
+}
+
+/** The board's folders as a filing finds them: the board file, and every folder it and the projects name. */
+export interface HeldFolders {
+  file: BoardFile
+  listed: readonly FolderRecord[]
+}
+
+/** One folder's entry as a write leaves it, undefined taking it out. */
+export interface FolderChange {
+  name: string
+  entry: FolderEntry | undefined
+}
+
+/**
+ * Files projects and writes the folder entries `foldersAfter` answers for the
+ * project files that change, under every file's lock, refusing all on one that
+ * does not parse and keeping the times, since a filing must not move the Edited sort.
+ */
+export async function writeFiling(
+  root: string,
+  names: readonly string[],
+  filing: Filing,
+  foldersAfter: (
+    held: HeldFolders,
+    changed: readonly ProjectFile[],
+  ) => FolderChange[],
   { journal }: JournalOptions = {},
 ): Promise<ProjectRecord[]> {
   const projects = await Promise.all(
@@ -169,26 +234,110 @@ export async function fileProjects(
     ...new Set(projects.map((project) => join(project.path, PROJECT_FILE))),
   ]
   await keepingTimes(paths, (keep) =>
-    withLocks(paths, async () => {
+    withLocks([...paths, boardFilePath(root)], async () => {
+      const held = await heldFolders(root)
       const files = await Promise.all(
-        paths.map((path) =>
-          readRecord(path, { ...projectSpec, empty: emptyProject }),
-        ),
+        paths.map(async (path) => {
+          const file = await readRecord(path, {
+            ...projectSpec,
+            empty: emptyProject,
+          })
+          return { path, file, next: filed(file, filing) }
+        }),
       )
-      for (const [index, path] of paths.entries()) {
-        const file = files[index]
-        if (!file) continue
-        const next = filed(file, filing)
-        const before = filingOf(file)
-        const after = filingOf(next)
-        if (isSameFiling(before, after)) continue
+      const changed = files.filter(
+        ({ file, next }) => !isSameFiling(filingOf(file), filingOf(next)),
+      )
+      const folders = foldersAfter(
+        held,
+        changed.map(({ file }) => file),
+      )
+      for (const { path, file, next } of changed) {
         await keep(path)
         await writeRecord(path, next)
-        journal?.project(path, before, after)
+        journal?.project(path, filingOf(file), filingOf(next))
       }
+      await writeFolders(root, held.file, folders, journal)
     }),
   )
   return Promise.all(projects.map((project) => scanProject(root, project.name)))
+}
+
+/** The folder each changed project leaves, an archived one standing in none, and the one it goes into. */
+export function foldersReached(
+  changed: readonly ProjectFile[],
+  filing: Filing,
+): (string | null)[] {
+  if (changed.length === 0) return []
+  const left = changed.map((file) =>
+    file.archived === true ? null : groupOf(file.group),
+  )
+  return 'group' in filing ? [...left, groupOf(filing.group)] : left
+}
+
+/**
+ * An entry for each folder named that the board file lacks, made when its
+ * first project was, or at `now` where no time says.
+ */
+export function unrecorded(
+  { file, listed }: HeldFolders,
+  names: readonly (string | null)[],
+  now: Date,
+): FolderChange[] {
+  const changes = new Map<string, FolderChange>()
+  for (const name of names) {
+    if (name === null || folderEntry(file, name)) continue
+    const key = folderKey(name)
+    if (changes.has(key)) continue
+    const held = listed.find((folder) => folderKey(folder.name) === key)
+    const entry = {
+      name: held?.name ?? name,
+      createdAt: held?.createdAt ?? now.toISOString(),
+    }
+    changes.set(key, { name: entry.name, entry })
+  }
+  return [...changes.values()]
+}
+
+/** Records each folder named that the board file lacks, beside a write that moves no project file. */
+async function recordFolders(
+  root: string,
+  names: readonly (string | null)[],
+  now: Date,
+  journal?: Journal,
+): Promise<void> {
+  if (names.every((name) => name === null)) return
+  await withLocks([boardFilePath(root)], async () => {
+    const held = await heldFolders(root)
+    await writeFolders(root, held.file, unrecorded(held, names, now), journal)
+  })
+}
+
+async function heldFolders(root: string): Promise<HeldFolders> {
+  const file = await readRecord(boardFilePath(root), boardSpec)
+  return { file, listed: await scanFolders(root, file) }
+}
+
+/** Writes each folder's entry into the board file as one write, under its lock, and nothing where every entry stands. */
+async function writeFolders(
+  root: string,
+  file: BoardFile,
+  changes: readonly FolderChange[],
+  journal?: Journal,
+): Promise<void> {
+  const path = boardFilePath(root)
+  let next = file
+  const written = changes.flatMap(({ name, entry }) => {
+    const before = folderEntry(next, name)
+    if (isDeepStrictEqual(before, entry)) return []
+    next = withFolder(next, name, entry)
+    return [{ name, before, after: entry }]
+  })
+  if (written.length === 0) return
+  await writeRecord(path, next)
+  for (const { name, before, after } of written) {
+    journal?.folder(path, name, before, after)
+  }
 }
 
 function filed(file: ProjectFile, filing: Filing): ProjectFile {
