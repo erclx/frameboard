@@ -1385,7 +1385,7 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
     ...(theme === 'light'
       ? [
           {
-            // A Text clicked into the landing, open as a caret with no outline, marks, or chip, under the change toast the earlier writers leave.
+            // A Text clicked into the landing's bare canvas, its hint under the edit ring with no marks or chip, under the change toast the earlier writers leave.
             section: 'new-text-caret',
             theme,
             route: '/p/marketing/launch',
@@ -1398,7 +1398,7 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
                 asWriter,
                 pressOnLoad('^Text$'),
                 newTextOpen('marketing/launch/landing'),
-                readyWhen('[data-new-text-open]'),
+                readyWhen('[data-new-text-open] [data-element-editing]'),
               ),
             ),
           },

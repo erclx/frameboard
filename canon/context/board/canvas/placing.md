@@ -20,8 +20,26 @@ Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which d
 - A point over a leaf, an inline element, text, an empty box, or an SVG takes its parent's gap beside it, but a Text nests in an empty `div` and one carried out of flex or grid in its middle half
 - `placesFree` in `src/shared/frame-bridge/gap.ts` lands an element free and last at the point, unless its container is flex, grid, or a nesting shape, which centers a Text. A Divider joins the flow.
 - `drop-line.tsx` marks the gap with a 2px blue line, never over a loading frame, a carried element's own spot, or where it lands free, and gives way to `drop-ghost.tsx` on bare canvas or a free click
-- A placed Text opens as an empty `p`, read as text-only, under a bare caret, deleted left blank once the edit ends or the page leaves. A break is a newline, never a `<br>`, with `white-space: pre-line`
+- A shape whose own style holds only the three centering declarations around one text in its flow reads as plain to the Text tool, so a second Text lands free, and any gap, direction, or wrap has it join
 - `asset-size.ts` caps a file at its container and, placed free, at the frame past the point, and `asset-drop.ts` swallows a system file dropped on the hit layer so it never opens in place of the board
+
+### A new Text
+
+`editTextWhenShown` in `src/client/board/element/text-in-place.ts` owns a placed Text from its insert to its first words, an empty `p` read as text-only. `src/frame-bridge/text-hint.ts` draws its hint on the live page alone, so no file, capture, or export holds one.
+
+- A press in the inspector, or in a menu or picker it opened, trades the caret for the hint, which each style write's reload draws again, and Enter in a field or a press on the Text brings the caret back
+- Any other way out deletes a blank one with the `centered` and `step` its insert answered, and `recordUnused` in `history/stack.ts` drops both steps once the frame holds the bytes it had before
+- The hint's margins give back the width it adds, so nothing beside the Text moves before its first letter
+- `tool.ts` holds the size it starts at, 32 px, then the last `font-size` a hand edit landed in this tab, unless that is a token the project lacks
+- A break is a newline, never a `<br>`, with `white-space: pre-line`
+
+### Flipped parents
+
+A parent drawn mirrored counts `left` and `top` from its other side, so `mirrored` rides on a gap and on a placed element's offsets, naming the axes every flip above adds up to. `mirrorsIn` in `src/frame-bridge/mirrored.ts` reads them, and a half turn is no flip.
+
+- `src/client/board/element/offsets.ts` is where the board adds a pointer's travel to offsets, so a new gesture goes through `carriedBy` or `redrawnAt` rather than adding its own
+- `lift-at` answers a point for each side a container may count from, since only the drop knows which one takes the element
+- The server's `edit/mirror.ts` writes or drops a text's own `scale` as an insert, a move, or a removed container changes its flips, off the file rather than the page, so a Layers drop reads the same
 
 ### `src/client/board/place/cross.ts`
 
@@ -54,4 +72,3 @@ Owns what each landing writes. `placeInFrame` lands a file at the center of one 
 
 - `moveElement` sends one request, being `placeFree` in the plain parent the element keeps, the move route with a `spot` in one it enters, and the gap alone in flex or grid
 - Remove container on a placed one sends where `unwrap-places` read each child, unturned, so they land free in the same write. In the flow, or under flex or grid, they join it.
-- A blank Text's removal hands back the `centered` its insert answered, so the shape it nested in reads as it did before
