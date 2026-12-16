@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createLiveStore } from '@/client/live/store'
+import { createLiveStore, liveStore } from '@/client/live/store'
 import type { Gap } from '@/shared/frame-bridge/gap'
 import type { Claim } from '@/shared/records/claims'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
 import { boardOf, frameOf, pageOf } from '@/test/board'
 
-import { trees } from '../element/tree'
+import { type TreeEntry, trees } from '../element/tree'
 import { writeElement } from '../inspector/element/write'
 import { createModeStore } from '../mode'
 import {
@@ -14,6 +14,7 @@ import {
   createSelectionStore,
   selectElement,
   type SelectionStore,
+  whenSettled,
 } from '../selection'
 import type { FrameGap } from './gap'
 import {
@@ -1249,6 +1250,45 @@ describe('deleteElement', () => {
 
       expect(selection.getState().elements).toEqual([
         { ...KEY, index: landed, hash: ANSWERED },
+      ])
+    })
+
+    it('keeps the element while the reload the deletion brings is still reading the new tree', async () => {
+      const selection = createSelectionStore()
+      selectElement(selection, 'studio/home', KEY)
+      hold(HASH, BEFORE)
+      const { send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, hash: ANSWERED },
+      })
+      const reload = (entry: TreeEntry) =>
+        trees.store.setState({
+          byRef: { [HERO.ref]: { ...entry, version: 1 } },
+        })
+
+      await deleteElement('studio/home', KEY, {
+        selection,
+        live: createLiveStore(),
+        send: async (url, init) => {
+          selectElement(selection, 'studio/home', { ...KEY, index: 7 })
+          // As the socket's reload does, held until the write settles.
+          void whenSettled(HERO.ref).then(() => {
+            liveStore.setState({ reloads: { [HERO.ref]: 1 } })
+            reload({ status: 'loading' })
+            setTimeout(() =>
+              reload({
+                status: 'ready',
+                tree: { ref: HERO.ref, hash: ANSWERED, elements: AFTER },
+              }),
+            )
+          })
+          return send(url, init)
+        },
+      })
+      liveStore.setState({ reloads: {} })
+
+      expect(selection.getState().elements).toEqual([
+        { ...KEY, index: 5, hash: ANSWERED },
       ])
     })
 

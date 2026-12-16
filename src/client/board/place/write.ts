@@ -24,7 +24,7 @@ import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
 import { reservedOn } from '../claims/reservations'
 import { WaitDropped, whenFree } from '../claims/waiting'
-import { catchUpTree, fetchTree, treeOf } from '../element/tree'
+import { catchUpTree, fetchTree, readTree, treeOf } from '../element/tree'
 import { afterGap, gapAfter, partOfCopy, siblingGap } from '../element/walk'
 import { liveIframe } from '../frame-dom'
 import type { Box } from '../geometry/box'
@@ -1288,7 +1288,8 @@ export async function deleteElements(
       }
       done()
       await catchUpTree(ref, answer.hash)
-      const now = treeOf(ref)
+      // The reload this brings can start a newer read, which the catch-up leaves in flight.
+      const now = await readTree(ref)
       const at =
         before && now?.hash === answer.hash
           ? keptIndices(before, now, deleted)
