@@ -12,7 +12,7 @@ import { request } from './bridge/channel'
 import { shownHashOf } from './bridge/shown'
 import { Canvas } from './canvas'
 import { trees } from './element/tree'
-import { clear, selectionStore } from './selection'
+import { clear, selectElement, selectionStore } from './selection'
 
 function renderCanvas(content: PageRecord) {
   return render(
@@ -262,6 +262,25 @@ describe('double-clicking an element in a frame', () => {
 
   it('leaves a press outside the open text to the board', async () => {
     const { hit, on } = await openHeading()
+
+    const press = pressAt(hit, on(20, 20))
+
+    expect(press.defaultPrevented).toBe(false)
+  })
+
+  it('leaves a press on another selected element to the board while a text is open', async () => {
+    const { hit, on } = await openHeading()
+    const box = () =>
+      document
+        .querySelector('[data-element-selection]')
+        ?.getBoundingClientRect().height ?? 0
+    const heading = box()
+    act(() => {
+      const { page, element } = selectionStore.getState()
+      if (!page || !element) throw new Error('no element is selected')
+      selectElement(selectionStore, page, { ...element, index: 3 })
+    })
+    await expect.poll(box).toBeGreaterThan(heading)
 
     const press = pressAt(hit, on(20, 20))
 

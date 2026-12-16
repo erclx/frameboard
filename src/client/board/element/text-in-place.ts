@@ -5,6 +5,7 @@ import { pageBox } from '@/shared/frame-device'
 import type { FrameRecord } from '@/shared/records/list'
 
 import { request, subscribe } from '../bridge/channel'
+import { shownHashOf, subscribeShown } from '../bridge/shown'
 import { selectedElementBox } from '../geometry/hit'
 import type { ElementChange } from '../inspector/element/write'
 import type { BoardPoint } from '../notes/pick'
@@ -58,9 +59,33 @@ function shownFrame(
 }
 
 /**
+ * Calls `gone` once the page an iframe shows goes away, by a reload or with
+ * the iframe itself, until the answer is called. The page's own last word
+ * cannot be waited on, since it posts with no window the board can check.
+ */
+function oncePageGone(iframe: HTMLIFrameElement, gone: () => void): () => void {
+  const stopShown = subscribeShown((changed) => {
+    if (changed === iframe && shownHashOf(iframe) === null) leave()
+  })
+  const removal = new MutationObserver(() => {
+    if (!iframe.isConnected) leave()
+  })
+  removal.observe(iframe.ownerDocument, { childList: true, subtree: true })
+  const stop = () => {
+    stopShown()
+    removal.disconnect()
+  }
+  function leave() {
+    stop()
+    gone()
+  }
+  return stop
+}
+
+/**
  * Opens an element's text for typing in the frame showing the key's bytes,
- * and writes what the frame commits. A frame-local `at` opens the run of
- * text under it beside child elements, and a reload ends it with nothing sent.
+ * and writes what the frame commits. A frame-local `at` opens the run of text
+ * under it beside child elements, and its page going ends it with nothing sent.
  */
 export function editTextInPlace(
   container: ParentNode,
@@ -102,9 +127,7 @@ export function editTextInPlace(
     },
     (end) => {
       if (!isTextEditEnd(end)) return
-      open = false
-      edit.close()
-      unmark()
+      over()
       giveBack()
       if (end.kind === 'closed') {
         blank?.()
@@ -132,23 +155,34 @@ export function editTextInPlace(
       )
     },
   )
+  const stopWatching = oncePageGone(iframe, () => {
+    const typing = open
+    // An edit still waiting answers unopened, which hands focus back itself.
+    over()
+    if (!typing) return
+    giveBack()
+    blank?.()
+  })
+  function over() {
+    open = false
+    stopWatching()
+    edit.close()
+    unmark()
+  }
   const opened = edit.opened.then((value) => {
     if (value === true) {
       open = true
       editingTextStore.setState({ key })
       return true
     }
+    stopWatching()
     giveBack()
     return false
   })
   return {
     opened,
-    cancel: () => {
-      open = false
-      edit.close()
-      unmark()
-    },
-    isOpen: () => open,
+    cancel: over,
+    isOpen: () => open && iframe.isConnected,
     caretAt: async (at) =>
       open &&
       (await request(iframe, 'text-caret', { edit: edit.id, at })) === true,
@@ -202,7 +236,8 @@ export const newTextStore = createStore<{ key: ElementKey | null }>()(() => ({
 /**
  * Opens a placed Text, empty, once its frame shows the key's bytes. It ends
  * written, or blank and handed to `remove` once, by an end with no text, a
- * cancel, a selection moving on, or the page leaving, marked as `leaving`.
+ * cancel, a selection moving on, a frame that shows it and never opens it, or
+ * the page leaving, marked as `leaving`.
  */
 export function editTextWhenShown(
   container: HTMLElement,
@@ -233,6 +268,10 @@ export function editTextWhenShown(
     end(false)
     return write(changes)
   }
+  const showsKey = () => {
+    const iframe = shownFrame(container, key.frame)
+    return iframe !== null && shownHashOf(iframe) === key.hash
+  }
   const stop = () => {
     waiting = false
     container.removeEventListener('load', attempt, true)
@@ -246,7 +285,13 @@ export function editTextWhenShown(
     })
     current = edit
     void edit.opened.then((opened) => {
-      if (!opened) return
+      if (!opened) {
+        // A frame on other bytes is still to reload, and one on these has had its turn.
+        if (edit !== current || !waiting || !showsKey()) return
+        stop()
+        end(true)
+        return
+      }
       // An edit opening after a later load, or after the wait ended, is stale.
       if (edit !== current || !waiting) edit.cancel()
       else stop()
