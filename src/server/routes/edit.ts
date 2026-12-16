@@ -145,6 +145,24 @@ const editSchema = z.union([
   }),
 ])
 
+/** Where an element lands out of the flow, in CSS pixels against the box it counts from, and the size it rendered at. */
+const spotShape = z.object({
+  left: offset,
+  top: offset,
+  width: side.optional(),
+  height: side.optional(),
+  /** For text alone, how it keeps its lines once placed. */
+  line: z.enum(['nowrap', 'wrap']).optional(),
+  /** Writes the size over a rule stating `auto` or a percentage too, as a drag does, so the element keeps the size it drew. */
+  pin: z.boolean().optional(),
+})
+
+/** A spot read off a gap that chose it on its own. */
+const landingSpot = spotShape.extend({
+  /** Joins the flow at the gap instead when placing would move another element anchored above the parent. */
+  orFlow: z.boolean().optional(),
+})
+
 const insertOneSchema = z.object({
   ref: z.string().min(1).max(1024),
   hash: z.string().regex(/^[0-9a-f]{64}$/),
@@ -174,14 +192,7 @@ const insertOneSchema = z.object({
     z.object({ kind: z.literal('copy'), index: z.int().min(0) }),
   ]),
   /** Where the element lands out of the flow, against the box it counts from, else it joins the flow at the gap. */
-  at: z
-    .object({
-      left: offset,
-      top: offset,
-      /** Joins the flow at the gap instead when placing would move another element anchored above the parent. */
-      orFlow: z.boolean().optional(),
-    })
-    .optional(),
+  at: landingSpot.optional(),
 })
 
 /** Copies of the frame's own elements at these indices in the bytes `hash` names, each landing in its original's parent. */
@@ -226,14 +237,6 @@ const extractSchema = z.object({
   box: z.object({ x: z.int(), y: z.int(), width: side, height: side }),
 })
 
-/** Where a moved element sits out of the flow, against the box it counts from in its new frame. */
-const landingSpot = z.object({
-  left: offset,
-  top: offset,
-  /** Joins the flow at the gap instead when placing would move another element anchored above the parent. */
-  orFlow: z.boolean().optional(),
-})
-
 const moveFields = {
   ref: z.string().min(1).max(1024),
   hash: z.string().regex(/^[0-9a-f]{64}$/),
@@ -260,19 +263,15 @@ const moveSchema = z.union([
   z.object({
     ...moveFields,
     index: z.int().min(0),
+    /** Where it lands out of the flow in its own frame, last in `parent` whatever `before` names. Left out, it joins the flow at the gap. */
+    spot: spotShape.optional(),
     to: otherFrame.extend({ at: landingSpot.optional() }).optional(),
   }),
 ])
 
 const spotFields = {
-  spot: z
-    .object({
-      left: offset,
-      top: offset,
-      width: side.optional(),
-      height: side.optional(),
-      /** For text alone, how it keeps its lines once placed. */
-      line: z.enum(['nowrap', 'wrap']).optional(),
+  spot: spotShape
+    .extend({
       /** Deprecated and ignored, since a placement no longer freezes its parent, and removed once the board stops sending it. */
       parent: z
         .object({
@@ -641,12 +640,7 @@ export function editRoutes(
           frameFrom(frame, bare.html),
           tokenSheets(frame),
         )
-        return placeElement(
-          bare.html,
-          index,
-          { left: at.left, top: at.top },
-          facts,
-        )
+        return placeElement(bare.html, index, at, facts)
       }, true)
     // A refused placement wrote nothing, so the flow insert goes from the same bytes.
     const result =
@@ -846,10 +840,22 @@ export function editRoutes(
       const item = { index: body.index, ...(at ? { at } : {}) }
       return moveBetween(c, frame, body, [item], to)
     }
-    const result = moveFrameFile(frame.path, body.hash, body.index, {
-      parent: body.parent,
-      before: body.before,
-    })
+    const { spot } = body
+    const result = moveFrameFile(
+      frame.path,
+      body.hash,
+      body.index,
+      // A free element lands last in its parent, so it stacks over every older sibling, as an insert does.
+      { parent: body.parent, before: spot ? null : body.before },
+      spot &&
+        ((html, index) =>
+          placeElement(
+            html,
+            index,
+            spot,
+            elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
+          )),
+    )
     if (!result.ok) {
       return c.json(
         {
@@ -865,6 +871,7 @@ export function editRoutes(
     }
     const journal = history.journal()
     journal.relocated(frame.path, ref, result.span)
+    if (result.parent) journal.element(frame.path, ref, result.parent)
     history.record({
       id: journal.id,
       changes: journal.changes,

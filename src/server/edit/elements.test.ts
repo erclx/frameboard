@@ -455,6 +455,17 @@ describe('elementPlaceFacts', () => {
     })
   })
 
+  it('names a size that counts from the parent, leaving out a length', () => {
+    expect(
+      factsOf('<div id="t" style="width: 100%; height: 40px"></div>'),
+    ).toEqual({
+      position: null,
+      width: true,
+      height: true,
+      counted: { width: '100%' },
+    })
+  })
+
   it('reads a position and a width the style attribute sets', () => {
     expect(
       factsOf('<div id="t" style="position: absolute; width: 40px"></div>'),

@@ -553,33 +553,44 @@ export type FrameFileMove =
       readonly hash: string
       /** The moved element's index in the file as written. */
       readonly index: number
+      /** The moved element as it was written in its new gap, placed or not. */
       readonly span: MovedSpan
+      /** The new parent's start tag, when a placement wrote `position: relative` on it. */
+      readonly parent: ElementSpan | null
       readonly remap: Remap
     }
   | EditRefused
 
 /**
- * Moves one element of a frame file into another gap, written as
- * `insertFrameFile` writes, and refused as stale on a hash the file no longer
- * has, since both indices name nothing once the file moved.
+ * Moves one element of a frame file into another gap, placing it there with
+ * `place`, and refused as stale on a hash the file no longer has, since both
+ * indices name nothing once the file moved.
  */
 export function moveFrameFile(
   path: string,
   hash: string,
   index: number,
   placement: Placement,
+  place?: PlaceInserted,
 ): FrameFileMove {
   const read = readSource(path)
   if (!read.ok) return read
   if (read.hash !== hash) return stale(path)
   const moved = moveElement(read.source, index, placement)
   if (!moved.ok) return moved
-  if (!replaceFile(path, hash, moved.html)) return stale(path)
+  const placed = place?.(moved.html, moved.index)
+  if (placed && !placed.ok) return placed
+  const html = placed ? placed.html : moved.html
+  const element = parseFrame(html).elements[moved.index]
+  if (!element || !replaceFile(path, hash, html)) return stale(path)
+  const { from, to } = moved.span
   return {
     ok: true,
-    hash: contentHash(moved.html),
+    hash: contentHash(html),
     index: moved.index,
-    span: moved.span,
+    span: { from, to: { ...to, markup: spanText(html, element, 'element') } },
+    parent:
+      placed && placed.spans.length > 1 ? (placed.spans[0] ?? null) : null,
     remap: carried(index, moved.index, subtreeSize(read.source, index)),
   }
 }

@@ -137,8 +137,25 @@ export function elementPlaceFacts(
     position: own(element, 'position'),
     width: own(element, 'width') !== null,
     height: own(element, 'height') !== null,
+    ...countedOf(own(element, 'width'), own(element, 'height')),
     ...shiftOf(own(element, 'transform'), own(element, 'translate')),
   }))
+}
+
+/** The sizes an author rule counts from the parent, left out where neither axis does. */
+function countedOf(
+  width: string | null,
+  height: string | null,
+): Pick<PlaceFacts, 'counted'> {
+  const counts = (value: string | null): value is string =>
+    value !== null && (value.trim() === 'auto' || value.includes('%'))
+  if (!counts(width) && !counts(height)) return {}
+  return {
+    counted: {
+      ...(counts(width) ? { width: width.trim() } : {}),
+      ...(counts(height) ? { height: height.trim() } : {}),
+    },
+  }
 }
 
 /** The shifts an author rule sets, each left out where none does. */

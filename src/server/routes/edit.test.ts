@@ -1397,6 +1397,93 @@ describe('editRoutes', () => {
       expect(history.counts().undo).toBe(0)
     })
 
+    describe('with a spot', () => {
+      const CARD =
+        '<section style="padding: 8px"><i style="width: 40px">one</i><b>two</b></section>'
+      const CHILD = 6
+
+      beforeEach(() => {
+        agentWrites(read().replace('<h1', `${CARD}<h1`))
+      })
+
+      const outOfCard = () => ({
+        ref: HERO,
+        hash: hash(),
+        index: CHILD,
+        parent: BODY,
+        before: CHILD - 1,
+        spot: { left: 300, top: 200 },
+      })
+
+      it('places the element last in its new parent in the one write', async () => {
+        const response = await move(outOfCard())
+
+        expect(await response.json()).toMatchObject({
+          ok: true,
+          data: { ref: HERO, hash: hash() },
+        })
+        expect(read()).toContain(
+          '<section style="padding: 8px"><b>two</b></section>',
+        )
+        expect(read()).toMatch(
+          /<i style="width: 40px; position: absolute; left: 300px; top: 200px">one<\/i><\/body>/,
+        )
+      })
+
+      it('records one step, which undo reverts and redo lands again', async () => {
+        const original = read()
+        await move(outOfCard())
+        const moved = read()
+
+        expect(history.counts().undo).toBe(1)
+        await history.undo()
+        expect(read()).toBe(original)
+        await history.redo()
+
+        expect(read()).toBe(moved)
+      })
+
+      it('makes a plain parent it lands in the box its offsets count from, undone in the same step', async () => {
+        const original = read()
+
+        await move({
+          ...outOfCard(),
+          index: CHILD + 2,
+          parent: CHILD - 1,
+          before: null,
+        })
+
+        expect(read()).toContain(
+          '<section style="padding: 8px; position: relative">',
+        )
+        await history.undo()
+        expect(read()).toBe(original)
+      })
+
+      it('refuses a spot that would reanchor a placed element, writing nothing', async () => {
+        agentWrites(
+          read().replace(
+            '<b>two</b>',
+            '<b style="position: absolute; top: 0px">two</b>',
+          ),
+        )
+        const original = read()
+
+        const response = await move({
+          ...outOfCard(),
+          hash: hash(),
+          index: CHILD + 2,
+          parent: CHILD - 1,
+        })
+
+        expect(await response.json()).toMatchObject({
+          ok: false,
+          error: { code: 'reanchors-descendant' },
+        })
+        expect(read()).toBe(original)
+      })
+    })
+
     it('refuses a gap inside the moved element as invalid-container', async () => {
       const original = read()
 
