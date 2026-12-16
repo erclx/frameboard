@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { liveStore, receiveClaims } from '@/client/live/store'
 
+import { holdShown } from '../../bridge/shown'
 import { dropWaiting } from '../../claims/waiting'
 import {
   createSelectionStore,
@@ -276,6 +277,42 @@ describe('writeElement', () => {
       ...other,
       hash: 'b'.repeat(64),
     })
+  })
+
+  it('sends a key read before an in-place write landed from the bytes that write left', async () => {
+    const selection = createSelectionStore()
+    const key = { ...KEY, frame: 'studio/home/quick' }
+    const change = { kind: 'style', property: 'left', value: '8px' } as const
+    const landing = (hash: string) =>
+      answering(200, {
+        ok: true,
+        data: { ref: key.frame, index: key.index, hash },
+      })
+    const sent: unknown[] = []
+    await writeElement('studio/home', key, change, {
+      selection,
+      send: landing('b'.repeat(64)),
+      notify: () => {},
+    })
+    const layer = document.createElement('div')
+    layer.dataset.frame = key.frame
+    const iframe = document.createElement('iframe')
+    layer.append(iframe)
+    document.body.append(layer)
+    holdShown(iframe, 'b'.repeat(64))
+
+    // As a drag does that began before the write above landed and ends after its turn.
+    await writeElement('studio/home', key, change, {
+      selection,
+      send: (url, init) => {
+        sent.push(JSON.parse(String(init?.body)).hash)
+        return landing('d'.repeat(64))(url, init)
+      },
+      notify: () => {},
+    })
+    layer.remove()
+
+    expect(sent).toEqual(['b'.repeat(64)])
   })
 
   it('keeps a leading file name’s case in the toast', async () => {

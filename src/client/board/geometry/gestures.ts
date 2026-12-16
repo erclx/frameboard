@@ -45,6 +45,7 @@ import { openFindings } from '../findings/open'
 import { holdHover } from '../hover'
 import { fitElements } from '../inspector/element/fit'
 import type { Axis } from '../inspector/element/size-declarations'
+import { landedKey } from '../inspector/element/write'
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import { frameUnder } from '../notes/pick'
@@ -359,7 +360,12 @@ export function attachGestures(
     }
   }
   const reorder = (at: Point | null, key: ElementKey) =>
-    stores.previewMove(target.layer, withDrawn(target.frames()), at, key)
+    stores.previewMove(
+      target.layer,
+      withDrawn(target.frames()),
+      at,
+      landedKey(key),
+    )
   // `translate` composes with the pin's own centering and zoom `transform`.
   const shiftPins = (refs: readonly string[], dx: number, dy: number) => {
     const pins =
@@ -1374,7 +1380,9 @@ export function attachGestures(
     const moved = edits.flatMap(({ index }) => {
       const key = keys.find((each) => each.index === index)
       const box = boxes.get(index)
-      return key && box ? [{ key, box: shiftBox(box, dx, dy) }] : []
+      return key && box
+        ? [{ key: landedKey(key), box: shiftBox(box, dx, dy) }]
+        : []
     })
     void stores
       .crossElements(
@@ -1402,7 +1410,7 @@ export function attachGestures(
       stores.copyGroup(
         target.page,
         members.map(({ index, placed }) => ({
-          key: { ...first, index },
+          key: landedKey({ ...first, index }),
           ...(placed
             ? { at: { left: placed.left + dx, top: placed.top + dy } }
             : {}),
@@ -1516,7 +1524,8 @@ export function attachGestures(
         gesture.edit.cancel()
       }
     } else if (gesture.kind === 'placed' && event.altKey) {
-      const { from: start, to, move, key } = gesture
+      const { from: start, to, move } = gesture
+      const key = landedKey(gesture.key)
       const made = frameMadeAt(event, gesture)
       showGhost(null)
       // The original goes back, so the copy alone lands at the drop.
@@ -1526,7 +1535,8 @@ export function attachGestures(
         showCopiesUntil(stores.copyPlaced(target.page, key, to))
       } else showCopies([])
     } else if (gesture.kind === 'placed') {
-      const { from: start, to, move, key } = gesture
+      const { from: start, to, move } = gesture
+      const key = landedKey(gesture.key)
       const made = frameMadeAt(event, gesture)
       showGhost(null)
       if (to && (to.left !== start.left || to.top !== start.top)) {
@@ -1576,7 +1586,7 @@ export function attachGestures(
         move.cancel()
       }
     } else if (gesture.kind === 'carry') {
-      const { key } = gesture
+      const key = landedKey(gesture.key)
       const made = frameMadeAt(event, gesture)
       carriedStore.setState({ carried: null })
       showGhost(null)

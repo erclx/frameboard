@@ -9,6 +9,7 @@ import { liveIframe, stampRenderedHash } from '../../frame-dom'
 import {
   awaitHash,
   type ElementKey,
+  lastWritten,
   rememberHash,
   rememberInPlace,
   rememberLiveHash,
@@ -19,9 +20,24 @@ import {
   selectionStore,
   settleLanded,
   settleRefused,
+  sharesIndices,
 } from '../../selection'
 import type { NumberChange } from '../number-field'
 import { keepPreviews } from './styles'
+
+/**
+ * The key an element read earlier holds now, at the bytes the board's own
+ * in-place writes left since, once its page shows them. A page still on the
+ * key's own keeps it, since an outside revert may have put those back.
+ */
+export function landedKey(key: ElementKey): ElementKey {
+  const shown = shownHash(key.frame)
+  return shown !== null &&
+    shown === lastWritten(key.frame) &&
+    sharesIndices(key.frame, key.hash, shown)
+    ? { ...key, hash: shown }
+    : key
+}
 
 /** One change to the selected element, as `POST /api/frames/edit` takes it. */
 export type ElementChange =
@@ -242,7 +258,7 @@ function showRefusal({ copy, ...refusal }: Refusal): void {
 async function batchInTurn(
   prior: Promise<Landed> | undefined,
   page: string,
-  { frame, hash: read }: ElementKey,
+  first: ElementKey,
   edits: readonly ElementEdit[],
   {
     selection = selectionStore,
@@ -252,6 +268,7 @@ async function batchInTurn(
     previewed = false,
   }: WriteDeps,
 ): Promise<Landed> {
+  const { frame, hash: read } = first
   const before = prior ? await prior : undefined
   if (before === null) {
     settleRefused(selection, shownHash)
@@ -261,7 +278,7 @@ async function batchInTurn(
   const rebased =
     follows &&
     (!before.shifted || edits.every(({ key }) => before.at.has(key.index)))
-  const hash = rebased ? before.to : read
+  const hash = rebased ? before.to : landedKey(first).hash
   const sent = edits.map(({ key, change }) => ({
     index: rebased ? (before.at.get(key.index) ?? key.index) : key.index,
     change,
@@ -319,7 +336,7 @@ async function batchInTurn(
     const at = new Map(follows ? before.at : [])
     for (const [from, to] of landedAt) at.set(from, to)
     return {
-      from: follows ? [...before.from, hash] : [read],
+      from: follows ? [...before.from, hash] : [read, hash],
       to: answer.hash,
       at,
       shifted: (follows && before.shifted) || relocated,
@@ -362,7 +379,7 @@ async function editInTurn(
   const follows = before !== undefined && before.from.includes(key.hash)
   const moved = follows ? before.at.get(key.index) : undefined
   const rebased = follows && (!before.shifted || moved !== undefined)
-  const hash = rebased ? before.to : key.hash
+  const hash = rebased ? before.to : landedKey(key).hash
   const index = rebased ? (moved ?? key.index) : key.index
   let done = () => {}
   let showing = false
@@ -420,7 +437,7 @@ async function editInTurn(
     const at = new Map(follows ? before.at : [])
     at.set(key.index, answer.index)
     return {
-      from: follows ? [...before.from, hash] : [key.hash],
+      from: follows ? [...before.from, hash] : [key.hash, hash],
       to: answer.hash,
       at,
       shifted:
