@@ -601,7 +601,39 @@ describe('attachGestures', () => {
   })
 
   describe('selecting', () => {
-    it('selects the frame a click on its bare body lands on', async () => {
+    it('clears on a click on the white space beside what a frame holds', async () => {
+      const canvas = setup(undefined, { bare: () => true })
+      detach = canvas.detach
+      select(selectionStore, PAGE, [LEFT.ref, RIGHT.ref])
+
+      canvas.pointer.click(150, 150)
+
+      await vi.waitFor(() => expect(selectedRefs()).toEqual([]))
+    })
+
+    it('keeps the selection on a click on the body of a frame yet to answer', async () => {
+      const canvas = setup(undefined, { read: false })
+      detach = canvas.detach
+      select(selectionStore, PAGE, [RIGHT.ref])
+
+      canvas.pointer.click(150, 150)
+      await new Promise((drained) => setTimeout(drained))
+
+      expect(selectedRefs()).toEqual([RIGHT.ref])
+    })
+
+    it('keeps the selection on a right-click on white space, whose menu acts on the frame', async () => {
+      const canvas = setup(undefined, { bare: () => true })
+      detach = canvas.detach
+      select(selectionStore, PAGE, [LEFT.ref])
+
+      canvas.pointer.click(150, 150, { button: 2, buttons: 2 })
+      await new Promise((drained) => setTimeout(drained))
+
+      expect(selectedRefs()).toEqual([LEFT.ref])
+    })
+
+    it('selects a frame holding nothing on a click inside it', async () => {
       const canvas = setup()
       detach = canvas.detach
 

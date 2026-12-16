@@ -20,6 +20,8 @@ import { heldOutline, holdOutline } from '../element/held'
 import { heldMeasures } from '../element/measures'
 import {
   elementsIn,
+  type Ground,
+  groundAt,
   onBareFrame,
   pickAtDepth,
   pickElementRead,
@@ -209,6 +211,12 @@ export interface GestureStores {
     frames: readonly FrameRecord[],
     at: Point,
   ) => false | Promise<boolean>
+  /** What a click on a frame's body that picked nothing lands on, read once its frame's tree is held. */
+  groundAt: (
+    layer: HTMLElement,
+    frames: readonly FrameRecord[],
+    at: Point,
+  ) => Promise<Ground>
   /** Reads a frame's element boxes once, answering which a marquee touches, with their boxes on the canvas. */
   elementsIn: (layer: HTMLElement, frame: FrameRecord) => Promise<Touching>
 }
@@ -249,6 +257,7 @@ const STORES: GestureStores = {
       ? onBareFrame(layer, frames, at, tree)
       : false
   },
+  groundAt: (layer, frames, at) => groundAt(layer, frames, at, readTree),
   elementsIn: (layer, frame) => elementsIn(layer, frame, treeOf(frame.ref)),
 }
 
@@ -1295,22 +1304,37 @@ export function attachGestures(
       modHeld(event),
     )
 
-  // Waits on the frame's tree, and a later press drops it. Bare space keeps the selection a field edited.
-  const pickedOrFrame = (
+  /**
+   * Lands a click on a frame's body once the frame answers, a later press
+   * dropping it: the element picked, nothing on white space, or a frame
+   * holding nothing. `keeps` leaves the selection on all but an element.
+   */
+  const landOnBody = async (
     answer: Promise<ElementKey | null>,
     frame: FrameRecord,
     fresh: boolean,
-    keepOnBare = leaving,
+    keeps = leaving,
   ) => {
     const turn = presses
-    void answer.then((key) => {
-      if (turn !== presses) return
-      if (key?.frame === frame.ref) selectElement(selection, target.page, key)
-      else if (!keepOnBare) {
-        select(selection, target.page, [frame.ref])
-        if (fresh) revealLater(frame)
-      }
-    })
+    const at = from
+    const key = await answer
+    if (turn !== presses) return
+    if (key?.frame === frame.ref) {
+      selectElement(selection, target.page, key)
+      return
+    }
+    if (keeps) return
+    const ground = await stores.groundAt(
+      target.layer,
+      withDrawn(target.frames()),
+      at,
+    )
+    if (turn !== presses) return
+    if (ground === 'bare') clear(selection)
+    if (ground === 'empty') {
+      select(selection, target.page, [frame.ref])
+      if (fresh) revealLater(frame)
+    }
   }
 
   /** Whether an element of `frame` is selected, which a plain click there picks past. */
@@ -1409,11 +1433,11 @@ export function attachGestures(
       ) {
         pickToggle(event)
       } else if (gesture.kind === 'pick' && !gesture.picked) {
-        pickedOrFrame(gesture.answer, gesture.frame, gesture.fresh)
+        void landOnBody(gesture.answer, gesture.frame, gesture.fresh)
       } else if (gesture.kind === 'press') {
         if (gesture.shift) toggle(selection, target.page, gesture.frame.ref)
         else if (inBox(gesture.frame.box, from)) {
-          pickedOrFrame(pickUnder(event), gesture.frame, false)
+          void landOnBody(pickUnder(event), gesture.frame, false)
         } else {
           select(selection, target.page, [gesture.frame.ref])
           if (gesture.fresh) revealLater(gesture.frame)
@@ -1422,7 +1446,7 @@ export function attachGestures(
         // A plain click inside a selected element's own box keeps it, and Ctrl reaches past it.
         if (gesture.shift) toggle(selection, target.page, gesture.frame.ref)
         else if (modHeld(event)) {
-          pickedOrFrame(pickUnder(event), gesture.frame, false, true)
+          void landOnBody(pickUnder(event), gesture.frame, false, true)
         }
       } else if (gesture.kind === 'section') {
         selectSection(selection, target.page, gesture.section.name)

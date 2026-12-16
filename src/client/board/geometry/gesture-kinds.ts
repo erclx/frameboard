@@ -29,8 +29,8 @@ export type Gesture =
   /**
    * A press on a frame's body outside the selection, or on any body past an
    * inspector field, which picks the element under it at the held depth: a
-   * click selects it, or the frame on a bare body, and a drag carries it once
-   * the selection measures it.
+   * click selects it, or clears on white space, and a drag carries it once the
+   * selection measures it.
    */
   | {
       kind: 'pick'

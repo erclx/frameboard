@@ -205,6 +205,28 @@ export async function elementsIn(
 }
 
 /**
+ * What a point that picks no element lands on: the `bare` body beside what a
+ * frame holds, the body of an `empty` frame, or `unread` where the page shows
+ * other bytes than its tree, as one reloading does, or none.
+ */
+export type Ground = 'bare' | 'empty' | 'unread'
+
+/** What lies under a point in a frame, where an element there is no ground and answers `unread`. */
+export async function groundAt(
+  container: ParentNode,
+  frames: readonly FrameRecord[],
+  at: BoardPoint,
+  read: (ref: string) => Promise<ElementTree | null>,
+): Promise<Ground> {
+  const pick = await readPick(container, frames, at, { unlocked: true })
+  const tree = pick?.shown ? await read(pick.frame.ref) : null
+  if (!pick || !tree || pick.shown?.hash !== tree.hash) return 'unread'
+  if (tree.elements.length === 0) return 'empty'
+  // The page's own answer, since a pick names no element until the page has loaded.
+  return pick.shown?.chain.length === 0 ? 'bare' : 'unread'
+}
+
+/**
  * Whether a point lands on a frame's bare `body`, where a press marquees its
  * elements, false for a frame with no live page or nothing in it.
  */
@@ -214,11 +236,7 @@ export async function onBareFrame(
   at: BoardPoint,
   tree: ElementTree | null,
 ): Promise<boolean> {
-  if (!tree || tree.elements.length === 0) return false
-  const pick = await readPick(container, frames, at, { unlocked: true })
-  return (
-    pick !== null && pick.element === null && pick.shown?.hash === tree.hash
-  )
+  return (await groundAt(container, frames, at, async () => tree)) === 'bare'
 }
 
 /** The rows no lock holds, a locked row taking what it holds with it. */

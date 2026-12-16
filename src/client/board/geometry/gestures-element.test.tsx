@@ -95,7 +95,7 @@ describe('attachGestures', () => {
       expect(selectionStore.getState().element).toEqual(DEEP)
     })
 
-    it('selects the frame on its bare body', async () => {
+    it('selects the frame on its body while it holds nothing', async () => {
       const canvas = setup()
       detach = canvas.detach
 
@@ -1819,6 +1819,7 @@ describe('attachGestures', () => {
           elementBox: ELEMENT_BOX,
           pick,
           depth: pick,
+          bare: (at) => pick(at) === null,
         })
         detach = canvas.detach
         act(() => selectElement(selectionStore, PAGE, ELEMENT))
@@ -1834,13 +1835,13 @@ describe('attachGestures', () => {
         expect(selectedRefs()).toEqual([LEFT.ref])
       })
 
-      it('selects the frame on its bare body, where it lands on no element', async () => {
+      it('clears the selection on white space, where it lands on no element', async () => {
         const canvas = setupPicking(() => null)
 
         canvas.pointer.click(200, 260)
 
         await vi.waitFor(() => expect(element()).toBeNull())
-        expect(selectedRefs()).toEqual([LEFT.ref])
+        expect(selectedRefs()).toEqual([])
       })
 
       it('selects the frame on its label strip, above every element', async () => {

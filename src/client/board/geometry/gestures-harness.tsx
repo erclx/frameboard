@@ -78,6 +78,7 @@ export function setup(
     depth = () => null,
     measured = () => true,
     bare = () => false,
+    read = true,
     inner = [],
     outlines = [],
     group,
@@ -120,8 +121,10 @@ export function setup(
     ) => ElementKey | null | Promise<ElementKey | null>
     /** Whether the selection has measured a picked element, so a drag can carry it, true by default. */
     measured?: (key: ElementKey) => boolean
-    /** Whether a point inside a selected frame is its bare body, false by default. */
+    /** Whether a point inside a frame is the bare body beside what it holds, false by default for a frame holding nothing. */
     bare?: (at: Point) => boolean
+    /** Whether a frame has answered what a press on its body lands on, true by default. */
+    read?: boolean
     /** The elements a marquee inside a frame touches, none by default. */
     inner?: { key: ElementKey; box: Box }[]
     /** Outlines drawn for several selected elements, last picked last. */
@@ -420,6 +423,8 @@ export function setup(
       // False at once as the store answers where it can tell, else the frame's word.
       onBareFrame: (_layer, _frames, at) =>
         bare(at) ? Promise.resolve(true) : false,
+      groundAt: async (_layer, _frames, at) =>
+        !read ? 'unread' : bare(at) ? 'bare' : 'empty',
       elementsIn: async () => () => inner,
       resizeOf: () => (shape === undefined ? null : resizeRead),
       turnOf: () => shape !== undefined,
