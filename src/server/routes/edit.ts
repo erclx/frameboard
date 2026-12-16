@@ -742,6 +742,7 @@ export function editRoutes(
       body.hash,
       body.index,
       body.uncenter,
+      body.step === undefined ? undefined : history.placedOn(body.step),
     )
     if (!result.ok) {
       return c.json(

@@ -224,6 +224,20 @@ describe('POST /api/frames/remove', () => {
       expect(history.counts().undo).toBe(0)
     })
 
+    it('gives a shape back the lines its style was written on', async () => {
+      const lines =
+        '<div\n      style="\n        width: 100px;\n        height: 100px;\n      "\n    ></div>'
+      agentWrites(read().replace('<h1', `${lines}<h1`))
+      const before = read()
+      const unused = await placed(undefined, HEADLINE)
+      expect(read()).toContain('justify-content: center')
+
+      await unused()
+
+      expect(read()).toBe(before)
+      expect(history.counts().undo).toBe(0)
+    })
+
     it('leaves the step it always did once an agent changed the frame', async () => {
       const unused = await placed({ left: 40, top: 30 })
       agentWrites(read().replace('hero</h1>', 'Agent</h1>'))

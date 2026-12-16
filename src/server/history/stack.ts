@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, relative, sep } from 'node:path'
 
 import { withLocks } from '@/server/board/json-record'
 import { keepingTimes } from '@/server/board/projects'
+import type { PlacedOn } from '@/server/edit/frame-file'
 import { FRAME_EXTENSION } from '@/shared/board-files'
 import { FrameboardError } from '@/shared/errors'
 
@@ -86,6 +87,14 @@ export class History {
     this.#redo = []
     this.onChange(this.counts())
     this.onWrite(step, 'after')
+  }
+
+  /** What the step `placing` names found where it placed a Text, undefined once that step is gone. */
+  placedOn(placing: number): PlacedOn | undefined {
+    const step = this.#undo.find(({ id }) => id === placing)
+    if (!step?.placedOn) return undefined
+    const tag = step.changes.find((change) => change.kind === 'element')
+    return { hash: step.placedOn, ...(tag ? { holder: tag.span } : {}) }
   }
 
   /**
