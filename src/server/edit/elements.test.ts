@@ -474,10 +474,22 @@ describe('elementPlaceFacts', () => {
       ':host { display: contents } :host([wide]) { display: flex }',
       {},
     ],
-  ])('reads a copy whose main %s', (_case, css, expected) => {
+    [
+      'gives a variant the copy names a box',
+      ':host([wide]) { display: flex } :host { display: contents }',
+      { boxed: true },
+      'wide',
+    ],
+    [
+      'gives its tag a box the copy’s variant drops',
+      ':host([bare]) { display: contents } :host { display: flex }',
+      {},
+      'bare',
+    ],
+  ])('reads a copy whose main %s', (_case, css, expected, attribute = '') => {
     board = writeBoard({
       'tokens.css': '',
-      'site/home/hero.html': '<body><fb-row></fb-row></body>',
+      'site/home/hero.html': `<body><fb-row ${attribute}></fb-row></body>`,
       'site/assets/components/fb-row.html': `<!doctype html><html><head><style>${css}</style></head><body><i></i></body></html>`,
     })
     const source = readFrame({

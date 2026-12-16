@@ -16,7 +16,7 @@ const HERO = 'webapp/home/hero'
 /** The first element under the frame's body. */
 const FIRST = 3
 
-describe('a placed copy whose main gives its tag a box', () => {
+describe('a copy whose main gives its tag a box', () => {
   let board: FixtureBoard
 
   beforeEach(() => {
@@ -25,7 +25,7 @@ describe('a placed copy whose main gives its tag a box', () => {
     mkdirSync(mains, { recursive: true })
     writeFileSync(
       join(mains, 'fb-row.html'),
-      '<!doctype html><html><head><style>:host { display: flex; }</style></head><body><i></i><i></i></body></html>',
+      '<!doctype html><html><head><style>:host { display: contents; } :host([wide]) { display: flex; }</style></head><body><i></i><i></i></body></html>',
     )
   })
 
@@ -35,10 +35,16 @@ describe('a placed copy whose main gives its tag a box', () => {
 
   const path = () => join(board.root, `${HERO}.html`)
   const COPY =
-    '<fb-row style="position: absolute; left: 10px; top: 10px"></fb-row>'
+    '<fb-row wide style="position: absolute; left: 10px; top: 10px"></fb-row>'
   const AT = { left: 50, top: 60 }
 
   it.each([
+    [
+      'its first placement',
+      'place',
+      '<fb-row wide></fb-row>',
+      { index: FIRST, spot: AT },
+    ],
     [
       'Ctrl+D',
       'insert',
@@ -92,7 +98,7 @@ describe('a placed copy whose main gives its tag a box', () => {
 
     expect(response.status).toBe(200)
     expect(readFileSync(path(), 'utf8')).toContain(
-      '<fb-row style="position: absolute; left: 50px; top: 60px"></fb-row>',
+      '<fb-row wide style="position: absolute; left: 50px; top: 60px"></fb-row>',
     )
   })
 })

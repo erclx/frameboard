@@ -136,20 +136,19 @@ export function elementPlaceFacts(
     const specified = cascade.specified(element, property)
     return specified && !specified.userAgent ? specified.value : null
   }
-  const boxes = new Map<string, boolean>()
+  const mains = new Map<string, FrameSource | null>()
   /** Whether a copy's tag draws a box with no placement, by the frame's own rule or its main's. */
   const boxed = (element: FrameSource['elements'][number]): boolean => {
     const { name } = element
     if (!isComponentName(name)) return false
     const ruled = own(element, 'display')?.trim().toLowerCase()
     if (ruled !== undefined && !/^(?:none|contents)\b/.test(ruled)) return true
-    let held = boxes.get(name)
-    if (held === undefined) {
-      const main = readMain(source.root, source.project, name)
-      held = main === null || boxesTag(main)
-      boxes.set(name, held)
+    let main = mains.get(name)
+    if (main === undefined) {
+      main = readMain(source.root, source.project, name)
+      mains.set(name, main)
     }
-    return held
+    return main === null || boxesTag(main, element)
   }
   return source.elements.map((element) => ({
     position: own(element, 'position'),
