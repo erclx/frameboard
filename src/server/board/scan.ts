@@ -355,7 +355,7 @@ export async function scanBoard(
 }
 
 /** The board file, or an empty one where it does not read, since a board still lists by its projects. */
-async function readBoardFile(root: string): Promise<BoardFile> {
+export async function readBoardFile(root: string): Promise<BoardFile> {
   try {
     return await readRecord(boardFilePath(root), boardSpec)
   } catch (error) {

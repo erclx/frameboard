@@ -38,7 +38,7 @@ export function registerProject(
       .argument('<name>', 'the new project')
       .option(
         '--group <folder>',
-        'file the project under a home folder, created when no project holds it',
+        'file the project under a home folder, created when the board has none by that name',
       ),
     context,
     async ([name = ''], options) => {
@@ -126,7 +126,10 @@ export function registerProject(
       'File a project under a home folder, or take it out of one with --clear',
     )
       .argument('<name>', 'the project')
-      .argument('[folder]', 'the home folder, created when no project holds it')
+      .argument(
+        '[folder]',
+        'the home folder, created when the board has none by that name',
+      )
       .option('--clear', 'take the project out of its folder'),
     context,
     async ([name = '', folder], options) => {

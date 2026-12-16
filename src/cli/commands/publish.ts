@@ -3,11 +3,16 @@ import { join, resolve } from 'node:path'
 import type { Command } from 'commander'
 
 import { resolveProject } from '@/server/board/refs'
-import { listProjects, readPageOrder } from '@/server/board/scan'
+import {
+  listProjects,
+  readBoardFile,
+  readPageOrder,
+  recordedFolders,
+} from '@/server/board/scan'
 import { publishSite } from '@/server/publish/site'
 import { renderThumbnails } from '@/server/publish/thumbnails'
 import { FrameboardError } from '@/shared/errors'
-import { folderKey } from '@/shared/folders'
+import { folderKey, foldersOf } from '@/shared/folders'
 import type { PublishResult } from '@/shared/records/publish'
 
 import {
@@ -87,28 +92,33 @@ async function groupMembers(
 ): Promise<string[]> {
   if (groups.length === 0) return []
   const names = await listProjects(root)
-  const projects = await Promise.all(
-    names.map(async (name) => ({
-      name,
-      ...(await readPageOrder(join(root, name))),
-    })),
-  )
+  const [file, projects] = await Promise.all([
+    readBoardFile(root),
+    Promise.all(
+      names.map(async (name) => ({
+        name,
+        ...(await readPageOrder(join(root, name))),
+      })),
+    ),
+  ])
+  const folders = foldersOf(recordedFolders(file), projects)
   const filed = projects.filter(
     (project): project is typeof project & { group: string } =>
       project.group !== null && !project.archived,
   )
-  const held = new Map<string, string>()
-  for (const { group } of filed) {
-    if (!held.has(folderKey(group))) held.set(folderKey(group), group)
-  }
+  const held = new Set(filed.map(({ group }) => folderKey(group)))
   for (const group of groups) {
-    if (!held.has(folderKey(group))) {
-      throw new FrameboardError(
-        'group-not-found',
-        `No home folder ${group} in ${root}.`,
-        { group, groups: [...held.values()].sort() },
-      )
-    }
+    if (held.has(folderKey(group))) continue
+    const empty = folders.find(
+      (folder) => folderKey(folder.name) === folderKey(group),
+    )
+    throw new FrameboardError(
+      'group-not-found',
+      empty
+        ? `The home folder ${empty.name} holds no project to publish.`
+        : `No home folder ${group} in ${root}.`,
+      { group, groups: folders.map((folder) => folder.name) },
+    )
   }
   const wanted = new Set(groups.map(folderKey))
   return filed

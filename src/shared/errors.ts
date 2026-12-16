@@ -121,7 +121,7 @@ export const EXIT_CODES = {
   'component-exists': 4,
   // A main some frame or other main still holds a copy of, named in the details, writing nothing.
   'component-in-use': 4,
-  // A publish naming a home folder no unarchived project files under, with the held ones in the details.
+  // A home folder the board lacks, or one a publish names with no unarchived project in it, with the held ones in the details.
   'group-not-found': 3,
 } as const
 

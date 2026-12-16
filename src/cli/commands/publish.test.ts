@@ -188,6 +188,23 @@ describe('publish', () => {
       })
       expect(existsSync(out)).toBe(false)
     })
+
+    it('says an empty folder holds no project rather than that there is none', async () => {
+      writeFileSync(
+        join(board.root, 'board.json'),
+        '{ "version": 1, "folders": [{ "name": "Dev" }] }\n',
+      )
+
+      const run = await publish('--group', 'dev')
+
+      expect(run.exitCode).toBe(3)
+      expect(run.json().error).toMatchObject({
+        code: 'group-not-found',
+        message: 'The home folder Dev holds no project to publish.',
+        details: { group: 'dev', groups: ['Client', 'Dev'] },
+      })
+      expect(existsSync(out)).toBe(false)
+    })
   })
 
   it('refuses a folder already holding files, exiting 4', async () => {
