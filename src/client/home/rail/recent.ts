@@ -9,17 +9,80 @@ import {
   servers,
 } from '@/client/servers/servers'
 
+import { expandRail, fitsFullRail } from './collapse'
+
 /** The boards the rail lists, null until the first read answers. */
 export const recentStore = createStore<{ boards: RecentBoard[] | null }>()(
   () => ({ boards: null }),
 )
 
+/** The row whose name is an open field, by root, and the name a rename still on its way gives a board. */
+export const boardRename = createStore<{
+  editing: string | null
+  writing: { root: string; name: string } | null
+}>()(() => ({ editing: null, writing: null }))
+
+/** The board as lists show it, under a new name while that is still being written. */
+function shownAs(
+  board: RecentBoard,
+  writing: { root: string; name: string } | null,
+): RecentBoard {
+  return writing?.root === board.root ? { ...board, name: writing.name } : board
+}
+
+/** The boards as the rail draws them, null until the first read answers. */
+export function useRecentBoards(): RecentBoard[] | null {
+  const boards = useStore(recentStore, (state) => state.boards)
+  const writing = useStore(boardRename, (state) => state.writing)
+  return boards?.map((board) => shownAs(board, writing)) ?? null
+}
+
 /** The open board's name, which the header shows once the list answers. */
 export function useOpenBoardName(): string | null {
-  return useStore(
-    recentStore,
-    (state) => state.boards?.find((board) => board.self)?.name ?? null,
-  )
+  return useRecentBoards()?.find((board) => board.self)?.name ?? null
+}
+
+export function useRenamingBoard(root: string): boolean {
+  return useStore(boardRename, (state) => state.editing === root)
+}
+
+/**
+ * Opens a board's name as a field in the rail's list, widening the strip to
+ * reach it, and opens none for a board whose folder is gone or where the
+ * window has no room for the list.
+ */
+export function startBoardRename(board: RecentBoard): void {
+  if (board.missing || !fitsFullRail()) return
+  expandRail()
+  boardRename.setState({ editing: board.root })
+}
+
+export function stopBoardRename(): void {
+  boardRename.setState({ editing: null })
+}
+
+/** Writes a board's new name, showing it at once and the old one again on a refusal. */
+export async function renameBoard(
+  board: RecentBoard,
+  title: string,
+  calls: Servers = servers,
+): Promise<void> {
+  // Blank goes back to the folder's name, which the answer tells.
+  const writing = title === '' ? null : { root: board.root, name: title }
+  boardRename.setState({ editing: null, writing })
+  const name = await calls.rename(board, title)
+  if (name !== null) {
+    recentStore.setState(({ boards }) => ({
+      boards:
+        boards?.map((each) =>
+          each.root === board.root ? { ...each, name } : each,
+        ) ?? null,
+    }))
+  }
+  // A second rename may have gone out since, and keeps its own name.
+  if (boardRename.getState().writing === writing) {
+    boardRename.setState({ writing: null })
+  }
 }
 
 /**
@@ -113,6 +176,13 @@ export function pickOnNewTabKey(event: KeyboardEvent, pick: () => void): void {
   if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return
   event.preventDefault()
   pick()
+}
+
+/** Opens the name field on F2, as a project's and a folder's do. */
+export function renameOnKey(event: KeyboardEvent, board: RecentBoard): void {
+  if (event.key !== 'F2') return
+  event.preventDefault()
+  startBoardRename(board)
 }
 
 /** What a board's state reads as to assistive tech, beside the dot that draws it. */

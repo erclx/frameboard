@@ -24,6 +24,16 @@ export function toggleRail(): void {
   }
 }
 
+/** Whether the window is wide enough to draw the full list, which below `md` gives way to the strip. */
+export function fitsFullRail(): boolean {
+  return window.matchMedia('(min-width: 48rem)').matches
+}
+
+/** Widens the strip to the full rail, for an act only the list can show. */
+export function expandRail(): void {
+  if (railStore.getState().collapsed) toggleRail()
+}
+
 export function readCollapsed(): boolean {
   try {
     return localStorage.getItem(RAIL_KEY) === 'strip'

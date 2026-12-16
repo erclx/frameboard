@@ -169,6 +169,25 @@ export function createServers(
       go.here(desktopPickPath(kind))
     },
 
+    /** Titles a listed board, a blank title taking back its folder's name, and answers the name it now shows, or null on a refusal. */
+    async rename(
+      board: Pick<RecentBoard, 'root' | 'name'>,
+      title: string,
+    ): Promise<string | null> {
+      try {
+        const { name } = await writeBoard<{ name: string }>(
+          '/api/boards/rename',
+          { root: board.root, title },
+          'POST',
+          send,
+        )
+        return name
+      } catch (error) {
+        refused(`Couldn't rename ${board.name}`, error)
+        return null
+      }
+    },
+
     /** Drops a board from the recent list, leaving its folder. */
     async forget(board: Pick<RecentBoard, 'root' | 'name'>): Promise<boolean> {
       try {

@@ -16,6 +16,7 @@ import {
   type BoardPicks,
   opensNewTab,
   pickOnNewTabKey,
+  renameOnKey,
   statusOf,
 } from './recent'
 
@@ -53,24 +54,18 @@ export function BoardStrip({
         <Mark />
       </span>
       <ul className="grid min-h-0 content-start justify-items-center gap-2.5 overflow-y-auto p-1">
-        {boards.map((board) =>
-          board.self ? (
-            <li key={board.root}>
-              <Initial board={board} picks={picks} />
-            </li>
-          ) : (
-            <BoardMenu
-              key={board.root}
-              board={board}
-              acts={acts}
-              trigger={
-                <li>
-                  <Initial board={board} picks={picks} />
-                </li>
-              }
-            />
-          ),
-        )}
+        {boards.map((board) => (
+          <BoardMenu
+            key={board.root}
+            board={board}
+            acts={acts}
+            trigger={
+              <li>
+                <Initial board={board} picks={picks} />
+              </li>
+            }
+          />
+        ))}
       </ul>
       <div className="mt-auto grid justify-items-center gap-1">
         <StripButton label="Open folder…" onClick={onOpenFolder}>
@@ -96,9 +91,10 @@ function Initial({ board, picks }: { board: RecentBoard; picks: BoardPicks }) {
             aria-busy={starting || undefined}
             aria-label={`${board.name}, ${board.folder}, ${statusOf(board, starting)}`}
             onClick={(event) => picks.pick(board, opensNewTab(event))}
-            onKeyDown={(event) =>
+            onKeyDown={(event) => {
+              renameOnKey(event, board)
               pickOnNewTabKey(event, () => picks.pick(board, true))
-            }
+            }}
             onAuxClick={(event) => {
               if (event.button === 1) picks.pick(board, true)
             }}

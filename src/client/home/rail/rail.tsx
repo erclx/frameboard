@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { useStore } from 'zustand'
+import { useEffect, useRef, useState } from 'react'
 
+import { RenameField } from '@/client/components/rename-field'
 import { Button } from '@/client/components/ui/button'
 import {
   Tooltip,
@@ -27,9 +27,13 @@ import {
   loadRecentOnMount,
   opensNewTab,
   pickOnNewTabKey,
-  recentStore,
+  renameBoard,
+  renameOnKey,
   statusOf,
+  stopBoardRename,
   useRailSelection,
+  useRecentBoards,
+  useRenamingBoard,
 } from './recent'
 import { BoardStrip, RunningDot } from './strip'
 
@@ -48,7 +52,7 @@ interface BoardRailProps {
  */
 export function BoardRail({ calls = servers, ...handed }: BoardRailProps) {
   const remembered = useRailCollapsed()
-  const read = useStore(recentStore, (state) => state.boards)
+  const read = useRecentBoards()
   const collapsed = handed.collapsed ?? remembered
   const boards = handed.boards === undefined ? read : handed.boards
   const selection = useRailSelection()
@@ -69,11 +73,16 @@ export function BoardRail({ calls = servers, ...handed }: BoardRailProps) {
     }
   }, [calls])
 
+  // A field left open as the rail goes would open again on the way back.
+  useEffect(() => stopBoardRename, [])
+
   const picks: BoardPicks = {
     starting,
     pick: (board, newTab) => {
       // A deleted folder would come back as an empty board, so its row starts nothing.
-      if (board.self || board.missing || starting !== null) return
+      if (board.missing || starting !== null) return
+      // The open board is already here, and only a new tab opens it again.
+      if (board.self && !newTab) return
       setStarting(board.root)
       void calls.start(board, { newTab }).then((opened) => {
         setStarting(null)
@@ -141,6 +150,7 @@ export function BoardRail({ calls = servers, ...handed }: BoardRailProps) {
               board={board}
               picks={picks}
               acts={acts}
+              calls={calls}
               group={selection.includes(board.root) ? group : undefined}
             />
           ))}
@@ -190,12 +200,12 @@ export function BoardRail({ calls = servers, ...handed }: BoardRailProps) {
 
 // From a row's button to just past the rail's edge, over the More menu, its gap, and the list's inset.
 const ROW_TIP_OFFSET = 44
-const SELF_ROW_TIP_OFFSET = 12
 
 interface BoardRowProps {
   board: RecentBoard
   picks: BoardPicks
   acts: BoardActs
+  calls: Servers
   /** The Shift selection this row is in, absent while it is out of it. */
   group?: readonly RecentBoard[]
 }
@@ -204,9 +214,45 @@ interface BoardRowProps {
  * One board in the full rail, opening on a press, joining the selection on
  * Shift, and acting from its menu.
  */
-function BoardRow({ board, picks, acts, group }: BoardRowProps) {
+function BoardRow({ board, picks, acts, calls, group }: BoardRowProps) {
   const starting = picks.starting === board.root
   const selected = group !== undefined
+  const renaming = useRenamingBoard(board.root)
+  const button = useRef<HTMLButtonElement>(null)
+  // Set by the key that ends a rename, since a press elsewhere keeps its own focus.
+  const endedByKey = useRef(false)
+  useEffect(() => {
+    if (renaming || !endedByKey.current) return
+    endedByKey.current = false
+    button.current?.focus()
+  }, [renaming])
+  if (renaming) {
+    return (
+      <li
+        className="flex items-center gap-2.5 rounded-md bg-accent py-[7px] pr-2 pl-2.5"
+        onKeyDownCapture={(event) => {
+          endedByKey.current = event.key === 'Enter' || event.key === 'Escape'
+        }}
+      >
+        <RunningDot running={board.running} />
+        <span className="grid min-w-0 flex-1">
+          {/* The name's own line box, so the row keeps its height. */}
+          <span className="flex h-lh items-center">
+            <RenameField
+              name={board.name}
+              label={`Rename ${board.name}`}
+              clearable
+              onCommit={(title) => void renameBoard(board, title, calls)}
+              onCancel={stopBoardRename}
+            />
+          </span>
+          <span className="truncate text-label font-normal text-foreground/70">
+            {board.folder}
+          </span>
+        </span>
+      </li>
+    )
+  }
   const row = (
     <li
       className={cn(
@@ -220,6 +266,7 @@ function BoardRow({ board, picks, acts, group }: BoardRowProps) {
         <TooltipTrigger
           render={
             <button
+              ref={button}
               type="button"
               aria-current={board.self ? 'true' : undefined}
               aria-busy={starting || undefined}
@@ -239,6 +286,7 @@ function BoardRow({ board, picks, acts, group }: BoardRowProps) {
                   extendRailSelection(board)
                   return
                 }
+                renameOnKey(event, board)
                 pickOnNewTabKey(event, () => picks.pick(board, true))
               }}
               onAuxClick={(event) => {
@@ -279,20 +327,14 @@ function BoardRow({ board, picks, acts, group }: BoardRowProps) {
         {/* The full root, which the row shortens to ~ and truncates. */}
         <TooltipContent
           side="right"
-          sideOffset={board.self ? SELF_ROW_TIP_OFFSET : ROW_TIP_OFFSET}
+          sideOffset={ROW_TIP_OFFSET}
           className="wrap-anywhere"
         >
           {board.root}
         </TooltipContent>
       </Tooltip>
-      {board.self ? null : (
-        <BoardMore board={board} group={group} acts={acts} />
-      )}
+      <BoardMore board={board} group={group} acts={acts} />
     </li>
   )
-  return board.self ? (
-    row
-  ) : (
-    <BoardMenu board={board} group={group} acts={acts} trigger={row} />
-  )
+  return <BoardMenu board={board} group={group} acts={acts} trigger={row} />
 }

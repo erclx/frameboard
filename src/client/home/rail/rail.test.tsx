@@ -31,7 +31,7 @@ import { Home } from '../home'
 import { RAIL_KEY, railStore } from './collapse'
 import { initialsOf } from './initials'
 import { BoardRail } from './rail'
-import { railSelection, recentStore } from './recent'
+import { boardRename, railSelection, recentStore } from './recent'
 
 const SELF: RecentBoard = {
   root: '/home/ada/Documents/Frameboard',
@@ -121,9 +121,12 @@ function boardServer({
   boards,
   folders = {},
   listing,
+  renaming,
 }: {
   boards: RecentBoard[]
   folders?: Record<string, BrowsedPath>
+  /** Answers a rename in place of the stand-in's own titling. */
+  renaming?: () => Promise<Response>
   /** Holds each browse answer until it settles. */
   listing?: Promise<void>
 }) {
@@ -152,6 +155,16 @@ function boardServer({
       case '/api/boards/forget':
         listed = listed.filter((board) => board.root !== body.root)
         return Response.json({ ok: true, data: { forgotten: true } })
+      case '/api/boards/rename': {
+        if (renaming) return renaming()
+        const named = (board: RecentBoard) =>
+          body.title || (board.folder.split('/').at(-1) ?? '')
+        listed = listed.map((board) =>
+          board.root === body.root ? { ...board, name: named(board) } : board,
+        )
+        const name = listed.find((board) => board.root === body.root)?.name
+        return Response.json({ ok: true, data: { root: body.root, name } })
+      }
       default:
         return Response.json({ ok: true, data: { url: LINK } })
     }
@@ -167,8 +180,9 @@ function renderHome(
   boards: RecentBoard[],
   folders?: Record<string, BrowsedPath>,
   listing?: Promise<void>,
+  renaming?: () => Promise<Response>,
 ) {
-  const server = boardServer({ boards, folders, listing })
+  const server = boardServer({ boards, folders, listing, renaming })
   const projects = [project('drawings')]
   liveStore.setState({ canWrite: true, board: { root: SELF.root, projects } })
   render(
@@ -422,15 +436,6 @@ describe('board rail', () => {
       body: { root: PORTFOLIO.root },
     })
   })
-
-  it('offers no menu on the open board', async () => {
-    renderHome([SELF])
-
-    await within(rail()).findByRole('button', { name: /open here/ })
-    expect(
-      screen.queryByRole('button', { name: 'More for Frameboard' }),
-    ).toBeNull()
-  })
 })
 
 describe('a board whose folder is gone', () => {
@@ -508,6 +513,7 @@ describe('the board menu', () => {
     expect(await items()).toEqual([
       'Open',
       'Open in new tab',
+      'RenameF2',
       'Copy path',
       'Remove from list',
     ])
@@ -526,6 +532,7 @@ describe('the board menu', () => {
       'Open',
       'Open in new tab',
       'Stop',
+      'RenameF2',
       'Copy path',
       'Remove from list',
     ])
@@ -640,15 +647,239 @@ describe('the board menu', () => {
     expect(await items()).toContain('Copy path')
   })
 
-  it('opens no menu on the open board', async () => {
-    renderHome([SELF, PORTFOLIO])
+  it.each([
+    ['a right-click', (row: HTMLElement) => fireEvent.contextMenu(row)],
+    [
+      'the …',
+      () =>
+        fireEvent.click(
+          within(rail()).getByRole('button', { name: 'More for Frameboard' }),
+        ),
+    ],
+  ])(
+    'offers the open board Rename, Open in new tab, and Copy path from %s',
+    async (_from, open) => {
+      renderHome([SELF, PORTFOLIO])
 
+      open(await within(rail()).findByRole('button', { name: /open here/ }))
+
+      expect(await items()).toEqual([
+        'RenameF2',
+        'Open in new tab',
+        'Copy path',
+      ])
+    },
+  )
+
+  it('opens the open board in a new tab from its menu', async () => {
+    const { went } = renderHome([SELF, PORTFOLIO])
     fireEvent.contextMenu(
       await within(rail()).findByRole('button', { name: /open here/ }),
     )
 
-    expect(screen.queryByRole('menu')).toBeNull()
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Open in new tab' }),
+    )
+
+    await waitFor(() =>
+      expect(withoutCarry(went)).toEqual([`new tab ${SWITCH}`]),
+    )
   })
+})
+
+describe('renaming a board', () => {
+  beforeEach(() => {
+    localStorage.removeItem(RAIL_KEY)
+    railStore.setState({ collapsed: false })
+    recentStore.setState({ boards: null })
+    boardRename.setState({ editing: null, writing: null })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    act(() => liveStore.setState({ canWrite: false, board: null }))
+  })
+
+  const row = (name: RegExp) => within(rail()).findByRole('button', { name })
+  const field = (name: string) =>
+    within(rail()).findByRole('textbox', { name: `Rename ${name}` })
+
+  /** Opens the rename field on a row with F2. */
+  async function pressF2(name: RegExp) {
+    const target = await row(name)
+    act(() => target.focus())
+    await userEvent.keyboard('{F2}')
+  }
+
+  it('edits the name in place on F2, with the folder still shown', async () => {
+    renderHome([SELF, PORTFOLIO])
+
+    await pressF2(/open here/)
+
+    expect(await field('Frameboard')).toHaveFocus()
+    expect(await field('Frameboard')).toHaveValue('Frameboard')
+    expect(
+      within(rail()).getByText('~/Documents/Frameboard'),
+    ).toBeInTheDocument()
+  })
+
+  it("edits the name in place from the row's menu", async () => {
+    renderHome([SELF, PORTFOLIO])
+    fireEvent.contextMenu(await row(/^Portfolio,/))
+
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Rename' }),
+    )
+
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    expect(await field('Portfolio')).toHaveFocus()
+  })
+
+  it('keeps the name on Enter, in the row and the header, and focuses the row', async () => {
+    const { sent } = renderHome([SELF, PORTFOLIO])
+    await pressF2(/open here/)
+
+    await userEvent.keyboard('Bakery opening{Enter}')
+
+    expect(await row(/^Bakery opening,/)).toHaveFocus()
+    expect(
+      within(screen.getByRole('banner')).getByText('Bakery opening'),
+    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(sent).toContainEqual({
+        path: '/api/boards/rename',
+        body: { root: SELF.root, title: 'Bakery opening' },
+      }),
+    )
+  })
+
+  it('shows the new name while the write is out, over a list read meanwhile', async () => {
+    let answer: (response: Response) => void = () => {}
+    const held = new Promise<Response>((resolve) => {
+      answer = resolve
+    })
+    renderHome([SELF, PORTFOLIO], undefined, undefined, () => held)
+    await pressF2(/^Portfolio,/)
+
+    await userEvent.keyboard('Spring work{Enter}')
+    fireEvent(window, new Event('focus'))
+    await act(async () => {})
+
+    expect(await row(/^Spring work,/)).toBeInTheDocument()
+    await act(async () =>
+      answer(
+        Response.json({
+          ok: true,
+          data: { root: PORTFOLIO.root, name: 'Spring work' },
+        }),
+      ),
+    )
+    expect(await row(/^Spring work,/)).toBeInTheDocument()
+  })
+
+  it('writes nothing on Escape and focuses the row', async () => {
+    const { sent } = renderHome([SELF, PORTFOLIO])
+    await pressF2(/^Portfolio,/)
+
+    await userEvent.keyboard('Spring work{Escape}')
+
+    expect(await row(/^Portfolio,/)).toHaveFocus()
+    expect(sent.map((call) => call.path)).not.toContain('/api/boards/rename')
+  })
+
+  it("takes a blank name back to the folder's", async () => {
+    renderHome([{ ...SELF, name: 'Bakery opening' }, PORTFOLIO])
+    await pressF2(/open here/)
+
+    await userEvent.keyboard('{Backspace}   {Enter}')
+
+    expect(await row(/^Frameboard,/)).toHaveFocus()
+  })
+
+  it('puts the old name back and says why on a refusal', async () => {
+    const said = vi.spyOn(toast, 'add')
+    renderHome([SELF, PORTFOLIO], undefined, undefined, async () =>
+      Response.json(
+        { ok: false, error: { code: 'lock-timeout', message: 'Held.' } },
+        { status: 503 },
+      ),
+    )
+    await pressF2(/^Portfolio,/)
+
+    await userEvent.keyboard('Spring work{Enter}')
+
+    expect(await row(/^Portfolio,/)).toBeInTheDocument()
+    expect(said).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Couldn't rename Portfolio",
+        description: 'Held.',
+        type: 'error',
+      }),
+    )
+  })
+
+  it('opens no field on F2 over a board whose folder is gone', async () => {
+    renderHome([SELF, SKETCHES])
+
+    await pressF2(/^sketches,/)
+
+    expect(within(rail()).queryByRole('textbox')).toBeNull()
+  })
+
+  it.each([
+    [
+      'its menu',
+      async () => {
+        fireEvent.contextMenu(await row(/open here/))
+        await userEvent.click(
+          await screen.findByRole('menuitem', { name: 'Rename' }),
+        )
+      },
+    ],
+    ['F2', () => pressF2(/open here/)],
+  ])(
+    "opens the rail's list on the field from a strip initial by %s",
+    async (_how, start) => {
+      railStore.setState({ collapsed: true })
+      renderHome([SELF, PORTFOLIO])
+
+      await start()
+
+      expect(await field('Frameboard')).toHaveFocus()
+      expect(rail().getBoundingClientRect().width).toBe(260)
+    },
+  )
+
+  it('leaves Rename out of the strip where the window has no room for the list', async () => {
+    railStore.setState({ collapsed: true })
+    vi.spyOn(window, 'matchMedia').mockReturnValue(
+      window.matchMedia('(width < 1px)'),
+    )
+    renderHome([SELF, PORTFOLIO])
+
+    fireEvent.contextMenu(await row(/open here/))
+
+    const items = await screen.findAllByRole('menuitem')
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Open in new tab',
+      'Copy path',
+    ])
+  })
+
+  it.each(['light', 'dark'])(
+    'reads the folder line under the field at 4.5:1 or better in %s',
+    async (theme) => {
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      renderHome([SELF, PORTFOLIO])
+      await pressF2(/open here/)
+
+      const folder = within(rail()).getByText('~/Documents/Frameboard')
+
+      expect(contrastOnPage(folder)).toBeGreaterThanOrEqual(4.5)
+      document.documentElement.classList.remove('dark')
+    },
+  )
 })
 
 describe('selecting several boards', () => {
