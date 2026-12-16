@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>cards</title>
+  </head>
+  <body
+    style="
+      margin: 0;
+      height: 900px;
+      position: relative;
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-text);
+    "
+  >
+    <div
+      data-name="Upright"
+      style="
+        position: absolute;
+        left: 120px;
+        top: 120px;
+        width: 560px;
+        height: 300px;
+        background: var(--border);
+      "
+    ></div>
+    <div
+      data-name="Flipped"
+      style="
+        position: absolute;
+        left: 760px;
+        top: 120px;
+        width: 560px;
+        height: 300px;
+        background: var(--border);
+        scale: -1 1;
+      "
+    ></div>
+    <div
+      data-name="Centered"
+      style="
+        position: absolute;
+        left: 120px;
+        top: 480px;
+        width: 560px;
+        height: 300px;
+        background: var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      "
+    >
+      <p data-name="First" style="margin: 0; font-size: 32px">Welcome back</p>
+    </div>
+    <div
+      data-name="Flipped holding a box"
+      style="
+        position: absolute;
+        left: 760px;
+        top: 480px;
+        width: 560px;
+        height: 300px;
+        background: var(--border);
+        scale: -1 1;
+      "
+    >
+      <div
+        data-name="Box"
+        style="
+          position: absolute;
+          left: 60px;
+          top: 60px;
+          width: 160px;
+          height: 120px;
+          background: var(--primary);
+        "
+      ></div>
+    </div>
+  </body>
+</html>

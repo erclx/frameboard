@@ -235,6 +235,7 @@ function ToolButton({ slot, action, pressed, tip }: ButtonProps) {
     <ActionTooltip label={tip ?? label} keys={tip ? undefined : keys}>
       <button
         type="button"
+        data-action={action?.id}
         aria-label={label}
         aria-pressed={action?.checked || pressed !== undefined ? on : undefined}
         aria-disabled={enabled ? undefined : true}

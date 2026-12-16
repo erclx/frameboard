@@ -25,7 +25,8 @@ import { declaredValues } from './style'
 
 /** What a placement tool writes, as `POST /api/frames/insert` names it. */
 export type InsertKind =
-  | { readonly kind: 'text' }
+  /** `size` is the `font-size` it states, one `TEXT_SIZE` matches, left out to take its frame's own. */
+  | { readonly kind: 'text'; readonly size?: string }
   | ({ readonly kind: 'rectangle' } & ShapeSize)
   | ({ readonly kind: 'ellipse' } & ShapeSize)
   /** `vertical` draws the line down the left, as a divider in a row does. */
@@ -104,6 +105,10 @@ export type Inserted =
 
 const SHAPE_SIZE = 100
 const TEXT_FONT_TOKEN = '--font-text'
+
+/** A font size a new Text may state, a length or a token. */
+export const TEXT_SIZE =
+  /^(?:\d+(?:\.\d+)?(?:px|pt|rem|em|vw|vh|cqw)|var\(--[\w-]+\))$/
 
 const PAINT_VALUE = /^(?:var\(--[\w-]+\)|#[0-9a-f]{6})$/i
 
@@ -244,8 +249,14 @@ export function elementMarkup(
   }
   const box = (shape: ShapeSize) => `${size(shape)}; background: ${fill}`
   switch (element.kind) {
-    case 'text':
-      return `<p data-name="Text" style="font-family: ${font}; width: fit-content"></p>`
+    case 'text': {
+      const { size: type } = element
+      if (type !== undefined && !TEXT_SIZE.test(type)) {
+        throw new Error(`Unexpected text size ${type}`)
+      }
+      const sized = type === undefined ? '' : `font-size: ${type}; `
+      return `<p data-name="Text" style="font-family: ${font}; ${sized}width: fit-content"></p>`
+    }
     case 'rectangle':
       return `<div data-name="Rectangle" style="${box(element)}"></div>`
     case 'ellipse':
@@ -1143,18 +1154,13 @@ const CENTERING = [
   { property: 'justify-content', value: 'center' },
 ] as const
 
-/** A placement, with the centering it added to the shape it went in. */
-export type CenteredPlaced =
-  | (Extract<Placed, { ok: true }> & { readonly centered?: Centered })
-  | EditRefused
-
 /**
  * Centers a text just placed into an empty `div`, as a drawn shape is, both
  * ways in the shape's flow, with no margin on the text, leaving a parent that
  * holds anything else as it was. Answers what it added to the shape.
  */
-export function centerInShape(source: string, index: number): CenteredPlaced {
-  const unchanged: CenteredPlaced = {
+export function centerInShape(source: string, index: number): Placed {
+  const unchanged: Placed = {
     ok: true,
     html: source,
     spans: [],
@@ -1206,17 +1212,28 @@ export function centerInShape(source: string, index: number): CenteredPlaced {
 }
 
 /**
- * Takes back the centering an unused Text left on its shape, dropping only a
- * declaration the shape still states as written, null where none is.
+ * Takes back what an unused Text wrote on what held it, dropping only a
+ * declaration still stated as written, null where none is. An anchor another
+ * placed element took up since stays.
  */
 export function uncenterShape(
   source: string,
   { index, declarations }: Centered,
 ): Placed | null {
-  const shape = parseFrame(source).elements[index]
-  const style = shape ? (rawAttribute(source, shape, 'style') ?? '') : ''
+  const { elements } = parseFrame(source)
+  const shape = elements[index]
+  const styleOf = (element: Element) =>
+    rawAttribute(source, element, 'style') ?? ''
+  const style = shape ? styleOf(shape) : ''
+  const inside = shape
+    ? elements.slice(index + 1, index + 1 + descendants(shape))
+    : []
+  const anchors = inside.some((element) =>
+    declaredValues(styleOf(element), 'position').includes('absolute'),
+  )
   const left = declarations.flatMap(({ property, value, was = '' }) =>
-    declaredValues(style, property).at(-1) === value
+    declaredValues(style, property).at(-1) === value &&
+    !(property === 'position' && anchors)
       ? [{ property, value: was }]
       : [],
   )

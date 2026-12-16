@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { type Mirrored, mirroredSchema } from './live-element'
 import type { FramePoint } from './messages'
 
 /** The line the drop line draws at a gap, in frame pixels, zero thick across its axis. */
@@ -17,13 +18,15 @@ export interface Gap {
   before: number | null
   /** Whether the container lays its children out along x, where a divider draws vertical. */
   row: boolean
-  /** Whether the container lays its children out as flex or grid, where a placed element joins that flow. */
+  /** Whether a placed element joins the container's flex or grid flow, false for a Text in a shape only the Text tool centered. */
   flow: boolean
   /**
    * Where a free element's `left` and `top` count from, the container's padding
    * box unless it is `body`, else the nearest positioned ancestor or the origin.
    */
   origin: FramePoint
+  /** The axes the container draws what it holds mirrored on, where offsets count the other way from `origin`, absent for none. */
+  mirrored?: Mirrored
   /** The container's content width in frame pixels, which a placed file is capped at. */
   room: number
   line: GapLine
@@ -59,6 +62,7 @@ export const shownGapSchema: z.ZodType<ShownGap | null> = z
       row: z.boolean(),
       flow: z.boolean(),
       origin: z.object({ x: finite, y: finite }),
+      mirrored: mirroredSchema.optional(),
       room: finite,
       line: z.object({ x: finite, y: finite, width: finite, height: finite }),
       nested: z.literal(true).optional(),

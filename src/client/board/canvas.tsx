@@ -25,7 +25,6 @@ import type { FramePoint } from '@/shared/frame-bridge/messages'
 import { drawnExtent } from '@/shared/frame-widths'
 import type { Finding } from '@/shared/records/check'
 import type { Claim } from '@/shared/records/claims'
-import type { Centered } from '@/shared/records/edit'
 import type { FrameRecord, PageRecord } from '@/shared/records/list'
 
 import { useDwell } from './changes/dwell'
@@ -82,7 +81,7 @@ import { useMenuActions } from './menus/actions'
 import { CanvasMenu } from './menus/canvas'
 import { followSpacePan, modeStore, useMode } from './mode'
 import { NotesLayer } from './notes/markers'
-import { pickAt } from './notes/pick'
+import { type BoardPoint, pickAt } from './notes/pick'
 import { closeNote, notesUi, useNoteTool } from './notes/tool'
 import { type ClientPoint, useAssetDrop } from './place/asset-drop'
 import { DropGhost } from './place/drop-ghost'
@@ -100,6 +99,7 @@ import {
   deleteOnLeave,
   placeElement,
   placeFile,
+  type Unused,
 } from './place/write'
 import { enteredStore } from './play/entered'
 import { KeepBar } from './play/keep-bar'
@@ -216,7 +216,7 @@ export function Canvas({
   const picks = useRef(0)
   // Kept, since a double-click's first press selects the frame before it arrives.
   const pressedOn = useRef<ElementKey | null>(null)
-  // The in-place text edit open or waiting on a frame's reload, which a press inside keeps.
+  // The in-place text edit open or waiting, on a frame's reload or with a placed Text on the inspector, which a press inside keeps.
   const editing = useRef<{ key: ElementKey; edit: TextEditing } | null>(null)
   useEffect(
     () => () => {
@@ -832,51 +832,69 @@ export function Canvas({
     toBoard,
   })
 
-  /** Opens a double-click's or a placed Text's text for typing, at the run `at` picks. */
-  const editText = (
-    key: ElementKey,
-    waits: boolean,
-    at?: FramePoint,
-    /** What a placed Text's insert wrote on its shape, taken back once it ends unused. */
-    uncenter?: Centered,
-  ): Promise<boolean> => {
-    if (!layer) return Promise.resolve(false)
-    // A text with a break carries its white-space beside it, as one undo step.
-    const write: WriteText = ([change, ...rest]) =>
-      !change
-        ? Promise.resolve(false)
-        : rest.length === 0
-          ? writeElement(page.ref, key, change)
-          : writeElements(
-              page.ref,
-              [change, ...rest].map((each) => ({ key, change: each })),
-            )
+  // A text with a break carries its white-space beside it, as one undo step.
+  const writeText: WriteText = ([change, ...rest], at) =>
+    !change
+      ? Promise.resolve(false)
+      : rest.length === 0
+        ? writeElement(page.ref, at, change)
+        : writeElements(
+            page.ref,
+            [change, ...rest].map((each) => ({ key: at, change: each })),
+          )
+
+  /** Opens an element's text for typing, at the run `at` picks, answering false for one holding more than text. */
+  const editText = (key: ElementKey, at?: FramePoint): Promise<boolean> => {
     editing.current?.edit.cancel()
     editing.current = null
-    if (waits) {
-      editing.current = {
-        key,
-        edit: editTextWhenShown(
-          layer,
-          key,
-          write,
-          selectionStore,
-          (leaving) => {
-            if (leaving) deleteOnLeave(key, uncenter)
-            else void deleteElement(page.ref, key, { uncenter })
-          },
-        ),
-      }
-      return Promise.resolve(true)
-    }
-    selectElement(selectionStore, page.ref, key)
-    const edit = editTextInPlace(layer, key, write, { at })
+    if (!layer) return Promise.resolve(false)
+    const edit = editTextInPlace(layer, key, writeText, { at })
     editing.current = { key, edit }
     return edit.opened
   }
 
+  /** Opens a placed Text for typing once its frame shows it, `unused` being what its insert answered. */
+  const editPlaced = (key: ElementKey, unused: Unused) => {
+    editing.current?.edit.cancel()
+    editing.current = null
+    if (!layer) return
+    const edit = editTextWhenShown(
+      layer,
+      key,
+      writeText,
+      selectionStore,
+      (leaving, at) => {
+        if (leaving) deleteOnLeave(at, unused)
+        else void deleteElement(page.ref, at, { unused })
+      },
+    )
+    editing.current = { key, edit }
+  }
+
+  /** Opens the text under a press of the Text tool, false where there is none and true once a later click took over. */
+  const openTextAt = async (at: BoardPoint): Promise<boolean> => {
+    const turn = ++picks.current
+    const drawn = withDrawn(frames)
+    const key = layer
+      ? await pickAtDepth(layer, drawn, at, null, readTree, { deep: true })
+      : null
+    if (turn !== picks.current) return true
+    if (!key) return false
+    const opened = await editText(
+      key,
+      framePoint(drawn, key.frame, at) ?? undefined,
+    )
+    if (!opened) return false
+    selectElement(selectionStore, page.ref, key)
+    modeStore.setState({ tool: 'move' })
+    return true
+  }
+
   useLayoutEffect(() => {
-    openTextRef.current = (key) => void editText(key, false)
+    openTextRef.current = (key) => {
+      selectElement(selectionStore, page.ref, key)
+      void editText(key)
+    }
   })
 
   // One level below what the click picks under the pointer, else edits the held text or turns the model.
@@ -917,8 +935,9 @@ export function Canvas({
         return
       }
       const at = framePoint(drawn, below.frame, { x, y }) ?? undefined
+      selectElement(selectionStore, page.ref, below)
       const opened =
-        (await editText(below, false, at)) || (await turnInPlace(layer, below))
+        (await editText(below, at)) || (await turnInPlace(layer, below))
       if (!opened) selectElement(selectionStore, page.ref, below)
     })
   }
@@ -1131,6 +1150,22 @@ export function Canvas({
                   )
                   return
                 }
+                if (kind === 'text') {
+                  void openTextAt({ x, y }).then(async (opened) => {
+                    if (opened) return
+                    const placed = await placeElement(
+                      layer,
+                      page.ref,
+                      withDrawn(frames),
+                      { x, y },
+                      kind,
+                    )
+                    if (!placed) return
+                    const { centered, step, ...key } = placed
+                    editPlaced(key, { centered, step })
+                  })
+                  return
+                }
                 if (kind) {
                   // A shape drag reads its gap where it started, at the size drawn.
                   const draft = takeDraft()
@@ -1141,12 +1176,7 @@ export function Canvas({
                     draft?.from ?? { x, y },
                     kind,
                     { size: draft?.size, corner: draft?.at },
-                  ).then((placed) => {
-                    // A placed Text opens for typing once its frame shows it.
-                    if (!placed || kind !== 'text') return
-                    const { centered, ...key } = placed
-                    void editText(key, true, undefined, centered)
-                  })
+                  )
                   return
                 }
                 if (sectioning) {

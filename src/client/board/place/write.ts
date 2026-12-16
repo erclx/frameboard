@@ -3,12 +3,11 @@ import { type LiveStore, liveStore } from '@/client/live/store'
 import { type Held, type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
 import { placesFree } from '@/shared/frame-bridge/gap'
-import type { Placement } from '@/shared/frame-bridge/live-element'
+import type { Offsets, Placement } from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
 import { clearOf, drawnExtent } from '@/shared/frame-widths'
 import { elementFrameName, NAME_MAX_LENGTH, nextFreeName } from '@/shared/names'
 import type {
-  Centered,
   ExtractResult,
   InsertResult,
   MoveResult,
@@ -25,6 +24,7 @@ import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
 import { reservedOn } from '../claims/reservations'
 import { WaitDropped, whenFree } from '../claims/waiting'
+import { carriedBy, travelled } from '../element/offsets'
 import { catchUpTree, fetchTree, readTree, treeOf } from '../element/tree'
 import { afterGap, gapAfter, partOfCopy, siblingGap } from '../element/walk'
 import { liveIframe } from '../frame-dom'
@@ -63,8 +63,10 @@ import {
   type LandedSpot,
   landingAt,
   moveGapUnder,
+  offsetsIn,
   spotIn,
 } from './gap'
+import { nextTextSize } from './tool'
 
 /** What a placement tool writes, as `POST /api/frames/insert` names it. */
 export type PlacedKind =
@@ -108,10 +110,11 @@ const COPY_STEP = 16
 /** The side a Rectangle or an Ellipse takes with no drag, as the insert route writes it. */
 const SHAPE_SIDE = 100
 
-/** An element a tool placed, with the centering a Text wrote on the shape it landed in. */
-export interface PlacedKey extends ElementKey {
-  centered?: Centered
-}
+/** What a Text's insert answered, which taking it out unused sends back so neither leaves a mark. */
+export type Unused = Pick<InsertResult, 'centered' | 'step'>
+
+/** An element a tool placed, with what a Text's removal unused takes back. */
+export type PlacedKey = ElementKey & Unused
 
 /**
  * Places one element at the gap under a point in the frame's turn, free where
@@ -152,25 +155,30 @@ export async function placeElement(
   const spot = free
     ? {
         ...(copied ??
-          spotFor(kind, fit?.corner ?? point, under, !corner && !size)),
+          spotFor(kind, fit?.corner ?? point, under, {
+            size: size ?? fit?.size,
+            clicked: !corner && !size,
+          })),
         // The gap chose a free spot on its own, so a parent that cannot take it joins the flow instead.
         orFlow: true,
       }
     : undefined
   const element =
-    kind === 'component'
-      ? { kind, name: component }
-      : kind === 'asset' && asset
-        ? {
-            kind,
-            path: asset.path,
-            ...(size ?? fit?.size ?? placedSize(asset.natural, gap.room)),
-          }
-        : kind === 'divider'
-          ? { kind, vertical: gap.row }
-          : kind === 'text' || !size
-            ? { kind }
-            : { kind, ...size }
+    kind === 'text'
+      ? { kind, size: await nextTextSize(page.split('/')[0] ?? page) }
+      : kind === 'component'
+        ? { kind, name: component }
+        : kind === 'asset' && asset
+          ? {
+              kind,
+              path: asset.path,
+              ...(size ?? fit?.size ?? placedSize(asset.natural, gap.room)),
+            }
+          : kind === 'divider'
+            ? { kind, vertical: gap.row }
+            : !size
+              ? { kind }
+              : { kind, ...size }
   return writeAtGap(
     under,
     'Nothing placed',
@@ -253,24 +261,26 @@ export function ghostFor(
 }
 
 /**
- * The `left` and `top` an element placed out of the flow at `point` takes,
- * against the box the gap's container anchors it to. A clicked shape centers
+ * The `left` and `top` an element placed out of the flow at `point` takes in
+ * the gap's container, at its size once that is known. A clicked shape centers
  * on the point, so it sits under the pointer.
  */
 function spotFor(
   kind: PlacedKind,
   point: BoardPoint,
-  { frame, gap }: FrameGap,
-  clicked: boolean,
+  under: FrameGap,
+  { size, clicked }: { size?: AssetSize; clicked: boolean },
 ): { left: number; top: number } {
-  const centered = clicked && (kind === 'rectangle' || kind === 'ellipse')
-  const inset = centered ? SHAPE_SIDE / 2 : 0
+  const shape = clicked && (kind === 'rectangle' || kind === 'ellipse')
+  const side = shape ? SHAPE_SIDE : 0
   const round = (value: number) => Math.round(value * 100) / 100
-  const page = pageBox(frame.box, frame.device, frame.turn)
-  return {
-    left: round(point.x - page.x - gap.origin.x - inset),
-    top: round(point.y - page.y - gap.origin.y - inset),
-  }
+  const { left, top } = offsetsIn(under, {
+    x: point.x - side / 2,
+    y: point.y - side / 2,
+    width: size?.width ?? side,
+    height: size?.height ?? side,
+  })
+  return { left: round(left), top: round(top) }
 }
 
 /**
@@ -685,7 +695,7 @@ export async function copyElement(
 export async function copyPlaced(
   page: string,
   key: ElementKey,
-  offsets: { left: number; top: number },
+  { left, top }: { left: number; top: number },
   {
     tree = treeAtHash,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
@@ -703,7 +713,7 @@ export async function copyPlaced(
     page,
     key,
     { parent: row.parent ?? body, before: null },
-    offsets,
+    { left, top },
     { ...deps, notify },
   )
 }
@@ -711,7 +721,7 @@ export async function copyPlaced(
 /** One of several elements an Alt drag copies, and where its copy sits when it is out of the flow. */
 export interface CopiedElement {
   key: ElementKey
-  at?: { left: number; top: number }
+  at?: Offsets
 }
 
 /**
@@ -747,7 +757,7 @@ export async function copyGroup(
           kind: 'copies',
           items: elements.map(({ key: { index }, at }) => ({
             index,
-            ...(at ? { at } : {}),
+            ...(at ? { at: { left: at.left, top: at.top } } : {}),
           })),
         },
       },
@@ -761,16 +771,16 @@ export async function copyGroup(
 /** A selected element Ctrl+D copies, with the `left` and `top` it holds when placed out of the flow. */
 export interface DuplicatedElement {
   key: ElementKey
-  placed: { left: number; top: number } | null
+  placed: Offsets | null
 }
 
 /**
  * The copies the last Ctrl+D landed, where each placed one landed, and how far
- * from its original, kept in this tab while the selection stays on them.
+ * across the page from its original, kept in this tab while the selection stays on them.
  */
 let lastDuplicate: {
   frame: string
-  landed: ReadonlyMap<number, { left: number; top: number } | null>
+  landed: ReadonlyMap<number, Offsets | null>
   step: { dx: number; dy: number }
   stop: () => void
 } | null = null
@@ -808,10 +818,8 @@ function repeatStep(elements: readonly DuplicatedElement[]): {
   for (const { key, placed } of elements) {
     const landed = last.landed.get(key.index)
     if (placed && landed) {
-      return {
-        dx: last.step.dx + placed.left - landed.left,
-        dy: last.step.dy + placed.top - landed.top,
-      }
+      const { dx, dy } = travelled(landed, placed)
+      return { dx: last.step.dx + dx, dy: last.step.dy + dy }
     }
   }
   return last.step
@@ -833,9 +841,7 @@ export async function duplicateElements(
     .toSorted((a, b) => a.key.index - b.key.index)
     .map(({ key, placed }) => ({
       key,
-      ...(placed
-        ? { at: { left: placed.left + step.dx, top: placed.top + step.dy } }
-        : {}),
+      ...(placed ? { at: carriedBy(placed, step.dx, step.dy) } : {}),
     }))
   const copied = await copyGroup(page, items, deps)
   forgetDuplicate()
@@ -1176,8 +1182,13 @@ async function writeAtGap(
     deps,
   )
   if (!answer) return null
-  const centered = 'centered' in answer ? answer.centered : undefined
-  return { ...keyOf(answer), ...(centered ? { centered } : {}) }
+  // A move answers neither.
+  const { centered, step }: InsertResult = answer
+  return {
+    ...keyOf(answer),
+    ...(centered ? { centered } : {}),
+    ...(step === undefined ? {} : { step }),
+  }
 }
 
 /**
@@ -1238,8 +1249,16 @@ async function writeShifting<T extends { hash: string }>(
 }
 
 type DeleteDeps = Omit<PlaceDeps, 'mode'> & {
-  /** The centering one unused Text wrote on its shape, taken back in the same step. */
-  uncenter?: Centered
+  /** What the insert of the one Text deleted answered, set when it was never used. */
+  unused?: Unused
+}
+
+/** What the removal of an unused Text sends beside its address. */
+function takenBack({ centered, step }: Unused = {}) {
+  return {
+    ...(centered ? { uncenter: centered } : {}),
+    ...(step === undefined ? {} : { step }),
+  }
 }
 
 /**
@@ -1261,7 +1280,7 @@ export function deleteElement(
  */
 export function deleteOnLeave(
   key: ElementKey,
-  uncenter?: Centered,
+  unused?: Unused,
   send: typeof fetch = fetch,
 ) {
   void send('/api/frames/remove', {
@@ -1272,7 +1291,7 @@ export function deleteOnLeave(
       ref: key.frame,
       index: key.index,
       hash: key.hash,
-      ...(uncenter ? { uncenter } : {}),
+      ...takenBack(unused),
     }),
   }).catch(() => {})
 }
@@ -1311,7 +1330,7 @@ export async function deleteElements(
     live = liveStore,
     send = fetch,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
-    uncenter,
+    unused,
   }: DeleteDeps = {},
 ): Promise<boolean> {
   const [key] = keys
@@ -1343,7 +1362,7 @@ export async function deleteElements(
                     ref,
                     index: key.index,
                     hash: from,
-                    ...(uncenter ? { uncenter } : {}),
+                    ...takenBack(unused),
                   }
                 : { ref, indexes: keys.map(({ index }) => index), hash: from },
               'POST',

@@ -28,6 +28,7 @@ import { hasBox, useGhosts, useMeasures } from './measures'
 import { useLiveMedia } from './media'
 import { MediaBar } from './media-bar'
 import { ModelHandles } from './model-handles/handles'
+import { isNewText, newTextStore } from './new-text'
 import {
   drawsOverflow,
   droppedOnLeave,
@@ -35,7 +36,7 @@ import {
   pictureUrl,
 } from './overflow'
 import { rotatingStore } from './rotate'
-import { editingTextStore, newTextStore } from './text-in-place'
+import { editingTextStore } from './text-in-place'
 import { useElementTree, useHolder } from './tree'
 import { TurnSurface } from './turn-surface'
 
@@ -674,7 +675,8 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   const [measure] = useMeasures(container, element ? [element] : []) ?? []
   const rect = measure && hasBox(measure) ? measure.box : null
   const held = useStore(heldStore, (state) => state.held)
-  const typing = useStore(newTextStore, (state) => state.key)
+  const isNew = useStore(newTextStore, (state) => isNewText(state, element))
+  const ringed = useStore(newTextStore, (state) => state.drawn > 0)
   const edited = useStore(editingTextStore, (state) => state.key)
   // A canvas turn shows its angle where the size sits, as a resize shows its size.
   const turned = useStore(rotatingStore, (state) =>
@@ -701,10 +703,11 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   if (!at || !drawn) return null
   const box = { ...drawn, x: at.x + drawn.x, y: at.y + drawn.y }
   const read = rect ? (measure?.read ?? null) : (held?.read ?? null)
-  // A placed Text open for typing draws a caret alone, its box kept for a press to read.
-  const bare = typing !== null && sameKey(typing, element)
+  // A placed Text draws nothing until its hint gives it a box to ring, which is kept for a press to read.
+  const bare = isNew && !ringed
   // A text open for typing takes the edit ring, further off it, with no marks or chip.
-  const typed = !bare && edited !== null && sameKey(edited, element)
+  const typed =
+    (isNew && ringed) || (edited !== null && sameKey(edited, element))
   const offset = typed ? EDIT_OFFSET : OUTLINE_OFFSET
   const locked = measure?.locked === true
   const marked =

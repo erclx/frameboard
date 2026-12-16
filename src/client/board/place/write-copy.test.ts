@@ -407,6 +407,45 @@ describe('duplicating elements on Ctrl+D', () => {
     })
   })
 
+  it('repeats the step across the page for copies whose parents count it differently', async () => {
+    const mirrored = { x: true, y: false }
+    const { sent, send } = copies([6, 7], [8, 9])
+    const flipped = { left: 60, top: 60, mirrored }
+    await duplicateElements(
+      'studio/home',
+      [
+        { key: FIRST, placed: flipped },
+        { key: SECOND, placed: { left: 10, top: 20 } },
+      ],
+      deps(send),
+    )
+
+    // Both copies nudged 30 px right, which counts down from the flipped parent's far side.
+    await duplicateElements(
+      'studio/home',
+      [
+        {
+          key: { ...FIRST, index: 6, hash: MOVED },
+          placed: { ...flipped, left: 30 },
+        },
+        {
+          key: { ...FIRST, index: 7, hash: MOVED },
+          placed: { left: 40, top: 20 },
+        },
+      ],
+      deps(send),
+    )
+
+    expect(sent[1]).toMatchObject({
+      element: {
+        items: [
+          { index: 6, at: { left: 0, top: 60 } },
+          { index: 7, at: { left: 70, top: 20 } },
+        ],
+      },
+    })
+  })
+
   it('keeps repeating that offset while the copies stay put', async () => {
     const { sent, send } = copies([6], [7], [8])
     await duplicateElements(

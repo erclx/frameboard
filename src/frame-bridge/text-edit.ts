@@ -4,6 +4,8 @@ import {
   type TextEditEnd,
 } from '@/shared/frame-bridge/messages'
 
+import { hintIn } from './text-hint'
+
 /**
  * Hides the browser's focus ring on the edited element, since the board draws
  * its own around it, answering what puts the element's own outline back.
@@ -101,10 +103,12 @@ export function openTextEdit(
   if (before !== source) element.textContent = before
   // An element with no text lays out no line, so the caret would draw none.
   if (blank) element.style.minHeight = '1lh'
+  const hint = blank ? hintIn(element) : null
   let open = true
 
   const close = () => {
     open = false
+    hint?.end()
     if (blank) element.style.minHeight = minHeight
     showRing()
     element.removeAttribute('contenteditable')
@@ -112,6 +116,7 @@ export function openTextEdit(
     showSpace()
     element.removeEventListener('keydown', keydown)
     element.removeEventListener('paste', paste)
+    element.removeEventListener('input', typed)
     element.removeEventListener('blur', commit)
     window.removeEventListener('pagehide', unload)
   }
@@ -172,6 +177,9 @@ export function openTextEdit(
       (event.clipboardData?.getData('text/plain') ?? '').replace(BREAKS, '\n'),
     )
   }
+  function typed() {
+    hint?.follow()
+  }
   const insert = (text: string) => {
     const range = getSelection()?.getRangeAt(0)
     if (!range || !element.contains(range.commonAncestorContainer)) return
@@ -191,6 +199,7 @@ export function openTextEdit(
     // A last newline draws no line, so a placeholder gives the caret one to trim later.
     const placeholder = after === '' && text.endsWith('\n') ? '\n' : ''
     element.textContent = value.slice(0, start) + text + (after || placeholder)
+    typed()
     const caret = document.createRange()
     caret.setStart(element.firstChild ?? element, start + text.length)
     caret.collapse(true)
@@ -211,6 +220,7 @@ export function openTextEdit(
   element.setAttribute(EDITING, '')
   element.addEventListener('keydown', keydown)
   element.addEventListener('paste', paste)
+  element.addEventListener('input', typed)
   element.addEventListener('blur', commit)
   window.addEventListener('pagehide', unload)
   element.focus()

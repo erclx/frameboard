@@ -9,6 +9,7 @@ import { shownHashOf } from '../bridge/shown'
 import type { ElementKey } from '../selection'
 import { heldOutline, holdOutline } from './held'
 import { useGhosts, useMeasures } from './measures'
+import { newTextStore } from './new-text'
 import {
   cornerSize,
   dragSize,
@@ -24,7 +25,6 @@ import {
   startGroupEdit,
   startPlacedMove,
 } from './resize'
-import { newTextStore } from './text-in-place'
 
 const BOX = { x: 100, y: 100, width: 200, height: 100 }
 const UNCROSSED = { x: false, y: false }
@@ -122,6 +122,18 @@ describe('resizedOffsets', () => {
         y: true,
       }),
     ).toEqual({ left: -40, top: -10 })
+  })
+
+  it('moves the offset an east drag grows away from in a parent mirrored across', () => {
+    expect(
+      resizedOffsets(
+        { ...PLACED, mirrored: { x: true, y: false } },
+        BOX,
+        'e',
+        { width: 240, height: 100 },
+        false,
+      ),
+    ).toMatchObject({ left: -20, top: 30 })
   })
 
   it('answers null for a drag pinning the top left', () => {

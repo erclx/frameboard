@@ -354,6 +354,12 @@ export interface BridgeOps {
   restamp: { args: { hash: string }; value: boolean; push: never }
   /** Opens the element's text for typing, answering whether it opened, and pushes how the edit ends. */
   'text-edit': { args: TextEditArgs; value: boolean; push: TextEditEnd }
+  /**
+   * Draws the hint in a Text holding no letter, with no caret, until closed,
+   * answering false for one that holds words and null when the frame shows
+   * other bytes or nothing there.
+   */
+  'text-hint': { args: ElementAddress; value: boolean | null; push: never }
   /** Moves an open edit's caret, by its request id, to a point in its text, answering whether the point fell in it. */
   'text-caret': {
     args: { edit: string; at: FramePoint }
@@ -546,6 +552,7 @@ const OPS: readonly string[] = [
   'takes-clicks',
   'text-caret',
   'text-edit',
+  'text-hint',
   'text-written',
   'theme',
   'unwrap-places',
@@ -834,6 +841,7 @@ const SCHEMAS: {
     value: z.boolean(),
     push: textEditEndSchema,
   },
+  'text-hint': { args: addressSchema, value: z.boolean().nullable() },
   'text-caret': {
     args: z.object({ edit: z.string(), at: pointSchema }),
     value: z.boolean(),

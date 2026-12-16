@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 import type { StepAttributes } from '@/shared/present-steps'
 
+import type { FramePoint } from './messages'
+
 // What the frame reads off its live elements and the board draws or edits
 // from, each shape beside the schema the board parses a reply against.
 
@@ -183,10 +185,18 @@ export interface ResizeRead {
   sizing: ContainerSizing | null
 }
 
+/** The axes a flip mirrors, on one element or over several counted together. */
+export interface Mirrored {
+  x: boolean
+  y: boolean
+}
+
 /** A placed element's `left` and `top` in its frame's CSS pixels. */
 export interface Offsets {
   left: number
   top: number
+  /** The axes the element's parent draws mirrored, where its offsets count the other way, absent for none. */
+  mirrored?: Mirrored
 }
 
 /** A box in a frame's viewport, rounded to whole pixels as the overlay draws it. */
@@ -210,6 +220,8 @@ export interface LiftedBox {
   parent: number
   x: number
   y: number
+  /** The point its offsets count to in a container that mirrors it, past its far sides. */
+  far: FramePoint
   /** The size it rendered at in the flow, left out where its words size it. */
   width?: number
   height?: number
@@ -308,6 +320,48 @@ export function scaleOf(scale: string): { x: number; y: number } | null {
   return factors.length > 3 || z !== 1 ? null : { x, y }
 }
 
+/**
+ * The axes an element's own `scale` and `transform` mirror what it holds on,
+ * computed or as a file states them. A half turn mirrors neither, since what
+ * it holds still reads once the page is turned.
+ */
+export function mirrorsOf(scale: string, transform: string): Mirrored {
+  const { x, y } = scaleOf(scale.trim()) ?? { x: 1, y: 1 }
+  let mirrored: Mirrored = { x: x < 0, y: y < 0 }
+  for (const [, name = '', list = ''] of transform.matchAll(
+    /([a-z0-9]+)\(([^)]*)\)/gi,
+  )) {
+    mirrored = mirroredThrough(
+      mirrored,
+      mirrorsOfFunction(
+        name.toLowerCase(),
+        list.split(/[\s,]+/).map(parseFloat),
+      ),
+    )
+  }
+  return mirrored
+}
+
+/** The axes one transform function mirrors. */
+function mirrorsOfFunction(name: string, values: readonly number[]): Mirrored {
+  const [first = 1, second = first] = values
+  if (name === 'scalex') return { x: first < 0, y: false }
+  if (name === 'scaley') return { x: false, y: first < 0 }
+  if (name === 'scale' || name === 'scale3d') {
+    return { x: first < 0, y: second < 0 }
+  }
+  if (name !== 'matrix' && name !== 'matrix3d') return { x: false, y: false }
+  const [a = 1, b = 0] = values
+  const [c = 0, d = 1] = values.slice(name === 'matrix' ? 2 : 4)
+  if (a * d - b * c >= 0) return { x: false, y: false }
+  return a < 0 ? { x: true, y: false } : { x: false, y: true }
+}
+
+/** The axes drawn mirrored through one flip inside another, two on one axis canceling out. */
+export function mirroredThrough(outer: Mirrored, inner: Mirrored): Mirrored {
+  return { x: outer.x !== inner.x, y: outer.y !== inner.y }
+}
+
 /** Whether a computed `transform` matrix moves the element, reading any other value as one that may. */
 export function translates(transform: string): boolean {
   if (transform === 'none' || transform === '') return false
@@ -358,7 +412,16 @@ const resizeReadSchema: z.ZodType<ResizeRead> = z.object({
   sizing: z.object({ layout: liveLayoutSchema, fills: z.boolean() }).nullable(),
 })
 
-const offsetsSchema = z.object({ left: finite, top: finite })
+export const mirroredSchema: z.ZodType<Mirrored> = z.object({
+  x: z.boolean(),
+  y: z.boolean(),
+})
+
+const offsetsSchema = z.object({
+  left: finite,
+  top: finite,
+  mirrored: mirroredSchema.optional(),
+})
 
 const measuredBoxSchema = z.object({
   x: finite,
@@ -386,6 +449,7 @@ export const liftedBoxSchema: z.ZodType<LiftedBox | null> = z
     parent: index,
     x: finite,
     y: finite,
+    far: z.object({ x: finite, y: finite }),
     width: finite.optional(),
     height: finite.optional(),
     line: z.enum(['nowrap', 'wrap']).optional(),

@@ -9,7 +9,7 @@ How you add an element to a frame and change its size and place.
 
 ## Text and shapes
 
-The Text and Shape tools drop a paragraph, rectangle, ellipse, or divider where you click, a drag sizing a rectangle or ellipse. A new Text opens empty under a caret, and one you leave empty is taken out. A blue line marks where it joins a row or column, and a dashed box follows the pointer where it lands freely.
+The Text and Shape tools drop a paragraph, rectangle, ellipse, or divider where you click, a drag sizing a rectangle or ellipse. A blue line marks where it joins a row or column, and a dashed box follows the pointer where it lands freely.
 
 Drag an element to move it. In a frame or a container with no row, column, or grid, it follows the pointer and stays where you let go, as Absolute, while what was below it closes up. Press Delete to take it out, or double-click or press Enter on selected text to retype it, a click inside it moving the caret and Enter adding a line. A click anywhere else ends the edit. Alt+Shift+ArrowUp and ArrowDown step it among its siblings.
 
@@ -25,6 +25,16 @@ Drag a corner or an edge of selected upright text, a shape, an image, a video, a
 Drag a handle past the opposite side to flip the element, or double-click an edge to set that side to Hug. Press just outside a corner and drag to turn it about its center, Shift snapping to 15 degrees and the size chip showing the angle.
 
 - Inline text and a divider draw no corner marks, nor does anything under 24px on a side, whose outline corner still resizes it
+
+## New text
+
+A new Text shows "Type something" until your first letter. It starts at 32 px, then at the size you last set on any text in this tab.
+
+- Set its size, font, or color before you type, then press Enter in a field or click the Text to type in it
+- A Text you leave empty is taken out, with nothing left to undo
+- A click with the Text tool on a text opens it rather than adding another
+- A second Text in a shape lands where you click, and the first stays centered, while a row or column you laid out takes every Text into its flow
+- Text placed in or moved to a flipped shape reads the right way round, and flipping a shape mirrors the text already in it
 
 ## Where a new element lands
 

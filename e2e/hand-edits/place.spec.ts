@@ -54,6 +54,19 @@ test.describe('placing text and shapes into a frame', () => {
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   }
 
+  /** The screen point on the hero's bare body under all it holds, where a Text lands free. */
+  async function belowAll(page: Page) {
+    const last = await hero(page).locator('[data-name="Caption"]').boundingBox()
+    if (!last) throw new Error('The caption has no box on screen')
+    return { x: last.x + last.width / 2, y: last.y + last.height + 40 }
+  }
+
+  /** Waits for the hero's iframe to show the bytes its file holds. */
+  const showsFile = (page: Page) =>
+    expect
+      .poll(() => shownHash(page))
+      .toBe(createHash('sha256').update(read()).digest('hex'))
+
   test('a rectangle lands between two children of a row as one tag, is selected, and undoes to its frame', async ({
     page,
   }) => {
@@ -460,13 +473,13 @@ test.describe('placing text and shapes into a frame', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
     const headline = await centerOf(page, 'h1')
+    const bare = await belowAll(page)
 
     await tools(page).getByRole('button', { name: 'Text' }).click()
-    // On the headline's lower half, clear of the point the double-click below opens.
-    await page.mouse.click(headline.x, headline.y + 8)
+    await page.mouse.click(bare.x, bare.y)
     const placed = hero(page).locator('[data-name="Text"]')
     await expect(placed).toBeFocused()
-    // A caret alone, with no word in it and no size chip around it.
+    // No word in it and no size chip around it.
     await expect(placed).toHaveText('')
     await expect(
       page.locator('[data-element-selection] [data-chip]'),
@@ -478,13 +491,11 @@ test.describe('placing text and shapes into a frame', () => {
     await expect
       .poll(read)
       .toMatch(
-        /<p data-name="Text" style="font-family: var\(--font-text\); width: fit-content; margin: 0; position: absolute; left: [\d.]+px; top: [\d.]+px">Hello<\/p>/,
+        /<p data-name="Text" style="font-family: var\(--font-text\); font-size: 32px; width: fit-content; margin: 0; position: absolute; left: [\d.]+px; top: [\d.]+px">Hello<\/p>/,
       )
 
     // The pick vouches only for bytes the frame shows, so it waits out the reload.
-    await expect
-      .poll(() => shownHash(page))
-      .toBe(createHash('sha256').update(read()).digest('hex'))
+    await showsFile(page)
     // The first double-click selects the text, and the next opens it.
     await page.mouse.dblclick(headline.x, headline.y)
     // The placed Text was selected before, so its row, not an outline, says the step landed.
@@ -511,10 +522,10 @@ test.describe('placing text and shapes into a frame', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
     const original = read()
-    const headline = await centerOf(page, 'h1')
+    const bare = await belowAll(page)
 
     await tools(page).getByRole('button', { name: 'Text' }).click()
-    await page.mouse.click(headline.x, headline.y + 8)
+    await page.mouse.click(bare.x, bare.y)
     await expect(hero(page).locator('[data-name="Text"]')).toBeFocused()
     await expect.poll(read).toContain('data-name="Text"')
     await page.keyboard.press('Escape')
@@ -522,16 +533,225 @@ test.describe('placing text and shapes into a frame', () => {
     await expect.poll(read).toBe(original)
   })
 
-  test('one click on a shape after a blank Text selects that shape', async ({
+  test('a Text takes a size before its first letter, and the next one starts at it', async ({
     page,
   }) => {
-    // The Text lands before the row in the file, so its removal shifts the shape's index.
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    const bare = await belowAll(page)
+    const placed = hero(page).locator('[data-name="Text"]')
+    const size = page.getByRole('textbox', { name: 'Font size' })
+
+    await tools(page).getByRole('button', { name: 'Text' }).click()
+    await page.mouse.click(bare.x, bare.y)
+    await expect(placed).toBeFocused()
+    await expect(size).toHaveValue('32')
+    await size.click()
+    await page.keyboard.type('48')
+    await expect(placed).toHaveCount(1)
+    await page.keyboard.press('Enter')
+
+    // Its reload brings the caret back where the size was set.
+    await expect(placed).toBeFocused()
+    await page.keyboard.type('Big')
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(read)
+      .toMatch(/<p data-name="Text" style="[^"]*font-size: 48px;[^"]*">Big</)
+    await showsFile(page)
+
+    await tools(page).getByRole('button', { name: 'Text' }).click()
+    await page.mouse.click(bare.x, bare.y + 60)
+    await expect.poll(() => read().match(/font-size: 48px/g)).toHaveLength(2)
+  })
+
+  test('a Text styled and then left blank leaves no mark in the file or on undo', async ({
+    page,
+  }) => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
     const original = read()
-    const headline = await centerOf(page, 'h1')
+    const bare = await belowAll(page)
+    const placed = hero(page).locator('[data-name="Text"]')
+
     await tools(page).getByRole('button', { name: 'Text' }).click()
-    await page.mouse.click(headline.x, headline.y - 8)
+    await page.mouse.click(bare.x, bare.y)
+    await expect(placed).toBeFocused()
+    await page.getByRole('textbox', { name: 'Font size' }).click()
+    await page.keyboard.type('48')
+    // The press on the canvas takes the field's value on its way.
+    await page.mouse.click(bare.x + 80, bare.y + 60)
+
+    await expect(placed).toHaveCount(0)
+    await expect.poll(read).toBe(original)
+    await expect(page.getByRole('button', { name: 'Undo' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+  })
+
+  for (const state of ['with its caret open', 'after a size was set']) {
+    test(`a click on Undo takes a blank Text out alone ${state}`, async ({
+      page,
+    }) => {
+      await page.goto(await server.ticketUrl())
+      await page.goto(`${server.url}/p/webapp/home`)
+      const bare = await belowAll(page)
+      await tools(page).getByRole('button', { name: 'Rectangle' }).click()
+      await page.mouse.click(bare.x - 100, bare.y + 60)
+      await expect.poll(read).toContain('data-name="Rectangle"')
+      await showsFile(page)
+      const drawn = read()
+      const placed = hero(page).locator('[data-name="Text"]')
+      await tools(page).getByRole('button', { name: 'Text' }).click()
+      await page.mouse.click(bare.x + 100, bare.y)
+      await expect(placed).toBeFocused()
+      if (state === 'after a size was set') {
+        await page.getByRole('textbox', { name: 'Font size' }).click()
+        await page.keyboard.type('48')
+        await page.keyboard.press('Tab')
+        await expect.poll(read).toContain('font-size: 48px')
+      }
+
+      await page.getByRole('button', { name: 'Undo' }).click()
+
+      await expect(placed).toHaveCount(0)
+      await expect.poll(read).toBe(drawn)
+
+      await page.getByRole('button', { name: 'Undo' }).click()
+      await expect.poll(read).not.toContain('data-name="Rectangle"')
+    })
+  }
+
+  test('a press of the Text tool on a text opens it', async ({ page }) => {
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    const headline = await centerOf(page, 'h1')
+
+    await tools(page).getByRole('button', { name: 'Text' }).click()
+    await page.mouse.click(headline.x, headline.y)
+    await expect(hero(page).locator('h1')).toBeFocused()
+    await page.keyboard.type('Welcome')
+    await page.keyboard.press('Escape')
+
+    await expect.poll(read).toContain('<h1 data-name="Headline">Welcome</h1>')
+    expect(read()).not.toContain('data-name="Text"')
+  })
+
+  test.describe('in a drawn rectangle', () => {
+    /** Puts one 600 by 300 rectangle where the row was, holding `held`. */
+    async function open(page: Page, look: string, held: string) {
+      writeFileSync(
+        path(),
+        read().replace(
+          ROW,
+          `<div data-name="Card" style="width: 600px; height: 300px; background: var(--muted); ${look}">${held}</div>`,
+        ),
+      )
+      await page.goto(await server.ticketUrl())
+      await page.goto(`${server.url}/p/webapp/home`)
+      const card = hero(page).locator('[data-name="Card"]')
+      await expect(card).toBeVisible()
+      const box = async () => {
+        const drawn = await card.boundingBox()
+        if (!drawn) throw new Error('The card has no box on screen')
+        return drawn
+      }
+      return box()
+    }
+
+    test('a second Text lands where clicked and the first stays centered', async ({
+      page,
+    }) => {
+      const card = await open(
+        page,
+        'display: flex; align-items: center; justify-content: center',
+        '<p data-name="First" style="margin: 0">One</p>',
+      )
+      const first = await centerOf(page, '[data-name="First"]')
+      const at = { x: card.x + card.width * 0.6, y: card.y + card.height * 0.8 }
+
+      await tools(page).getByRole('button', { name: 'Text' }).click()
+      await page.mouse.click(at.x, at.y)
+      const placed = hero(page).locator('[data-name="Text"]')
+      await expect(placed).toBeFocused()
+      await page.keyboard.type('Two')
+      await page.keyboard.press('Escape')
+      await expect.poll(read).toContain('>Two</p>')
+      await showsFile(page)
+
+      const second = await placed.boundingBox()
+      expect(Math.abs((second?.x ?? 0) - at.x)).toBeLessThan(2)
+      expect(Math.abs((second?.y ?? 0) - at.y)).toBeLessThan(2)
+      const after = await centerOf(page, '[data-name="First"]')
+      expect(Math.abs(after.x - first.x)).toBeLessThan(1)
+    })
+
+    test('flipped, a new Text reads the right way round and a drag follows the pointer', async ({
+      page,
+    }) => {
+      const card = await open(
+        page,
+        'position: relative; scale: -1 1',
+        '<div data-name="Box" style="position: absolute; left: 40px; top: 40px; width: 100px; height: 80px; background: #999"></div>',
+      )
+      const dragged = hero(page).locator('[data-name="Box"]')
+      const before = await dragged.boundingBox()
+      if (!before) throw new Error('The box is not drawn')
+      const center = await centerOf(page, '[data-name="Box"]')
+
+      await page.keyboard.down('ControlOrMeta')
+      await page.mouse.click(center.x, center.y)
+      await page.keyboard.up('ControlOrMeta')
+      await expect(page.locator('[data-element-selection]')).toBeVisible()
+      await page.mouse.move(center.x, center.y)
+      await page.mouse.down()
+      await page.mouse.move(center.x - 40, center.y + 20, { steps: 4 })
+      await page.mouse.up()
+      await expect.poll(read).not.toContain('left: 40px; top: 40px')
+      await showsFile(page)
+      const after = await dragged.boundingBox()
+      expect(Math.abs((after?.x ?? 0) - (before.x - 40))).toBeLessThan(2)
+      expect(Math.abs((after?.y ?? 0) - (before.y + 20))).toBeLessThan(2)
+
+      const at = { x: card.x + card.width * 0.6, y: card.y + card.height * 0.8 }
+      await tools(page).getByRole('button', { name: 'Text' }).click()
+      await page.mouse.click(at.x, at.y)
+      const placed = hero(page).locator('[data-name="Text"]')
+      await expect(placed).toBeFocused()
+      await page.keyboard.type('Read me')
+      await page.keyboard.press('Escape')
+      await expect.poll(read).toContain('>Read me</p>')
+      await showsFile(page)
+
+      // The first letter draws left of the last once both flips count.
+      const letters = await placed.evaluate((element) => {
+        const leftOf = (at: number) => {
+          const range = document.createRange()
+          const text = element.firstChild ?? element
+          range.setStart(text, at)
+          range.setEnd(text, at + 1)
+          return range.getBoundingClientRect().left
+        }
+        return [leftOf(0), leftOf(6)]
+      })
+      expect(letters[0]).toBeLessThan(letters[1] ?? 0)
+      const text = await placed.boundingBox()
+      expect(Math.abs((text?.x ?? 0) + (text?.width ?? 0) - at.x)).toBeLessThan(
+        2,
+      )
+    })
+  })
+
+  test('one click on a shape after a blank Text selects that shape', async ({
+    page,
+  }) => {
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    const original = read()
+    const bare = await belowAll(page)
+    await tools(page).getByRole('button', { name: 'Text' }).click()
+    await page.mouse.click(bare.x, bare.y)
     await expect(hero(page).locator('[data-name="Text"]')).toBeFocused()
     const row = await centerOf(page, '[data-name="Row"]')
 
@@ -562,10 +782,10 @@ test.describe('placing text and shapes into a frame', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
     const original = read()
-    const headline = await centerOf(page, 'h1')
+    const bare = await belowAll(page)
 
     await tools(page).getByRole('button', { name: 'Text' }).click()
-    await page.mouse.click(headline.x, headline.y + 8)
+    await page.mouse.click(bare.x, bare.y)
     await expect(hero(page).locator('[data-name="Text"]')).toBeFocused()
     await expect.poll(read).toContain('data-name="Text"')
     await page.reload()
@@ -667,11 +887,11 @@ test.describe('placing text and shapes into a frame', () => {
   }) => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
-    const headline = await centerOf(page, 'h1')
+    const bare = await belowAll(page)
 
     // The block body places the Text freely, so In flow puts it in the flow and Absolute is what takes it out again.
     await tools(page).getByRole('button', { name: 'Text' }).click()
-    await page.mouse.click(headline.x, headline.y + 8)
+    await page.mouse.click(bare.x, bare.y)
     await expect(hero(page).locator('[data-name="Text"]')).toBeFocused()
     await page.keyboard.type('Hello')
     await page.keyboard.press('Escape')
@@ -692,7 +912,7 @@ test.describe('placing text and shapes into a frame', () => {
     await expect
       .poll(read)
       .toContain(
-        '<p data-name="Text" style="font-family: var(--font-text); width: fit-content; margin: 0">Hello</p>',
+        '<p data-name="Text" style="font-family: var(--font-text); font-size: 32px; width: fit-content; margin: 0">Hello</p>',
       )
     await expect
       .poll(() => shownHash(page))
@@ -705,7 +925,7 @@ test.describe('placing text and shapes into a frame', () => {
     await expect
       .poll(read)
       .toMatch(
-        /<p data-name="Text" style="font-family: var\(--font-text\); width: fit-content; margin: 0; position: absolute; left: [\d.]+px; top: [\d.]+px; white-space: nowrap">Hello<\/p>/,
+        /<p data-name="Text" style="font-family: var\(--font-text\); font-size: 32px; width: fit-content; margin: 0; position: absolute; left: [\d.]+px; top: [\d.]+px; white-space: nowrap">Hello<\/p>/,
       )
     await expect
       .poll(() => shownHash(page))

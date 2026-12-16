@@ -8,6 +8,8 @@ import {
   flowOf,
   type LiveElement,
   type LiveLayout,
+  type Mirrored,
+  mirrorsOf,
   type Placement,
   type Rotation,
   scaleOf,
@@ -18,6 +20,7 @@ import { stepAttributes } from '@/shared/present-steps'
 
 import { drawnRect, isCopy, isGivenBox, standCopy } from './drawn-box'
 import type { Handlers } from './handler'
+import { cornerUnder, mirrorsIn, offsetsTo, paddingCorner } from './mirrored'
 
 /** The `class` each element a script of the frame's has restyled held before, null for none. */
 const statedClass = new WeakMap<Node, string | null>()
@@ -185,14 +188,15 @@ function emptyParagraph(element: Element, text: string): boolean {
 /** What a copy's place writes beside its offsets, and how far past them its main draws, its style put back after. */
 function copyStand(
   copy: HTMLElement,
+  mirrored: Mirrored,
 ): FramePoint & { width: number | undefined } {
   const attribute = copy.getAttribute('style')
   const width = standCopy(copy, 'absolute')
-  const tag = copy.getBoundingClientRect()
-  const drawn = drawnRect(copy)
+  const tag = cornerUnder(copy.getBoundingClientRect(), mirrored)
+  const drawn = cornerUnder(drawnRect(copy), mirrored)
   if (attribute === null) copy.removeAttribute('style')
   else copy.setAttribute('style', attribute)
-  return { width, x: drawn.left - tag.left, y: drawn.top - tag.top }
+  return { width, ...offsetsTo(drawn, tag, mirrored) }
 }
 
 function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
@@ -245,21 +249,24 @@ function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
       }
     }
   }
+  const mirrored = mirrorsIn(parent)
   // The padding box an anchor's offsets count from, or the frame's own origin.
-  let originX = style.position === 'fixed' ? 0 : -scrollX
-  let originY = style.position === 'fixed' ? 0 : -scrollY
-  if (anchor) {
-    const box = anchor.getBoundingClientRect()
-    originX = box.left + anchor.clientLeft - anchor.scrollLeft
-    originY = box.top + anchor.clientTop - anchor.scrollTop
-  }
-  const box = drawnRect(element)
-  const stand = isCopy(element) && !free ? copyStand(element) : null
+  const origin = anchor
+    ? paddingCorner(anchor, mirrored)
+    : style.position === 'fixed'
+      ? { x: 0, y: 0 }
+      : { x: -scrollX, y: -scrollY }
+  const offset = offsetsTo(
+    cornerUnder(drawnRect(element), mirrored),
+    origin,
+    mirrored,
+  )
+  const stand = isCopy(element) && !free ? copyStand(element, mirrored) : null
   if (stand) {
     return {
       free,
-      left: Math.round(box.left - originX - stand.x),
-      top: Math.round(box.top - originY - stand.y),
+      left: Math.round(offset.x - stand.x),
+      top: Math.round(offset.y - stand.y),
       width: stand.width ?? null,
       height: null,
       inline,
@@ -269,15 +276,20 @@ function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
     }
   }
   const marginLeft = parseFloat(style.marginLeft) || 0
-  const words = wordsLeft(element, style)
+  const words = wordsSide(element, style, mirrored)
   return {
     free,
-    left: Math.round(box.left - originX - marginLeft),
-    top: Math.round(box.top - originY - (parseFloat(style.marginTop) || 0)),
+    left: Math.round(offset.x - marginLeft),
+    top: Math.round(offset.y - (parseFloat(style.marginTop) || 0)),
     width,
     height,
     inline,
-    wordsLeft: words === null ? null : Math.round(words - originX - marginLeft),
+    wordsLeft:
+      words === null
+        ? null
+        : Math.round(
+            offsetsTo({ x: words, y: 0 }, origin, mirrored).x - marginLeft,
+          ),
     lines: textAlone(element) ? linesOf(element) : null,
     parentHeld: free ? HELD_NONE : parentHeld(element),
   }
@@ -342,21 +354,25 @@ function parentHeld(element: Element): Placement['parentHeld'] {
 }
 
 /**
- * Where a text-only box shrunk to its words would start, or null, since a
- * placement writes no width there and the box's own left would move aligned
- * words to the edge.
+ * The side of the page a text-only box shrunk to its words would count its
+ * `left` to, its right one in a mirrored parent, or null for anything else,
+ * since a placement writes no width there.
  */
-function wordsLeft(
+function wordsSide(
   element: Element,
   style: CSSStyleDeclaration,
+  mirrored: Mirrored,
 ): number | null {
   if (!textAlone(element)) return null
   const words = document.createRange()
   words.selectNodeContents(element)
-  const inset =
-    (parseFloat(style.borderLeftWidth) || 0) +
-    (parseFloat(style.paddingLeft) || 0)
-  return words.getBoundingClientRect().left - inset
+  const { left, right } = words.getBoundingClientRect()
+  const inset = (side: 'Left' | 'Right') =>
+    (parseFloat(style[`border${side}Width`]) || 0) +
+    (parseFloat(style[`padding${side}`]) || 0)
+  // Its own flip puts the far inset at its near side.
+  const near = mirrorsOf(style.scale, style.transform).x ? 'Right' : 'Left'
+  return mirrored.x ? right + inset(near) : left - inset(near)
 }
 
 /**

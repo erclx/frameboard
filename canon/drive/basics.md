@@ -16,9 +16,9 @@ Check that `signup.html` exists and the old name's file is gone.
 
 ## 2. Text
 
-1. Pick Text and click inside the frame, then type `Create account`.
-2. Double-click the text, add ` today` at its end, and press Escape.
-3. Set Font size to 28 in the inspector.
+1. Pick Text, click inside the frame, and see the hint Type something.
+2. Set Font size to 28, press Enter, then type `Create account`.
+3. Double-click the text, add ` today` at its end, and press Escape.
 
 Check that the text reads `Create account today` and carries `font-size: 28px`.
 

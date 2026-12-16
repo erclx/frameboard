@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { isEnabled, useActions, useCommands } from '@/client/actions/registry'
 import { dropWaiting } from '@/client/board/claims/waiting'
+import { endNewText, newTextStore } from '@/client/board/element/new-text'
 import { holdBoxes, withPending } from '@/client/board/geometry/write'
 import {
   createSelectionStore,
@@ -602,6 +603,32 @@ describe('registerHistoryActions', () => {
       }),
     )
   })
+
+  it.each([
+    [true, 0],
+    [false, 1],
+  ])(
+    'lets a placed Text not yet used answer first, its taking out %s leaving %i undo to send',
+    async (taken, sent) => {
+      let undone = 0
+      const { undo } = register(writableWith(1, 0), {
+        calls: {
+          undo: async () => {
+            undone += 1
+            return { page: null, frames: [] }
+          },
+          redo: async () => ({ page: null, frames: [] }),
+        },
+      })
+      const answer = Promise.resolve(taken)
+      newTextStore.setState({ takeOut: () => answer })
+
+      act(undo)
+      await answer
+      await vi.waitFor(() => expect(undone).toBe(sent))
+      endNewText()
+    },
+  )
 
   it('selects the frame rather than an element a redo placed back', async () => {
     const selection = createSelectionStore()

@@ -15,10 +15,9 @@ import {
   scopeOf,
   type StyleDeclaration,
 } from './apply'
-import { type ElementSpan, relocate, spanText } from './element-span'
+import { type ElementSpan, relocate, spanText, swapSpan } from './element-span'
 import { hideElement, type MayShow } from './hide'
 import {
-  type CenteredPlaced,
   ensureViewerScript,
   type ExtractedElement,
   extractElement,
@@ -35,6 +34,7 @@ import {
 import type { Crossed } from './move'
 import { type PartChange, writePartRule } from './part-rule'
 import {
+  type Placed,
   type PlacedSize,
   placeElement,
   type PlaceFacts,
@@ -309,7 +309,7 @@ export type FrameFileInsert =
  * source, as `placeElement` does, so the cascade facts it reads are the
  * inserted source's own.
  */
-export type PlaceInserted = (html: string, index: number) => CenteredPlaced
+export type PlaceInserted = (html: string, index: number) => Placed
 
 /**
  * Writes one new element, refusing a moved hash with no search, since the
@@ -402,16 +402,25 @@ export type FrameFileRemove =
     }
   | EditRefused
 
+/** What an insert of a Text found, which taking it out unused puts back. */
+export interface PlacedOn {
+  /** The frame's hash before it. */
+  readonly hash: string
+  /** The start tag it rewrote on what holds the Text, absent where it rewrote none. */
+  readonly holder?: ElementSpan
+}
+
 /**
- * Takes one element out of a frame file the way `insertFrameFile` writes one
- * in, and what it `centered` back off its shape, refusing a hash the file no
- * longer has as stale, so a retried delete takes out at most one element.
+ * Takes one element out of a frame file, refusing a moved hash as stale so a
+ * retry takes out one at most. What it `centered` comes back off its shape,
+ * byte for byte where that leaves the frame as `placed` found it.
  */
 export function removeFrameFile(
   path: string,
   hash: string,
   index: number,
   centered?: Centered,
+  placed?: PlacedOn,
 ): FrameFileRemove {
   const read = readSource(path)
   if (!read.ok) return read
@@ -419,10 +428,10 @@ export function removeFrameFile(
   const removed = removeElement(read.source, index)
   if (!removed.ok) return removed
   // Only the shape it stood in, which sits ahead of it, so its index holds.
+  const { parent } = removed.span.placement
   const shaped =
-    centered && centered.index === removed.span.placement.parent
-      ? uncenterShape(removed.html, centered)
-      : null
+    asPlacedOn(removed.html, parent, placed) ??
+    (centered?.index === parent ? uncenterShape(removed.html, centered) : null)
   if (shaped && !shaped.ok) return shaped
   const html = shaped?.html ?? removed.html
   if (!replaceFile(path, hash, html)) return stale(path)
@@ -434,6 +443,21 @@ export function removeFrameFile(
     ...(shape ? { shape } : {}),
     remap: takenOut(index, subtreeSize(read.source, index)),
   }
+}
+
+/** The holder's start tag as it was written before the insert, null unless that leaves the whole frame as it was. */
+function asPlacedOn(
+  source: string,
+  index: number,
+  placed: PlacedOn | undefined,
+): Placed | null {
+  if (!placed?.holder) return null
+  const { length: count } = parseFrame(source).elements
+  const { before, after } = placed.holder
+  const back = swapSpan(source, { ...placed.holder, index, count }, 'after')
+  if (!back || contentHash(back.html) !== placed.hash) return null
+  const span = { ...back.span, before: after, after: before }
+  return { ok: true, html: back.html, spans: [span], sized: [] }
 }
 
 /** The file an extracted element's frame goes to, or why it cannot be written. */

@@ -24,6 +24,7 @@ import { carriedAs } from './carry'
 import { drawnRect, drawsBox, isGivenBox } from './drawn-box'
 import type { Handlers } from './handler'
 import { readLayout } from './live-element'
+import { mirrorsHeld } from './mirrored'
 import { onPreviewMove } from './preview-move'
 
 /** The document's own wrappers, which a corner drag never sizes. */
@@ -158,7 +159,7 @@ function statesHeight(element: Element): boolean {
 }
 
 /**
- * A free element's `left` and `top`, null when another group member holds it,
+ * A free element's `left` and `top`, with the axes its parent mirrors, null when another group member holds it,
  * since a group drag would otherwise carry it twice.
  */
 export function placedIn(
@@ -174,7 +175,9 @@ export function placedIn(
   if (style.display === 'contents') return null
   const left = parseFloat(style.left)
   const top = parseFloat(style.top)
-  return Number.isNaN(left) || Number.isNaN(top) ? null : { left, top }
+  return Number.isNaN(left) || Number.isNaN(top)
+    ? null
+    : { left, top, ...mirrorsHeld(element.parentElement) }
 }
 
 /** The margins the page computed for `element`, 0 where it reads none. */

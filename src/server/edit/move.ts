@@ -26,6 +26,7 @@ import {
   takeElement,
   unlockedMarkup,
 } from './insert'
+import { keptReading, mirrorsAbove } from './mirror'
 import { type Placed, placeElement, type Spot, standInFlow } from './place'
 
 /** An element a move takes to another frame, and where it lands there out of the flow. */
@@ -133,6 +134,21 @@ export function landAcross(
   const { elements } = parseFrame(frames.source.html)
   const before = plainLook(frames.source)
   const shared = frames.sheets
+  const was = elementPlaceFacts(frames.source, shared)
+  /** The landing with a text it carries drawn as its own frame drew it, whichever way each frame turns it. */
+  const reading =
+    (index: number, land: NonNullable<Landing['finish']>) =>
+    (html: string, landed: number): Placed => {
+      const placed = land(html, landed)
+      if (!placed.ok) return placed
+      const read = keptReading(
+        placed.html,
+        landed,
+        mirrorsAbove(frames.source.html, index, was),
+        (written) => elementPlaceFacts(frames.target(written), shared),
+      )
+      return read.ok ? { ...placed, html: read.html } : read
+    }
   const landings: Landing[] = []
   for (const { index, markup, at: spot, keepsPlace } of carried) {
     const pin = (html: string, landed: number) =>
@@ -140,7 +156,7 @@ export function landAcross(
     const inFlow: Landing = {
       markup,
       placement: gap,
-      finish: (html, landed) => {
+      finish: reading(index, (html, landed) => {
         const kept = pin(html, landed)
         if (!kept.ok) return kept
         const stood = standInFlow(
@@ -149,14 +165,14 @@ export function landAcross(
           elementPlaceFacts(frames.target(kept.html), frames.sheets),
         )
         return stood.ok ? { ...stood, spans: [], sized: [] } : stood
-      },
+      }),
     }
     if (keepsPlace && !spot) {
       landings.push({
         markup,
         // Last in its parent, so it stacks over what is already there.
         placement: { parent: gap.parent, before: null },
-        finish: pin,
+        finish: reading(index, pin),
       })
       continue
     }
@@ -166,7 +182,7 @@ export function landAcross(
             markup,
             // Last in its parent, so it stacks over what is already there.
             placement: { parent: gap.parent, before: null },
-            finish: (html, landed) => {
+            finish: reading(index, (html, landed) => {
               const kept = pin(html, landed)
               if (!kept.ok) return kept
               return placeElement(
@@ -175,7 +191,7 @@ export function landAcross(
                 spot,
                 elementPlaceFacts(frames.target(kept.html), frames.sheets),
               )
-            },
+            }),
             ...(spot.orFlow ? { otherwise: inFlow } : {}),
           }
         : inFlow,

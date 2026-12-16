@@ -3,6 +3,7 @@ import type { ElementSize } from '@/shared/frame-bridge/live-element'
 import { boundsOf, type Box } from '../geometry/box'
 import { type Corner, resizeBox, scaleBoxes } from '../geometry/resize'
 import type { Margins } from '../place/flow-guess'
+import { carriedBy, offsetDeclarations, redrawnAt } from './offsets'
 import {
   type PlacedOffsets,
   resizeDeclarations,
@@ -65,10 +66,7 @@ export function moveMembers(
       ? [
           {
             index,
-            declarations: [
-              { property: 'left', value: `${placed.left + ox}px` },
-              { property: 'top', value: `${placed.top + oy}px` },
-            ],
+            declarations: offsetDeclarations(carriedBy(placed, ox, oy)),
           },
         ]
       : [],
@@ -121,18 +119,15 @@ export function scaleMembers(
     const next = scaled[index]
     if (!next || !placed || !read) return []
     const size: ElementSize = { width: next.width, height: next.height }
+    const { left, top } = redrawnAt(placed, box, next)
     return [
       {
         index,
         declarations: [
-          {
-            property: 'left',
-            value: `${Math.round(placed.left + next.x - box.x)}px`,
-          },
-          {
-            property: 'top',
-            value: `${Math.round(placed.top + next.y - box.y)}px`,
-          },
+          ...offsetDeclarations({
+            left: Math.round(left),
+            top: Math.round(top),
+          }),
           ...resizeDeclarations(read, size),
         ],
       },
@@ -158,10 +153,7 @@ export function arrangeMembers(
     return [
       {
         index,
-        declarations: [
-          { property: 'left', value: `${placed.left + next.x - box.x}px` },
-          { property: 'top', value: `${placed.top + next.y - box.y}px` },
-        ],
+        declarations: offsetDeclarations(redrawnAt(placed, box, next)),
       },
     ]
   })

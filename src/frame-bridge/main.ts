@@ -29,6 +29,7 @@ import { reachHandlers } from './reach'
 import { showPending, withPending } from './shared-paint'
 import { stepHandlers } from './steps'
 import { openTextEdit } from './text-edit'
+import { hintIn } from './text-hint'
 
 // The frame route injects this as a script, which leaves no element behind,
 // since another would shift every live index the board reads.
@@ -97,6 +98,13 @@ const handlers: Handlers = {
       carets.delete(id)
       if (!ended) edit.cancel()
     })
+    return true
+  },
+  'text-hint': (address, { onClose }) => {
+    const element = addressed(address)
+    if (!(element instanceof HTMLElement)) return null
+    if ((element.textContent ?? '').trim() !== '') return false
+    onClose(hintIn(element).end)
     return true
   },
   'text-caret': ({ edit, at }) => carets.get(edit)?.(at) ?? false,

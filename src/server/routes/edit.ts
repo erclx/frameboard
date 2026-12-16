@@ -52,8 +52,10 @@ import {
   elementMarkup,
   type InsertKind,
   type Placement,
+  TEXT_SIZE,
   textFont,
 } from '@/server/edit/insert'
+import { keptReading, mirrorsAbove, UPRIGHT } from '@/server/edit/mirror'
 import { type CrossingItem, moveAcross } from '@/server/edit/move'
 import { placeElement, standInFlow } from '@/server/edit/place'
 import type { History } from '@/server/history/stack'
@@ -64,6 +66,7 @@ import { followEdit, notesPath } from '@/server/notes/store'
 import { FRAME_EXTENSION } from '@/shared/board-files'
 import { isComponentName } from '@/shared/components'
 import { FrameboardError } from '@/shared/errors'
+import type { Mirrored } from '@/shared/frame-bridge/live-element'
 import { VIEWER_TAG } from '@/shared/model-viewer'
 import { elementFrameName, nextFreeName } from '@/shared/names'
 import {
@@ -170,7 +173,11 @@ const insertOneSchema = z.object({
   parent: z.int().min(0),
   before: z.int().min(0).nullable(),
   element: z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('text') }),
+    z.object({
+      kind: z.literal('text'),
+      /** The `font-size` it states, left out to take its frame's own. */
+      size: z.string().regex(TEXT_SIZE).max(128).optional(),
+    }),
     z.object({
       kind: z.literal('rectangle'),
       width: side.optional(),
@@ -224,6 +231,8 @@ const removeSchema = z.union([
     hash: z.string().regex(/^[0-9a-f]{64}$/),
     /** The centering the element's insert answered, taken back in the same step where the shape still states it. */
     uncenter: centeredSchema.optional(),
+    /** The step the insert of an element never used answered, which goes with this one where the frame reads as it did before both. */
+    step: z.int().min(0).optional(),
   }),
   z.object({
     ref: z.string().min(1).max(1024),
@@ -618,6 +627,11 @@ export function editRoutes(
     // Ahead of the frame's write, so the script its head links is never missing.
     if (viewer) await ensureViewer(join(root, frame.project))
     const { at } = body
+    // A copy of a text reads as its original does, and a new one the right way round.
+    const was =
+      body.element.kind === 'copy'
+        ? mirrorsOver(frame, body.element.index)
+        : UPRIGHT
     // A free element lands last in its parent, so it stacks over every older sibling, and only a flow insert keeps the gap.
     const insert = (place?: PlaceInserted, free = false) =>
       insertFrameFile(
@@ -628,7 +642,7 @@ export function editRoutes(
           (element
             ? elementMarkup(element, shapePaint(tokens), textFont(tokens))
             : ''),
-        place,
+        reading(frame, was, place),
         viewer,
       )
     const placed =
@@ -672,18 +686,21 @@ export function editRoutes(
     const journal = history.journal()
     journal.inserted(frame.path, ref, result.span)
     if (result.parent) journal.element(frame.path, ref, result.parent)
+    const isText = element?.kind === 'text'
     history.record({
       id: journal.id,
       changes: journal.changes,
       page: null,
       frames: [ref],
+      ...(isText ? { placedOn: body.hash } : {}),
     })
     await follow(frame, body.hash, result.hash, result.remap)
     const data: InsertResult = {
       ref,
       index: result.index,
       hash: result.hash,
-      ...(result.centered ? { centered: result.centered } : {}),
+      ...(isText && result.centered ? { centered: result.centered } : {}),
+      ...(isText ? { step: journal.id } : {}),
     }
     return c.json({ ok: true, data })
   })
@@ -725,6 +742,7 @@ export function editRoutes(
       body.hash,
       body.index,
       body.uncenter,
+      body.step === undefined ? undefined : history.placedOn(body.step),
     )
     if (!result.ok) {
       return c.json(
@@ -741,12 +759,14 @@ export function editRoutes(
     }
     const journal = history.journal()
     journal.deletedElement(frame.path, ref, result.span, result.shape)
-    history.record({
+    const removal = {
       id: journal.id,
       changes: journal.changes,
       page: null,
       frames: [ref],
-    })
+    }
+    if (body.step === undefined) history.record(removal)
+    else history.recordUnused(removal, body.step, result.hash)
     await follow(frame, body.hash, result.hash, result.remap)
     const data: RemoveResult = { ref, hash: result.hash }
     return c.json({ ok: true, data })
@@ -767,6 +787,7 @@ export function editRoutes(
     )
     const page = dirname(frame.path)
     const journal = history.journal()
+    const was = mirrorsOver(frame, body.index)
     let name = ''
     const result = await withLayouts(
       [page],
@@ -796,8 +817,12 @@ export function editRoutes(
               ),
             )
             if (!stood.ok) return stood
+            const read = keptReading(stood.html, element.index, was, (html) =>
+              elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
+            )
+            if (!read.ok) return read
             const path = join(page, `${name}${FRAME_EXTENSION}`)
-            return { ok: true, path, html: stood.html }
+            return { ok: true, path, html: read.html }
           },
           (path) => journal.created(path),
         )
@@ -859,20 +884,20 @@ export function editRoutes(
       return moveBetween(c, frame, body, [item], to)
     }
     const { spot } = body
+    const factsOf = (html: string) =>
+      elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame))
     const result = moveFrameFile(
       frame.path,
       body.hash,
       body.index,
       // A free element lands last in its parent, so it stacks over every older sibling, as an insert does.
       { parent: body.parent, before: spot ? null : body.before },
-      spot &&
-        ((html, index) =>
-          placeElement(
-            html,
-            index,
-            spot,
-            elementPlaceFacts(frameFrom(frame, html), tokenSheets(frame)),
-          )),
+      reading(
+        frame,
+        mirrorsOver(frame, body.index),
+        spot &&
+          ((html, index) => placeElement(html, index, spot, factsOf(html))),
+      ),
     )
     if (!result.ok) {
       return c.json(
@@ -1245,6 +1270,33 @@ export function editRoutes(
     sheets
       ? readSheets(root, frame.project, sheets(frame.project), frameKit(frame))
       : []
+
+  /** The axes a frame's element draws mirrored on by what holds it, as its file now reads. */
+  const mirrorsOver = (frame: FrameTarget, index: number): Mirrored => {
+    const source = readFrame(frame)
+    return mirrorsAbove(
+      source.html,
+      index,
+      elementPlaceFacts(source, tokenSheets(frame)),
+    )
+  }
+
+  /** `place`, with a text it lands written to read as it did under `was`. */
+  const reading =
+    (frame: FrameTarget, was: Mirrored, place?: PlaceInserted): PlaceInserted =>
+    (html, index) => {
+      const placed = place?.(html, index) ?? {
+        ok: true as const,
+        html,
+        spans: [],
+        sized: [],
+      }
+      if (!placed.ok) return placed
+      const read = keptReading(placed.html, index, was, (written) =>
+        elementPlaceFacts(frameFrom(frame, written), tokenSheets(frame)),
+      )
+      return read.ok ? { ...placed, html: read.html } : read
+    }
 
   app.onError(answerRefusal)
 

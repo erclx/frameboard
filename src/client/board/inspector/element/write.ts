@@ -4,8 +4,10 @@ import type { EditResult } from '@/shared/records/edit'
 
 import { shownHashOf } from '../../bridge/shown'
 import { WaitDropped, whenFree } from '../../claims/waiting'
+import { keepNewText } from '../../element/new-text'
 import { catchUpTree, trees } from '../../element/tree'
 import { liveIframe, stampRenderedHash } from '../../frame-dom'
+import { noteTextSize } from '../../place/tool'
 import {
   awaitHash,
   type ElementKey,
@@ -54,6 +56,18 @@ export type ElementChange =
       kind: 'styles'
       declarations: readonly { property: string; value: string }[]
     }
+
+/** Tells the Text tool the font size a landed change wrote, which only text is offered. */
+function noteSize(change: ElementEdit['change'] | undefined): void {
+  const written =
+    change?.kind === 'style'
+      ? [change]
+      : change?.kind === 'styles'
+        ? change.declarations
+        : []
+  const size = written.find(({ property }) => property === 'font-size')
+  if (size) noteTextSize(size.value)
+}
 
 /** One element's change in a batch, all of one frame at one hash. */
 export interface ElementEdit {
@@ -175,6 +189,7 @@ export function writeElement(
   change: ElementChange,
   deps: WriteDeps = {},
 ): Promise<boolean> {
+  if (change.kind === 'text' && change.value.trim() !== '') keepNewText(key)
   return sendElement(
     page,
     key,
@@ -302,6 +317,7 @@ async function batchInTurn(
         throw error
       }
     })
+    for (const { change } of edits) noteSize(change)
     const relocated = answer.from !== undefined && answer.from !== hash
     if (relocated && answer.from) rememberHash(frame, answer.from)
     rememberHash(frame, answer.hash)
@@ -402,6 +418,7 @@ async function editInTurn(
         throw error
       }
     })
+    noteSize(change)
     const relocated = answer.from !== undefined && answer.from !== hash
     // The frame shows the agent's bytes the edit landed over until its reload.
     if (relocated && answer.from) rememberHash(key.frame, answer.from)

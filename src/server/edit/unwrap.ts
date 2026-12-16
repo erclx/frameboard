@@ -4,6 +4,7 @@ import { type Element, hasTag, parseFrame } from './address'
 import { type EditRefused, refuse } from './apply'
 import { type ElementSpan, spanText } from './element-span'
 import { isPlaced } from './elements'
+import { keepReading, UPRIGHT } from './mirror'
 import { placeElement, type PlaceFacts, type Spot } from './place'
 
 /** Where one child of the container stands once it is gone, by its index in the source. */
@@ -125,7 +126,7 @@ function isAnchor({ position }: PlaceFacts): boolean {
 /**
  * Puts a container's children in its place in order and drops it with its own
  * styles, the inverse of a wrap, each one `placing` names standing where it
- * says. Refuses `verify-failed` unless only the parent's contents changed.
+ * says and each text drawn as it was without a flip. Refuses `verify-failed` unless only the parent's contents changed.
  */
 export function unwrapElement(
   source: string,
@@ -246,17 +247,30 @@ export function unwrapElement(
     ? withPlaces(html, parentIndex, placing, (old) => remap(old) ?? index)
     : { ok: true as const, html }
   if (!placed.ok) return placed
-  const after = parseFrame(placed.html).elements[parentIndex] ?? parent
+  let settled = placed.html
+  const mirrors = facts[index]?.mirrors
+  for (const child of mirrors ? held : []) {
+    const read = keepReading(
+      settled,
+      remap(child) ?? index,
+      mirrors ?? UPRIGHT,
+      UPRIGHT,
+      facts[child],
+    )
+    if (!read.ok) return read
+    settled = read.html
+  }
+  const after = parseFrame(settled).elements[parentIndex] ?? parent
   return {
     ok: true,
-    html: placed.html,
+    html: settled,
     children: held.map((child) => remap(child) ?? index),
     span: {
       scope: 'element',
       index: parentIndex,
       count: written.elements.length,
       before: spanText(source, parent, 'element'),
-      after: spanText(placed.html, after, 'element'),
+      after: spanText(settled, after, 'element'),
     },
     remap,
   }

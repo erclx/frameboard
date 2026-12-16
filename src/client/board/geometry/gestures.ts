@@ -18,6 +18,7 @@ import {
 } from '../element/group'
 import { holdThrough } from '../element/held'
 import { heldCarriedAs, heldMeasures } from '../element/measures'
+import { carriedBy, travelled } from '../element/offsets'
 import {
   elementsIn,
   type Ground,
@@ -1124,10 +1125,7 @@ export function attachGestures(
         // Canvas units are the frame's own pixels, whatever the zoom.
         const ox = Math.round(dx)
         const oy = Math.round(dy)
-        gesture.to = {
-          left: gesture.from.left + ox,
-          top: gesture.from.top + oy,
-        }
+        gesture.to = carriedBy(gesture.from, ox, oy)
         const { key, box } = gesture
         if (event.altKey) {
           if (!gesture.copying) {
@@ -1439,9 +1437,7 @@ export function attachGestures(
         target.page,
         members.map(({ index, placed }) => ({
           key: landedKey({ ...first, index }),
-          ...(placed
-            ? { at: { left: placed.left + dx, top: placed.top + dy } }
-            : {}),
+          ...(placed ? { at: carriedBy(placed, dx, dy) } : {}),
         })),
       ),
     )
@@ -1578,11 +1574,8 @@ export function attachGestures(
         if (made) {
           leave(stores.extractElement(target.page, key, made.box))
         } else if (gesture.box && overOther(point, key.frame)) {
-          const box = shiftBox(
-            gesture.box,
-            to.left - start.left,
-            to.top - start.top,
-          )
+          const { dx, dy } = travelled(start, to)
+          const box = shiftBox(gesture.box, dx, dy)
           leave(
             stores.crossElements(
               target.layer,

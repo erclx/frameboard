@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, relative, sep } from 'node:path'
 
 import { withLocks } from '@/server/board/json-record'
 import { keepingTimes } from '@/server/board/projects'
+import type { PlacedOn } from '@/server/edit/frame-file'
 import { FRAME_EXTENSION } from '@/shared/board-files'
 import { FrameboardError } from '@/shared/errors'
 
@@ -29,6 +30,8 @@ export interface Step {
   frames: string[]
   /** The project name, page ref, or frame ref on each side, when the step only renamed it, so the board keeps what it shows. */
   renamed?: { before: string; after: string }
+  /** The hash its frame held before the step placed a Text there, which taking that Text out unused leaves it at again. */
+  placedOn?: string
 }
 
 /** What an undo or redo answers, so the board can follow what it changed. */
@@ -84,6 +87,38 @@ export class History {
     this.#redo = []
     this.onChange(this.counts())
     this.onWrite(step, 'after')
+  }
+
+  /** What the step `placing` names found where it placed a Text, undefined once that step is gone. */
+  placedOn(placing: number): PlacedOn | undefined {
+    const step = this.#undo.find(({ id }) => id === placing)
+    if (!step?.placedOn) return undefined
+    const tag = step.changes.find((change) => change.kind === 'element')
+    return { hash: step.placedOn, ...(tag ? { holder: tag.span } : {}) }
+  }
+
+  /**
+   * Records taking out an element that was never used, `placing` naming the
+   * step that placed it. Neither stays, nor the styling between them, once the
+   * frame is back at the bytes that step found, which leaves nothing to undo.
+   */
+  recordUnused(removal: Step, placing: number, hash: string): void {
+    const at = this.#undo.findIndex(({ id }) => id === placing)
+    const since = at === -1 ? [] : this.#undo.slice(at)
+    const [ref] = removal.frames
+    const spent =
+      since[0]?.placedOn === hash &&
+      since.every(({ changes }) =>
+        changes.every((change) => 'ref' in change && change.ref === ref),
+      )
+    if (!spent) {
+      this.record(removal)
+      return
+    }
+    this.#undo.splice(at)
+    this.#redo = []
+    this.onChange(this.counts())
+    this.onWrite(removal, 'after')
   }
 
   /**

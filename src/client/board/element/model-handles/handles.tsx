@@ -38,6 +38,7 @@ import {
   turnOf,
   turnStage,
 } from '../model-staging'
+import { carriedBy } from '../offsets'
 import { startPlacedMove } from '../resize'
 import { isTurning, turnStore } from '../turn'
 import {
@@ -228,7 +229,7 @@ function Gizmo({
     const move = writes.placed(page, element)
     if (!move) return null
     let by: Vector = { x: 0, y: 0 }
-    const to = () => ({ left: from.left + by.x, top: from.top + by.y })
+    const to = () => carriedBy(from, by.x, by.y)
     const putBack = () => {
       move.cancel()
       shiftPins(null)

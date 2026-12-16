@@ -18,6 +18,7 @@ import {
   whenSettled,
 } from '../selection'
 import type { FrameGap } from './gap'
+import { noteTextSize } from './tool'
 import {
   deleteElement,
   elementGhost,
@@ -132,7 +133,7 @@ describe('placeElement', () => {
           hash: HASH,
           parent: 4,
           before: null,
-          element: { kind: 'text' },
+          element: { kind: 'text', size: '32px' },
         },
       ])
     })
@@ -382,6 +383,24 @@ describe('placeElement under each placing mode', () => {
     expect(sent).toMatchObject({ at: { left: 80, top: 70 } })
   })
 
+  it('starts text at the size a hand edit last wrote on one', async () => {
+    const { send } = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 4, hash: ANSWERED },
+    })
+    await writeElement(
+      'studio/home',
+      { frame: HERO.ref, index: 4, hash: HASH },
+      { kind: 'style', property: 'font-size', value: '20px' },
+      { selection: createSelectionStore(), send },
+    )
+
+    const sent = await sendAt(WORDS_COLUMN, 'text', { x: 80, y: 70 })
+    noteTextSize('')
+
+    expect(sent).toMatchObject({ element: { kind: 'text', size: '20px' } })
+  })
+
   it('joins a flex parent at the gap with no spot', async () => {
     const sent = await sendAt(WORDS_ROW, 'text', { x: 120, y: 20 })
 
@@ -393,6 +412,33 @@ describe('placeElement under each placing mode', () => {
     const sent = await sendAt(COLUMN, 'divider', { x: 80, y: 70 })
 
     expect(sent).not.toHaveProperty('at')
+  })
+
+  describe('in a container flipped across, 400 px wide', () => {
+    const FLIPPED = '<main style="height:200px;scale:-1 1"><div>a</div></main>'
+
+    it('starts a text where clicked, counted from the far side', async () => {
+      const sent = await sendAt(FLIPPED, 'text', { x: 80, y: 70 })
+
+      expect(sent).toMatchObject({ at: { left: 320, top: 70 } })
+    })
+
+    it('centers a clicked rectangle on the point', async () => {
+      const sent = await sendAt(FLIPPED, 'rectangle', { x: 80, y: 70 })
+
+      expect(sent).toMatchObject({ at: { left: 270, top: 20 } })
+    })
+
+    it('lands a drawn rectangle by the corner its offsets count to', async () => {
+      const sent = await sendAt(
+        FLIPPED,
+        'rectangle',
+        { x: 200, y: 60 },
+        { corner: { x: 120, y: 24 }, size: { width: 80, height: 36 } },
+      )
+
+      expect(sent).toMatchObject({ at: { left: 200, top: 24 } })
+    })
   })
 
   it('counts the spot from a bordered container past its border', async () => {
@@ -1070,7 +1116,7 @@ describe('deleteElement', () => {
     })
   })
 
-  it('hands back the centering an unused Text wrote on its shape', async () => {
+  it('hands back the centering and the step an unused Text’s insert answered', async () => {
     const container = await mount(
       '<main><div style="width:200px;height:200px"></div></main>',
     )
@@ -1080,7 +1126,7 @@ describe('deleteElement', () => {
     }
     const placing = server(200, {
       ok: true,
-      data: { ref: HERO.ref, index: 5, hash: ANSWERED, centered },
+      data: { ref: HERO.ref, index: 5, hash: ANSWERED, centered, step: 7 },
     })
     const deps = { selection: createSelectionStore(), live: createLiveStore() }
     const placed = await placeElement(
@@ -1099,11 +1145,17 @@ describe('deleteElement', () => {
     await deleteElement('studio/home', placed ?? KEY, {
       ...deps,
       send: removing.send,
-      uncenter: placed?.centered,
+      unused: placed ?? undefined,
     })
 
     expect(removing.sent).toEqual([
-      { ref: HERO.ref, index: 5, hash: ANSWERED, uncenter: centered },
+      {
+        ref: HERO.ref,
+        index: 5,
+        hash: ANSWERED,
+        uncenter: centered,
+        step: 7,
+      },
     ])
   })
 

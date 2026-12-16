@@ -370,3 +370,61 @@ describe('where Absolute holds a component copy', () => {
     ).toMatchObject({ free: false, left: 0, top: 0 })
   })
 })
+
+describe('where Absolute holds an element in a flipped parent', () => {
+  const PARENTS = [
+    ['across', 'scale:-1 1'],
+    ['both ways', 'scale:-1 -1'],
+    ['across by a transform', 'transform:scaleX(-1)'],
+  ] as const
+  const CHILDREN = [
+    [
+      'a shape with a margin',
+      '<div style="margin:12px;width:80px;height:40px">',
+    ],
+    [
+      'a hugging line of text',
+      '<p style="padding:0 3px 0 9px;width:fit-content">Doors',
+    ],
+    [
+      'a hugging line of text flipped back',
+      '<p style="padding:0 3px 0 9px;width:fit-content;scale:-1 1">Doors',
+    ],
+  ] as const
+
+  it.each(
+    PARENTS.flatMap(([way, look]) =>
+      CHILDREN.map(([child, markup]) => ({ way, look, child, markup })),
+    ),
+  )(
+    'answers the offsets that keep $child put in one flipped $way',
+    async ({ look, markup }) => {
+      const frame = await bridgedFrame(
+        `<main style="position:relative;width:300px;height:200px;border:3px solid;${look}">${markup}</main>`,
+        {
+          hash: HASH,
+          head: '<style data-frameboard>body{margin:0}</style>',
+          style: 'display:block;width:400px;height:300px;border:0',
+        },
+      )
+      iframe = frame
+      const child =
+        frame.contentDocument?.querySelector<HTMLElement>('main > *')
+      if (!child) throw new Error('No child drawn')
+      const before = child.getBoundingClientRect()
+
+      const { reply } = await ask(frame, 'live-element', {
+        hash: HASH,
+        indexes: [4],
+      })
+      const placement = 'value' in reply ? reply.value?.[0]?.placement : null
+      child.style.position = 'absolute'
+      child.style.left = `${placement?.wordsLeft ?? placement?.left}px`
+      child.style.top = `${placement?.top}px`
+
+      const after = child.getBoundingClientRect()
+      expect(after.left).toBeCloseTo(before.left, -0.5)
+      expect(after.top).toBeCloseTo(before.top, -0.5)
+    },
+  )
+})

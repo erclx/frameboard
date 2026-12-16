@@ -501,4 +501,70 @@ describe('History', () => {
     expect(heroX()).toBe(0)
     expect(history.counts()).toEqual({ undo: 0, redo: 2 })
   })
+
+  describe('an element taken out unused', () => {
+    const HERO = 'webapp/home/hero'
+    const PLACED_ON = 'a'.repeat(64)
+
+    /** A step rewriting one element of a frame, which none of these tests undo. */
+    const edit = (id: number, ref = HERO, placedOn?: string): Step => ({
+      id,
+      changes: [
+        {
+          kind: 'element',
+          path: at(`${ref}.html`),
+          ref,
+          span: {
+            scope: 'start-tag',
+            index: 3,
+            count: 4,
+            before: '',
+            after: '',
+          },
+        },
+      ],
+      page: null,
+      frames: [ref],
+      ...(placedOn ? { placedOn } : {}),
+    })
+
+    it('drops every step from the one that placed it, telling both listeners', () => {
+      const wrote: number[] = []
+      history = new History(
+        board.root,
+        (counts) => told.push(counts),
+        ({ id }) => wrote.push(id),
+      )
+      history.record(edit(1))
+      history.record(edit(2, HERO, PLACED_ON))
+      history.record(edit(3))
+
+      history.recordUnused(edit(4), 2, PLACED_ON)
+
+      expect(history.counts()).toEqual({ undo: 1, redo: 0 })
+      expect(told.at(-1)).toEqual({ undo: 1, redo: 0 })
+      expect(wrote).toEqual([1, 2, 3, 4])
+    })
+
+    it.each([
+      ['its frame reads otherwise', HERO, 'b'.repeat(64)],
+      ['a step between touched another frame', 'webapp/home/about', PLACED_ON],
+    ])('records as any removal does once %s', (_name, between, hash) => {
+      history.record(edit(2, HERO, PLACED_ON))
+      history.record(edit(3, between))
+
+      history.recordUnused(edit(4), 2, hash)
+
+      expect(history.counts().undo).toBe(3)
+    })
+
+    it('keeps a move of the frame itself another tab made between', async () => {
+      history.record(edit(900, HERO, PLACED_ON))
+      await moveHero(400)
+
+      history.recordUnused(edit(901), 900, PLACED_ON)
+
+      expect(history.counts().undo).toBe(3)
+    })
+  })
 })
