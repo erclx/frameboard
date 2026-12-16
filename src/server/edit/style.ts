@@ -129,6 +129,13 @@ export function declaredValues(style: string, property: string): string[] {
     .map((segment) => segment.slice(segment.indexOf(':') + 1).trim())
 }
 
+/** The properties a decoded style declares, in order, one named as often as it is declared. */
+export function declaredProperties(style: string): string[] {
+  return declarations(style)
+    .segments.map(propertyOf)
+    .filter((property) => property !== '')
+}
+
 /**
  * The part of a decoded style's last shorthand a paint longhand or padding
  * side reads, which `setDeclaration` writes in place of the longhand.

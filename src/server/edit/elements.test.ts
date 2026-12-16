@@ -455,6 +455,12 @@ describe('elementPlaceFacts', () => {
     })
   })
 
+  it('reads an element a rule keeps from drawing', () => {
+    expect(
+      factsOf('<p id="t" hidden>x</p>', '[hidden] { display: none }'),
+    ).toMatchObject({ undrawn: true })
+  })
+
   it('names a size that counts from the parent, leaving out a length', () => {
     expect(
       factsOf('<div id="t" style="width: 100%; height: 40px"></div>'),

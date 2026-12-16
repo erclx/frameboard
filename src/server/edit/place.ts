@@ -1,8 +1,12 @@
 import { splitTopLevel } from '@/server/checks/cascade'
+import { isComponentName } from '@/shared/components'
+import { SHOWN_DISPLAY_ATTRIBUTE } from '@/shared/element-marks'
 
 import { type Element, hasTag, parseFrame } from './address'
 import {
+  type AppliedEdit,
   applyEdit,
+  type EditChange,
   type EditRefused,
   refuse,
   type StyleDeclaration,
@@ -10,7 +14,7 @@ import {
 import { rawAttribute } from './attribute'
 import type { ElementSpan } from './element-span'
 import { isPlaced, ownText } from './elements'
-import { declaredValues } from './style'
+import { declaredProperties, declaredValues } from './style'
 
 /** Where a placed element sits, in CSS pixels against its containing block. */
 export interface Spot {
@@ -23,6 +27,8 @@ export interface Spot {
   readonly line?: SpotLine
   /** Writes the rendered size over a rule stating `auto` or a percentage too, which would count from its new containing block. */
   readonly pin?: boolean
+  /** For a component copy, that its tag draws a box with no placement, so it takes none from one. */
+  readonly boxed?: boolean
 }
 
 /** How text alone keeps its lines once placed. */
@@ -39,6 +45,8 @@ export interface PlaceFacts {
   /** Its `transform` and `translate` as written, absent when no author rule sets one. */
   readonly transform?: string
   readonly translate?: string
+  /** True when its `display` as written is `none`. */
+  readonly undrawn?: true
 }
 
 /** A size a placement writes where no rule sets one, and back in flow may drop. */
@@ -103,6 +111,96 @@ function inFlow(
   const style = rawAttribute(source, element, 'style') ?? ''
   if (declaredValues(style, 'position').length > 0) return ''
   return isPlaced(facts) ? 'static' : ''
+}
+
+/** What a copy takes with a place, or loses with it, in its style and in the `display` a hide keeps aside. */
+interface CopyBox {
+  readonly declarations: readonly StyleDeclaration[]
+  /** A hidden copy's change, whose own `display` waits in an attribute for the show. */
+  readonly kept?: EditChange
+}
+
+const UNTOUCHED: CopyBox = { declarations: [] }
+
+const GIVEN_BOX = 'block'
+
+/**
+ * The `display: block` a copy's place needs, since `position` does nothing on
+ * a tag drawing no box. A display someone wrote stays, and a hidden copy takes
+ * the box where the show reads it.
+ */
+function boxGiven(
+  source: string,
+  element: Element,
+  spot: Spot,
+  facts: PlaceFacts | undefined,
+): CopyBox {
+  if (!isComponentName(element.tagName) || spot.boxed) return UNTOUCHED
+  const kept = rawAttribute(source, element, SHOWN_DISPLAY_ATTRIBUTE)
+  if (kept !== undefined) return UNTOUCHED
+  const style = rawAttribute(source, element, 'style') ?? ''
+  const stated = declaredValues(style, 'display').at(-1)?.toLowerCase()
+  if (stated?.startsWith('none') || facts?.undrawn) {
+    return {
+      // A rule alone hides it, which the show reads no display through.
+      declarations: stated?.startsWith('none')
+        ? []
+        : [{ property: 'display', value: 'none' }],
+      kept: {
+        kind: 'attribute',
+        name: SHOWN_DISPLAY_ATTRIBUTE,
+        value: GIVEN_BOX,
+      },
+    }
+  }
+  return stated === undefined || stated === 'contents'
+    ? { declarations: [{ property: 'display', value: GIVEN_BOX }] }
+    : UNTOUCHED
+}
+
+/**
+ * The box a placement gave a copy, taken back with the width pinned on it,
+ * which its tag ignores without one. A placement declares it after `position`,
+ * so a block someone wrote ahead of it stays.
+ */
+function boxTaken(source: string, element: Element): CopyBox {
+  if (!isComponentName(element.tagName)) return UNTOUCHED
+  const width = { property: 'width', value: '' }
+  if (
+    rawAttribute(source, element, SHOWN_DISPLAY_ATTRIBUTE)?.toLowerCase() ===
+    GIVEN_BOX
+  ) {
+    return {
+      declarations: [width],
+      kept: { kind: 'attribute', name: SHOWN_DISPLAY_ATTRIBUTE, remove: true },
+    }
+  }
+  const style = rawAttribute(source, element, 'style') ?? ''
+  const order = declaredProperties(style)
+  return states(source, element, 'display', GIVEN_BOX) &&
+    order.lastIndexOf('display') > order.indexOf('position')
+    ? { declarations: [width, { property: 'display', value: '' }] }
+    : UNTOUCHED
+}
+
+/** Whether taking a copy's box back already drops this size. */
+function dropsAlready({ declarations }: CopyBox, axis: PlacedSize): boolean {
+  return declarations.some(({ property }) => property === axis)
+}
+
+/** Writes an element's declarations with what its copy's box keeps aside, as one span of its start tag. */
+function writeTag(
+  source: string,
+  index: number,
+  declarations: readonly StyleDeclaration[],
+  kept: EditChange | undefined,
+): AppliedEdit {
+  const styled = applyEdit(source, { index }, { kind: 'styles', declarations })
+  if (!styled.ok || !kept) return styled
+  const marked = applyEdit(styled.html, { index }, kept)
+  return marked.ok
+    ? { ...marked, span: { ...styled.span, after: marked.span.after } }
+    : marked
 }
 
 /** Whether `element` is anchored above `parent`, with nothing positioned between. */
@@ -205,21 +303,28 @@ export function placeElement(
   }
 
   const own = facts[index]
-  const text = ownText(element) !== null
+  const copy = isComponentName(element.tagName)
+  // A copy's text fills its main's slot, whose own lines and height the main lays out.
+  const text = !copy && ownText(element) !== null
   const pinned = (axis: PlacedSize) =>
     spot?.pin === true && own?.counted?.[axis] !== undefined
   // Text alone sizes itself, and a frozen flow width runs it past its frame, so only wrapped lines and a pinned percentage keep a width.
-  const axes: readonly PlacedSize[] = !text
-    ? ['width', 'height']
-    : spot?.line === 'wrap' ||
-        (pinned('width') && own?.counted?.width !== 'auto')
-      ? ['width']
-      : []
+  const axes: readonly PlacedSize[] = copy
+    ? ['width']
+    : !text
+      ? ['width', 'height']
+      : spot?.line === 'wrap' ||
+          (pinned('width') && own?.counted?.width !== 'auto')
+        ? ['width']
+        : []
   const sized: PlacedSize[] = spot
     ? axes.filter(
         (axis) => spot[axis] !== undefined && (!own?.[axis] || pinned(axis)),
       )
     : []
+  const box = spot
+    ? boxGiven(source, element, spot, own)
+    : boxTaken(source, element)
   const declarations: StyleDeclaration[] = spot
     ? [
         { property: 'position', value: 'absolute' },
@@ -232,18 +337,22 @@ export function placeElement(
         ...(text && spot.line === 'nowrap'
           ? [{ property: 'white-space', value: 'nowrap' }]
           : []),
+        ...box.declarations,
       ]
     : [
         { property: 'position', value: inFlow(source, element, own) },
         { property: 'left', value: '' },
         { property: 'top', value: '' },
-        ...drop.map((axis) => ({ property: axis, value: '' })),
+        ...drop
+          .filter((axis) => !dropsAlready(box, axis))
+          .map((axis) => ({ property: axis, value: '' })),
+        ...box.declarations,
         // Read off the file rather than a tab's memory, so the nowrap a placement wrote goes after a reload too.
         ...(text && states(source, element, 'white-space', 'nowrap')
           ? [{ property: 'white-space', value: '' }]
           : []),
       ]
-  const written = applyEdit(html, { index }, { kind: 'styles', declarations })
+  const written = writeTag(html, index, declarations, box.kept)
   if (!written.ok) return written
   spans.push(written.span)
   return { ok: true, html: written.html, spans, sized }
@@ -275,26 +384,27 @@ export function standInFlow(
   const own = facts[index]
   if (!isPlaced(own)) return { ok: true, html: source }
   const transform = own?.transform ?? 'none'
-  return applyEdit(
+  const element = parseFrame(source).elements[index]
+  const box = element ? boxTaken(source, element) : UNTOUCHED
+  return writeTag(
     source,
-    { index },
-    {
-      kind: 'styles',
-      declarations: [
-        { property: 'position', value: 'relative' },
-        ...['left', 'top', 'right', 'bottom'].map((property) => ({
-          property,
-          value: '',
-        })),
-        // Beats the offsets a rule may place it at.
-        { property: 'inset', value: 'auto' },
-        ...(/translate/i.test(transform)
-          ? [{ property: 'transform', value: withoutShift(transform) }]
-          : []),
-        ...(own?.translate && own.translate !== 'none'
-          ? [{ property: 'translate', value: 'none' }]
-          : []),
-      ],
-    },
+    index,
+    [
+      { property: 'position', value: 'relative' },
+      ...['left', 'top', 'right', 'bottom'].map((property) => ({
+        property,
+        value: '',
+      })),
+      // Beats the offsets a rule may place it at.
+      { property: 'inset', value: 'auto' },
+      ...(/translate/i.test(transform)
+        ? [{ property: 'transform', value: withoutShift(transform) }]
+        : []),
+      ...(own?.translate && own.translate !== 'none'
+        ? [{ property: 'translate', value: 'none' }]
+        : []),
+      ...box.declarations,
+    ],
+    box.kept,
   )
 }

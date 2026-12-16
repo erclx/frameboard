@@ -364,7 +364,152 @@ describe('placeElement', () => {
   })
 })
 
+describe('placing a component copy', () => {
+  const place = (source: string, spot: Parameters<typeof placeElement>[2]) =>
+    placeElement(source, 3, spot, factsFor(source))
+
+  it('gives its tag the box the offsets need, and no nowrap on the text it carries', () => {
+    const placed = place('<body><fb-chip>New</fb-chip></body>', {
+      left: 40,
+      top: 60,
+      line: 'nowrap',
+    })
+
+    expect(placed).toMatchObject({
+      ok: true,
+      html: '<body><fb-chip style="position: absolute; left: 40px; top: 60px; display: block">New</fb-chip></body>',
+      sized: [],
+    })
+  })
+
+  it('writes the width a drag pinned and no height, which the main gives it', () => {
+    const placed = place('<body><fb-card>Hi</fb-card></body>', {
+      left: 1,
+      top: 2,
+      width: 684,
+      height: 40,
+      pin: true,
+    })
+
+    expect(placed).toMatchObject({
+      ok: true,
+      html: '<body><fb-card style="position: absolute; left: 1px; top: 2px; width: 684px; display: block">Hi</fb-card></body>',
+      sized: ['width'],
+    })
+  })
+
+  it('leaves a tag whose main gives it a box as that main draws it', () => {
+    const placed = place('<body><fb-row></fb-row></body>', {
+      left: 1,
+      top: 2,
+      boxed: true,
+    })
+
+    expect(placed).toMatchObject({
+      ok: true,
+      html: '<body><fb-row style="position: absolute; left: 1px; top: 2px"></fb-row></body>',
+    })
+  })
+
+  it.each([
+    ['an inline block', 'display: inline-block'],
+    ['a block', 'display: block'],
+  ])('keeps %s someone wrote, in the place and back in flow', (_case, own) => {
+    const source = `<body><fb-chip style="${own}"></fb-chip></body>`
+
+    const placed = place(source, { left: 1, top: 2 })
+    const back = placed.ok ? place(placed.html, null) : placed
+
+    expect(placed).toMatchObject({
+      ok: true,
+      html: `<body><fb-chip style="${own}; position: absolute; left: 1px; top: 2px"></fb-chip></body>`,
+    })
+    expect(back).toMatchObject({ ok: true, html: source })
+  })
+
+  it('carries nothing the placement wrote once back in the flow', () => {
+    const source = '<body><fb-card style="opacity: 0.5"></fb-card></body>'
+    const placed = place(source, { left: 1, top: 2, width: 684, pin: true })
+
+    const back = placed.ok ? place(placed.html, null) : placed
+
+    expect(back).toMatchObject({ ok: true, html: source })
+  })
+
+  describe('while it is hidden', () => {
+    it('keeps the box for the show rather than showing it', () => {
+      const placed = place(
+        '<body><fb-chip hidden="" style="display: none"></fb-chip></body>',
+        { left: 1, top: 2 },
+      )
+
+      expect(placed).toMatchObject({
+        ok: true,
+        html: '<body><fb-chip hidden="" style="display: none; position: absolute; left: 1px; top: 2px" data-shown-display="block"></fb-chip></body>',
+      })
+      expect(placed.ok && placed.spans).toHaveLength(1)
+    })
+
+    it("hides it by its own style too where a frame's rule did, which the box would beat", () => {
+      const source = '<body><fb-chip hidden=""></fb-chip></body>'
+
+      const placed = placeElement(
+        source,
+        3,
+        { left: 1, top: 2 },
+        factsFor(source, { 3: { undrawn: true } }),
+      )
+
+      expect(placed).toMatchObject({
+        ok: true,
+        html: '<body><fb-chip hidden="" style="position: absolute; left: 1px; top: 2px; display: none" data-shown-display="block"></fb-chip></body>',
+      })
+    })
+
+    it('brings back no box with the show once it is in the flow again', () => {
+      const placed = place(
+        '<body><fb-chip hidden="" style="position: absolute; left: 1px; top: 2px; display: none" data-shown-display="block"></fb-chip></body>',
+        null,
+      )
+
+      expect(placed).toMatchObject({
+        ok: true,
+        html: '<body><fb-chip hidden="" style="display: none"></fb-chip></body>',
+      })
+    })
+
+    it('keeps the display someone wrote for the show', () => {
+      const source =
+        '<body><fb-chip hidden="" style="display: none" data-shown-display="inline-block"></fb-chip></body>'
+
+      const placed = place(source, { left: 1, top: 2 })
+      const back = placed.ok ? place(placed.html, null) : placed
+
+      expect(placed.ok && placed.html).toContain(
+        'data-shown-display="inline-block"',
+      )
+      expect(back).toMatchObject({ ok: true, html: source })
+    })
+  })
+})
+
 describe('standInFlow', () => {
+  it('takes the box a placement gave a component copy', () => {
+    const source =
+      '<body><fb-chip style="position: absolute; left: 4px; top: 6px; display: block"></fb-chip></body>'
+
+    const stood = standInFlow(
+      source,
+      3,
+      factsFor(source, { 3: { position: 'absolute' } }),
+    )
+
+    expect(stood).toMatchObject({
+      ok: true,
+      html: '<body><fb-chip style="position: relative; inset: auto"></fb-chip></body>',
+    })
+  })
+
   it('drops the offsets of a placed element and keeps it the box its own count from', () => {
     const source =
       '<body><div style="position: absolute; left: 300px; top: 40px; width: 80px"><i></i></div></body>'

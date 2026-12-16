@@ -156,6 +156,8 @@ const spotShape = z.object({
   line: z.enum(['nowrap', 'wrap']).optional(),
   /** Writes the size over a rule stating `auto` or a percentage too, as a drag does, so the element keeps the size it drew. */
   pin: z.boolean().optional(),
+  /** For a component copy, that its tag draws a box with no placement, so it takes none from one. */
+  boxed: z.boolean().optional(),
 })
 
 /** A spot read off a gap that chose it on its own. */

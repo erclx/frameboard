@@ -22,13 +22,14 @@ export const LAYOUT_PROPERTIES: ReadonlySet<string> = new Set([
 
 const ROUND_PROPERTIES: ReadonlySet<string> = new Set(['border-radius'])
 
-/** What a placement reads: where an element is anchored and which axes a rule sizes. */
+/** What a placement reads: where an element is anchored, which axes a rule sizes, and whether one hides it. */
 const PLACE_PROPERTIES: ReadonlySet<string> = new Set([
   'position',
   'width',
   'height',
   'transform',
   'translate',
+  'display',
 ])
 
 /**
@@ -139,6 +140,9 @@ export function elementPlaceFacts(
     height: own(element, 'height') !== null,
     ...countedOf(own(element, 'width'), own(element, 'height')),
     ...shiftOf(own(element, 'transform'), own(element, 'translate')),
+    ...(/^\s*none\b/i.test(own(element, 'display') ?? '')
+      ? { undrawn: true as const }
+      : {}),
   }))
 }
 
