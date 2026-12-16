@@ -40,6 +40,7 @@ import {
   startPlacedMove,
 } from '../element/resize'
 import { pointerTurn, startElementRotate } from '../element/rotate'
+import { askThroughReload } from '../element/through-reload'
 import { readTree, treeOf } from '../element/tree'
 import { openFindings } from '../findings/open'
 import { holdHover } from '../hover'
@@ -249,7 +250,12 @@ const STORES: GestureStores = {
   pickElement: (layer, frames, at) =>
     pickElementRead(layer, frames, at, readTree),
   pickAt: (layer, frames, at, held, deep) =>
-    pickAtDepth(layer, frames, at, held, readTree, { deep }),
+    askThroughReload(frameUnder(frames, at)?.ref, () =>
+      // Asked again past a reload, the held element keeps its depth at its new bytes.
+      pickAtDepth(layer, frames, at, held && landedKey(held), readTree, {
+        deep,
+      }),
+    ),
   measured: (key) => heldMeasures([key]) !== null,
   onBareFrame: (layer, frames, at) => {
     const ref = frames.find(({ box }) => inBox(box, at))?.ref
@@ -258,7 +264,10 @@ const STORES: GestureStores = {
       ? onBareFrame(layer, frames, at, tree)
       : false
   },
-  groundAt: (layer, frames, at) => groundAt(layer, frames, at, readTree),
+  groundAt: (layer, frames, at) =>
+    askThroughReload(frameUnder(frames, at)?.ref, () =>
+      groundAt(layer, frames, at, readTree),
+    ),
   elementsIn: (layer, frame) => elementsIn(layer, frame, treeOf(frame.ref)),
 }
 
