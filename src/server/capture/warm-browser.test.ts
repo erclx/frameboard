@@ -1,7 +1,12 @@
 import type { Browser, BrowserContext, Page } from 'playwright-core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createWarmBrowser, OPEN_TIMEOUT_MS, openPage } from './warm-browser'
+import {
+  createWarmBrowser,
+  MAX_PAGE_SIDE,
+  openPage,
+  PAGE_TIMEOUT_MS,
+} from './warm-browser'
 
 const CRASHED = 'browserContext.newPage: Target crashed'
 
@@ -9,6 +14,8 @@ interface StubOptions {
   connected?: boolean
   /** How a context opens its page, which a working browser answers at once. */
   newPage?: () => Promise<Page>
+  /** How a context closes, which a working browser answers at once. */
+  closePage?: () => Promise<void>
   /** What `close` waits on, for a browser slow to shut down. */
   closing?: Promise<void>
 }
@@ -17,6 +24,7 @@ interface StubOptions {
 function stubBrowser({
   connected = true,
   newPage = async () => ({}) as Page,
+  closePage = async () => {},
   closing,
 }: StubOptions = {}) {
   const state = { connected, closed: false, contexts: 0 }
@@ -28,6 +36,7 @@ function stubBrowser({
       return {
         newPage,
         close: async () => {
+          await closePage()
           state.contexts -= 1
         },
       } as unknown as BrowserContext
@@ -175,6 +184,30 @@ describe('createWarmBrowser', () => {
     expect(state.launches).toBe(1)
   })
 
+  it('keeps the browser for the tasks beside a page too large for Chromium', async () => {
+    const healthy = stubBrowser()
+    const { launch, state } = launcher(healthy)
+    const warm = createWarmBrowser(launch)
+    const oversized = { width: 800, height: MAX_PAGE_SIDE + 1 }
+
+    const [tooLarge, beside] = await Promise.allSettled([
+      warm.use((browser) => openPage(browser, { viewport: oversized })),
+      warm.use(readPage),
+    ])
+
+    expect(tooLarge).toMatchObject({ reason: { code: 'capture-too-large' } })
+    expect(beside).toMatchObject({ value: healthy.browser })
+    expect(healthy.state.closed).toBe(false)
+    expect(state.launches).toBe(1)
+  })
+
+  it('opens a page at exactly the largest side Chromium takes', async () => {
+    const { browser } = stubBrowser()
+    const viewport = { width: 800, height: MAX_PAGE_SIDE }
+
+    await expect(openPage(browser, { viewport })).resolves.toBeDefined()
+  })
+
   it('rejects on a second broken browser with no third try, and the next task launches', async () => {
     const second = stubBrowser({ newPage: crash })
     const fresh = stubBrowser()
@@ -275,7 +308,7 @@ describe('createWarmBrowser', () => {
   })
 })
 
-describe('openPage past its time limit', () => {
+describe('openPage past its time limits', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
@@ -291,7 +324,19 @@ describe('openPage past its time limit', () => {
     const warm = createWarmBrowser(launcher(hung, fresh).launch)
 
     const reading = warm.use(readPage)
-    await vi.advanceTimersByTimeAsync(OPEN_TIMEOUT_MS)
+    await vi.advanceTimersByTimeAsync(PAGE_TIMEOUT_MS)
+
+    await expect(reading).resolves.toBe(fresh.browser)
+    expect(hung.state.closed).toBe(true)
+  })
+
+  it('has a warm browser replaced when its page never closes', async () => {
+    const hung = stubBrowser({ closePage: () => new Promise<void>(() => {}) })
+    const fresh = stubBrowser()
+    const warm = createWarmBrowser(launcher(hung, fresh).launch)
+
+    const reading = warm.use(readPage)
+    await vi.advanceTimersByTimeAsync(PAGE_TIMEOUT_MS)
 
     await expect(reading).resolves.toBe(fresh.browser)
     expect(hung.state.closed).toBe(true)
@@ -307,7 +352,7 @@ describe('openPage past its time limit', () => {
     })
 
     const opening = openPage(browser, {}).catch((error: unknown) => error)
-    await vi.advanceTimersByTimeAsync(OPEN_TIMEOUT_MS)
+    await vi.advanceTimersByTimeAsync(PAGE_TIMEOUT_MS)
     expect(String(await opening)).toContain('opened no page within 10 s')
     opened.resolve()
     await vi.advanceTimersByTimeAsync(0)

@@ -18,7 +18,7 @@ Owns what an agent sees of a frame without a screen, being PNGs of one frame, a 
 Owns the capture browser, the frame host, `fit`, and `inspect`, with flags and records in `frameboard docs`. `capture` writes images under `.run/captures/` per theme, width, scroll offset, or moment, and the PNG route and thumbnails share one warm browser, all over a loopback host, so no verb needs a running server.
 
 - A frame opens at layout size from `frameThemeUrl` under an emulated `prefers-color-scheme`, on a host mounting the routes through `servedFrames`, and a call renders every image before writing any
-- `createWarmBrowser` shares one browser across queues. `use` replaces one that disconnected or opens no page, since a live connection proves nothing, tries once more, and keeps it on a frame's fault
+- `createWarmBrowser` shares one browser across queues. `use` replaces one that disconnected or cannot open or close a page, since a live connection proves nothing, and keeps it on a frame's fault
 - The warm renderer hides drawn controls through one style marked `data-frameboard`, so an element index still counts the file, while `capture`, `fit`, and `inspect` show them
 - `src/shared/motion.ts` reads `__hf`, then every `__timelines` entry, then `document.getAnimations()`, and `seek.ts` runs it in the page by source text, so it stays self-contained
 - An element shot takes the box Chromium paints, snapped in each transform's space, answers `stale-address` or `invalid-address`, and past the left or top shifts the root, holding each size that moves
