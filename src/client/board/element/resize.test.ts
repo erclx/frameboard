@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { LiveLayout } from '@/shared/frame-bridge/live-element'
 import { BRIDGE } from '@/test/frame-bridge'
@@ -21,6 +21,7 @@ import {
   shownTurn,
   startElementResize,
   startGroupEdit,
+  startPlacedMove,
 } from './resize'
 import { newTextStore } from './text-in-place'
 
@@ -628,6 +629,136 @@ describe('a live element', () => {
       await expect.poll(() => result.current).not.toBeNull()
 
       expect(placedOffsets(shown, KEY)).toEqual({ left: 900, top: 34 })
+    })
+
+    describe('once a release moved it', () => {
+      const LANDED = 'e'.repeat(64)
+      const DROP = { left: 62, top: 84 }
+      const PLACED =
+        '<div style="position: absolute; left: 12px; top: 34px; width: 20px; height: 20px"></div>'
+
+      /** Holds the board's writes until `answer` lets the last one go. */
+      function holdWrites() {
+        let answer = (_status: number, _body: unknown) => {}
+        vi.stubGlobal(
+          'fetch',
+          (url: string) =>
+            new Promise<Response>((resolve) => {
+              // A tree read answers at once, with none to read.
+              if (url !== '/api/frames/edit') {
+                resolve(new Response('null', { status: 404 }))
+                return
+              }
+              answer = (status, body) =>
+                resolve(new Response(JSON.stringify(body), { status }))
+            }),
+        )
+        return {
+          land: () =>
+            answer(200, {
+              ok: true,
+              data: { ref: KEY.frame, index: 3, indexes: [3], hash: LANDED },
+            }),
+          refuse: () =>
+            answer(409, {
+              ok: false,
+              error: { code: 'stale-address', message: 'the file moved' },
+            }),
+        }
+      }
+
+      afterEach(() => {
+        vi.unstubAllGlobals()
+      })
+
+      async function dropped() {
+        const shown = await mount(PLACED)
+        await measure(shown, [KEY])
+        const writes = holdWrites()
+        const move = startPlacedMove('studio/home', KEY)
+        move?.preview(DROP)
+        const landing = move?.commit(DROP)
+        return { shown, writes, landing }
+      }
+
+      it('reads the drop while its write is out', async () => {
+        const { shown, writes, landing } = await dropped()
+
+        const offsets = placedOffsets(shown, KEY)
+        writes.refuse()
+        await landing
+
+        expect(offsets).toEqual(DROP)
+      })
+
+      it('reads the drop at the bytes the write left until the frame measures it there', async () => {
+        const { shown, writes, landing } = await dropped()
+        writes.land()
+        await landing
+        const key = { ...KEY, hash: LANDED }
+        const unmeasured = placedOffsets(shown, key)
+        const element = shown
+          .querySelector('iframe')
+          ?.contentDocument?.querySelector('div')
+        element?.style.setProperty('left', '70px')
+
+        stop()
+        await measure(shown, [key])
+
+        expect(unmeasured).toEqual(DROP)
+        expect(placedOffsets(shown, key)).toEqual({ left: 70, top: 84 })
+      })
+
+      it("reads the file's offsets again once the write is refused", async () => {
+        const { shown, writes, landing } = await dropped()
+
+        writes.refuse()
+        await landing
+
+        expect(placedOffsets(shown, KEY)).toEqual({ left: 12, top: 34 })
+      })
+
+      it('reads where a nudge left it, for a drag and for the next nudge', async () => {
+        const shown = await mount(PLACED)
+        await measure(shown, [KEY])
+        const writes = holdWrites()
+        const landing = startGroupEdit('studio/home', [KEY])?.commit([
+          {
+            index: 3,
+            declarations: [
+              { property: 'left', value: '13px' },
+              { property: 'top', value: '34px' },
+            ],
+          },
+        ])
+
+        const drag = placedOffsets(shown, KEY)
+        const nudge = shownGroup(shown, [KEY])?.[0]?.placed
+        writes.refuse()
+        await landing
+
+        expect([drag, nudge]).toEqual([
+          { left: 13, top: 34 },
+          { left: 13, top: 34 },
+        ])
+      })
+
+      it('reads the side a resize pinned elsewhere moved', async () => {
+        const shown = await mount(PLACED)
+        await measure(shown, [KEY])
+        const writes = holdWrites()
+        const landing = startElementResize('studio/home', KEY, {
+          kind: 'box',
+          inset: { width: 0, height: 0 },
+        })?.commit({ width: 30, height: 30 }, { left: 2, top: 24 })
+        await settled(shown)
+
+        const offsets = placedOffsets(shown, KEY)
+        writes.refuse()
+        await landing
+
+        expect(offsets).toEqual({ left: 2, top: 24 })
+      })
     })
   })
 

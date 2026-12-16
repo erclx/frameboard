@@ -375,6 +375,16 @@ export function rememberInPlace(ref: string, from: string, to: string): void {
   for (const hash of shared) sameIndices.set(at(hash), shared)
 }
 
+/** Whether every element holds the same index in both bytes of a frame, as far as the board's own writes tell. */
+export function sharesIndices(ref: string, a: string, b: string): boolean {
+  return a === b || (sameIndices.get(`${ref}\n${a}`)?.has(b) ?? false)
+}
+
+/** The bytes the board's own writes last left a frame at, or null for a frame it never wrote. */
+export function lastWritten(ref: string): string | null {
+  return written.get(ref)?.at(-1) ?? null
+}
+
 /**
  * Moves the selected elements onto the bytes their frame shows, when those are
  * the last the board wrote and no write on the way moved an index, as for an
@@ -389,10 +399,8 @@ export function followInPlace(
   if (!page || !element || shown === null || shown === element.hash) {
     return false
   }
-  if (written.get(element.frame)?.at(-1) !== shown) return false
-  if (!sameIndices.get(`${element.frame}\n${element.hash}`)?.has(shown)) {
-    return false
-  }
+  if (lastWritten(element.frame) !== shown) return false
+  if (!sharesIndices(element.frame, element.hash, shown)) return false
   selectElements(
     store,
     page,
