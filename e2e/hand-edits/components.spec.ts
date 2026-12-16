@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { expect, type Locator, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import {
   copyFixtureBoard,
@@ -154,5 +154,117 @@ test.describe('a drawn component copy', () => {
     const entered = await size()
 
     expect({ clicked, entered }).toEqual({ clicked: before, entered: before })
+  })
+})
+
+test.describe('where a component copy stands', () => {
+  let board: FixtureBoard
+  let server: BoardServer
+  const path = () => join(board.root, `${HERO}.html`)
+  const read = () => readFileSync(path(), 'utf8')
+
+  test.beforeEach(() => {
+    board = copyFixtureBoard('basic')
+  })
+
+  test.afterEach(async () => {
+    await server.stop()
+    board.cleanup()
+  })
+
+  /** Opens the hero, a plain frame, holding `markup` last in its body. */
+  async function open(page: Page, markup: string) {
+    writeFileSync(path(), read().replace('</body>', `${markup}\n  </body>`))
+    server = await serveBoard(board.root)
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    return page.frameLocator(`[data-frame="${HERO}"] iframe`)
+  }
+
+  async function boxOf(locator: Locator) {
+    const box = await locator.boundingBox()
+    if (!box) throw new Error('Nothing is drawn there')
+    return box
+  }
+
+  test('a copy dragged in a plain frame stays where it is dropped, and one undo returns it', async ({
+    page,
+  }) => {
+    const mains = join(board.root, 'webapp/assets/components')
+    mkdirSync(mains, { recursive: true })
+    writeFileSync(join(mains, 'fb-button.html'), MAIN)
+    const frame = await open(page, '<fb-button>Save</fb-button>')
+    const original = read()
+    const button = frame.locator('fb-button button')
+    const start = await boxOf(button)
+    const center = {
+      x: start.x + start.width / 2,
+      y: start.y + start.height / 2,
+    }
+    await page.mouse.click(center.x, center.y)
+    await expect(
+      page.locator('[data-element-selection]').locator('[data-chip]'),
+    ).toBeVisible()
+
+    await page.mouse.move(center.x, center.y)
+    await page.mouse.down()
+    await page.mouse.move(center.x + 120, center.y + 40, { steps: 6 })
+    await page.mouse.up()
+
+    await expect
+      .poll(read)
+      .toMatch(
+        /<fb-button style="position: absolute; left: \d+px; top: \d+px; display: block">Save/,
+      )
+    await expect
+      .poll(async () => (await boxOf(button)).x)
+      .toBeCloseTo(start.x + 120, -0.5)
+    expect((await boxOf(button)).y).toBeCloseTo(start.y + 40, -0.5)
+    expect((await boxOf(button)).width).toBeCloseTo(start.width, 0)
+
+    await undo(page)
+
+    await expect.poll(read).toBe(original)
+    await expect
+      .poll(async () => (await boxOf(button)).x)
+      .toBeCloseTo(start.x, 0)
+  })
+
+  test('a component made from a placed card stands where the card did, and copies from Assets draw apart', async ({
+    page,
+  }) => {
+    const frame = await open(
+      page,
+      '<div data-name="Card" style="position: absolute; left: 40px; top: 160px; width: 120px; height: 60px; background: var(--muted)"></div>',
+    )
+    const card = await boxOf(frame.locator('[data-name="Card"]'))
+    await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2)
+    await page
+      .getByRole('button', { name: 'Create component', exact: true })
+      .click()
+    const dialog = page.getByRole('dialog', { name: 'Create component' })
+    await dialog.getByLabel('Name').fill('fb-card')
+    await dialog.getByRole('button', { name: 'Create' }).click()
+    await expect(dialog).toBeHidden()
+
+    const copies = frame.locator('fb-card [data-name="Card"]')
+    await expect(copies).toHaveCount(1)
+    const made = await boxOf(copies.first())
+    expect(made.x).toBeCloseTo(card.x, 0)
+    expect(made.y).toBeCloseTo(card.y, 0)
+    expect(made.width).toBeCloseTo(card.width, 0)
+
+    await page.getByRole('tab', { name: 'Assets' }).click()
+    const tile = page.getByRole('button', { name: /^Place a copy of fb-card/ })
+    await tile.click()
+    await expect(copies).toHaveCount(2)
+    await tile.click()
+    await expect(copies).toHaveCount(3)
+
+    const second = await boxOf(copies.nth(1))
+    const third = await boxOf(copies.nth(2))
+    expect(second.x).not.toBeCloseTo(made.x, 0)
+    expect(third.x - second.x).toBeCloseTo(16, -0.5)
+    expect(third.y - second.y).toBeCloseTo(16, -0.5)
   })
 })

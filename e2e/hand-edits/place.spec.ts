@@ -1098,6 +1098,117 @@ test.describe('placing text and shapes into a frame', () => {
     })
   })
 
+  test.describe('where an arrange or a removal leaves elements', () => {
+    const shape = (name: string, style: string) =>
+      `<div data-name="${name}" style="${style}; width: 60px; height: 30px; background: var(--muted)"></div>`
+    const at = (left: number, top: number) =>
+      `position: absolute; left: ${left}px; top: ${top}px`
+
+    async function open(page: Page, markup: string) {
+      writeFileSync(path(), read().replace('</body>', `${markup}\n  </body>`))
+      await page.goto(await server.ticketUrl())
+      await page.goto(`${server.url}/p/webapp/home`)
+      await expect(hero(page).locator('h1')).toBeVisible()
+      return read()
+    }
+
+    async function boxOf(page: Page, name: string) {
+      const box = await hero(page)
+        .locator(`[data-name="${name}"]`)
+        .boundingBox()
+      if (!box) throw new Error(`${name} has no box on screen`)
+      return box
+    }
+
+    test('Align left draws at once, and a distribute after it reads what it wrote', async ({
+      page,
+    }) => {
+      await open(
+        page,
+        shape('A', at(60, 200)) +
+          shape('B', at(200, 250)) +
+          shape('C', at(90, 360)),
+      )
+      const left = (await boxOf(page, 'A')).x
+      for (const [name, modifiers] of [
+        ['A', []],
+        ['B', ['Shift']],
+        ['C', ['Shift']],
+      ] as const) {
+        const { x, y } = await centerOf(page, `[data-name="${name}"]`)
+        for (const key of modifiers) await page.keyboard.down(key)
+        await page.mouse.click(x, y)
+        for (const key of modifiers) await page.keyboard.up(key)
+        await expect(
+          page
+            .getByRole('list', { name: 'Elements of hero' })
+            .getByRole('button', { name, exact: true }),
+        ).toHaveAttribute('aria-current', 'true')
+      }
+
+      // Disabled until the frame has measured all three.
+      await expect(
+        page.getByRole('button', { name: 'Align left' }),
+      ).toBeEnabled()
+
+      await page.keyboard.press('Alt+KeyA')
+
+      await expect
+        .poll(async () => [
+          (await boxOf(page, 'B')).x,
+          (await boxOf(page, 'C')).x,
+        ])
+        .toEqual([left, left])
+      await expect.poll(() => read().match(/left: 60px/g)?.length).toBe(3)
+
+      await expect(
+        page.getByRole('button', { name: 'Distribute vertical spacing' }),
+      ).toBeEnabled()
+      await page.keyboard.press('Control+Alt+KeyV')
+
+      await expect.poll(read).toContain('top: 280px')
+      const [a, b, c] = [
+        await boxOf(page, 'A'),
+        await boxOf(page, 'B'),
+        await boxOf(page, 'C'),
+      ]
+      expect(b.y - a.y).toBeCloseTo(c.y - b.y, 0)
+      expect(b.x).toBeCloseTo(left, 0)
+    })
+
+    test('Remove container leaves what a placed one held where it drew, as one undo step', async ({
+      page,
+    }) => {
+      const original = await open(
+        page,
+        `<div data-name="Card" style="${at(60, 200)}; display: flex; gap: 12px; padding: 16px; border: 2px solid">${shape('A', 'flex: none')}<p data-name="Words" style="margin: 0">Two words</p></div>`,
+      )
+      const before = [await boxOf(page, 'A'), await boxOf(page, 'Words')]
+      const { x, y } = await boxOf(page, 'Card')
+      await page.mouse.click(x + 6, y + 6)
+      await expect(
+        page
+          .getByRole('list', { name: 'Elements of hero' })
+          .getByRole('button', { name: 'Card', exact: true }),
+      ).toHaveAttribute('aria-current', 'true')
+
+      await page.keyboard.press('ControlOrMeta+Shift+KeyG')
+
+      await expect.poll(read).not.toContain('data-name="Card"')
+      await expect(hero(page).locator('[data-name="Card"]')).toHaveCount(0)
+      const after = [await boxOf(page, 'A'), await boxOf(page, 'Words')]
+      for (const [index, box] of after.entries()) {
+        expect(box.x).toBeCloseTo(before[index]?.x ?? 0, -0.5)
+        expect(box.y).toBeCloseTo(before[index]?.y ?? 0, -0.5)
+      }
+      expect(read().match(/position: absolute/g)).toHaveLength(2)
+
+      await undo(page)
+
+      await expect.poll(read).toBe(original)
+    })
+  })
+
   test.describe('a corner drag', () => {
     const TEXT =
       '<p data-name="Note" style="position: absolute; left: 20px; top: 300px; margin: 0; width: fit-content">Words that wrap onto a second line once a corner narrows them</p>'
