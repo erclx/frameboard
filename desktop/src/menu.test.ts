@@ -153,8 +153,23 @@ describe('the items that need a board page', () => {
 
     settings.click?.({} as never, undefined, { triggeredByAccelerator: byKey })
 
-    expect(run.openSheet).toHaveBeenCalledWith('settings', byKey)
+    expect(run.openSheet).toHaveBeenCalledWith('settings', byKey, undefined)
   })
+
+  it.each([
+    ['File', 'Settings…', 'settings'],
+    ['help', 'Keyboard Shortcuts', 'shortcuts'],
+  ])(
+    'opens from %s, %s in the window it was picked in',
+    (menu, label, sheet) => {
+      const run = actions()
+      const picked = { id: 2 } as never
+
+      named(items(menu, {}, run), label).click?.({} as never, picked, {})
+
+      expect(run.openSheet).toHaveBeenCalledWith(sheet, false, picked)
+    },
+  )
 })
 
 describe('the pages Help opens', () => {

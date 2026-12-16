@@ -1,4 +1,4 @@
-import type { MenuItemConstructorOptions } from 'electron'
+import type { BaseWindow, MenuItemConstructorOptions } from 'electron'
 
 import { LINKS, releaseUrl } from './links'
 import type { UpdateOffer } from './updates'
@@ -10,7 +10,12 @@ export interface MenuActions {
   newBoard: () => void
   openFolder: () => void
   showStart: () => void
-  openSheet: (sheet: MenuSheet, byKey: boolean) => void
+  /** `picked` is the window the menu was used in, when the system names one. */
+  openSheet: (
+    sheet: MenuSheet,
+    byKey: boolean,
+    picked: BaseWindow | undefined,
+  ) => void
   openPage: (url: string) => void
   installCaptureBrowser: () => void
   checkForUpdates: () => void
@@ -22,7 +27,7 @@ export interface MenuState {
   platform: NodeJS.Platform
   version: string
   offer: UpdateOffer | null
-  /** The window shows a board rather than the start card, which has no sheet to open. */
+  /** The window in use shows a board rather than the start card, which has no sheet to open. */
   onBoard: boolean
 }
 
@@ -51,8 +56,12 @@ export function menuTemplate(
     label: 'Settings…',
     accelerator: 'CmdOrCtrl+,',
     enabled: onBoard,
-    click: (_item, _window, event) =>
-      actions.openSheet('settings', event.triggeredByAccelerator === true),
+    click: (_item, picked, event) =>
+      actions.openSheet(
+        'settings',
+        event.triggeredByAccelerator === true,
+        picked,
+      ),
   }
   return [
     ...(mac
@@ -116,7 +125,8 @@ export function menuTemplate(
           // The page binds it, and macOS would bind it here too, so only the others print it.
           ...(mac ? {} : { accelerator: '?', registerAccelerator: false }),
           enabled: onBoard,
-          click: () => actions.openSheet('shortcuts', false),
+          click: (_item, picked) =>
+            actions.openSheet('shortcuts', false, picked),
         },
         page(`What's New in ${version}`, releaseUrl(version)),
         SEPARATOR,

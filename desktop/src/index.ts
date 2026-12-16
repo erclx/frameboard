@@ -82,9 +82,11 @@ let firstLaunch = false
 let updates: Updates | null = null
 let updater: AppUpdater | null = null
 let captureBrowser: CaptureBrowserState = 'missing'
-/** The origin of the board the window shows, null on the start card, which takes no message. */
-let shownBoard: string | null = null
-let navigations = 0
+/** What each window shows, a visit per navigation, its origin null on the start card, which takes no message. */
+const shown = new Map<BrowserWindow, { origin: string | null }>()
+let focused: BrowserWindow | null = null
+/** Whether the menu was last built for a window on a board, so a focus change rebuilds it only when that turns. */
+let onBoardInMenu = false
 let checkingFromMenu = false
 // Held so a clicked notification is not collected before its click arrives.
 let notice: Notification | null = null
@@ -149,15 +151,33 @@ function createWindow(): BrowserWindow {
   created.on('closed', () => {
     window = null
   })
-  created.webContents.on('did-navigate', (_event, url) => void noteShown(url))
-  created.webContents.on('dom-ready', tellState)
+  connectWindow(created)
+  return created
+}
+
+/**
+ * Wires a window to the app: the links it may follow, the requests its board
+ * page makes, and the state that page hears. Every window gets the same, since
+ * a board opened in a new tab is the same board.
+ */
+function connectWindow(created: BrowserWindow): void {
+  shown.set(created, { origin: null })
+  created.on('closed', () => {
+    shown.delete(created)
+    if (focused === created) focused = null
+  })
+  created.webContents.on(
+    'did-navigate',
+    (_event, url) => void noteShown(created, url),
+  )
+  created.webContents.on('dom-ready', () => tellState([created]))
   created.webContents.on('will-navigate', (event, url) => {
     if (desktopRequest(url)) {
       event.preventDefault()
       // Only a board's own page asks, never a frame's direct link or its page loaded into the window.
       const main = created.webContents.mainFrame
       if (event.initiator?.frameTreeNodeId === main.frameTreeNodeId) {
-        void answerBoard(url, main.url)
+        void answerBoard(url, main.url, created)
       }
       return
     }
@@ -170,41 +190,46 @@ function createWindow(): BrowserWindow {
     else openOutside(url)
     return { action: 'deny' }
   })
-  return created
 }
 
-/** Keeps which board the window shows, which the menu's board items and every message wait on. */
-async function noteShown(url: string): Promise<void> {
-  shownBoard = null
-  navigations += 1
-  const navigation = navigations
+/** The window the menu acts on, the one last used or else the first. */
+function usedWindow(): BrowserWindow | null {
+  return focused ?? window
+}
+
+/** Keeps which board a window shows, which the menu's board items and every message wait on. */
+async function noteShown(created: BrowserWindow, url: string): Promise<void> {
+  const visit: { origin: string | null } = { origin: null }
+  shown.set(created, visit)
   const onBoard = isBoardPage(url, await listServers())
-  // A later navigation settles its own answer.
-  if (navigation !== navigations) return
-  shownBoard = onBoard ? new URL(url).origin : null
+  // A later navigation or a closed window has put this visit behind it.
+  if (shown.get(created) !== visit) return
+  visit.origin = onBoard ? new URL(url).origin : null
   menu()
-  tellState()
+  tellState([created])
 }
 
-/** Raises a message in the window's own page while that page is a running board's. */
-function tell(message: DesktopMessage): void {
-  const main = window?.webContents.mainFrame
-  if (!main || shownBoard === null) return
-  if (!isBoardPage(main.url, [{ url: shownBoard }])) return
+/** Raises a message in a window's own page while that page is a running board's. */
+function tell(target: BrowserWindow, message: DesktopMessage): void {
+  const origin = shown.get(target)?.origin
+  if (!origin) return
+  const main = target.webContents.mainFrame
+  if (!isBoardPage(main.url, [{ url: origin }])) return
   // A page gone before the script lands hears the state again on its next load.
   main.executeJavaScript(messageScript(message)).catch(() => {})
 }
 
-function tellState(): void {
+function tellState(targets: Iterable<BrowserWindow> = shown.keys()): void {
   if (!updates) return
-  tell({
+  const message: DesktopMessage = {
     type: 'state',
     state: {
       version: app.getVersion(),
       update: updates.state(),
       captureBrowser,
     },
-  })
+  }
+  for (const target of targets) tell(target, message)
 }
 
 /** A frame or board a page opens in a new tab, in a window of its own with no preload. */
@@ -215,10 +240,7 @@ function openBoardWindow(url: string): void {
     ...windowIcon,
     webPreferences: { sandbox: true, contextIsolation: true },
   })
-  opened.webContents.setWindowOpenHandler(({ url: next }) => {
-    openOutside(next)
-    return { action: 'deny' }
-  })
+  connectWindow(opened)
   void opened.loadURL(url)
 }
 
@@ -228,6 +250,7 @@ async function show(url: string): Promise<void> {
 
 async function showStart(populated?: string): Promise<void> {
   if (!window) window = createWindow()
+  else if (window.isVisible()) window.focus()
   await window.loadFile(startPage, populated ? { query: { populated } } : {})
 }
 
@@ -253,7 +276,11 @@ function handleStartCard(): void {
   )
 }
 
-async function chooseAndOpen(kind: 'open' | 'new'): Promise<OpenResult> {
+/** Picks a folder and opens it in `into`, the first window unless a board window asked. */
+async function chooseAndOpen(
+  kind: 'open' | 'new',
+  into: BrowserWindow | null = window,
+): Promise<OpenResult> {
   const options: Electron.OpenDialogOptions = {
     title:
       kind === 'new'
@@ -262,18 +289,22 @@ async function chooseAndOpen(kind: 'open' | 'new'): Promise<OpenResult> {
     buttonLabel: kind === 'new' ? 'Create board' : 'Open',
     properties: ['openDirectory', 'createDirectory'],
   }
-  const picked = window
-    ? await dialog.showOpenDialog(window, options)
+  const picked = into
+    ? await dialog.showOpenDialog(into, options)
     : await dialog.showOpenDialog(options)
   const folder = picked.filePaths[0]
   if (picked.canceled || folder === undefined) {
     return { ok: false, reason: 'cancelled' }
   }
-  return openPicked(folder)
+  return openPicked(folder, undefined, into)
 }
 
 /** Opens a picked folder as Open folder does on the board, asking a name for a populated one. */
-async function openPicked(folder: string, name?: string): Promise<OpenResult> {
+async function openPicked(
+  folder: string,
+  name?: string,
+  into: BrowserWindow | null = window,
+): Promise<OpenResult> {
   let target: string
   try {
     target = await openFolderTarget(
@@ -297,10 +328,13 @@ async function openPicked(folder: string, name?: string): Promise<OpenResult> {
           : `Frameboard could not read ${folder}. Check that the app may open it, or pick another folder.`,
     }
   }
-  return openRoot(target)
+  return openRoot(target, into)
 }
 
-async function openRoot(root: string): Promise<OpenResult> {
+async function openRoot(
+  root: string,
+  into: BrowserWindow | null = window,
+): Promise<OpenResult> {
   const url = await servers.open(root)
   if (url === null) {
     return {
@@ -309,18 +343,26 @@ async function openRoot(root: string): Promise<OpenResult> {
       message: `Frameboard could not start the board in ${root}. Try again, or open another folder.`,
     }
   }
-  if (!window) window = createWindow()
+  if (into && !into.isDestroyed()) {
+    await into.loadURL(url)
+    return { ok: true }
+  }
+  window ??= createWindow()
   await window.loadURL(url)
   return { ok: true }
 }
 
 /** Does what a board page asked for, once the page that asked proves a running board's own. */
-async function answerBoard(target: string, from: string): Promise<void> {
+async function answerBoard(
+  target: string,
+  from: string,
+  asking: BrowserWindow,
+): Promise<void> {
   switch (boardRequest(target, from, await listServers())) {
     case 'pick/open':
-      return openFromMenu('open')
+      return openFromMenu('open', asking)
     case 'pick/new':
-      return openFromMenu('new')
+      return openFromMenu('new', asking)
     case 'update/check':
       await updates?.check()
       return
@@ -337,8 +379,11 @@ async function answerBoard(target: string, from: string): Promise<void> {
 }
 
 /** The menu's opens, which have no card to report to, so a refusal shows in a dialog. */
-async function openFromMenu(kind: 'open' | 'new'): Promise<void> {
-  const result = await chooseAndOpen(kind)
+async function openFromMenu(
+  kind: 'open' | 'new',
+  into: BrowserWindow | null,
+): Promise<void> {
+  const result = await chooseAndOpen(kind, into)
   if (result.ok || result.reason === 'cancelled') return
   if (result.reason === 'populated') return showStart(result.folder)
   void dialog.showMessageBox({ type: 'error', message: result.message })
@@ -390,8 +435,9 @@ async function checkFromMenu(): Promise<void> {
         await updates.check(),
         app.getVersion(),
       )
-      const { response } = window
-        ? await dialog.showMessageBox(window, options)
+      const used = usedWindow()
+      const { response } = used
+        ? await dialog.showMessageBox(used, options)
         : await dialog.showMessageBox(options)
       if (press === null || response !== 0) return
       if (press !== 'retry') return takeUpdate(press)
@@ -402,19 +448,23 @@ async function checkFromMenu(): Promise<void> {
 }
 
 function menu(): void {
+  const used = usedWindow()
+  onBoardInMenu = used !== null && !!shown.get(used)?.origin
   const template = menuTemplate(
     {
       platform: process.platform,
       version: app.getVersion(),
       offer: offerOf(updates?.state().known ?? null),
-      onBoard: shownBoard !== null,
+      onBoard: onBoardInMenu,
     },
     {
-      newBoard: () => void openFromMenu('new'),
-      openFolder: () => void openFromMenu('open'),
+      newBoard: () => void openFromMenu('new', usedWindow()),
+      openFolder: () => void openFromMenu('open', usedWindow()),
       showStart: () => void showStart(),
-      openSheet: (sheet: MenuSheet, byKey) =>
-        tell({ type: 'open', sheet, byKey }),
+      openSheet: (sheet: MenuSheet, byKey, picked) => {
+        const target = picked instanceof BrowserWindow ? picked : usedWindow()
+        if (target) tell(target, { type: 'open', sheet, byKey })
+      },
       openPage: openOutside,
       installCaptureBrowser: () => void installFromMenu(),
       checkForUpdates: () => void checkFromMenu(),
@@ -534,6 +584,11 @@ app.on('before-quit', (event) => {
 app.on('quit', (_event, code) => {
   if (code !== 0 || restartIntoUpdate || !updates?.installsOnQuit()) return
   updater?.quitAndInstall(true, false)
+})
+
+app.on('browser-window-focus', (_event, used) => {
+  focused = used
+  if (onBoardInMenu !== !!shown.get(used)?.origin) menu()
 })
 
 app.on('window-all-closed', () => app.quit())
