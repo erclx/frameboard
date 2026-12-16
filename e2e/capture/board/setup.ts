@@ -99,9 +99,10 @@ export function pressOnLoad(label: string): (page: Page) => Promise<void> {
       ({ name, frames, live }) => {
         let left = frames
         const press = () => {
-          const boardLive =
-            !location.pathname.startsWith('/p/') ||
-            document.querySelector(live) !== null
+          // Home's loading view draws a rail of its own, whose menu goes with it.
+          const boardLive = location.pathname.startsWith('/p/')
+            ? document.querySelector(live) !== null
+            : document.querySelector('main [data-placeholder]') === null
           const control = boardLive
             ? [...document.querySelectorAll('button')].find(
                 (button) =>
