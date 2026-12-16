@@ -8,13 +8,26 @@ export type DesktopPickKind = 'open' | 'new'
  */
 export const DESKTOP_AGENT_TOKEN = 'FrameboardDesktop/'
 
+/** Everything a board page inside the app can ask it for, each by its own reserved path. */
+export const DESKTOP_REQUESTS = [
+  'pick/open',
+  'pick/new',
+  'update/check',
+  'update/restart',
+  'updates/on',
+  'updates/off',
+  'capture-browser/install',
+] as const
+
+export type DesktopRequest = (typeof DESKTOP_REQUESTS)[number]
+
 /**
- * The loopback path a board page inside the app navigates to so the app opens
- * its system picker. The server never serves it, and the app cancels the
- * navigation, so the page never learns what was picked.
+ * The loopback path a board page inside the app navigates to as a request. The
+ * server never serves it and the app cancels the navigation, so the page
+ * learns no picked path, and hears the rest as a `DesktopMessage`.
  */
-export function desktopPickPath(kind: DesktopPickKind): string {
-  return `/_desktop/pick/${kind}`
+export function desktopPath(request: DesktopRequest): string {
+  return `/_desktop/${request}`
 }
 
 /**
@@ -42,3 +55,25 @@ export interface UpdateState {
   /** When a check last got an answer, as an ISO time. */
   checkedAt: string | null
 }
+
+/** Whether the browser that draws home's project pictures is on this machine. */
+export type CaptureBrowserState = 'installed' | 'missing' | 'installing'
+
+/** What the app tells a board page about itself. */
+export interface DesktopState {
+  version: string
+  update: UpdateState
+  captureBrowser: CaptureBrowserState
+}
+
+/** The window event the app raises in a board page, carrying a `DesktopMessage`. */
+export const DESKTOP_EVENT = 'frameboard:desktop'
+
+export type DesktopMessage =
+  | { type: 'state'; state: DesktopState }
+  | {
+      type: 'open'
+      sheet: 'settings' | 'shortcuts'
+      /** Opened by the menu item's key, which a frame holding focus keeps. */
+      byKey: boolean
+    }

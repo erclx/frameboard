@@ -20,9 +20,15 @@ import { DESKTOP_AGENT_TOKEN } from '@/shared/desktop-pick'
 import { FrameboardError } from '@/shared/errors'
 
 import { installCaptureBrowser } from './capture-browser'
-import { boardPick, desktopPick, isLoopback, launch, startBoards } from './main'
+import {
+  boardRequest,
+  desktopRequest,
+  isLoopback,
+  launch,
+  startBoards,
+} from './main'
 import { offerLabel, setAppMenu } from './menu'
-import { readAutomaticUpdates } from './preferences'
+import { readAutomaticUpdates, writeAutomaticUpdates } from './preferences'
 import { checkRelease } from './release-check'
 import { appSpawn, createServers, runsOn } from './servers'
 import type { OpenResult } from './start/preload'
@@ -121,13 +127,12 @@ function createWindow(): BrowserWindow {
     window = null
   })
   created.webContents.on('will-navigate', (event, url) => {
-    const pick = desktopPick(url)
-    if (pick) {
+    if (desktopRequest(url)) {
       event.preventDefault()
-      // Only a board's own page opens it, never a frame's direct link or its page loaded into the window.
+      // Only a board's own page asks, never a frame's direct link or its page loaded into the window.
       const main = created.webContents.mainFrame
       if (event.initiator?.frameTreeNodeId === main.frameTreeNodeId) {
-        void pickFromBoard(url, main.url)
+        void answerBoard(url, main.url)
       }
       return
     }
@@ -250,10 +255,26 @@ async function openRoot(root: string): Promise<OpenResult> {
   return { ok: true }
 }
 
-/** Opens the system picker when the page that asked is a running board's own. */
-async function pickFromBoard(target: string, from: string): Promise<void> {
-  const kind = boardPick(target, from, await listServers())
-  if (kind) await openFromMenu(kind)
+/** Does what a board page asked for, once the page that asked proves a running board's own. */
+async function answerBoard(target: string, from: string): Promise<void> {
+  switch (boardRequest(target, from, await listServers())) {
+    case 'pick/open':
+      return openFromMenu('open')
+    case 'pick/new':
+      return openFromMenu('new')
+    case 'update/check':
+      await updates?.check()
+      return
+    case 'update/restart':
+      return restartToUpdate()
+    case 'updates/on':
+      return setAutomaticUpdates(true)
+    case 'updates/off':
+      return setAutomaticUpdates(false)
+    case 'capture-browser/install':
+      return installFromMenu()
+    case null:
+  }
 }
 
 /** The menu's opens, which have no card to report to, so a refusal shows in a dialog. */
@@ -339,6 +360,18 @@ function takeUpdate(taken: UpdateOffer): void {
   }
   restartIntoUpdate = true
   app.quit()
+}
+
+/** Restarts for a page only while an update is downloaded, since a restart quits the app. */
+function restartToUpdate(): void {
+  const offer = offerOf(updates?.state().known ?? null)
+  if (offer?.action === 'restart') takeUpdate(offer)
+}
+
+async function setAutomaticUpdates(on: boolean): Promise<void> {
+  if (!updates || updates.state().mode === 'off') return
+  updates.setAutomatic(on)
+  await writeAutomaticUpdates(inProfile('preferences.json'), on)
 }
 
 /** A file in the user data folder, which every choice and record of the app sits in. */

@@ -4,10 +4,15 @@ import { homedir } from 'node:os'
 import { boardLabel } from '@/server/routes/servers'
 import { readRecentBoards } from '@/server/servers/recent'
 import { type FindLive, listServers } from '@/server/servers/registry'
-import { type DesktopPickKind, desktopPickPath } from '@/shared/desktop-pick'
+import {
+  DESKTOP_EVENT,
+  DESKTOP_REQUESTS,
+  type DesktopMessage,
+  desktopPath,
+  type DesktopRequest,
+} from '@/shared/desktop-pick'
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
-const PICK_KINDS: readonly DesktopPickKind[] = ['open', 'new']
 
 /** A recorded board as the start card lists it. */
 export interface StartBoard {
@@ -88,21 +93,23 @@ export function isLoopback(url: string): boolean {
 }
 
 /**
- * Which system picker a navigation to the reserved loopback path asks for, or
- * null for any other address, a query or fragment included, so the rule stays
- * as narrow as the one path the rail sends.
+ * What a navigation to a reserved loopback path asks the app for, or null for
+ * any other address, a query or fragment included, so the rule stays as narrow
+ * as the paths a board page sends.
  */
-export function desktopPick(url: string): DesktopPickKind | null {
+export function desktopRequest(url: string): DesktopRequest | null {
   const parsed = loopbackUrl(url)
   if (!parsed || parsed.search !== '' || parsed.hash !== '') return null
   return (
-    PICK_KINDS.find((kind) => parsed.pathname === desktopPickPath(kind)) ?? null
+    DESKTOP_REQUESTS.find(
+      (request) => parsed.pathname === desktopPath(request),
+    ) ?? null
   )
 }
 
 /**
  * True when a page sits on a running board's own origin, so a frame's page on
- * the frame origin, loaded into the window by a link, never reaches the picker.
+ * the frame origin, loaded into the window by a link, never reaches the app.
  */
 export function isBoardPage(
   url: string,
@@ -114,17 +121,22 @@ export function isBoardPage(
 }
 
 /**
- * Which picker a navigation to `target` asks for, answered only when `from`,
- * the page that started it, is a running board's own, so a frame's page in the
- * window aiming at the board's address opens nothing.
+ * What a navigation to `target` asks for, answered only when `from`, the page
+ * that started it, is a running board's own, so a frame's page in the window
+ * aiming at the board's address asks for nothing.
  */
-export function boardPick(
+export function boardRequest(
   target: string,
   from: string,
   boards: readonly { url: string }[],
-): DesktopPickKind | null {
-  const kind = desktopPick(target)
-  return kind && isBoardPage(from, boards) ? kind : null
+): DesktopRequest | null {
+  const request = desktopRequest(target)
+  return request && isBoardPage(from, boards) ? request : null
+}
+
+/** The script that raises a message in a board page, the one thing the app ever runs there. */
+export function messageScript(message: DesktopMessage): string {
+  return `window.dispatchEvent(new CustomEvent(${JSON.stringify(DESKTOP_EVENT)}, { detail: ${JSON.stringify(message)} }))`
 }
 
 function loopbackUrl(url: string): URL | null {

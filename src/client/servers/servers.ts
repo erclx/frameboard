@@ -9,7 +9,7 @@ import { liveStore } from '@/client/live/store'
 import { writeBoard } from '@/client/live/write'
 import { openOverlay } from '@/client/palette/overlay'
 import { themeStore } from '@/client/theme/store'
-import { type DesktopPickKind, desktopPickPath } from '@/shared/desktop-pick'
+import { desktopPath, type DesktopPickKind } from '@/shared/desktop-pick'
 
 import { carryFor } from './carry'
 
@@ -166,7 +166,7 @@ export function createServers(
 
     /** Asks the desktop app for its picker through a path it catches, so no picked path reaches the page. */
     systemPicker(kind: DesktopPickKind): void {
-      go.here(desktopPickPath(kind))
+      go.here(desktopPath(`pick/${kind}`))
     },
 
     /** Titles a listed board, a blank title taking back its folder's name, and answers the name it now shows, or null on a refusal. */
