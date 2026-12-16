@@ -42,6 +42,12 @@ describe('keptReading', () => {
     )
   })
 
+  it('drops the flip of a text inside a card coming out of a flipped shape', () => {
+    expect(
+      kept('<div><p style="color: red; scale: -1 1">a</p></div>', FLIPPED),
+    ).toBe('<div><p style="color: red">a</p></div>')
+  })
+
   it('keeps the size a person scaled it to', () => {
     expect(kept('<p style="scale: 2 1.5">a</p>', FLIPPED)).toBe(
       '<p style="scale: -2 1.5">a</p>',

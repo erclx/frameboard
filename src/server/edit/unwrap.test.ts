@@ -51,6 +51,12 @@ describe('a text in a flipped container', () => {
     )
   })
 
+  it('drops the flip of a text deeper in what it held, and leaves one that never had it', () => {
+    expect(
+      unwrapped('<section><p style="scale: -1 1">a</p><p>b</p></section>'),
+    ).toBe('<section><p>a</p><p>b</p></section>')
+  })
+
   it('takes the flip of one drawn mirrored, as it was seen', () => {
     expect(unwrapped('<p>a</p><i></i>')).toBe(
       '<p style="scale: -1 1">a</p><i></i>',

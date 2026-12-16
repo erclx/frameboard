@@ -5,7 +5,7 @@ import {
   scaleOf,
 } from '@/shared/frame-bridge/live-element'
 
-import { type Element, hasTag, parseFrame } from './address'
+import { type Element, type FrameTree, hasTag, parseFrame } from './address'
 import { applyEdit, type EditRefused } from './apply'
 import { rawAttribute } from './attribute'
 import type { PlaceFacts } from './place'
@@ -90,18 +90,49 @@ export function keptReading(
   was: Mirrored,
   factsOf: (html: string) => readonly PlaceFacts[],
 ): { readonly ok: true; readonly html: string } | EditRefused {
-  const element = parseFrame(source).elements[index]
+  const tree = parseFrame(source)
+  const element = tree.elements[index]
   // Most writes carry no text, and the facts are a whole read of the frame's sheets.
-  if (!element || !isWords(element)) return { ok: true, html: source }
+  if (
+    !element ||
+    (!isWords(element) && flippedInside(source, tree, element).length === 0)
+  ) {
+    return { ok: true, html: source }
+  }
   const facts = factsOf(source)
   const now = mirrorsAbove(source, index, facts)
   return keepReading(source, index, was, now, facts[index])
 }
 
+/** The indices of the texts under `element` whose own style flips them, as the Text tool leaves one in a flipped shape. */
+function flippedInside(
+  source: string,
+  { elements }: FrameTree,
+  element: Element,
+): number[] {
+  const found: number[] = []
+  const walk = (node: Element) => {
+    for (const child of node.childNodes) {
+      if (!hasTag(child) || isComponentName(child.tagName)) continue
+      if (!isWords(child)) {
+        walk(child)
+        continue
+      }
+      const style = rawAttribute(source, child, 'style') ?? ''
+      const scale = scaleOf(declaredValues(style, 'scale').at(-1) ?? '')
+      if (scale && (scale.x < 0 || scale.y < 0)) {
+        found.push(elements.indexOf(child))
+      }
+    }
+  }
+  walk(element)
+  return found
+}
+
 /**
  * Keeps a text drawn as it was once what holds it changed the axes it is
- * mirrored on, by writing its own flip on each or dropping one that is no
- * longer needed. Anything but words draws as its new place does.
+ * mirrored on, by writing its own flip on each or dropping one no longer
+ * needed. A text deeper in what moved only ever drops one.
  */
 export function keepReading(
   source: string,
@@ -111,17 +142,37 @@ export function keepReading(
   own: PlaceFacts | undefined,
 ): { readonly ok: true; readonly html: string } | EditRefused {
   const turned = mirroredThrough(was, now)
-  const element = parseFrame(source).elements[index]
-  if (!element || (!turned.x && !turned.y) || !isWords(element)) {
-    return { ok: true, html: source }
+  const tree = parseFrame(source)
+  const element = tree.elements[index]
+  if (!element || (!turned.x && !turned.y)) return { ok: true, html: source }
+  if (isWords(element)) return turnedText(source, index, turned, own)
+  let html = source
+  for (const text of flippedInside(source, tree, element)) {
+    const read = turnedText(html, text, turned, undefined, true)
+    if (!read.ok) return read
+    html = read.html
   }
+  return { ok: true, html }
+}
+
+/** Turns one text's own flip on each axis, or under `drops` only on one it already flips. */
+function turnedText(
+  source: string,
+  index: number,
+  turned: Mirrored,
+  own: PlaceFacts | undefined,
+  drops = false,
+): { readonly ok: true; readonly html: string } | EditRefused {
+  const element = parseFrame(source).elements[index]
+  if (!element) return { ok: true, html: source }
   const style = rawAttribute(source, element, 'style') ?? ''
   const stated = declaredValues(style, 'scale').at(-1)
   const scale = scaleOf((stated ?? own?.scale ?? '').trim())
   // A 3D scale has no flip of one axis to write over it.
   if (!scale) return { ok: true, html: source }
-  const x = turned.x ? -scale.x : scale.x
-  const y = turned.y ? -scale.y : scale.y
+  const x = turned.x && !(drops && scale.x > 0) ? -scale.x : scale.x
+  const y = turned.y && !(drops && scale.y > 0) ? -scale.y : scale.y
+  if (x === scale.x && y === scale.y) return { ok: true, html: source }
   // Dropped where the style states the only scale, and stated where a rule gives one to undo.
   const plain = x === 1 && y === 1 && stated !== undefined
   return applyEdit(
