@@ -198,6 +198,31 @@ describe('unwrapElement', () => {
       })
     })
 
+    it('holds both sizes of a child holding text alone, which its insets gave it', () => {
+      const source =
+        '<body><div style="position: absolute"><b style="position: absolute; inset: 10px">New</b></div></body>'
+
+      const placed = unwrapElement(
+        source,
+        3,
+        factsFor(source, {
+          3: { position: 'absolute' },
+          4: { position: 'absolute' },
+        }),
+        placing({
+          index: 4,
+          left: 14,
+          top: 14,
+          width: 180,
+          height: 80,
+          line: 'wrap',
+          pin: true,
+        }),
+      )
+
+      expect(placed.ok && placed.html).toContain('width: 180px; height: 80px')
+    })
+
     it('refuses a place for an element the container does not hold', () => {
       const placed = unwrapElement(
         SOURCE,

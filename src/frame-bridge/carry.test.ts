@@ -452,6 +452,44 @@ describe('where the children of a removed container stand', () => {
     expect(places).toEqual([{ index: FIRST + 1, left: 73, top: 143 }])
   })
 
+  it.each([
+    [
+      'both sides of an inset',
+      'inset:10px',
+      { left: 70, top: 130, width: 180, height: 80 },
+    ],
+    [
+      'a percentage',
+      'left:10px;top:10px;width:50%;height:50%',
+      { left: 70, top: 130, width: 100, height: 50 },
+    ],
+  ])(
+    'sends the size a placed child takes from the container by %s',
+    async (_case, style, place) => {
+      const places = await placesOf(
+        `<main style="${AT};width:200px;height:100px"><i style="position:absolute;${style}"><b></b></i></main>`,
+      )
+
+      expect(places).toEqual([{ index: FIRST + 1, ...place }])
+    },
+  )
+
+  it('keeps the lines a container wraps a placed child’s text on', async () => {
+    const places = await placesOf(
+      `<main style="${AT};width:60px;height:80px"><p style="position:absolute;left:0;top:0">Doors open at eight</p></main>`,
+    )
+
+    expect(places).toMatchObject([{ width: 60, line: 'wrap' }])
+  })
+
+  it('reads a child copy with no box of its own where it draws, not at its offsets', async () => {
+    const places = await placesOf(
+      `<main style="${AT};width:200px;height:80px"><fb-card style="position:absolute;left:10px;top:10px"></fb-card></main>${COPY_TAGS}`,
+    )
+
+    expect(places).toEqual([{ index: FIRST + 1, left: 60, top: 120 }])
+  })
+
   it('keeps a line of text on its line', async () => {
     const places = await placesOf(`<main style="${AT}"><p>Hi there</p></main>`)
 

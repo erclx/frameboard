@@ -314,10 +314,51 @@ function unturn(element: HTMLElement | SVGElement): void {
 
 /** A placed element's own offsets in pixels, null for one in the flow. */
 function offsetsOf(element: Element): FramePoint | null {
-  const { position, left, top } = getComputedStyle(element)
-  if (position !== 'absolute') return null
+  const { position, left, top, display } = getComputedStyle(element)
+  // A tag drawing no box sits in the flow, its offsets moving nothing.
+  if (position !== 'absolute' || display === 'contents') return null
   const at = { x: parseFloat(left), y: parseFloat(top) }
   return Number.isNaN(at.x) || Number.isNaN(at.y) ? null : at
+}
+
+/**
+ * The sizes a placed child takes from the box its offsets count from, which
+ * another box would change: a percentage, both sides of an inset, or a hug
+ * that box cuts short. Empty for one that sizes itself.
+ */
+function heldSizes(child: Element): Lifted['size'] {
+  const map = (child as { computedStyleMap?: () => StylePropertyMapReadOnly })
+    .computedStyleMap
+  const stated = map?.call(child)
+  if (!stated || !isLiftable(child)) return {}
+  const says = (property: string) => stated.get(property)?.toString() ?? ''
+  const held = (axis: 'width' | 'height', from: string, to: string) => {
+    const size = says(axis)
+    const counts = [size, says(`min-${axis}`), says(`max-${axis}`)]
+    if (counts.some((each) => each.includes('%'))) return true
+    if (size !== 'auto') return false
+    if (says(from) !== 'auto' && says(to) !== 'auto') return true
+    return axis === 'width' && hugsShort(child)
+  }
+  const { width, height } = getComputedStyle(child)
+  const px = (length: string) => Math.round(parseFloat(length))
+  const wide = held('width', 'left', 'right')
+  return {
+    ...(wide ? { width: px(width) } : {}),
+    ...(held('height', 'top', 'bottom') ? { height: px(height) } : {}),
+    // The server leaves text alone to hug unless it says it wraps.
+    ...(wide && textAlone(child) ? { line: 'wrap' as const } : {}),
+  }
+}
+
+/** Whether an element hugging its content would draw wider with more room. */
+function hugsShort(element: HTMLElement | SVGElement): boolean {
+  const attribute = element.getAttribute('style')
+  const drawn = parseFloat(getComputedStyle(element).width)
+  element.style.setProperty('width', 'max-content', 'important')
+  const full = parseFloat(getComputedStyle(element).width)
+  restyle(element, attribute)
+  return full - drawn > 0.5
 }
 
 /**
@@ -353,7 +394,10 @@ function unwrapPlaces(holder: HTMLElement | SVGElement): UnwrapPlace[] {
       })
       const own = offsetsOf(child)
       if (own) {
-        places.push(at(inner.x + own.x, inner.y + own.y))
+        places.push({
+          ...at(inner.x + own.x, inner.y + own.y),
+          ...heldSizes(child),
+        })
         continue
       }
       // One drawing nothing, as a hidden one does, holds no place to keep.

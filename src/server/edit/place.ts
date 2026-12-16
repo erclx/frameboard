@@ -332,8 +332,11 @@ export function placeElement(
           (pinned('width') && own?.counted?.width !== 'auto')
         ? ['width']
         : []
+  // A height is named for text alone only where the box it leaves held it.
+  const tall: readonly PlacedSize[] =
+    text && spot?.pin && spot.height !== undefined ? ['height'] : []
   const sized: PlacedSize[] = spot
-    ? axes.filter(
+    ? [...axes, ...tall].filter(
         (axis) =>
           spot[axis] !== undefined && (copy || !own?.[axis] || pinned(axis)),
       )
