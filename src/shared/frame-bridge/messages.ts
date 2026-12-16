@@ -278,10 +278,9 @@ export interface BridgeOps {
   /** The color a paint resolves to in the page's own theme, null for a page with no body. */
   paint: { args: { fill: string }; value: string | null; push: never }
   /**
-   * Where a new copy of a component lands in the container at `parent` so it
-   * draws centered on a point, `step` down and right past each sibling drawn
-   * from that corner already. Null when the frame shows other bytes or no
-   * element there.
+   * Where a new copy of a component lands in the container at `parent` to draw
+   * centered on a point, `step` down and right past each sibling drawn from
+   * that corner. Null when the frame shows other bytes or no element there.
    */
   'copy-corner': {
     args: {

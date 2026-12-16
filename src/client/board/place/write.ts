@@ -4,7 +4,6 @@ import { type Held, type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
 import { placesFree } from '@/shared/frame-bridge/gap'
 import type { Placement } from '@/shared/frame-bridge/live-element'
-import type { UnwrapPlace } from '@/shared/frame-bridge/messages'
 import { pageBox } from '@/shared/frame-device'
 import { clearOf, drawnExtent } from '@/shared/frame-widths'
 import { elementFrameName, NAME_MAX_LENGTH, nextFreeName } from '@/shared/names'
@@ -15,7 +14,6 @@ import type {
   MoveResult,
   PlaceResult,
   RemoveResult,
-  UnwrapResult,
   WrapResult,
 } from '@/shared/records/edit'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
@@ -27,7 +25,6 @@ import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
 import { reservedOn } from '../claims/reservations'
 import { WaitDropped, whenFree } from '../claims/waiting'
-import { askThroughReload } from '../element/through-reload'
 import { catchUpTree, fetchTree, readTree, treeOf } from '../element/tree'
 import { afterGap, gapAfter, partOfCopy, siblingGap } from '../element/walk'
 import { liveIframe } from '../frame-dom'
@@ -496,10 +493,9 @@ function pageFrames(
 }
 
 /**
- * Lands the selected element where a drag `by` this far dropped it, in its own
- * frame or another: free in a plain container where it can stand on its own,
- * else in the gap. Sends nothing for no change, a page reloaded to other
- * bytes, or a held frame.
+ * Lands the selected element where a drag `by` this far dropped it, in any
+ * frame, free where its container is plain and it can stand alone, else in the
+ * gap. Sends nothing for no change, a page at other bytes, or a held frame.
  */
 export async function moveElement(
   container: ParentNode,
@@ -1899,115 +1895,6 @@ export async function wrapSelection(
       if (!(error instanceof WaitDropped)) {
         notify({
           title: 'Nothing wrapped',
-          description:
-            error instanceof BoardWriteError
-              ? sentence(error.message)
-              : 'The board could not be reached, so nothing was written.',
-        })
-      }
-      return null
-    } finally {
-      done()
-    }
-  })
-  return landed !== null
-}
-
-/** Where a container's children stand with it gone, as the frame showing its bytes draws them, empty where none does. */
-async function placesWithout({
-  frame,
-  hash,
-  index,
-}: ElementKey): Promise<UnwrapPlace[]> {
-  const places = await askThroughReload(frame, async () => {
-    const iframe = liveIframe(frame)
-    return iframe && shownHashOf(iframe) === hash
-      ? request(iframe, 'unwrap-places', { index, hash })
-      : null
-  })
-  return places ?? []
-}
-
-/**
- * Puts a container's children in its place and drops it, in the frame's turn,
- * selecting the children where they landed, a placed container's standing
- * where they drew. Every index after the container moves back one, so a
- * queued edit goes from its own hash.
- */
-export async function unwrapElement(
-  page: string,
-  key: ElementKey,
-  {
-    selection = selectionStore,
-    live = liveStore,
-    send = fetch,
-    notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
-    catchUp = catchUpTree,
-  }: Omit<PlaceDeps, 'mode' | 'size'> & {
-    /** Brings the frame's element tree up to the bytes the write answered, `catchUpTree` by default. */
-    catchUp?: (ref: string, hash: string) => Promise<void>
-  } = {},
-): Promise<boolean> {
-  const ref = key.frame
-  const holder = live.getState().claims[ref]
-  if (holder) {
-    notify({
-      title: 'Container kept',
-      description: `${holder.tag} is editing ${ref.split('/').at(-1) ?? ref}, so nothing was written.`,
-    })
-    return false
-  }
-  // Read at the press, while the page still shows the bytes it named.
-  const asked = placesWithout(key)
-  const landed = await inFrameTurn(ref, async (prior): Promise<Landed> => {
-    const [before, places] = await Promise.all([prior, asked])
-    if (before === null) return null
-    const follows = before !== undefined && before.from.includes(key.hash)
-    const rebased = follows && (!before.shifted || before.at.has(key.index))
-    const from = rebased ? before.to : key.hash
-    const index = rebased ? (before.at.get(key.index) ?? key.index) : key.index
-    const done = awaitHash(ref)
-    rememberHash(ref, from)
-    try {
-      const answer = await writeBoard<UnwrapResult>(
-        '/api/frames/unwrap',
-        {
-          ref,
-          hash: from,
-          index,
-          ...(places.length > 0
-            ? {
-                places: places.map((place) => ({
-                  ...place,
-                  index: place.index + index - key.index,
-                  pin: true,
-                })),
-              }
-            : {}),
-        },
-        'POST',
-        send,
-      )
-      rememberHash(ref, answer.hash)
-      if (selection.getState().page === page) {
-        selectElements(
-          selection,
-          page,
-          answer.children.map((child) => ({
-            frame: ref,
-            index: child,
-            hash: answer.hash,
-          })),
-        )
-      }
-      done()
-      // The turn holds until Layers reads the shifted tree, or a failed read leaves it.
-      await catchUp(ref, answer.hash).catch(() => {})
-      return { from: [from], to: answer.hash, at: new Map(), shifted: true }
-    } catch (error) {
-      if (!(error instanceof WaitDropped)) {
-        notify({
-          title: 'Container kept',
           description:
             error instanceof BoardWriteError
               ? sentence(error.message)

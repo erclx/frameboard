@@ -32,6 +32,7 @@ import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import { notesUi } from '../notes/tool'
 import { guessFlow } from '../place/flow-guess'
+import { unwrapElement } from '../place/unwrap'
 import {
   cutElements,
   deleteElements,
@@ -39,7 +40,6 @@ import {
   duplicateElements,
   moveElementTo,
   pasteHeldElements,
-  unwrapElement,
   type WrapRequest,
   wrapSelection,
 } from '../place/write'
