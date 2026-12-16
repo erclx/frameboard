@@ -8,7 +8,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
-import { liveCanvas } from '../support/canvas'
+import { frameLabel, liveCanvas } from '../support/canvas'
 import { undo } from '../support/history'
 
 const HERO = '[data-frame="studio/home/hero"]'
@@ -29,7 +29,7 @@ async function center(locator: Locator): Promise<{ x: number; y: number }> {
 async function openAsWriter(page: Page, server: BoardServer): Promise<void> {
   await page.goto(await server.ticketUrl())
   await page.goto(`${server.url}/p/studio/home`)
-  const hero = await center(page.locator(HERO))
+  const hero = await frameLabel(page.locator(HERO))
   await page.mouse.click(hero.x, hero.y)
   await expect(page.getByRole('textbox', { name: 'X position' })).toBeEnabled()
 }

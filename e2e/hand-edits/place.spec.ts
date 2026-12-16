@@ -9,7 +9,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
-import { liveCanvas, liveLayer } from '../support/canvas'
+import { frameLabel, liveCanvas, liveLayer } from '../support/canvas'
 import { undo } from '../support/history'
 
 const HERO = 'webapp/home/hero'
@@ -515,6 +515,40 @@ test.describe('placing text and shapes into a frame', () => {
     await page.keyboard.press('Escape')
 
     await expect.poll(read).toBe(original)
+  })
+
+  test('one click on a shape after a blank Text selects that shape', async ({
+    page,
+  }) => {
+    // The Text lands before the row in the file, so its removal shifts the shape's index.
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    const original = read()
+    const headline = await centerOf(page, 'h1')
+    await tools(page).getByRole('button', { name: 'Text' }).click()
+    await page.mouse.click(headline.x, headline.y - 8)
+    await expect(hero(page).locator('[data-name="Text"]')).toBeFocused()
+    const row = await centerOf(page, '[data-name="Row"]')
+
+    await page.mouse.click(row.x, row.y)
+
+    await expect.poll(read).toBe(original)
+    await expect(
+      page.getByRole('button', { name: 'Row', exact: true }),
+    ).toHaveAttribute('aria-current', 'true')
+    // The outline draws again once the frame reloads without the Text.
+    const widths = async () => {
+      const outline = page.locator('[data-element-selection]')
+      const own = hero(page).locator('[data-name="Row"]')
+      const boxes = [await outline.boundingBox(), await own.boundingBox()]
+      return boxes.map((box) => Math.round(box?.width ?? 0))
+    }
+    await expect
+      .poll(async () => {
+        const [drawn = 0, own = 0] = await widths()
+        return drawn > 0 && Math.abs(drawn - own) <= 1
+      })
+      .toBe(true)
   })
 
   test('a placed Text left empty through a board reload is taken out of the file', async ({
@@ -1136,8 +1170,8 @@ test.describe('placing text and shapes into a frame', () => {
       await expect(ghost).toBeVisible()
       const frame = await page.locator(`[data-frame="${HERO}"]`).boundingBox()
       if (!frame) throw new Error('The hero draws no box')
-      // A plain click on the hero's empty lower left selects the frame alone.
-      await page.mouse.click(frame.x + 20, frame.y + frame.height - 20)
+      const label = await frameLabel(page.locator(`[data-frame="${HERO}"]`))
+      await page.mouse.click(label.x, label.y)
       await expect(page.locator('[data-element-selection]')).toHaveCount(0)
       await expect(ghost).toBeVisible()
       const grab = { x: frame.x + frame.width + 30 * zoom, y: center.y }

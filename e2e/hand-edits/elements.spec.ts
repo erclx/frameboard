@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -10,7 +11,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
-import { frameLabel } from '../support/canvas'
+import { frameLabel, liveLayer } from '../support/canvas'
 import { undo } from '../support/history'
 
 const CLI = resolve('dist/cli.js')
@@ -462,6 +463,212 @@ test.describe('selecting an element inside a frame', () => {
     await expect.poll(name).toBe('Right')
   })
 
+  test.describe('click, drag, resize, and click the sibling', () => {
+    const SHAPE =
+      'position: absolute; top: 300px; width: 120px; height: 90px; background: var(--muted)'
+    const path = () => join(board.root, `${HERO}.html`)
+    const read = () => readFileSync(path(), 'utf8')
+    const outline = (page: Page) => page.locator('[data-element-selection]')
+    const live = (page: Page) => page.locator(`[data-frame="${HERO}"] iframe`)
+
+    /** One of a shape's inline lengths in the file, in pixels. */
+    const length = (shape: 'A' | 'B', property: string) =>
+      Number(
+        new RegExp(
+          `data-name="${shape}" style="[^"]*\\b${property}: (-?[\\d.]+)px`,
+        ).exec(read())?.[1],
+      )
+
+    test.beforeEach(async ({ page }) => {
+      writeFileSync(
+        path(),
+        read().replace(
+          '</body>',
+          `<div data-name="A" style="${SHAPE}; left: 20px"></div><div data-name="B" style="${SHAPE}; left: 180px"></div>\n  </body>`,
+        ),
+      )
+      await page.goto(await server.ticketUrl())
+      await page.goto(`${server.url}/p/webapp/home`)
+      await settledBox(page, '[data-name="B"]')
+    })
+
+    const zoomOf = (page: Page) =>
+      liveLayer(page).evaluate(
+        (layer) => Number(layer.style.getPropertyValue('--zoom')) || 1,
+      )
+
+    /** Drags from a screen point by an offset in the frame's own pixels. */
+    async function drag(
+      page: Page,
+      from: { x: number; y: number },
+      dx: number,
+      dy: number,
+    ): Promise<void> {
+      const zoom = await zoomOf(page)
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move(from.x + dx * zoom, from.y + dy * zoom, {
+        steps: 8,
+      })
+      await page.mouse.up()
+    }
+
+    /** The one outline sits on the shape as the frame draws it, so the screen agrees with the file. */
+    async function outlines(page: Page, shape: 'A' | 'B'): Promise<void> {
+      await expect
+        .poll(async () => {
+          const own = await settledBox(page, `[data-name="${shape}"]`)
+          const drawn = await outline(page).boundingBox()
+          return (
+            drawn !== null &&
+            Math.abs(drawn.x - own.x) < 2 &&
+            Math.abs(drawn.y - own.y) < 2 &&
+            Math.abs(drawn.width - own.width) < 2
+          )
+        })
+        .toBe(true)
+      await expect(
+        page.getByRole('button', { name: shape, exact: true }),
+      ).toHaveAttribute('aria-current', 'true')
+    }
+
+    /** Within the 2 px a fractional zoom rounds a screen drag by. */
+    const near = (shape: 'A' | 'B', property: string, expected: number) => () =>
+      Math.abs(length(shape, property) - expected) <= 2
+
+    async function coreLoop(page: Page): Promise<void> {
+      const layout = readFileSync(
+        join(board.root, 'webapp/home/layout.json'),
+        'utf8',
+      )
+      const left = length('B', 'left')
+      const width = length('B', 'width')
+      const b = centerOf(await settledBox(page, '[data-name="B"]'))
+
+      await page.mouse.click(b.x, b.y)
+      await outlines(page, 'B')
+
+      await drag(page, b, 40, 30)
+      await expect.poll(near('B', 'left', left + 40)).toBe(true)
+      await outlines(page, 'B')
+
+      const corner = await page
+        .locator('[data-element-corner]')
+        .nth(3)
+        .boundingBox()
+      if (!corner) throw new Error('B draws no corner marks')
+      await drag(page, centerOf(corner), 30, 20)
+      await expect.poll(near('B', 'width', width + 30)).toBe(true)
+      await outlines(page, 'B')
+
+      const a = centerOf(await settledBox(page, '[data-name="A"]'))
+      await page.mouse.click(a.x, a.y)
+      await outlines(page, 'A')
+      expect(length('A', 'left')).toBe(20)
+      expect(
+        readFileSync(join(board.root, 'webapp/home/layout.json'), 'utf8'),
+      ).toBe(layout)
+    }
+
+    /** Clicks A and types an Opacity, which keeps focus in its field. */
+    async function typeOpacity(page: Page, value: string): Promise<void> {
+      const a = centerOf(await settledBox(page, '[data-name="A"]'))
+      await page.mouse.click(a.x, a.y)
+      await outlines(page, 'A')
+      const opacity = page.getByRole('textbox', {
+        name: 'Opacity',
+        exact: true,
+      })
+      await opacity.fill(value)
+      await opacity.press('Enter')
+      await expect.poll(read).toContain(`opacity: 0.${value[0]}`)
+      await expect(opacity).toBeFocused()
+      await expect
+        .poll(() =>
+          hero(page)
+            .locator('style[data-frameboard]')
+            .getAttribute('data-hash'),
+        )
+        .toBe(createHash('sha256').update(read()).digest('hex'))
+    }
+
+    const hero = (page: Page) =>
+      page.frameLocator(`[data-frame="${HERO}"] iframe`)
+
+    test('land on the shape after an inspector field keeps focus, a first drag included', async ({
+      page,
+    }) => {
+      await typeOpacity(page, '90')
+      await coreLoop(page)
+
+      await typeOpacity(page, '80')
+      const left = length('B', 'left')
+      const b = centerOf(await settledBox(page, '[data-name="B"]'))
+      await drag(page, b, 30, 0)
+
+      await expect.poll(near('B', 'left', left + 30)).toBe(true)
+      await outlines(page, 'B')
+    })
+
+    test('land on the shape after an undo', async ({ page }) => {
+      const original = read()
+      const b = centerOf(await settledBox(page, '[data-name="B"]'))
+      await drag(page, b, 60, 0)
+      await expect.poll(near('B', 'left', 240)).toBe(true)
+      await undo(page)
+      await expect.poll(read).toBe(original)
+
+      await coreLoop(page)
+    })
+
+    test('land on the shape after an agent reloads the frame', async ({
+      page,
+    }) => {
+      const a = centerOf(await settledBox(page, '[data-name="A"]'))
+      await page.mouse.click(a.x, a.y)
+      await outlines(page, 'A')
+      writeFileSync(path(), read().replace('>hero</h1>', '>Reloaded</h1>'))
+      await expect(hero(page).locator('h1')).toHaveText('Reloaded')
+
+      await coreLoop(page)
+    })
+
+    test('land on the shape after a pan away and back with a text open', async ({
+      page,
+    }) => {
+      const text = centerOf(await settledBox(page, 'h1'))
+      await page.mouse.dblclick(text.x, text.y)
+      await expect(
+        page.getByRole('button', { name: 'Headline', exact: true }),
+      ).toHaveAttribute('aria-current', 'true')
+      await expect(outline(page)).toBeVisible()
+      await page.mouse.dblclick(text.x, text.y)
+      await expect(hero(page).locator('h1')).toBeFocused()
+
+      await page.mouse.wheel(0, 6000)
+      await expect(live(page)).toHaveCount(0)
+      await page.mouse.wheel(0, -6000)
+      await expect(live(page)).toHaveCount(1)
+
+      await coreLoop(page)
+    })
+
+    test('a second drag pressed as the first is dropped starts from that drop', async ({
+      page,
+    }) => {
+      const b = centerOf(await settledBox(page, '[data-name="B"]'))
+      const zoom = await zoomOf(page)
+      await page.mouse.click(b.x, b.y)
+      await outlines(page, 'B')
+
+      await drag(page, b, 40, 0)
+      await drag(page, { x: b.x + 40 * zoom, y: b.y }, 40, 0)
+
+      await expect.poll(near('B', 'left', 260)).toBe(true)
+      await outlines(page, 'B')
+    })
+  })
+
   test('a hover outlines what a click would pick and tints its Layers row, and draws nothing while a drag runs', async ({
     page,
   }) => {
@@ -814,7 +1021,8 @@ test.describe('selecting an element inside a frame', () => {
     if (!headline) throw new Error('the headline has no box on screen')
     const bare = { x: box.x + box.width / 2, y: box.y + box.height - 8 }
 
-    await page.mouse.click(bare.x, bare.y)
+    const label = await frameLabel(hero)
+    await page.mouse.click(label.x, label.y)
     await page
       .getByRole('button', { name: 'Show the elements of hero' })
       .click()

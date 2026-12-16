@@ -8,6 +8,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { frameLabel } from '../support/canvas'
 import { undo } from '../support/history'
 
 const MOBILE = '[data-frame="studio/home/mobile"]'
@@ -71,8 +72,8 @@ test.describe('a frame showing its content past the edge', () => {
   })
 
   async function selectMobile(page: Page) {
-    const box = await boxOf(page.locator(MOBILE))
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    const label = await frameLabel(page.locator(MOBILE))
+    await page.mouse.click(label.x, label.y)
     await expect(
       page.getByRole('textbox', { name: 'X position' }),
     ).toBeEnabled()
