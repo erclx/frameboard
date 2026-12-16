@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { utilityProcess } from 'electron'
 
 /** How an install of the capture browser ended, which the Help menu reports in a dialog. */
@@ -10,36 +13,58 @@ let installing: Promise<InstallResult> | undefined
  * installer, so the revision matches what the bundled CLI launches. A second
  * press while one runs waits on the same install.
  */
-export function installCaptureBrowser(cli: string): Promise<InstallResult> {
-  installing ??= install(cli).finally(() => {
+export function installCaptureBrowser(
+  cli: string,
+  { again = false }: { again?: boolean } = {},
+): Promise<InstallResult> {
+  installing ??= install(cli, again).finally(() => {
     installing = undefined
   })
   return installing
 }
 
-function install(cli: string): Promise<InstallResult> {
+/** True when the browser the bundled CLI launches is on this machine. */
+export async function hasCaptureBrowser(cli: string): Promise<boolean> {
+  const { output } = await runInstaller(cli, ['--dry-run'])
+  return holdsBrowser(output)
+}
+
+/** Whether the first place a dry run names, the browser's own, holds a finished install. */
+export function holdsBrowser(dryRun: string): boolean {
+  const place = /^\s*Install location:\s+(.+?)\s*$/m.exec(dryRun)?.[1]
+  return place !== undefined && existsSync(join(place, 'INSTALLATION_COMPLETE'))
+}
+
+async function install(cli: string, again: boolean): Promise<InstallResult> {
+  const { code, errors } = await runInstaller(cli, again ? ['--force'] : [])
+  if (code === 0) return { ok: true }
+  return {
+    ok: false,
+    message:
+      lastLine(errors) ??
+      'The capture browser did not install. Check the connection and try again.',
+  }
+}
+
+function runInstaller(
+  cli: string,
+  flags: readonly string[],
+): Promise<{ code: number; output: string; errors: string }> {
   return new Promise((resolve) => {
     const child = utilityProcess.fork(
       cli,
-      ['install', 'chromium-headless-shell'],
+      ['install', ...flags, 'chromium-headless-shell'],
       { stdio: 'pipe', serviceName: 'Frameboard capture browser install' },
     )
     let output = ''
-    child.stderr?.on('data', (chunk: Buffer) => {
+    let errors = ''
+    child.stdout?.on('data', (chunk: Buffer) => {
       output += chunk.toString()
     })
-    child.once('exit', (code) => {
-      resolve(
-        code === 0
-          ? { ok: true }
-          : {
-              ok: false,
-              message:
-                lastLine(output) ??
-                'The capture browser did not install. Check the connection and try again.',
-            },
-      )
+    child.stderr?.on('data', (chunk: Buffer) => {
+      errors += chunk.toString()
     })
+    child.once('exit', (code) => resolve({ code, output, errors }))
   })
 }
 

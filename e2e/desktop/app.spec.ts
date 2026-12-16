@@ -170,6 +170,42 @@ function unlessRefused<T>(
   return Promise.race([work, refused])
 }
 
+/** The part of Electron's menu this spec reads, whose types only `desktop/` installs. */
+interface MenuItem {
+  label: string
+  type: string
+  enabled: boolean
+  click: (event: { triggeredByAccelerator?: boolean }) => void
+  submenu?: { items: MenuItem[] }
+}
+
+/** A menu's items as the running app built them, separators left out. */
+function menuItems(
+  target: ElectronApplication,
+  menu: string,
+): Promise<{ label: string; enabled: boolean }[]> {
+  return target.evaluate(
+    ({ Menu }, name) =>
+      (
+        ((Menu.getApplicationMenu()?.items ?? []) as MenuItem[]).find(
+          (item) => item.label === name,
+        )?.submenu?.items ?? []
+      )
+        .filter((item) => item.type !== 'separator')
+        .map(({ label, enabled }) => ({ label, enabled })),
+    menu,
+  )
+}
+
+/** The menu holding Settings, the app's own on macOS and File elsewhere. */
+const SETTINGS_MENU = process.platform === 'darwin' ? 'Frameboard' : 'File'
+
+/** Whether the running app's Settings item can be picked. */
+async function settingsEnabled(): Promise<boolean | undefined> {
+  const items = await menuItems(running(), SETTINGS_MENU)
+  return items.find((item) => item.label === 'Settings…')?.enabled
+}
+
 /** Quits through the app's own path, killing its process when it has not closed in time. */
 async function quit(running: ElectronApplication): Promise<boolean> {
   const closed = new Promise<boolean>((resolve) => {
@@ -217,6 +253,22 @@ test('opens, reopens, switches through the rail, and stops its servers on quit',
       first.getByRole('button', { name: 'Open folder…' }),
     ).toBeVisible()
     return first
+  })
+
+  await test.step('hold Settings back on the start card and offer Help', async () => {
+    expect(await settingsEnabled()).toBe(false)
+    const help = await menuItems(running(), 'Help')
+    expect(
+      help.filter((item) => item.enabled).map((item) => item.label),
+    ).toEqual(
+      expect.arrayContaining([
+        'Frameboard Help',
+        expect.stringMatching(/^What's New in \d+\.\d+\.\d+$/),
+        'Report a Bug…',
+        'Request a Feature…',
+        'Install Capture Browser',
+      ]),
+    )
   })
 
   await test.step('open a folder as a board', async () => {
@@ -295,6 +347,31 @@ test('opens, reopens, switches through the rail, and stops its servers on quit',
     const rail = window.getByRole('navigation', { name: 'Boards' })
     await rail.getByRole('button', { name: /^alpha,/ }).click()
     await expect.poll(() => portOf(window), { timeout: 60_000 }).toBe(alphaPort)
+  })
+
+  await test.step("open settings on the board with the app's version", async () => {
+    const version = await running().evaluate(({ app: electron }) =>
+      electron.getVersion(),
+    )
+    const sheet = window.getByRole('dialog', { name: 'Settings' })
+    await expect.poll(settingsEnabled).toBe(true)
+
+    await window.keyboard.press('ControlOrMeta+,')
+    await expect(sheet.getByText(`Version ${version}`)).toBeVisible()
+    // Only the app's own state names the setting this run launched it with.
+    await expect(sheet.getByText(/FRAMEBOARD_UPDATES/)).toBeVisible()
+    await window.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+
+    await running().evaluate(({ Menu }, name) => {
+      const menu = (
+        (Menu.getApplicationMenu()?.items ?? []) as MenuItem[]
+      ).find((item) => item.label === name)
+      menu?.submenu?.items.find((item) => item.label === 'Settings…')?.click({})
+    }, SETTINGS_MENU)
+    await expect(sheet).toBeVisible()
+    await window.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
   })
 
   await test.step('quit stops every server the app started', async () => {

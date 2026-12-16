@@ -1,24 +1,81 @@
-import { Menu, type MenuItemConstructorOptions, shell } from 'electron'
+import type { MenuItemConstructorOptions } from 'electron'
 
-import { LINKS } from './links'
+import { LINKS, releaseUrl } from './links'
 import type { UpdateOffer } from './updates'
+
+/** A sheet of the board page that the menu opens there. */
+export type MenuSheet = 'settings' | 'shortcuts'
 
 export interface MenuActions {
   newBoard: () => void
   openFolder: () => void
   showStart: () => void
+  openSheet: (sheet: MenuSheet, byKey: boolean) => void
+  openPage: (url: string) => void
   installCaptureBrowser: () => void
+  checkForUpdates: () => void
+  showAbout: () => void
   takeUpdate: (offer: UpdateOffer) => void
 }
 
-/** The app menu, offering a newer version when one is downloaded or released. */
-export function setAppMenu(
+export interface MenuState {
+  platform: NodeJS.Platform
+  version: string
+  offer: UpdateOffer | null
+  /** The window shows a board rather than the start card, which has no sheet to open. */
+  onBoard: boolean
+}
+
+const SEPARATOR: MenuItemConstructorOptions = { type: 'separator' }
+
+/** The app menu, leading Help with a newer version when one is downloaded or released. */
+export function menuTemplate(
+  { platform, version, offer, onBoard }: MenuState,
   actions: MenuActions,
-  offer: UpdateOffer | null,
-): void {
-  const mac = process.platform === 'darwin'
-  const template: MenuItemConstructorOptions[] = [
-    ...(mac ? [{ role: 'appMenu' as const }] : []),
+): MenuItemConstructorOptions[] {
+  const mac = platform === 'darwin'
+  const page = (label: string, url: string): MenuItemConstructorOptions => ({
+    label,
+    click: () => actions.openPage(url),
+  })
+  // A downloaded update takes the check's place, since another could find nothing to add.
+  const check: MenuItemConstructorOptions[] =
+    offer?.action === 'restart'
+      ? []
+      : [{ label: 'Check for Updates…', click: actions.checkForUpdates }]
+  const about: MenuItemConstructorOptions = {
+    label: 'About Frameboard',
+    click: actions.showAbout,
+  }
+  const settings: MenuItemConstructorOptions = {
+    label: 'Settings…',
+    accelerator: 'CmdOrCtrl+,',
+    enabled: onBoard,
+    click: (_item, _window, event) =>
+      actions.openSheet('settings', event.triggeredByAccelerator === true),
+  }
+  return [
+    ...(mac
+      ? [
+          {
+            label: 'Frameboard',
+            submenu: [
+              about,
+              ...check,
+              SEPARATOR,
+              settings,
+              SEPARATOR,
+              { role: 'services' as const },
+              SEPARATOR,
+              { role: 'hide' as const },
+              { role: 'hideOthers' as const },
+              { role: 'unhide' as const },
+              SEPARATOR,
+              { role: 'quit' as const },
+            ],
+          },
+        ]
+      : []),
     {
       label: 'File',
       submenu: [
@@ -33,7 +90,8 @@ export function setAppMenu(
           click: actions.openFolder,
         },
         { label: 'Recent Boards', click: actions.showStart },
-        { type: 'separator' },
+        SEPARATOR,
+        ...(mac ? [] : [settings, SEPARATOR]),
         mac ? { role: 'close' } : { role: 'quit' },
       ],
     },
@@ -49,21 +107,31 @@ export function setAppMenu(
                 label: offerLabel(offer),
                 click: () => actions.takeUpdate(offer),
               },
-              { type: 'separator' as const },
+              SEPARATOR,
             ]
           : []),
+        page('Frameboard Help', LINKS.docs),
+        {
+          label: 'Keyboard Shortcuts',
+          // The page binds it, and macOS would bind it here too, so only the others print it.
+          ...(mac ? {} : { accelerator: '?', registerAccelerator: false }),
+          enabled: onBoard,
+          click: () => actions.openSheet('shortcuts', false),
+        },
+        page(`What's New in ${version}`, releaseUrl(version)),
+        SEPARATOR,
+        page('Report a Bug…', LINKS.bug),
+        page('Request a Feature…', LINKS.feature),
+        page('Frameboard on GitHub', LINKS.repository),
+        SEPARATOR,
         {
           label: 'Install Capture Browser',
           click: actions.installCaptureBrowser,
         },
-        {
-          label: 'Frameboard on GitHub',
-          click: () => void shell.openExternal(LINKS.repository),
-        },
+        ...(mac ? [] : [...check, about]),
       ],
     },
   ]
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
 /** The words the menu and the notification share for an offer. */

@@ -375,7 +375,7 @@ function RowButton({
       aria-label={about ? `${label} ${about}` : undefined}
       aria-disabled={busy || undefined}
       onClick={busy ? undefined : onPress}
-      className="text-xs aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      className="bg-transparent text-xs aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     >
       {label}
     </Button>

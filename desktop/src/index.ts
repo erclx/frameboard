@@ -9,6 +9,7 @@ import {
   dialog,
   ipcMain,
   type IpcMainInvokeEvent,
+  Menu,
   Notification,
   shell,
 } from 'electron'
@@ -16,22 +17,30 @@ import { AppImageUpdater, type AppUpdater, NsisUpdater } from 'electron-updater'
 
 import { openFolderTarget } from '@/server/board/root'
 import { listServers } from '@/server/servers/registry'
-import { DESKTOP_AGENT_TOKEN } from '@/shared/desktop-pick'
+import {
+  type CaptureBrowserState,
+  DESKTOP_AGENT_TOKEN,
+  type DesktopMessage,
+} from '@/shared/desktop-pick'
 import { FrameboardError } from '@/shared/errors'
 
-import { installCaptureBrowser } from './capture-browser'
+import { hasCaptureBrowser, installCaptureBrowser } from './capture-browser'
+import { LINKS } from './links'
 import {
   boardRequest,
   desktopRequest,
+  isBoardPage,
   isLoopback,
   launch,
+  messageScript,
   startBoards,
 } from './main'
-import { offerLabel, setAppMenu } from './menu'
+import { type MenuSheet, menuTemplate, offerLabel } from './menu'
 import { readAutomaticUpdates, writeAutomaticUpdates } from './preferences'
 import { checkRelease } from './release-check'
 import { appSpawn, createServers, runsOn } from './servers'
 import type { OpenResult } from './start/preload'
+import { updateDialog } from './update-dialog'
 import {
   createUpdates,
   firstNotice,
@@ -72,6 +81,11 @@ let window: BrowserWindow | null = null
 let firstLaunch = false
 let updates: Updates | null = null
 let updater: AppUpdater | null = null
+let captureBrowser: CaptureBrowserState = 'missing'
+/** The origin of the board the window shows, null on the start card, which takes no message. */
+let shownBoard: string | null = null
+let navigations = 0
+let checkingFromMenu = false
 // Held so a clicked notification is not collected before its click arrives.
 let notice: Notification | null = null
 let restartIntoUpdate = false
@@ -94,7 +108,14 @@ async function ready(): Promise<void> {
     app.setAppUserModelId('dev.frameboard.desktop')
   // Lets a board page tell it runs inside the app, which routes the rail's opens here.
   app.userAgentFallback = `${app.userAgentFallback} ${DESKTOP_AGENT_TOKEN}${app.getVersion()}`
+  app.setAboutPanelOptions({
+    applicationName: 'Frameboard',
+    applicationVersion: app.getVersion(),
+    website: LINKS.repository,
+    iconPath: join(here, 'icon.png'),
+  })
   handleStartCard()
+  updates = await createAppUpdates()
   menu()
   window = createWindow()
   await launch({
@@ -102,7 +123,8 @@ async function ready(): Promise<void> {
     showBoard: (url) => show(url),
     showStart: () => showStart(),
   })
-  await startUpdates()
+  updates.start(DAY_MS)
+  await readCaptureBrowser()
 }
 
 function createWindow(): BrowserWindow {
@@ -126,6 +148,8 @@ function createWindow(): BrowserWindow {
   created.on('closed', () => {
     window = null
   })
+  created.webContents.on('did-navigate', (_event, url) => void noteShown(url))
+  created.webContents.on('dom-ready', tellState)
   created.webContents.on('will-navigate', (event, url) => {
     if (desktopRequest(url)) {
       event.preventDefault()
@@ -146,6 +170,40 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' }
   })
   return created
+}
+
+/** Keeps which board the window shows, which the menu's board items and every message wait on. */
+async function noteShown(url: string): Promise<void> {
+  shownBoard = null
+  navigations += 1
+  const navigation = navigations
+  const onBoard = isBoardPage(url, await listServers())
+  // A later navigation settles its own answer.
+  if (navigation !== navigations) return
+  shownBoard = onBoard ? new URL(url).origin : null
+  menu()
+  tellState()
+}
+
+/** Raises a message in the window's own page while that page is a running board's. */
+function tell(message: DesktopMessage): void {
+  const main = window?.webContents.mainFrame
+  if (!main || shownBoard === null) return
+  if (!isBoardPage(main.url, [{ url: shownBoard }])) return
+  // A page gone before the script lands hears the state again on its next load.
+  main.executeJavaScript(messageScript(message)).catch(() => {})
+}
+
+function tellState(): void {
+  if (!updates) return
+  tell({
+    type: 'state',
+    state: {
+      version: app.getVersion(),
+      update: updates.state(),
+      captureBrowser,
+    },
+  })
 }
 
 /** A frame or board a page opens in a new tab, in a window of its own with no preload. */
@@ -272,7 +330,7 @@ async function answerBoard(target: string, from: string): Promise<void> {
     case 'updates/off':
       return setAutomaticUpdates(false)
     case 'capture-browser/install':
-      return installFromMenu()
+      return installFromPage()
     case null:
   }
 }
@@ -286,7 +344,7 @@ async function openFromMenu(kind: 'open' | 'new'): Promise<void> {
 }
 
 async function installFromMenu(): Promise<void> {
-  const result = await installCaptureBrowser(playwrightCli)
+  const result = await installBrowser()
   void dialog.showMessageBox(
     result.ok
       ? {
@@ -297,27 +355,83 @@ async function installFromMenu(): Promise<void> {
   )
 }
 
+/** Installs for the settings sheet, whose row shows a success, so only a failure takes a dialog. */
+async function installFromPage(): Promise<void> {
+  const result = await installBrowser({ again: captureBrowser === 'installed' })
+  if (!result.ok)
+    void dialog.showMessageBox({ type: 'error', message: result.message })
+}
+
+async function installBrowser(
+  options?: Parameters<typeof installCaptureBrowser>[1],
+): ReturnType<typeof installCaptureBrowser> {
+  captureBrowser = 'installing'
+  tellState()
+  const result = await installCaptureBrowser(playwrightCli, options)
+  await readCaptureBrowser()
+  return result
+}
+
+async function readCaptureBrowser(): Promise<void> {
+  captureBrowser = (await hasCaptureBrowser(playwrightCli))
+    ? 'installed'
+    : 'missing'
+  tellState()
+}
+
+/** Checks and shows the answer, again for as long as the person retries. One dialog answers two presses in a row. */
+async function checkFromMenu(): Promise<void> {
+  if (!updates || checkingFromMenu) return
+  checkingFromMenu = true
+  try {
+    for (;;) {
+      const { options, press } = updateDialog(
+        await updates.check(),
+        app.getVersion(),
+      )
+      const { response } = window
+        ? await dialog.showMessageBox(window, options)
+        : await dialog.showMessageBox(options)
+      if (press === null || response !== 0) return
+      if (press !== 'retry') return takeUpdate(press)
+    }
+  } finally {
+    checkingFromMenu = false
+  }
+}
+
 function menu(): void {
-  setAppMenu(
+  const template = menuTemplate(
+    {
+      platform: process.platform,
+      version: app.getVersion(),
+      offer: offerOf(updates?.state().known ?? null),
+      onBoard: shownBoard !== null,
+    },
     {
       newBoard: () => void openFromMenu('new'),
       openFolder: () => void openFromMenu('open'),
       showStart: () => void showStart(),
+      openSheet: (sheet: MenuSheet, byKey) =>
+        tell({ type: 'open', sheet, byKey }),
+      openPage: openOutside,
       installCaptureBrowser: () => void installFromMenu(),
+      checkForUpdates: () => void checkFromMenu(),
+      showAbout: () => app.showAboutPanel(),
       takeUpdate,
     },
-    offerOf(updates?.state().known ?? null),
   )
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
-/** Checks from launch on, downloading where this copy can install an update and linking the release elsewhere. */
-async function startUpdates(): Promise<void> {
+/** Downloads updates where this copy can install them, and links the release elsewhere. */
+async function createAppUpdates(): Promise<Updates> {
   const mode = updateMode(process.platform, process.env)
   // Built per platform rather than through `autoUpdater`, so a deb never reaches its updater.
   if (mode === 'auto')
     updater =
       process.platform === 'win32' ? new NsisUpdater() : new AppImageUpdater()
-  updates = createUpdates({
+  return createUpdates({
     mode,
     automatic: await readAutomaticUpdates(inProfile('preferences.json')),
     source: updater
@@ -329,10 +443,12 @@ async function startUpdates(): Promise<void> {
             forced,
           }),
         ),
-    onChange: () => menu(),
+    onChange: () => {
+      menu()
+      tellState()
+    },
     onOffer: (offer, { asked }) => void notifyOffer(offer, asked),
   })
-  updates.start(DAY_MS)
 }
 
 /** Shows an offer in one notification the first time its version is seen, unless a person just asked. */
