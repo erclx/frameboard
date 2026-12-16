@@ -23,6 +23,7 @@ export type JournalCall =
   | { kind: 'present'; page: string; before: unknown; after: unknown }
   | { kind: 'pages'; project: string; before: string[]; after: string[] }
   | { kind: 'project'; file: string; before: unknown; after: unknown }
+  | { kind: 'folder'; name: string; before: unknown; after: unknown }
   | { kind: 'moved'; from: string; to: string }
   | { kind: 'created'; path: string }
   | { kind: 'replaced'; path: string }
@@ -63,6 +64,9 @@ export function recordingJournal(root: string): {
       },
       project: (file, before, after) => {
         calls.push({ kind: 'project', file: at(file), before, after })
+      },
+      folder: (_file, name, before, after) => {
+        calls.push({ kind: 'folder', name, before, after })
       },
       moved: async (from, to) => {
         await rename(from, to)

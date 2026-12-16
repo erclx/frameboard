@@ -7,7 +7,9 @@ import {
   copyFixtureBoard,
   type FixtureBoard,
 } from '../../../test/support/fixture-board'
-import { scanProject } from '../board/scan'
+import { renameFolder } from '../board/folders'
+import { boardTitle, renameBoard } from '../board/root'
+import { scanBoard, scanProject } from '../board/scan'
 import { claim, release, reserve } from '../claims/store'
 import { History } from '../history/stack'
 import { structureRoutes } from './structure'
@@ -1257,6 +1259,9 @@ describe('structureRoutes', () => {
       const projectFile = (name: string) =>
         JSON.parse(readFileSync(join(board.root, name, 'project.json'), 'utf8'))
 
+      const folders = async () =>
+        (await scanBoard(board.root)).folders?.map((folder) => folder.name)
+
       beforeEach(async () => {
         await post('/api/project/add', { name: 'brand' })
       })
@@ -1323,6 +1328,155 @@ describe('structureRoutes', () => {
           projectFile('studio').group,
           projectFile('brand').group,
         ]).toEqual([undefined, 'Client'])
+      })
+
+      it('adds an empty folder as one undo step', async () => {
+        const response = await post('/api/folder/add', { name: 'Dev' })
+        expect(await response.json()).toMatchObject({
+          ok: true,
+          data: { name: 'Dev' },
+        })
+        expect(await folders()).toEqual(['Dev'])
+
+        await history.undo()
+
+        expect(await folders()).toEqual([])
+      })
+
+      it('adds a folder holding projects as one undo step', async () => {
+        await post('/api/folder/add', { name: 'Dev', refs: ['studio'] })
+        expect(projectFile('studio').group).toBe('Dev')
+
+        await history.undo()
+
+        expect(projectFile('studio').group).toBeUndefined()
+        expect(await folders()).toEqual([])
+      })
+
+      it('renames a folder and its projects as one undo step', async () => {
+        await post('/api/folder/add', { name: 'Dev', refs: ['studio'] })
+
+        await post('/api/folder/rename', { folder: 'Dev', name: 'Build' })
+        expect(projectFile('studio').group).toBe('Build')
+        expect(await folders()).toEqual(['Build'])
+        await history.undo()
+
+        expect(projectFile('studio').group).toBe('Dev')
+        expect(await folders()).toEqual(['Dev'])
+      })
+
+      it('ungroups a folder as one undo step', async () => {
+        await post('/api/folder/add', { name: 'Dev', refs: ['studio'] })
+
+        await post('/api/folder/remove', { folders: ['Dev'] })
+        expect(projectFile('studio').group).toBeUndefined()
+        expect(await folders()).toEqual([])
+        await history.undo()
+
+        expect(projectFile('studio').group).toBe('Dev')
+        expect(await folders()).toEqual(['Dev'])
+      })
+
+      it('deletes a folder with its projects as one step, and undo brings back the folder, the projects, and their filing', async () => {
+        await post('/api/folder/add', {
+          name: 'Dev',
+          refs: ['studio', 'brand'],
+        })
+        await post('/api/project/archive', { refs: ['brand'], archived: true })
+        const before = history.counts().undo
+
+        const response = await post('/api/folder/remove', {
+          folders: ['Dev'],
+          refs: ['studio'],
+        })
+        expect(await response.json()).toEqual({
+          ok: true,
+          data: { removed: ['Dev'], deleted: ['studio'] },
+        })
+        expect(existsSync(join(board.root, 'studio'))).toBe(false)
+        expect(projectFile('brand').group).toBeUndefined()
+        expect(history.counts().undo).toBe(before + 1)
+        await history.undo()
+
+        expect(projectFile('studio').group).toBe('Dev')
+        expect(projectFile('brand').group).toBe('Dev')
+        expect(await folders()).toEqual(['Dev'])
+      })
+
+      it('redoes a folder delete it undid', async () => {
+        await post('/api/folder/add', { name: 'Dev', refs: ['studio'] })
+        await post('/api/folder/remove', { folders: ['Dev'], refs: ['studio'] })
+        await history.undo()
+
+        await history.redo()
+
+        expect(existsSync(join(board.root, 'studio'))).toBe(false)
+        expect(await folders()).toEqual([])
+      })
+
+      it('undoes a folder add past a board title written since', async () => {
+        await post('/api/folder/add', { name: 'Dev' })
+        await renameBoard(board.root, 'Bakery')
+
+        await history.undo()
+
+        expect(await folders()).toEqual([])
+        expect(await boardTitle(board.root)).toBe('Bakery')
+      })
+
+      it('drops an undo once the folder was renamed outside the board', async () => {
+        await post('/api/folder/add', { name: 'Dev' })
+        await renameFolder(board.root, 'Dev', 'DEV')
+
+        await expect(history.undo()).rejects.toMatchObject({
+          code: 'undo-overtaken',
+          message:
+            'An agent changed the folder Dev after your edit, so that step was dropped.',
+        })
+      })
+
+      it.each([
+        [
+          'a taken name',
+          '/api/folder/add',
+          { name: 'client' },
+          409,
+          'name-taken',
+        ],
+        ['a blank name', '/api/folder/add', { name: ' ' }, 400, 'invalid-name'],
+        [
+          'a rename of no folder',
+          '/api/folder/rename',
+          { folder: 'Dev', name: 'Build' },
+          404,
+          'group-not-found',
+        ],
+        [
+          'a removal of no folder',
+          '/api/folder/remove',
+          { folders: ['Dev'] },
+          404,
+          'group-not-found',
+        ],
+      ])(
+        'refuses %s and records nothing',
+        async (_case, path, body, status, code) => {
+          await post('/api/folder/add', { name: 'Client' })
+          const before = history.counts().undo
+
+          const response = await post(path, body)
+
+          expect(response.status).toBe(status)
+          expect((await response.json()).error.code).toBe(code)
+          expect(history.counts().undo).toBe(before)
+        },
+      )
+
+      it('refuses a reading tab and adds nothing', async () => {
+        const response = await post('/api/folder/add', { name: 'Dev' }, {})
+
+        expect(response.status).toBe(401)
+        expect(await folders()).toEqual([])
       })
 
       it('archives a project and restores it', async () => {
@@ -1619,6 +1773,11 @@ describe('structureRoutes', () => {
       ['a project delete', '/api/project/delete', { ref: 'studio' }],
       ['a filing', '/api/project/group', { refs: ['studio'], group: 'Client' }],
       [
+        'a folder add taking it in',
+        '/api/folder/add',
+        { name: 'Client', refs: ['studio'] },
+      ],
+      [
         'an archive',
         '/api/project/archive',
         { refs: ['studio'], archived: true },
@@ -1641,6 +1800,27 @@ describe('structureRoutes', () => {
           true,
         )
         expect(history.counts().undo).toBe(0)
+      },
+    )
+
+    it.each([
+      [
+        'a folder rename',
+        '/api/folder/rename',
+        { folder: 'Client', name: 'Dev' },
+      ],
+      ['an ungroup', '/api/folder/remove', { folders: ['Client'] }],
+    ])(
+      'refuses %s over a claimed project it holds',
+      async (_case, path, body) => {
+        const file = join(board.root, 'studio/project.json')
+        const held = { version: 1, pages: ['home'], group: 'Client' }
+        writeFileSync(file, JSON.stringify(held))
+
+        const response = await post(path, body)
+
+        expect((await response.json()).error.code).toBe('frame-claimed')
+        expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(held)
       },
     )
 

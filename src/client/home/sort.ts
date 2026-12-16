@@ -77,24 +77,35 @@ export function useHomeSort(): HomeOrder {
   return order
 }
 
-/**
- * The projects in home's order, the pinned first, an undated project after
- * every dated one either way.
- */
+/** What an order reads off a card, a project's record or the name and time an empty folder holds. */
+export type Sortable = Pick<
+  ProjectRecord,
+  'name' | 'title' | 'modifiedAt' | 'createdAt'
+>
+
+export type Compare = (a: Sortable, b: Sortable) => number
+
+/** Home's order on two cards, an undated one after every dated one either way. */
+export function compareIn({ by, direction }: HomeOrder): Compare {
+  const compare = COMPARE[by]
+  const sign = direction === 'asc' ? 1 : -1
+  return (a, b) =>
+    (by === 'created' ? undated(a, b) : 0) ||
+    sign * compare(a, b) ||
+    byName(a, b)
+}
+
+/** The projects in home's order, the pinned first. */
 export function orderProjects(
   projects: readonly ProjectRecord[],
   sort: HomeSort,
   pinned: ReadonlySet<string>,
   direction: SortDirection = NATURAL[sort],
 ): ProjectRecord[] {
-  const compare = COMPARE[sort]
-  const sign = direction === 'asc' ? 1 : -1
+  const compare = compareIn({ by: sort, direction })
   return [...projects].sort(
     (a, b) =>
-      Number(pinned.has(b.name)) - Number(pinned.has(a.name)) ||
-      (sort === 'created' ? undated(a, b) : 0) ||
-      sign * compare(a, b) ||
-      byName(a, b),
+      Number(pinned.has(b.name)) - Number(pinned.has(a.name)) || compare(a, b),
   )
 }
 
@@ -111,8 +122,6 @@ export function splitArchived(projects: readonly ProjectRecord[]): {
     archived: projects.filter((project) => project.archived),
   }
 }
-
-type Compare = (a: ProjectRecord, b: ProjectRecord) => number
 
 /** By the name a person reads, then by folder, so the order never rests on the input's. */
 const byName: Compare = (a, b) => {
@@ -135,7 +144,7 @@ const COMPARE: Readonly<Record<HomeSort, Compare>> = {
 const undated: Compare = (a, b) =>
   Number(a.createdAt === null) - Number(b.createdAt === null)
 
-function madeAt(project: ProjectRecord): number {
+function madeAt(project: Sortable): number {
   return project.createdAt ? Date.parse(project.createdAt) : 0
 }
 

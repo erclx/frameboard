@@ -369,8 +369,9 @@ async function isFileLink(path: string): Promise<boolean> {
 }
 
 /**
- * The board with every path relative to its folder, so a published copy
- * names no folder on the machine it came from.
+ * The board with every path relative to its folder, so a published copy names
+ * no folder on the machine it came from, and with no folder list, which would
+ * tell of folders its projects sit outside. A reader takes them off the projects.
  */
 function relativeBoard(board: ListResult): ListResult {
   const local = (path: string) =>

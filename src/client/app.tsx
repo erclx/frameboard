@@ -125,7 +125,8 @@ function TabTitle() {
 
 function HomeRoute() {
   const projects = useLive((state) => state.board?.projects)
-  return projects ? <Home projects={projects} /> : null
+  const folders = useLive((state) => state.board?.folders)
+  return projects ? <Home projects={projects} folders={folders} /> : null
 }
 
 /** The presenter window, following the presentation its query names. */

@@ -13,7 +13,13 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { openFolderTarget, resolveBoard, startBoard } from './root'
+import {
+  boardTitle,
+  openFolderTarget,
+  renameBoard,
+  resolveBoard,
+  startBoard,
+} from './root'
 
 describe('root', () => {
   let dir: string
@@ -314,6 +320,74 @@ describe('root', () => {
       await expect(
         openFolderTarget({ folder: join(dir, 'missing') }),
       ).rejects.toMatchObject({ code: 'board-not-found' })
+    })
+  })
+
+  describe("a board's title", () => {
+    const boardFile = () => join(dir, 'canvas', 'board.json')
+    const stored = () => JSON.parse(readFileSync(boardFile(), 'utf8'))
+
+    beforeEach(() => marker('canvas'))
+
+    it('keeps a title trimmed, leaving the folder where it is', async () => {
+      await renameBoard(join(dir, 'canvas'), '  Bakery opening ')
+
+      expect(await boardTitle(join(dir, 'canvas'))).toBe('Bakery opening')
+      expect(readdirSync(dir)).toEqual(['canvas'])
+    })
+
+    it.each(['', '   '])(
+      'takes the title %j back to none, writing no key',
+      async (blank) => {
+        await renameBoard(join(dir, 'canvas'), 'Bakery opening')
+
+        await renameBoard(join(dir, 'canvas'), blank)
+
+        expect(await boardTitle(join(dir, 'canvas'))).toBeNull()
+        expect(stored()).toEqual({ version: 1 })
+      },
+    )
+
+    it('keeps a key it does not know through a rename', async () => {
+      writeFileSync(boardFile(), '{ "version": 1, "later": { "a": 1 } }')
+
+      await renameBoard(join(dir, 'canvas'), 'Bakery opening')
+
+      expect(stored()).toEqual({
+        version: 1,
+        later: { a: 1 },
+        title: 'Bakery opening',
+      })
+    })
+
+    it.each([
+      ['a title of another type', '{ "version": 1, "title": 7 }'],
+      ['a blank title', '{ "version": 1, "title": " " }'],
+      ['a file that does not parse', '{ "version": 1'],
+    ])('reads %s as none', async (_case, text) => {
+      writeFileSync(boardFile(), text)
+
+      expect(await boardTitle(join(dir, 'canvas'))).toBeNull()
+    })
+
+    it('reads none where the folder holds no board file', async () => {
+      expect(await boardTitle(join(dir, 'missing'))).toBeNull()
+    })
+
+    it('refuses a title past the limit, writing nothing', async () => {
+      await expect(
+        renameBoard(join(dir, 'canvas'), 'a'.repeat(257)),
+      ).rejects.toMatchObject({ code: 'invalid-name' })
+      expect(stored()).toEqual({ version: 1 })
+    })
+
+    it('refuses a board file that does not parse rather than writing over it', async () => {
+      writeFileSync(boardFile(), '{ "version": 1')
+
+      await expect(
+        renameBoard(join(dir, 'canvas'), 'Bakery opening'),
+      ).rejects.toMatchObject({ code: 'board-file-invalid' })
+      expect(readFileSync(boardFile(), 'utf8')).toBe('{ "version": 1')
     })
   })
 })

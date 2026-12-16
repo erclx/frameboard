@@ -26,9 +26,11 @@ import {
   focusedProject,
   focusFolder,
   focusProject,
+  folderCard,
   projectStore,
   renameProject,
   saveAsKit,
+  selectCards,
   selectProjects,
   startProjectRename,
   useFolderActions,
@@ -729,7 +731,10 @@ describe('deleting a folder', () => {
     act(() => liveStore.setState({ history: { undo: 1, redo: 0 } }))
 
     expect(sent).toEqual([
-      { path: '/api/project/delete', body: { refs: ['brand', 'docs'] } },
+      {
+        path: '/api/folder/remove',
+        body: { folders: ['Kept'], refs: ['brand', 'docs'] },
+      },
     ])
     expect([...pinnedProjects()]).toEqual([])
 
@@ -737,6 +742,20 @@ describe('deleting a folder', () => {
 
     expect(undone).toBe(1)
     expect([...pinnedProjects()]).toEqual(['folder:kept'])
+  })
+
+  it('names a selected folder in the hint of a delete that takes it', () => {
+    renderHook(() =>
+      useProjectActions(focusedProject, { calls: server().calls }),
+    )
+    act(() => {
+      selectCards(['studio', folderCard('kept')])
+      focusProject('studio')
+    })
+
+    expect(findAction('project.delete')?.command?.hint?.()).toBe(
+      'Kept and 1 project',
+    )
   })
 
   it('names the folder and its count as the palette hint', () => {

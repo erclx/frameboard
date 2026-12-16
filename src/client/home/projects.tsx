@@ -17,7 +17,7 @@ import {
   useRenamingProject,
 } from '@/client/projects/actions'
 import { useShownTheme } from '@/client/theme/store'
-import type { ProjectRecord } from '@/shared/records/list'
+import type { FolderRecord, ProjectRecord } from '@/shared/records/list'
 
 import { Archived } from './archived'
 import { filterProjects, setHomeFilter } from './filter'
@@ -31,11 +31,16 @@ import { folderPin, usePins } from './pins'
 import { ProjectCard, ProjectRow, ROW_COLUMNS } from './project-card'
 import { roveFocus } from './rove'
 import { writeShownCount } from './shown-count'
+import { compareIn, type HomeOrder, NATURAL } from './sort'
 import { SortMenu } from './sort-menu'
 
 interface ProjectsProps {
   /** In the order shown, which the arrow keys and the tab stop follow. */
   projects: readonly ProjectRecord[]
+  /** The board's folders, each empty one taking its own place in `order`. */
+  folders?: readonly FolderRecord[]
+  /** The order `projects` came in. */
+  order?: HomeOrder
   layout: HomeLayout
   /** The time "last edited" counts back from. */
   now: number
@@ -53,6 +58,8 @@ interface ProjectsProps {
  */
 export function Projects({
   projects,
+  folders = [],
+  order = { by: 'edited', direction: NATURAL.edited },
   layout,
   now,
   calls,
@@ -87,7 +94,7 @@ export function Projects({
     : projects
   const entries: HomeEntry[] = filtering
     ? shown.map((project) => ({ kind: 'project', project }))
-    : homeEntries(shown, pins)
+    : homeEntries(shown, { pins, folders, compare: compareIn(order) })
   // A filtered list is not what the next visit draws first.
   useEffect(() => {
     if (!filtering && entries.length > 0) writeShownCount(entries.length)

@@ -25,6 +25,7 @@ import {
   retitleProject,
   setProjectRule,
 } from './projects'
+import { scanBoard } from './scan'
 
 describe('projects', () => {
   let board: FixtureBoard
@@ -398,6 +399,129 @@ describe('projects', () => {
       await expect(
         fileProjects(board.root, ['nope'], { group: 'Client' }),
       ).rejects.toMatchObject({ code: 'project-not-found' })
+    })
+  })
+
+  describe('the folders a filing records', () => {
+    const boardFile = () => join(board.root, 'board.json')
+    const stored = () => JSON.parse(readFileSync(boardFile(), 'utf8'))
+    const now = new Date('2026-12-16T09:00:00.000Z')
+    const made = now.toISOString()
+    /** Files a project as an agent or an older Frameboard does, in its own file alone. */
+    const fileByHand = (name: string, keys: object) =>
+      writeFileSync(
+        join(board.root, name, 'project.json'),
+        JSON.stringify({ version: 1, pages: [], ...keys }),
+      )
+
+    it('records a new folder beside every other key in the board file', async () => {
+      writeFileSync(
+        boardFile(),
+        JSON.stringify({ version: 1, title: 'Bakery', later: 1 }),
+      )
+
+      await fileProjects(board.root, ['webapp'], { group: ' Client ' }, { now })
+
+      expect(stored()).toEqual({
+        version: 1,
+        title: 'Bakery',
+        later: 1,
+        folders: [{ name: 'Client', createdAt: made }],
+      })
+    })
+
+    it('records one folder for a second spelling of it', async () => {
+      await fileProjects(board.root, ['webapp'], { group: 'Client' }, { now })
+
+      await fileProjects(board.root, ['marketing'], { group: 'client' })
+
+      expect(stored().folders).toEqual([{ name: 'Client', createdAt: made }])
+    })
+
+    it.each([
+      [
+        'moved out',
+        () => fileProjects(board.root, ['webapp'], { group: null }, { now }),
+      ],
+      [
+        'archived',
+        () => fileProjects(board.root, ['webapp'], { archived: true }, { now }),
+      ],
+      ['deleted', () => deleteProject(board.root, 'webapp', { now })],
+    ])(
+      'keeps a folder no one recorded once its last project is %s, made when that project was',
+      async (_case, leave) => {
+        fileByHand('webapp', {
+          group: 'Client',
+          createdAt: '2026-09-02T08:00:00.000Z',
+        })
+
+        await leave()
+
+        expect((await scanBoard(board.root)).folders).toEqual([
+          { name: 'Client', createdAt: '2026-09-02T08:00:00.000Z' },
+        ])
+      },
+    )
+
+    it('records the folder an undated project leaves as made now', async () => {
+      fileByHand('webapp', { group: 'Client' })
+
+      await fileProjects(board.root, ['webapp'], { group: null }, { now })
+
+      expect(stored().folders).toEqual([{ name: 'Client', createdAt: made }])
+    })
+
+    it('records the folder a new project starts in', async () => {
+      await addProject(board.root, 'brand', now, { group: 'Client' })
+
+      expect(stored().folders).toEqual([{ name: 'Client', createdAt: made }])
+    })
+
+    it('records no folder for an archived project leaving one', async () => {
+      fileByHand('webapp', { group: 'Client', archived: true })
+
+      await fileProjects(board.root, ['webapp'], { group: null }, { now })
+
+      expect((await scanBoard(board.root)).folders).toEqual([])
+    })
+
+    it('refuses a filing over a board file that does not parse, writing nothing', async () => {
+      writeFileSync(boardFile(), '{ broken')
+
+      await expect(
+        fileProjects(board.root, ['webapp'], { group: 'Client' }),
+      ).rejects.toMatchObject({ code: 'board-file-invalid' })
+      expect(readFileSync(boardFile(), 'utf8')).toBe('{ broken')
+      expect(
+        readFileSync(join(board.root, 'webapp', 'project.json'), 'utf8'),
+      ).not.toContain('Client')
+    })
+
+    it('reports the project and then the folder to the journal', async () => {
+      const { journal, calls } = recordingJournal(board.root)
+
+      await fileProjects(
+        board.root,
+        ['webapp'],
+        { group: 'Client' },
+        { journal, now },
+      )
+
+      expect(calls).toEqual([
+        {
+          kind: 'project',
+          file: 'webapp/project.json',
+          before: {},
+          after: { group: 'Client' },
+        },
+        {
+          kind: 'folder',
+          name: 'Client',
+          before: undefined,
+          after: { name: 'Client', createdAt: made },
+        },
+      ])
     })
   })
 

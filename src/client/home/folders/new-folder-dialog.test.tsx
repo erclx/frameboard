@@ -18,7 +18,7 @@ import { Toaster } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import { createStructure } from '@/client/live/structure'
 import { projectStore } from '@/client/projects/actions'
-import type { ProjectRecord } from '@/shared/records/list'
+import type { FolderRecord, ProjectRecord } from '@/shared/records/list'
 
 import { Home } from '../home'
 
@@ -46,17 +46,23 @@ const BOARD = [
 ]
 
 /** Renders the live home over `BOARD`, recording each write it sends. */
-function renderHome({ canWrite = true }: { canWrite?: boolean } = {}) {
+function renderHome({
+  canWrite = true,
+  folders,
+}: { canWrite?: boolean; folders?: FolderRecord[] } = {}) {
   const sent: { path: string; body: unknown }[] = []
   const calls = createStructure(async (path, init) => {
     sent.push({ path: String(path), body: JSON.parse(String(init?.body)) })
     return Response.json({ ok: true, data: [] })
   })
-  liveStore.setState({ canWrite, board: { root: '/board', projects: BOARD } })
+  liveStore.setState({
+    canWrite,
+    board: { root: '/board', projects: BOARD, folders },
+  })
   render(
     <Router hook={memoryLocation({ path: '/' }).hook}>
       <Toaster>
-        <Home projects={BOARD} calls={calls} />
+        <Home projects={BOARD} folders={folders} calls={calls} />
       </Toaster>
     </Router>,
   )
@@ -102,8 +108,8 @@ describe('NewFolderDialog', () => {
 
     expect(sent).toEqual([
       {
-        path: '/api/project/group',
-        body: { refs: ['drawings'], group: 'Client B' },
+        path: '/api/folder/add',
+        body: { name: 'Client B', refs: ['drawings'] },
       },
     ])
   })
@@ -138,14 +144,35 @@ describe('NewFolderDialog', () => {
     expect(sent).toEqual([])
   })
 
-  it('refuses to create with no project picked', async () => {
+  it('creates an empty folder with no project picked', async () => {
     const sent = renderHome()
     const dialog = await openDialog()
+    await nameFolder(dialog, 'Dev')
+
+    await create(dialog)
+
+    expect(sent).toEqual([{ path: '/api/folder/add', body: { name: 'Dev' } }])
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+  })
+
+  it('reads the project list as optional', async () => {
+    renderHome()
+    const dialog = await openDialog()
+
+    expect(
+      within(dialog).getByRole('group', { name: 'Add projects (optional)' }),
+    ).toBeInTheDocument()
+  })
+
+  it('refuses the name of an empty folder', async () => {
+    const sent = renderHome({ folders: [{ name: 'Dev', createdAt: null }] })
+    const dialog = await openDialog()
+    await nameFolder(dialog, 'dev')
 
     await create(dialog)
 
     expect(within(dialog).getByRole('alert')).toHaveTextContent(
-      'Pick a project to file in the folder.',
+      'A folder named Dev already exists.',
     )
     expect(sent).toEqual([])
   })
@@ -181,6 +208,7 @@ describe('NewFolderDialog', () => {
     const dialog = await openDialog()
     await Promise.all(dialog.getAnimations().map((motion) => motion.finished))
     const before = dialog.getBoundingClientRect().top
+    await userEvent.clear(within(dialog).getByRole('textbox', { name: 'Name' }))
 
     await create(dialog)
     await within(dialog).findByRole('alert')

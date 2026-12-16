@@ -1542,7 +1542,7 @@ describe('folders', () => {
     await waitFor(() => expect(folderCard('Client A')).toHaveFocus())
   })
 
-  it('ungroups every member from the panel', async () => {
+  it('takes the folder away from Ungroup in the panel', async () => {
     const { sent, calls } = server()
     renderLive(CLIENT, calls)
     await userEvent.click(folderCard('Client A'))
@@ -1551,10 +1551,7 @@ describe('folders', () => {
     await fromPanelMenu(panel, 'Ungroup')
 
     expect(sent).toEqual([
-      {
-        path: '/api/project/group',
-        body: { refs: ['web', 'app', 'email'], group: null },
-      },
+      { path: '/api/folder/remove', body: { folders: ['Client A'] } },
     ])
   })
 
@@ -1568,14 +1565,11 @@ describe('folders', () => {
     await fromPanelMenu(panel, 'Ungroup')
 
     expect(sent).toEqual([
-      {
-        path: '/api/project/group',
-        body: { refs: ['web', 'app', 'email'], group: null },
-      },
+      { path: '/api/folder/remove', body: { folders: ['Client A'] } },
     ])
   })
 
-  it('renames the folder by writing one spelling to every member', async () => {
+  it('renames the folder from the panel in one call', async () => {
     const { sent, calls } = server()
     renderLive(CLIENT, calls)
     await userEvent.click(folderCard('Client A'))
@@ -1586,8 +1580,8 @@ describe('folders', () => {
 
     expect(sent).toEqual([
       {
-        path: '/api/project/group',
-        body: { refs: ['web', 'app', 'email'], group: 'Client B' },
+        path: '/api/folder/rename',
+        body: { folder: 'Client A', name: 'Client B' },
       },
     ])
   })

@@ -40,10 +40,10 @@ import { liveStore } from '@/client/live/store'
 import { type Structure, structure } from '@/client/live/structure'
 import { BoardWriteError } from '@/client/live/write'
 import { boardUrl } from '@/shared/board-urls'
-import { folderKey } from '@/shared/folders'
+import { folderKey, listedFolders } from '@/shared/folders'
 import type { KitRecord } from '@/shared/kits'
 import { nextFreeName } from '@/shared/names'
-import type { ProjectRecord } from '@/shared/records/list'
+import type { FolderRecord, ProjectRecord } from '@/shared/records/list'
 
 /** The project a card's name shows as a rename field, with the refusal it last met. */
 interface Renaming {
@@ -375,25 +375,35 @@ function countHint(count: number): string | null {
   return count > 1 ? `${count} projects` : null
 }
 
-/** The projects filed under the folder `key`. */
-export function folderMembers(key: string): ProjectRecord[] {
-  return boardProjects().filter(
-    (project) => project.group !== null && folderKey(project.group) === key,
-  )
+/** The board's folder under `key`, an empty one included, or undefined for none. */
+function folderOf(key: string | null): FolderRecord | undefined {
+  const { board } = liveStore.getState()
+  if (key === null || !board) return undefined
+  return listedFolders(board).find((folder) => folderKey(folder.name) === key)
+}
+
+/** The folder's name as the board shows it, or its key once the board dropped it. */
+function folderNameOf(key: string): string {
+  return folderOf(key)?.name ?? key
 }
 
 /** The unarchived projects filed under the folder `key`, the ones its card shows. */
 function shownMembers(key: string): ProjectRecord[] {
-  return folderMembers(key).filter((project) => !project.archived)
+  return boardProjects().filter(
+    (project) =>
+      !project.archived &&
+      project.group !== null &&
+      folderKey(project.group) === key,
+  )
 }
 
 /**
- * Drops each selected folder no project files under any more, as after a
- * rename in another tab, so the selection never names a folder home no longer draws.
+ * Drops each selected folder the board no longer holds, as after a rename in
+ * another tab, so the selection never names a folder home no longer draws.
  */
-function dropEmptyFolders(): void {
+function dropGoneFolders(): void {
   const { selectedFolders } = projectStore.getState()
-  const live = selectedFolders.filter((key) => shownMembers(key).length > 0)
+  const live = selectedFolders.filter((key) => folderOf(key) !== undefined)
   if (live.length !== selectedFolders.length)
     projectStore.setState({ selectedFolders: live })
 }
@@ -446,23 +456,37 @@ export async function fileInNewFolder(
   projects: readonly string[],
   calls: Structure = structure,
 ): Promise<void> {
-  const name = nextFolderName(folderNames(boardProjects()))
+  const name = nextFolderName(folderNames(liveStore.getState().board))
   if (!(await fileProjects(projects, name, calls))) return
   focusFolder(folderKey(name))
   startFolderRename(folderKey(name), name)
 }
 
+/** Adds a folder holding the projects named, or none, raising the error toast on a refusal. Resolves whether it landed. */
+export async function createFolder(
+  name: string,
+  projects: readonly string[],
+  calls: Structure = structure,
+): Promise<boolean> {
+  try {
+    await calls.addFolder(name, projects)
+    return true
+  } catch (error) {
+    reportRefusal(`Couldn't create ${name}`)(error)
+    return false
+  }
+}
+
 /**
- * Renames a folder by writing the new name to every member, so two spellings
- * become one. A name another folder holds in any case keeps the field open
- * with the reason, since writing it would merge the two.
+ * Renames a folder and every project in it. A name another folder holds in any
+ * case keeps the field open with the reason, since writing it would merge the two.
  */
 export async function renameFolder(
   key: string,
   name: string,
   calls: Structure = structure,
 ): Promise<void> {
-  const taken = folderNames(boardProjects()).find(
+  const taken = folderNames(liveStore.getState().board).find(
     (other) => folderKey(other) === folderKey(name) && folderKey(other) !== key,
   )
   if (taken) {
@@ -477,8 +501,8 @@ export async function renameFolder(
     return
   }
   stopFolderRename()
-  const members = folderMembers(key).map((project) => project.name)
   const renamed = folderKey(name)
+  const was = folderNameOf(key)
   const open = projectStore.getState().openFolder === key
   if (open) {
     projectStore.setState({
@@ -486,8 +510,11 @@ export async function renameFolder(
       pendingRename: { from: key, to: renamed },
     })
   }
-  if (!(await fileProjects(members, name, calls))) {
+  try {
+    await calls.renameFolder(was, name)
+  } catch (error) {
     if (open) projectStore.setState({ openFolder: key, pendingRename: null })
+    reportRefusal(`Couldn't rename ${was}`)(error)
     return
   }
   if (renamed !== key) movePin(folderPin(key), folderPin(renamed))
@@ -495,8 +522,8 @@ export async function renameFolder(
 }
 
 /**
- * Closes a panel whose folder home no longer draws, as when its last member
- * left from inside it, so a later folder under that key never opens unasked.
+ * Closes a panel whose folder home no longer draws, as when another tab
+ * deleted it, so a later folder under that key never opens unasked.
  * A rename in flight keeps its panel until home draws the new key.
  */
 export function settleOpenFolder(shown: ReadonlySet<string>): void {
@@ -511,9 +538,9 @@ export function settleOpenFolder(shown: ReadonlySet<string>): void {
 }
 
 /**
- * Takes every member out of the folder, closing its panel and handing focus
- * to the first member's card once home draws it, so focus never falls to the
- * page when the folder's card goes away.
+ * Takes the folder away and leaves its projects loose, closing its panel and
+ * handing focus to the first member's card once home draws it, so focus never
+ * falls to the page when the folder's card goes away.
  */
 export async function ungroupFolder(
   key: string,
@@ -522,18 +549,21 @@ export async function ungroupFolder(
   await ungroupFolders([key], calls)
 }
 
-/** Takes every member of each folder out of it in one write, as `ungroupFolder` does one. */
+/** Takes each folder away in one write, as `ungroupFolder` does one. */
 export async function ungroupFolders(
   keys: readonly string[],
   calls: Structure = structure,
 ): Promise<void> {
-  const names = keys.flatMap((key) =>
-    folderMembers(key).map((project) => project.name),
-  )
-  if (!(await fileProjects(names, null, calls))) return
+  const first = keys.flatMap(shownMembers)[0]?.name ?? null
+  const names = keys.map(folderNameOf)
+  try {
+    await calls.removeFolders(names, [])
+  } catch (error) {
+    reportRefusal(`Couldn't ungroup ${listed(names)}`)(error)
+    return
+  }
   for (const key of keys) dropPin(folderPin(key))
   if (keys.length > 1) clearSelection()
-  const first = names[0] ?? null
   projectStore.setState({ openFolder: null, focusTarget: first })
   if (first) focusProject(first)
 }
@@ -618,11 +648,8 @@ export function useFolderActions(calls: Structure = structure): void {
     }
     const folder = () => {
       const key = projectStore.getState().folder
-      const members = key === null ? [] : folderMembers(key)
-      const first = members[0]
-      return key !== null && first?.group
-        ? { key, name: first.group, members }
-        : undefined
+      const found = folderOf(key)
+      return key !== null && found ? { key, name: found.name } : undefined
     }
     const projectHint = () => {
       const target = project()
@@ -630,11 +657,11 @@ export function useFolderActions(calls: Structure = structure): void {
     }
     const folderHint = () => folder()?.name ?? ''
     const folders = () =>
-      foldersActedOn().filter((key) => folderMembers(key).length > 0)
-    const foldersHint = () => {
-      const count = folders().length
-      return count > 1 ? `${count} folders` : folderHint()
-    }
+      foldersActedOn().filter((key) => folderOf(key) !== undefined)
+    // Ungroup leaves the projects loose, so an empty folder has nothing to ungroup.
+    const filled = () => folders().filter((key) => shownMembers(key).length > 0)
+    const hintOf = (keys: readonly string[]) =>
+      keys.length > 1 ? `${keys.length} folders` : folderHint()
     const acted = () => actedOn(project()?.name ?? null)
     const actedRecords = () => recordsOf(acted())
     const setHint = () => countHint(acted().length) ?? projectHint()
@@ -661,8 +688,7 @@ export function useFolderActions(calls: Structure = structure): void {
         label: 'New folder',
         group: 'project',
         command: { label: 'New folder', icon: FolderPlus },
-        enabled: () =>
-          writable() && boardProjects().some((record) => !record.archived),
+        enabled: writable,
         run: () => projectStore.setState({ creatingFolder: true }),
       },
       {
@@ -748,11 +774,11 @@ export function useFolderActions(calls: Structure = structure): void {
         command: {
           label: 'Ungroup folder',
           icon: FolderOpen,
-          hint: foldersHint,
+          hint: () => hintOf(filled()),
         },
-        enabled: () => writable() && folders().length > 0,
+        enabled: () => writable() && filled().length > 0,
         run: () => {
-          const keys = folders()
+          const keys = filled()
           if (keys.length > 0) void ungroupFolders(keys, calls)
         },
       },
@@ -777,29 +803,33 @@ export function useFolderActions(calls: Structure = structure): void {
           icon: Trash2,
           hint: () => {
             const target = folder()
-            return target
-              ? `${target.name}, ${countHint(shownMembers(target.key).length) ?? '1 project'}`
-              : ''
+            if (!target) return ''
+            const count = shownMembers(target.key).length
+            return `${target.name}, ${count === 0 ? 'no projects' : (countHint(count) ?? '1 project')}`
           },
         },
         enabled: () => writable() && folder() !== undefined,
         run: () => {
           const target = folder()
-          if (target) deleteFolder(target.name, shownMembers(target.key), calls)
+          if (target) deleteFolder(target.key, calls)
         },
       },
       {
         id: 'folder.pin',
         label: 'Pin',
         group: 'project',
-        command: { label: 'Pin folder', icon: Pin, hint: foldersHint },
+        command: {
+          label: 'Pin folder',
+          icon: Pin,
+          hint: () => hintOf(folders()),
+        },
         enabled: () => folders().length > 0,
         checked: () => allPinned(folders().map(folderPin)),
         run: () => togglePins(folders().map(folderPin)),
       },
     ])
     const unsubscribe = liveStore.subscribe((state, previous) => {
-      if (state.board !== previous.board) dropEmptyFolders()
+      if (state.board !== previous.board) dropGoneFolders()
       if (
         state.canWrite !== previous.canWrite ||
         state.board !== previous.board
@@ -950,6 +980,13 @@ export function useProjectActions(
       return target ? projectLabel(target) : ''
     }
     const acted = () => recordsOf(actedOn(focused()?.name ?? null))
+    /** The selected folders an act on the whole selection takes, none on one card alone. */
+    const actedFolders = () =>
+      inSelection(focused()?.name ?? null)
+        ? projectStore
+            .getState()
+            .selectedFolders.filter((key) => folderOf(key) !== undefined)
+        : []
     const setHint = () => countHint(acted().length) ?? hint()
     const pins = () => pinsActedOn(focused()?.name ?? null)
 
@@ -1019,42 +1056,56 @@ export function useProjectActions(
         id: 'project.delete',
         label: 'Delete',
         group: 'project',
-        command: { label: 'Delete project', icon: Trash2, hint: setHint },
-        enabled: () => writable() && acted().length > 0,
+        command: {
+          label: 'Delete project',
+          icon: Trash2,
+          hint: () => {
+            const folders = actedFolders()
+            return folders.length > 0
+              ? folderCopy(
+                  folders,
+                  acted().map((project) => project.name),
+                )
+              : setHint()
+          },
+        },
+        enabled: () =>
+          writable() && (acted().length > 0 || actedFolders().length > 0),
         run: () => {
           const projects = acted()
+          const folders = actedFolders()
           const [first] = projects
-          if (!first) return
+          if (!first && folders.length === 0) return
           const names = projects.map((project) => project.name)
-          // A selected folder empties, so its pin goes with its projects.
-          const folders = inSelection(focused()?.name ?? null)
-            ? projectStore.getState().selectedFolders
-            : []
-          const emptied = folders.map(folderPin)
-          const title = emptiedTitle(folders, names)
-          const pinned = [...names, ...emptied].filter((name) =>
+          // A selected folder goes with its projects, and so does its pin.
+          const gone = folders.map(folderPin)
+          const what =
+            folders.length > 0
+              ? folderCopy(folders, names)
+              : names.length === 1 && first
+                ? first.name
+                : `${names.length} projects`
+          const pinned = [...names, ...gone].filter((name) =>
             pinnedProjects().has(name),
           )
           const deleted = watchDeleteSteps()
           // Several go as one call, so the delete is one undo step.
-          const sent =
-            projects.length === 1
-              ? calls.deleteProject(first.name)
-              : calls.deleteProjects(names)
+          const sent: Promise<unknown> =
+            folders.length > 0
+              ? calls.removeFolders(folders.map(folderNameOf), names)
+              : names.length === 1 && first
+                ? calls.deleteProject(first.name)
+                : calls.deleteProjects(names)
           sent.then(
             () => {
-              for (const name of [...names, ...emptied]) dropPin(name)
-              if (projects.length > 1 || emptied.length > 0) clearSelection()
-              deleted.show(projects, pinned, title)
+              for (const name of [...names, ...gone]) dropPin(name)
+              if (projects.length > 1 || folders.length > 0) clearSelection()
+              deleted.show(projects, pinned, `Deleted ${what}`)
               onDeleted?.()
             },
             (error: unknown) => {
               deleted.stop()
-              reportRefusal(
-                projects.length === 1
-                  ? `Couldn't delete ${first.name}`
-                  : `Couldn't delete ${projects.length} projects`,
-              )(error)
+              reportRefusal(`Couldn't delete ${what}`)(error)
             },
           )
         },
@@ -1082,45 +1133,44 @@ export function useProjectActions(
   }, [calls, navigate, target, onDeleted])
 }
 
-/**
- * The Deleted toast's title once a delete empties selected folders, naming
- * each and counting the projects outside them, such as `Deleted Kept and 1
- * project`, or undefined when no folder empties.
- */
-function emptiedTitle(
-  folders: readonly string[],
-  names: readonly string[],
-): string | undefined {
-  const members = folders.map(shownMembers)
-  const shown = members.flatMap(([first]) =>
-    first?.group ? [first.group] : [],
-  )
-  if (shown.length === 0) return undefined
-  const inside = new Set(members.flat().map((project) => project.name))
-  const loose = names.filter((name) => !inside.has(name)).length
-  const parts =
-    loose === 0
-      ? shown
-      : [...shown, `${loose} ${loose === 1 ? 'project' : 'projects'}`]
-  return `Deleted ${new Intl.ListFormat('en', { type: 'conjunction' }).format(parts)}`
+/** `A, B, and C`, as a toast lists names. */
+function listed(names: readonly string[]): string {
+  return new Intl.ListFormat('en', { type: 'conjunction' }).format(names)
 }
 
 /**
- * Deletes a folder's projects in one call, so the delete is one undo step,
- * with its pin going and coming back beside theirs, and the toast naming the folder.
+ * What a delete of selected folders takes, naming each folder and counting the
+ * projects outside them, such as `Kept and 1 project`.
  */
-function deleteFolder(
-  name: string,
-  members: readonly ProjectRecord[],
-  calls: Structure,
-): void {
-  const [first] = members
-  if (!first || first.group === null) return
+function folderCopy(
+  folders: readonly string[],
+  names: readonly string[],
+): string {
+  const inside = new Set(
+    folders.flatMap(shownMembers).map((project) => project.name),
+  )
+  const loose = names.filter((name) => !inside.has(name)).length
+  return listed([
+    ...folders.map(folderNameOf),
+    ...(loose === 0
+      ? []
+      : [`${loose} ${loose === 1 ? 'project' : 'projects'}`]),
+  ])
+}
+
+/**
+ * Deletes a folder and its projects in one call, so the delete is one undo
+ * step, with its pin going and coming back beside theirs, and the toast naming
+ * the folder.
+ */
+function deleteFolder(key: string, calls: Structure): void {
+  const members = shownMembers(key)
+  const name = folderNameOf(key)
   const names = members.map((project) => project.name)
-  const gone = [...names, folderPin(folderKey(first.group))]
+  const gone = [...names, folderPin(key)]
   const pinned = gone.filter((each) => pinnedProjects().has(each))
   const deleted = watchDeleteSteps()
-  calls.deleteProjects(names).then(
+  calls.removeFolders([name], names).then(
     () => {
       for (const each of gone) dropPin(each)
       deleted.show(members, pinned, `Deleted ${name}`)
@@ -1153,7 +1203,7 @@ function watchDeleteSteps(): {
   show: (
     projects: readonly ProjectRecord[],
     pinned: readonly string[],
-    title?: string,
+    title: string,
   ) => void
   stop: () => void
 } {
@@ -1195,12 +1245,9 @@ function watchDeleteSteps(): {
       }
       const key = findAction('edit.undo')?.keys?.[0]
       id = toast.add({
-        title:
-          title ??
-          (projects.length === 1 && projects[0]
-            ? `Deleted ${projects[0].name}`
-            : `Deleted ${projects.length} projects`),
-        description: heldCopy(projects),
+        title,
+        // An empty folder held nothing to name.
+        description: projects.length === 0 ? undefined : heldCopy(projects),
         // It stays until dismissed or the next step, which closes it.
         timeout: 0,
         onClose: stop,

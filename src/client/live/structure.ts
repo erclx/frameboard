@@ -8,6 +8,7 @@ import type {
 } from '@/shared/kits'
 import type { Transition } from '@/shared/present-transition'
 import type {
+  FolderRecord,
   FrameRecord,
   PageRecord,
   ProjectRecord,
@@ -78,6 +79,21 @@ export function createStructure(send: typeof fetch = fetch) {
     /** Files the projects in one folder, `null` taking them out of theirs. */
     groupProjects: (refs: readonly string[], group: string | null) =>
       post<ProjectRecord[]>('/api/project/group', { refs, group }),
+    /** Adds a folder holding the projects named, or none. */
+    addFolder: (name: string, refs: readonly string[]) =>
+      post<FolderRecord>(
+        '/api/folder/add',
+        refs.length === 0 ? { name } : { name, refs },
+      ),
+    /** Renames a folder and every project in it, in one undo step. */
+    renameFolder: (folder: string, name: string) =>
+      post<FolderRecord>('/api/folder/rename', { folder, name }),
+    /** Takes folders away in one undo step, deleting the projects `refs` names and taking the rest out. */
+    removeFolders: (folders: readonly string[], refs: readonly string[]) =>
+      post<{ removed: string[]; deleted: string[] }>(
+        '/api/folder/remove',
+        refs.length === 0 ? { folders } : { folders, refs },
+      ),
     archiveProjects: (refs: readonly string[], archived: boolean) =>
       post<ProjectRecord[]>('/api/project/archive', { refs, archived }),
     /** Turns one check rule off for the project, or back on, in `checks.off` of its `project.json`. */

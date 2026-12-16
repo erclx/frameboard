@@ -12,9 +12,10 @@ The home view lists the board's projects and files them in folders.
 - On the home view, New project adds a blank project at once, with its name ready to type over
   - A card's right-click menu opens, renames, duplicates, saves as a kit, pins, or deletes its project
   - Sort orders projects by last edited, created, or name, in either direction
-  - The arrow beside New project opens New folder, which names a folder and files the projects you tick
+  - The arrow beside New project opens New folder, which names a folder and files any projects you tick, none needed
 - A delete happens at once and leaves a toast with Undo, and pinned projects sit under a Pinned label above the rest
 - Drag one project onto another, or pick Move to folder from its menu, to file it in a folder, marked by its card's tab or row glyph. A folder's menu opens, renames, ungroups, pins, or deletes it.
+- A folder stays until you ungroup or delete it, and an empty one is a blank card reading No projects, sorted by when it was made. Drop a project on it, or use New project inside it.
 - An open folder's header has its own Sort, kept per folder apart from home's, and its own New project button, which adds a project already filed there, and a list row's folder menu offers the same
 - A double click on a folder's name renames it, as does the pen beside the name in an open folder
 - Cmd+F filters home by name, and Archive moves a project into a collapsed Archived section
@@ -42,9 +43,11 @@ The rail beside home lists the boards served on this machine, so you switch betw
 - Open folder opens a folder as a board, and asks a name for a new board folder inside one that holds other files. In the desktop app, it and New board open the system folder picker.
 - New board makes a board in a new folder you name
 
-Each board other than the open one carries a menu, and a board whose folder is gone stays listed until you remove it.
+Every board carries a menu, and a board whose folder is gone stays listed until you remove it.
 
-- Right-click a row or an initial, press Shift+F10 on it, or use a row's More menu for Open, Open in new tab, Stop on a running board, Copy path, and Remove from list, which never touches the folder
+- Right-click a row or an initial, press Shift+F10 on it, or use a row's More menu for Open, Open in new tab, Stop on a running board, Rename, Copy path, and Remove from list
+- Remove from list never touches the folder, and the open board's menu holds Rename, Open in new tab, and Copy path alone
+- Rename, or F2 on a row, changes the name a board shows in the rail, the header, the palette, and the desktop app's start card, never its folder or path. An emptied name goes back to the folder's.
 - A board whose folder was deleted reads Folder not found and never starts, so a click cannot recreate it empty, and its menu offers Remove from list alone
 - Shift-click or Shift+Enter selects a range of rows, the menu then removes them together, and Escape or a plain click clears the selection
 

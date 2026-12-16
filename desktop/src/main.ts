@@ -12,7 +12,7 @@ const PICK_KINDS: readonly DesktopPickKind[] = ['open', 'new']
 /** A recorded board as the start card lists it. */
 export interface StartBoard {
   root: string
-  /** The folder the board belongs to, the one above any dot-named folder holding it. */
+  /** The board's title, else the folder it belongs to, the one above any dot-named folder holding it. */
   name: string
   /** Where that folder sits, with the home folder as `~`. */
   folder: string
@@ -64,11 +64,13 @@ export async function startBoards({
   ])
   const live = new Set(running.map((entry) => entry.root))
   const home = env.HOME || homedir()
-  return roots.map((root) => ({
-    root,
-    ...boardLabel(root, home),
-    running: live.has(root),
-  }))
+  return Promise.all(
+    roots.map(async (root) => ({
+      root,
+      ...(await boardLabel(root, home)),
+      running: live.has(root),
+    })),
+  )
 }
 
 async function recentRoots(

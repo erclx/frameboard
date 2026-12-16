@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { ProjectRecord } from '@/shared/records/list'
 
+import { folderPin } from '../pins'
+import { compareIn, type HomeOrder, orderProjects } from '../sort'
 import { folderNames, homeEntries, nextFolderName } from './entries'
 
 function project(
@@ -81,15 +83,87 @@ describe('homeEntries', () => {
   })
 })
 
+describe('homeEntries with an empty folder', () => {
+  const dated = (name: string, day: string, group: string | null = null) => ({
+    ...project(name, group, `${day}T09:00:00.000Z`),
+    createdAt: `${day}T09:00:00.000Z`,
+  })
+  const DEV = { name: 'Dev', createdAt: '2026-10-10T09:00:00.000Z' }
+  const names = (
+    order: HomeOrder,
+    pins: string[] = [],
+    projects = [dated('app', '2026-10-15'), dated('web', '2026-10-05')],
+  ) =>
+    homeEntries(orderProjects(projects, order.by, new Set(), order.direction), {
+      pins: new Set(pins),
+      folders: [DEV],
+      compare: compareIn(order),
+    }).map((entry) =>
+      entry.kind === 'project' ? entry.project.name : entry.folder.name,
+    )
+
+  it.each<[HomeOrder, string[]]>([
+    [{ by: 'edited', direction: 'desc' }, ['app', 'Dev', 'web']],
+    [{ by: 'edited', direction: 'asc' }, ['web', 'Dev', 'app']],
+    [{ by: 'created', direction: 'desc' }, ['app', 'Dev', 'web']],
+    [{ by: 'name', direction: 'asc' }, ['app', 'Dev', 'web']],
+    [{ by: 'name', direction: 'desc' }, ['web', 'Dev', 'app']],
+  ])(
+    'places it by the time it was made or its name under %j',
+    (order, shown) => {
+      expect(names(order)).toEqual(shown)
+    },
+  )
+
+  it('sits last when every card is sorted before it', () => {
+    expect(
+      names(
+        { by: 'edited', direction: 'desc' },
+        [],
+        [dated('app', '2026-10-15')],
+      ),
+    ).toEqual(['app', 'Dev'])
+  })
+
+  it('rises with the pinned when it is pinned', () => {
+    expect(
+      names({ by: 'edited', direction: 'desc' }, [folderPin('dev'), 'web']),
+    ).toEqual(['Dev', 'web', 'app'])
+  })
+
+  it('holds no second folder for one its projects name, under the recorded spelling', () => {
+    const [entry, ...rest] = homeEntries([project('web', 'DEV')], {
+      folders: [DEV],
+    })
+
+    expect(entry?.kind === 'folder' && entry.folder.name).toBe('Dev')
+    expect(rest).toEqual([])
+  })
+})
+
 describe('folderNames', () => {
+  it('names an empty folder too', () => {
+    expect(
+      folderNames({
+        projects: [project('a', 'Zeta')],
+        folders: [
+          { name: 'Dev', createdAt: null },
+          { name: 'Zeta', createdAt: null },
+        ],
+      }),
+    ).toEqual(['Dev', 'Zeta'])
+  })
+
   it('names each folder once, by name', () => {
     expect(
-      folderNames([
-        project('a', 'Zeta'),
-        project('b', 'alpha'),
-        project('c', 'ZETA'),
-        project('d'),
-      ]),
+      folderNames({
+        projects: [
+          project('a', 'Zeta'),
+          project('b', 'alpha'),
+          project('c', 'ZETA'),
+          project('d'),
+        ],
+      }),
     ).toEqual(['alpha', 'Zeta'])
   })
 })

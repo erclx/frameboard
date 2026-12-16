@@ -6,6 +6,12 @@ import { z } from 'zod'
 
 import { resolveAsset } from '@/server/board/assets'
 import {
+  addFolder,
+  membersOf,
+  removeFolders,
+  renameFolder,
+} from '@/server/board/folders'
+import {
   addFrame,
   deleteFrame,
   duplicateFrame,
@@ -254,6 +260,14 @@ const projectGroupSchema = z.object({
   refs: projectRefs,
   group: name.nullable(),
 })
+/** A new folder, with the projects it starts with. */
+const folderAddSchema = z.object({ name, refs: projectRefs.optional() })
+const folderRenameSchema = z.object({ folder: name, name })
+/** Folders to take away and the projects to delete with them, every other project in them staying and leaving its folder. */
+const folderRemoveSchema = z.object({
+  folders: z.array(name).min(1).max(1000),
+  refs: projectRefs.optional(),
+})
 /** One project as `ref`, or several deleted as one undo step as `refs`. */
 const projectDeleteSchema = z.union([
   projectSchema,
@@ -332,6 +346,7 @@ export function structureRoutes(
   app.use('/api/frame/*', requireWriter(access))
   app.use('/api/clipboard/*', requireWriter(access))
   app.use('/api/project/*', requireWriter(access))
+  app.use('/api/folder/*', requireWriter(access))
   app.use('/api/section/*', requireWriter(access))
   const cwd = root
 
@@ -1094,6 +1109,39 @@ export function structureRoutes(
       onHome,
     )
     return c.json({ ok: true, data: projects })
+  })
+
+  app.post('/api/folder/add', async (c) => {
+    const body = await parseBody(c.req.raw, folderAddSchema)
+    await refuseHeldProjects(body.refs ?? [])
+    const folder = await recorded(
+      (journal) => addFolder(root, body.name, body.refs, { journal }),
+      onHome,
+    )
+    return c.json({ ok: true, data: folder })
+  })
+
+  app.post('/api/folder/rename', async (c) => {
+    const body = await parseBody(c.req.raw, folderRenameSchema)
+    await refuseHeldProjects(await membersOf(root, [body.folder]))
+    const folder = await recorded(
+      (journal) => renameFolder(root, body.folder, body.name, { journal }),
+      onHome,
+    )
+    return c.json({ ok: true, data: folder })
+  })
+
+  app.post('/api/folder/remove', async (c) => {
+    const body = await parseBody(c.req.raw, folderRemoveSchema)
+    await refuseHeldProjects([
+      ...(await membersOf(root, body.folders)),
+      ...(body.refs ?? []),
+    ])
+    const result = await recorded(
+      (journal) => removeFolders(root, body.folders, body.refs, { journal }),
+      onHome,
+    )
+    return c.json({ ok: true, data: result })
   })
 
   /** Moves the named projects into home's Archived section, or back out of it. */

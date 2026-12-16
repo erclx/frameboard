@@ -57,7 +57,13 @@ export function FolderRow({
   const selected = useFolderSelected(folder.key)
   const selecting = useSelecting()
   const canWrite = useLive((state) => state.canWrite)
-  const titleClick = useTitleClick(onToggle)
+  // An empty folder has nothing to show under it, so its row never expands.
+  const empty = folder.projects.length === 0
+  const expanded = open && !empty
+  const expand = () => {
+    if (!empty) onToggle()
+  }
+  const titleClick = useTitleClick(expand)
   const cells = (
     <>
       <span className="flex items-center gap-1 text-muted-foreground">
@@ -65,7 +71,8 @@ export function FolderRow({
           aria-hidden
           className={cn(
             'size-4 shrink-0 transition-transform motion-reduce:transition-none',
-            open && 'rotate-90',
+            expanded && 'rotate-90',
+            empty && 'invisible',
           )}
         />
         <Folder
@@ -99,7 +106,13 @@ export function FolderRow({
         )}
       </span>
       <span className="hidden truncate sm:block">
-        <Edited project={folder} now={now} prefix="" />
+        {folder.modifiedAt === null ? null : (
+          <Edited
+            project={{ modifiedAt: folder.modifiedAt }}
+            now={now}
+            prefix=""
+          />
+        )}
       </span>
       <span className="hidden sm:block" />
     </>
@@ -114,8 +127,8 @@ export function FolderRow({
           <FolderMenu
             folder={folder}
             calls={calls}
-            onOpen={onToggle}
-            withOpen={!open}
+            onOpen={expand}
+            withOpen={!open && !empty}
             withNew
             trigger={
               <button
@@ -123,7 +136,7 @@ export function FolderRow({
                 data-project-link
                 data-folder={folder.key}
                 data-selected={selected || undefined}
-                aria-expanded={open}
+                aria-expanded={empty ? undefined : open}
                 tabIndex={tabbable ? 0 : -1}
                 onFocus={() => focusFolder(folder.key)}
                 onClick={(event) => {
@@ -135,17 +148,18 @@ export function FolderRow({
                     return
                   }
                   clearSelection(folderCard(folder.key))
-                  if (!titleClick(event)) onToggle()
+                  if (!titleClick(event)) expand()
                 }}
                 onKeyUp={holdSelectSpace}
                 onKeyDown={(event: KeyboardEvent) => {
                   if (
-                    (event.key === 'ArrowRight' && !open) ||
-                    (event.key === 'ArrowLeft' && open)
+                    !empty &&
+                    ((event.key === 'ArrowRight' && !open) ||
+                      (event.key === 'ArrowLeft' && open))
                   ) {
                     event.preventDefault()
                     event.stopPropagation()
-                    onToggle()
+                    expand()
                     return
                   }
                   runFolderKey(event, folder.key)
@@ -178,7 +192,7 @@ export function FolderRow({
           </span>
         </div>
       )}
-      {open ? (
+      {expanded ? (
         <ul
           aria-label={folder.name}
           className="relative border-t border-border before:absolute before:inset-y-0 before:left-[26px] before:w-px before:bg-border"

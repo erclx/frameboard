@@ -12,28 +12,30 @@ import {
 import { Input } from '@/client/components/ui/input'
 import type { Structure } from '@/client/live/structure'
 import {
-  fileProjects,
+  createFolder,
   focusFolder,
   projectLabel,
   projectStore,
 } from '@/client/projects/actions'
 import { folderKey } from '@/shared/folders'
-import type { ProjectRecord } from '@/shared/records/list'
+import type { FolderRecord, ProjectRecord } from '@/shared/records/list'
 
-import { folderNames, nextFolderName } from './entries'
+import { nextFolderName } from './entries'
 
 interface NewFolderDialogProps {
   /** The board's projects, of which the ones not archived can be filed. */
   projects: readonly ProjectRecord[]
+  /** The board's folders, whose names a new one may not take. */
+  folders: readonly FolderRecord[]
   /** Stands in for the server's structure routes, as a test's server does. */
   calls: Structure | undefined
 }
 
 /**
  * New folder per `new-folder-dialog-960`, opened by `folder.create`: a name
- * and the projects to file, since a folder exists only through its members.
+ * and the projects it starts with, none needed, since a folder stands empty.
  */
-export function NewFolderDialog({ projects, calls }: NewFolderDialogProps) {
+export function NewFolderDialog(props: NewFolderDialogProps) {
   const open = useStore(projectStore, (state) => state.creatingFolder)
   return (
     <Dialog
@@ -44,43 +46,25 @@ export function NewFolderDialog({ projects, calls }: NewFolderDialogProps) {
         <DialogTitle className="text-title font-semibold">
           New folder
         </DialogTitle>
-        <NewFolderForm projects={projects} calls={calls} />
+        <NewFolderForm {...props} />
       </DialogContent>
     </Dialog>
   )
 }
 
-interface Refusals {
-  name?: string
-  projects?: string
-}
-
-/** Why the form cannot file yet, per field, read off the values it holds. */
-function refusalsOf(
-  name: string,
-  picked: ReadonlySet<string>,
-  taken: readonly string[],
-): Refusals {
+/** Why the form cannot make the folder yet, read off the name it holds. */
+function refusalOf(name: string, taken: readonly string[]): string | undefined {
   const trimmed = name.trim()
+  if (trimmed === '') return 'Name the folder.'
   const holder = taken.find((other) => folderKey(other) === folderKey(trimmed))
-  return {
-    name:
-      trimmed === ''
-        ? 'Name the folder.'
-        : holder
-          ? `A folder named ${holder} already exists.`
-          : undefined,
-    projects:
-      picked.size === 0 ? 'Pick a project to file in the folder.' : undefined,
-  }
+  return holder ? `A folder named ${holder} already exists.` : undefined
 }
 
 /** The dialog's fields, mounted with each open so a second open starts clean. */
-function NewFolderForm({ projects, calls }: NewFolderDialogProps) {
+function NewFolderForm({ projects, folders, calls }: NewFolderDialogProps) {
   const id = useId()
   const nameField = useRef<HTMLInputElement>(null)
-  const list = useRef<HTMLUListElement>(null)
-  const taken = folderNames(projects)
+  const taken = folders.map((folder) => folder.name)
   const [name, setName] = useState(() => nextFolderName(taken))
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [tried, setTried] = useState(false)
@@ -93,7 +77,7 @@ function NewFolderForm({ projects, calls }: NewFolderDialogProps) {
       }),
     )
   // Errors show once a submit was tried, then follow every change.
-  const refusals = tried ? refusalsOf(name, picked, taken) : {}
+  const refusal = tried ? refusalOf(name, taken) : undefined
 
   const toggle = (project: string) =>
     setPicked((current) => {
@@ -106,22 +90,18 @@ function NewFolderForm({ projects, calls }: NewFolderDialogProps) {
     event.preventDefault()
     if (busy) return
     setTried(true)
-    const found = refusalsOf(name, picked, taken)
-    if (found.name) return nameField.current?.focus()
-    if (found.projects) {
-      return list.current?.querySelector<HTMLInputElement>('input')?.focus()
-    }
+    if (refusalOf(name, taken)) return nameField.current?.focus()
     const folder = name.trim()
     setBusy(true)
-    const filed = await fileProjects(
+    const created = await createFolder(
+      folder,
       shown
         .filter((project) => picked.has(project.name))
         .map((project) => project.name),
-      folder,
       calls,
     )
     setBusy(false)
-    if (!filed) return
+    if (!created) return
     projectStore.setState({ creatingFolder: false })
     focusFolder(folderKey(folder))
   }
@@ -145,62 +125,50 @@ function NewFolderForm({ projects, calls }: NewFolderDialogProps) {
           value={name}
           onFocus={(event) => event.currentTarget.select()}
           onChange={(event) => setName(event.currentTarget.value)}
-          aria-invalid={refusals.name ? true : undefined}
-          aria-describedby={refusals.name ? `${id}-name-error` : undefined}
+          aria-invalid={refusal ? true : undefined}
+          aria-describedby={refusal ? `${id}-name-error` : undefined}
           className="h-8 px-2.5 text-body"
         />
-        {refusals.name ? (
+        {refusal ? (
           <p
             id={`${id}-name-error`}
             role="alert"
             className="text-label text-destructive"
           >
-            {refusals.name}
+            {refusal}
           </p>
         ) : null}
       </div>
-      <fieldset
-        aria-describedby={
-          refusals.projects ? `${id}-projects-error` : undefined
-        }
-        className="grid min-w-0 gap-1.5"
-      >
-        <legend className="mb-1.5 text-label text-muted-foreground">
-          Projects to file
-        </legend>
-        <ul ref={list} className="grid max-h-60 gap-0.5 overflow-y-auto p-0.5">
-          {shown.map((project) => (
-            <li
-              key={project.name}
-              className="flex h-[30px] items-center gap-2 rounded-md px-1.5 hover:bg-accent has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
-            >
-              <label className="flex min-w-0 flex-1 items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  checked={picked.has(project.name)}
-                  onChange={() => toggle(project.name)}
-                  className="size-3.5 shrink-0 accent-primary outline-none"
-                />
-                <span className="truncate">{projectLabel(project)}</span>
-              </label>
-              {project.group === null ? null : (
-                <span className="shrink-0 text-label text-muted-foreground">
-                  {project.group}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-        {refusals.projects ? (
-          <p
-            id={`${id}-projects-error`}
-            role="alert"
-            className="text-label text-destructive"
-          >
-            {refusals.projects}
-          </p>
-        ) : null}
-      </fieldset>
+      {shown.length === 0 ? null : (
+        <fieldset className="grid min-w-0 gap-1.5">
+          <legend className="mb-1.5 text-label text-muted-foreground">
+            Add projects <span className="font-normal">(optional)</span>
+          </legend>
+          <ul className="grid max-h-60 gap-0.5 overflow-y-auto p-0.5">
+            {shown.map((project) => (
+              <li
+                key={project.name}
+                className="flex h-[30px] items-center gap-2 rounded-md px-1.5 hover:bg-accent has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
+              >
+                <label className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={picked.has(project.name)}
+                    onChange={() => toggle(project.name)}
+                    className="size-3.5 shrink-0 accent-primary outline-none"
+                  />
+                  <span className="truncate">{projectLabel(project)}</span>
+                </label>
+                {project.group === null ? null : (
+                  <span className="shrink-0 text-label text-muted-foreground">
+                    {project.group}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+      )}
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel

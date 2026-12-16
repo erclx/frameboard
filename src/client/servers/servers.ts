@@ -17,7 +17,7 @@ import { carryFor } from './carry'
 export interface RunningBoard {
   url: string
   root: string
-  /** The folder the board belongs to, such as `compass` for `compass/.frameboard`. */
+  /** The board's title, else the folder it belongs to, such as `compass` for `compass/.frameboard`. */
   name: string
   /** Where that folder sits, with the home folder as `~`. */
   folder: string
@@ -167,6 +167,25 @@ export function createServers(
     /** Asks the desktop app for its picker through a path it catches, so no picked path reaches the page. */
     systemPicker(kind: DesktopPickKind): void {
       go.here(desktopPickPath(kind))
+    },
+
+    /** Titles a listed board, a blank title taking back its folder's name, and answers the name it now shows, or null on a refusal. */
+    async rename(
+      board: Pick<RecentBoard, 'root' | 'name'>,
+      title: string,
+    ): Promise<string | null> {
+      try {
+        const { name } = await writeBoard<{ name: string }>(
+          '/api/boards/rename',
+          { root: board.root, title },
+          'POST',
+          send,
+        )
+        return name
+      } catch (error) {
+        refused(`Couldn't rename ${board.name}`, error)
+        return null
+      }
     },
 
     /** Drops a board from the recent list, leaving its folder. */

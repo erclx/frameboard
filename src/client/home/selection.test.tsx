@@ -582,7 +582,7 @@ describe('a selection of projects', () => {
           'Ungroup',
           'Archive',
           'Pin',
-          'Delete 3 projects⌫',
+          'Delete 1 folder, 3 projects⌫',
         ])
       })
 
@@ -611,13 +611,15 @@ describe('a selection of projects', () => {
 
         const menu = await openMenu(/^alpha/)
         await userEvent.click(
-          within(menu).getByRole('menuitem', { name: 'Delete 3 projects' }),
+          within(menu).getByRole('menuitem', {
+            name: 'Delete 1 folder, 3 projects',
+          }),
         )
 
         expect(sent).toEqual([
           {
-            path: '/api/project/delete',
-            body: { refs: ['alpha', 'gamma', 'delta'] },
+            path: '/api/folder/remove',
+            body: { folders: ['Kept'], refs: ['alpha', 'gamma', 'delta'] },
           },
         ])
       })
@@ -629,7 +631,9 @@ describe('a selection of projects', () => {
 
         const menu = await openMenu(/^alpha/)
         await userEvent.click(
-          within(menu).getByRole('menuitem', { name: 'Delete 3 projects' }),
+          within(menu).getByRole('menuitem', {
+            name: 'Delete 1 folder, 3 projects',
+          }),
         )
 
         expect(
@@ -663,8 +667,8 @@ describe('a selection of projects', () => {
           .poll(() => sent)
           .toEqual([
             {
-              path: '/api/project/delete',
-              body: { refs: ['beta', 'gamma', 'delta'] },
+              path: '/api/folder/remove',
+              body: { folders: ['Kept'], refs: ['beta', 'gamma', 'delta'] },
             },
           ])
       })
@@ -688,12 +692,14 @@ describe('a selection of projects', () => {
           within(menu).getByText('1 folder, 1 project · 3 projects'),
         ).toBeInTheDocument()
         await userEvent.click(
-          within(menu).getByRole('menuitem', { name: 'Delete 3 projects' }),
+          within(menu).getByRole('menuitem', {
+            name: 'Delete 1 folder, 3 projects',
+          }),
         )
         expect(sent).toEqual([
           {
-            path: '/api/project/delete',
-            body: { refs: ['alpha', 'gamma', 'delta'] },
+            path: '/api/folder/remove',
+            body: { folders: ['Kept'], refs: ['alpha', 'gamma', 'delta'] },
           },
         ])
       })
@@ -752,10 +758,7 @@ describe('a selection of projects', () => {
         )
 
         expect(sent).toEqual([
-          {
-            path: '/api/project/group',
-            body: { refs: ['gamma', 'delta', 'kept'], group: null },
-          },
+          { path: '/api/folder/remove', body: { folders: ['Kept', 'Old'] } },
         ])
       })
 

@@ -142,7 +142,10 @@ describe('FolderMenu', () => {
     )
 
     expect(sent).toEqual([
-      { path: '/api/project/delete', body: { refs: ['web', 'app'] } },
+      {
+        path: '/api/folder/remove',
+        body: { folders: ['Client A'], refs: ['web', 'app'] },
+      },
     ])
     act(() => liveStore.setState({ history: { undo: 1, redo: 0 } }))
     expect(await screen.findByText('Deleted Client A')).toBeInTheDocument()
@@ -158,7 +161,10 @@ describe('FolderMenu', () => {
     )
 
     expect(sent).toEqual([
-      { path: '/api/project/delete', body: { refs: ['web', 'app'] } },
+      {
+        path: '/api/folder/remove',
+        body: { folders: ['Client A'], refs: ['web', 'app'] },
+      },
     ])
   })
 
@@ -242,16 +248,13 @@ describe('FolderMenu', () => {
     ).not.toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('ungroups every member from Ungroup', async () => {
+  it('takes the folder away and deletes nothing from Ungroup', async () => {
     const sent = renderHome()
 
     await userEvent.click(item(await openMenu(), 'Ungroup'))
 
     expect(sent).toEqual([
-      {
-        path: '/api/project/group',
-        body: { refs: ['web', 'app'], group: null },
-      },
+      { path: '/api/folder/remove', body: { folders: ['Client A'] } },
     ])
   })
 
@@ -442,8 +445,8 @@ describe('renaming in place', () => {
 
     expect(sent).toEqual([
       {
-        path: '/api/project/group',
-        body: { refs: ['web', 'app'], group: 'Client B' },
+        path: '/api/folder/rename',
+        body: { folder: 'Client A', name: 'Client B' },
       },
     ])
   })

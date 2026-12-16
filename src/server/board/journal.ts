@@ -1,5 +1,9 @@
 import type { TokenSides } from '@/server/look/token-edit'
-import type { LayoutEntry, SectionEntry } from '@/shared/records/board'
+import type {
+  FolderEntry,
+  LayoutEntry,
+  SectionEntry,
+} from '@/shared/records/board'
 
 /**
  * What a board verb reports of the changes it made, so the board's undo can
@@ -27,6 +31,13 @@ export interface Journal {
   pages(project: string, before: string[], after: string[]): void
   /** The folder, archive, title, and off-rule keys the `project.json` at `file` holds on each side of a hand write. */
   project(file: string, before: ProjectFiling, after: ProjectFiling): void
+  /** A home folder's entry in the board file at `file`, by its name in any case, undefined when it has none. */
+  folder(
+    file: string,
+    name: string,
+    before: FolderEntry | undefined,
+    after: FolderEntry | undefined,
+  ): void
   /** One token's declarations in the project token sheet at `path`, on each side of a hand edit that already wrote it. */
   token(path: string, name: string, before: TokenSides, after: TokenSides): void
   /** A frame file at `path`, by its board ref, that the verb already rewrote whole, on each side of the write. */

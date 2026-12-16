@@ -14,6 +14,7 @@ import { publishedSnapshotSchema } from '@/shared/records/publish'
 import { version } from '@/shared/version'
 
 import { type TempBoard, writeBoard } from '../../../test/support/temp-board'
+import { addFolder } from '../board/folders'
 import { publishSite } from './site'
 
 const LAYOUT = JSON.stringify({
@@ -163,6 +164,14 @@ describe('publishSite', () => {
       path: 'frameboard/tokens.css',
       message: expect.stringContaining('tailwindcss') as string,
     })
+  })
+
+  it('names no home folder of its own, so a copy of some projects tells of no other', async () => {
+    await addFolder(board.root, 'Client work')
+
+    await publish()
+
+    expect(read('snapshot.json')).not.toContain('Client work')
   })
 
   it('writes a snapshot of the board naming no folder on this machine', async () => {

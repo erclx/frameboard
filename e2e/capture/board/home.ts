@@ -131,7 +131,9 @@ function railRowMenu(
           )
         const run = () => {
           const row = find(board)
-          if (!row || row.getBoundingClientRect().width === 0) {
+          // The loading view draws a rail of its own, whose menu goes with it.
+          const loading = document.querySelector('main [data-placeholder]')
+          if (loading || !row || row.getBoundingClientRect().width === 0) {
             if (--left > 0) requestAnimationFrame(run)
             else console.error(`No rail row for ${board}`)
             return
@@ -417,9 +419,14 @@ function renamedProject(source: ProjectRecord, name: string): ProjectRecord {
  * Files `webapp` and two copies in Client A by rewriting the socket's board
  * message, so the fixture keeps no folder. A copy's well draws boxes alone.
  */
-function filedBoard({ archived = false }: { archived?: boolean } = {}): (
-  page: Page,
-) => Promise<void> {
+function filedBoard({
+  archived = false,
+  empty = false,
+}: {
+  archived?: boolean
+  /** Adds an empty Dev folder, newest of all. */
+  empty?: boolean
+} = {}): (page: Page) => Promise<void> {
   return async (page) => {
     await page.routeWebSocket('**/api/live', (socket) => {
       const server = socket.connectToServer()
@@ -450,8 +457,17 @@ function filedBoard({ archived = false }: { archived?: boolean } = {}): (
             ? [{ ...renamedProject(webapp, 'old-site'), archived: true }]
             : []),
         ]
+        const folders = [
+          { name: 'Client A', createdAt: '2026-01-01T00:00:00.000Z' },
+          ...(empty
+            ? [{ name: 'Dev', createdAt: '2026-01-15T11:48:00.000Z' }]
+            : []),
+        ]
         socket.send(
-          JSON.stringify({ ...parsed, data: { ...parsed.data, projects } }),
+          JSON.stringify({
+            ...parsed,
+            data: { ...parsed.data, projects, folders },
+          }),
         )
       })
       socket.onMessage((message) => server.send(wholeBoards(message)))
@@ -478,25 +494,32 @@ function withPinnedClock(captureCase: CaptureCase): CaptureCase {
   }
 }
 
-/** Clicks the Client A folder's card or row once home draws it. */
-async function openClientFolder(page: Page): Promise<void> {
-  await page.addInitScript((frames) => {
-    let left = frames
-    const run = () => {
-      const folder = [
-        ...document.querySelectorAll<HTMLButtonElement>(
-          'main button[data-project-link]',
-        ),
-      ].find((button) => button.textContent?.startsWith('Client A'))
-      if (folder) folder.click()
-      else if (--left > 0) requestAnimationFrame(run)
-      else console.error('The Client A folder never drew')
-    }
-    document.addEventListener('DOMContentLoaded', () =>
-      requestAnimationFrame(run),
+/** Clicks the named folder's card or row once home draws it. */
+function openFolder(name: string): (page: Page) => Promise<void> {
+  return async (page) => {
+    await page.addInitScript(
+      ({ name, frames }) => {
+        let left = frames
+        const run = () => {
+          const folder = [
+            ...document.querySelectorAll<HTMLButtonElement>(
+              'main button[data-project-link]',
+            ),
+          ].find((button) => button.textContent?.startsWith(name))
+          if (folder) folder.click()
+          else if (--left > 0) requestAnimationFrame(run)
+          else console.error(`The ${name} folder never drew`)
+        }
+        document.addEventListener('DOMContentLoaded', () =>
+          requestAnimationFrame(run),
+        )
+      },
+      { name, frames: ROW_FRAMES },
     )
-  }, ROW_FRAMES)
+  }
 }
+
+const openClientFolder = openFolder('Client A')
 
 /** Opens the Client A folder, then its pen, so the panel header holds the open rename field. */
 async function renameClientFolder(page: Page): Promise<void> {
@@ -1022,6 +1045,35 @@ export function homeCases(): CaptureCase[] {
         ),
       },
       {
+        section: 'home-rail-self-menu',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          railRowMenu('studio'),
+          readyWhen('[data-slot="context-menu-content"]'),
+        ),
+      },
+      {
+        section: 'home-rail-rename',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          focusOnLoad(
+            ':has(> div > main li:not([data-placeholder])) > nav[aria-label="Boards"] button[aria-current="true"]',
+            'F2',
+          ),
+          readyWhen('nav input[aria-label="Rename studio"]'),
+        ),
+      },
+      {
         section: 'home-rail-missing-menu',
         theme,
         route: '/',
@@ -1182,6 +1234,47 @@ export function homeCases(): CaptureCase[] {
           filedBoard(),
           openClientFolder,
           readyWhen('ul[aria-label="Client A"] li a'),
+        ),
+      },
+      {
+        section: 'home-folder-empty',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          filedBoard({ empty: true }),
+          readyWhen('main button[data-folder="dev"]'),
+        ),
+      },
+      {
+        section: 'home-folder-empty-open',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          filedBoard({ empty: true }),
+          openFolder('Dev'),
+          readyWhen('[role="dialog"] button[aria-label^="Folder actions"]'),
+        ),
+      },
+      {
+        section: 'home-folder-empty-list',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          homeStored('frameboard.home.layout', 'list'),
+          filedBoard({ empty: true }),
+          readyWhen('main button[data-folder="dev"]'),
         ),
       },
       {

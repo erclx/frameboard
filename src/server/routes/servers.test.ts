@@ -1,4 +1,10 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -147,6 +153,24 @@ describe('servers routes', () => {
           ],
         },
       })
+    })
+
+    it("shows a board's title in place of its folder's name", async () => {
+      const root = join(state, 'compass')
+      mkdirSync(root)
+      writeFileSync(
+        join(root, 'board.json'),
+        '{ "version": 1, "title": "North star" }',
+      )
+      await runningBoard(root)
+
+      const response = await routes().request('/api/servers/list', {
+        method: 'POST',
+        headers: TAB,
+      })
+
+      const { data } = await response.json()
+      expect(data.servers).toMatchObject([{ root, name: 'North star' }])
     })
 
     it('refuses a reading tab', async () => {

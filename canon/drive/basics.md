@@ -100,6 +100,13 @@ Check that the frame's corner stayed on the same screen pixel through both press
 
 Check that the panel opened with focus on its first card, ArrowRight moved it to the second, and `l` moved it to the third or held it at the last.
 
+4. Close the panel, then pick New folder from the arrow beside New project, name it `Dev`, tick nothing, and create it.
+5. Open `Dev` and close it, then drag this drive's project onto its card.
+6. Open `Dev` and pick Remove from folder from the project's menu.
+7. Pick Delete folder from the menu of `Dev`, then press Ctrl+Z.
+
+Check that `Dev` drew as a blank card reading No projects and opened on a line pointing at New project. Check that it stayed, empty, once the project left, that its menu held no Ungroup, and that the undo brought it back.
+
 ## 12. Theme across a switch
 
 1. Run `frameboard serve --no-open` in a second board folder, so a second board is running.
@@ -112,6 +119,11 @@ Check that the second board draws dark from its first paint, and that its addres
 1. Go home on the second board and read every row of the rail.
 
 Check that no row sits under a `.canon/tmp/` or `.claude/worktrees/` folder or is a test fixture copy in the temp folder, this drive's own copy included, and that the copy still lists in the palette's Running boards.
+
+2. Right-click the open board's row, pick Rename, type `Drive board`, and press Enter.
+3. Press F2 on the row, clear the name, and press Enter.
+
+Check that the menu held Rename, Open in new tab, and Copy path alone. Check that the row and the header took the new name at once with the folder line unchanged, that `board.json` holds it as `title`, and that the emptied name gave back the folder's.
 
 ## 14. Drags
 

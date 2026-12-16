@@ -8,6 +8,7 @@ import type { AddressFile } from '@/shared/records/address'
 
 import { type Access, isWriter, requireWriter } from '../access/guard'
 import { findLiveServer } from '../address'
+import { boardTitle } from '../board/root'
 import {
   type FindLive,
   listServers,
@@ -26,7 +27,7 @@ const TargetBody = z.object({ root: z.string().min(1) })
 export interface OtherBoard {
   url: string
   root: string
-  /** The folder the board belongs to, the one above any dot-named folder holding it. */
+  /** The board's title, else the folder it belongs to, the one above any dot-named folder holding it. */
   name: string
   /** Where that folder sits, with the home folder as `~`. */
   folder: string
@@ -70,7 +71,9 @@ export function serversRoutes(
     c.json({
       ok: true,
       data: {
-        servers: (await others()).map((entry) => otherBoard(entry, home)),
+        servers: await Promise.all(
+          (await others()).map((entry) => otherBoard(entry, home)),
+        ),
       },
     }),
   )
@@ -154,20 +157,26 @@ function gone(c: Context, root: string): Response {
   )
 }
 
-/** How a board reads in a list: the folder it belongs to by name, and where that folder sits. */
-export function boardLabel(
+/** How a board reads in a list: its title, else the folder it belongs to by name, and where that folder sits. */
+export async function boardLabel(
   root: string,
   home: string,
-): { name: string; folder: string } {
+): Promise<{ name: string; folder: string }> {
   const folder = boardFolder(root)
-  return { name: basename(folder) || folder, folder: tilde(folder, home) }
+  return {
+    name: (await boardTitle(root)) ?? (basename(folder) || folder),
+    folder: tilde(folder, home),
+  }
 }
 
-function otherBoard(entry: ServerEntry, home: string): OtherBoard {
+async function otherBoard(
+  entry: ServerEntry,
+  home: string,
+): Promise<OtherBoard> {
   return {
     url: entry.url,
     root: entry.root,
-    ...boardLabel(entry.root, home),
+    ...(await boardLabel(entry.root, home)),
     port: Number(new URL(entry.url).port),
     startedAt: entry.startedAt,
     version: entry.frameboard,

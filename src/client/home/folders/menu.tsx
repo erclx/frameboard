@@ -80,7 +80,12 @@ export function FolderMenu({
         {set ? (
           <SetItems calls={calls} />
         ) : (
-          <FolderItems onOpen={onOpen} withOpen={withOpen} withNew={withNew} />
+          <FolderItems
+            folder={folder}
+            onOpen={onOpen}
+            withOpen={withOpen}
+            withNew={withNew}
+          />
         )}
       </ContextMenuContent>
     </ContextMenu>
@@ -134,22 +139,30 @@ export function FolderMore({
         align="end"
         className="w-50 rounded-[10px] text-xs shadow-[0_12px_40px_rgba(0,0,0,.3)] ring-border"
       >
-        {set ? <SetItems calls={calls} /> : <FolderItems withOpen={open} />}
+        {set ? (
+          <SetItems calls={calls} />
+        ) : (
+          <FolderItems folder={folder} withOpen={open} />
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 
+/** The folder's items, an empty one's leaving out Ungroup and naming no projects in Delete. */
 function FolderItems({
+  folder,
   onOpen,
   withOpen = true,
   withNew = false,
 }: {
+  folder: HomeFolder
   onOpen?: () => void
   withOpen?: boolean
   withNew?: boolean
 }) {
   const [open, rename, ungroup, pin, add, remove] = useActions(IDS)
+  const empty = folder.projects.length === 0
   return (
     <>
       <ContextMenuGroup>
@@ -162,14 +175,14 @@ function FolderItems({
         <MenuItem action={rename} keyHint="F2" keyName="F2">
           Rename
         </MenuItem>
-        <MenuItem action={ungroup}>Ungroup</MenuItem>
+        {empty ? null : <MenuItem action={ungroup}>Ungroup</MenuItem>}
         {withNew ? <MenuItem action={add}>New project</MenuItem> : null}
       </ContextMenuGroup>
       <ContextMenuSeparator />
       <MenuItem action={pin}>{pin?.checked?.() ? 'Unpin' : 'Pin'}</MenuItem>
       <ContextMenuSeparator />
       <MenuItem action={remove} variant="destructive">
-        Delete folder and its projects
+        {empty ? 'Delete folder' : 'Delete folder and its projects'}
       </MenuItem>
     </>
   )

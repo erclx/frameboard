@@ -18,7 +18,7 @@ Owns the types and schemas for the layout file and every record the CLI and serv
 - Every record carries `"version": 1` and reads through a loose schema, so a newer Frameboard's keys survive a write by an older one
 - Projects, pages, and frames share one name rule in `src/shared/names.ts`, names colliding when equal ignoring case, and `assets` is reserved as a page name
 - `project.json` gains a `createdAt` once, from `project add` or the first `serve` of an empty folder, and an older project reads as made at no time, never at a file's birth time
-- `project.json` may hold `group`, `archived: true`, and a `title` in any characters, a wrong-typed value reading as absent so a hand edit never fails the scan
+- `project.json` may hold `group`, `archived: true`, and a `title` in any characters, and `board.json` a `title` and `folders`, a wrong-typed value reading as absent so the scan never fails
 - Refs, URLs, pins, claims, and CLI arguments keep naming the folder, which `ProjectRecord.name` carries beside `title`
 
 ### `src/server/board/`
@@ -27,7 +27,7 @@ Owns reading, watching, and writing the board folder, `.frameboard/`, a folder h
 
 - Each page's `notes.json` sits beside its frames, since writing a note into a frame would shift every element address after it
 - Frame order is stacking order, so a reorder in the layers panel changes what draws on top and leaves positions alone
-- `fileProjects` in `projects.ts` writes `group` and `archived` under each lock and restores modified times, so a filing never moves a project's Edited time
+- `fileProjects` restores modified times, so a filing never moves a project's Edited time, and records in `board.json` each folder a project enters or leaves, which `folders.ts` alone takes away
 - `retitleProject` moves the folder to `titledFolder`, journaling the title first so the undo moves the folder back before it restores the file
 - `placeNext`, `duplicateFrame`, `paste.ts`, and `editing.ts` read `drawnExtent` and clear it through `xPast` or the shared `clearOf`, so none lands under a device or a frame
 

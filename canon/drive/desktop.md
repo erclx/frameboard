@@ -47,6 +47,14 @@ Check: the second process exits at once, and the first app keeps one window.
 
 Check: `beta` opened on a port of its own, and the switch returned to `alpha`'s port.
 
+4. Right-click `alpha`, the open board, pick Rename, type `Opening week`, and press Enter.
+
+Check: the menu held Rename, Open in new tab, and Copy path alone, and the row and the header read `Opening week` over the same folder path.
+
+5. Pick Recent Boards from the File menu.
+
+Check: the start card lists `Opening week` over `alpha`'s folder path.
+
 ## 6. Quit stop
 
 1. Quit the app with both boards running.

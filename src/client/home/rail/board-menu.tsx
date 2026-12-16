@@ -9,6 +9,7 @@ import {
   ContextMenuItem,
   ContextMenuLabel,
   ContextMenuSeparator,
+  ContextMenuShortcut,
   ContextMenuTrigger,
 } from '@/client/components/ui/context-menu'
 import {
@@ -18,6 +19,9 @@ import {
 } from '@/client/components/ui/dropdown-menu'
 import { toast } from '@/client/components/ui/toast'
 import type { RecentBoard } from '@/client/servers/servers'
+
+import { fitsFullRail } from './collapse'
+import { startBoardRename } from './recent'
 
 /** What a board's menu runs, which the rail owns. */
 export interface BoardActs {
@@ -76,9 +80,9 @@ export function BoardMore({
 }
 
 /**
- * The menu's items once for both triggers. A board whose folder is gone
- * offers only Remove from list, since it cannot open, stop, or be copied to,
- * and a selection of several offers only their removal together.
+ * The menu's items once for both triggers, leaving out what cannot run: the
+ * open board's Open, Stop, and Remove, all but Remove from a board whose
+ * folder is gone, and all but removing them together from several.
  */
 function BoardItems({
   board,
@@ -95,44 +99,77 @@ function BoardItems({
       </ContextMenuGroup>
     )
   }
+  const name = (
+    <ContextMenuLabel className="truncate">{board.name}</ContextMenuLabel>
+  )
   const remove = (
     <ContextMenuItem onClick={() => acts.forget(board)}>
       Remove from list
     </ContextMenuItem>
   )
+  if (board.missing) {
+    return (
+      <>
+        <ContextMenuGroup>{name}</ContextMenuGroup>
+        {remove}
+      </>
+    )
+  }
+  const openInNewTab = (
+    <ContextMenuItem onClick={() => acts.open(board, true)}>
+      Open in new tab
+    </ContextMenuItem>
+  )
+  const copy = (
+    <ContextMenuItem onClick={() => copyPath(board)}>Copy path</ContextMenuItem>
+  )
+  if (board.self) {
+    return (
+      <>
+        <ContextMenuGroup>
+          {name}
+          <RenameItem board={board} />
+          {openInNewTab}
+        </ContextMenuGroup>
+        <ContextMenuSeparator />
+        {copy}
+      </>
+    )
+  }
   return (
     <>
       <ContextMenuGroup>
-        <ContextMenuLabel className="truncate">{board.name}</ContextMenuLabel>
-        {board.missing ? null : (
-          <>
-            <ContextMenuItem onClick={() => acts.open(board, false)}>
-              Open
-            </ContextMenuItem>
-            <ContextMenuItem onClick={() => acts.open(board, true)}>
-              Open in new tab
-            </ContextMenuItem>
-            {board.running ? (
-              <ContextMenuItem onClick={() => acts.stop(board)}>
-                Stop
-              </ContextMenuItem>
-            ) : null}
-          </>
-        )}
-      </ContextMenuGroup>
-      {board.missing ? (
-        remove
-      ) : (
-        <>
-          <ContextMenuSeparator />
-          <ContextMenuItem onClick={() => copyPath(board)}>
-            Copy path
+        {name}
+        <ContextMenuItem onClick={() => acts.open(board, false)}>
+          Open
+        </ContextMenuItem>
+        {openInNewTab}
+        {board.running ? (
+          <ContextMenuItem onClick={() => acts.stop(board)}>
+            Stop
           </ContextMenuItem>
-          <ContextMenuSeparator />
-          {remove}
-        </>
-      )}
+        ) : null}
+      </ContextMenuGroup>
+      <ContextMenuSeparator />
+      <RenameItem board={board} />
+      {copy}
+      <ContextMenuSeparator />
+      {remove}
     </>
+  )
+}
+
+/** Rename, left out where the window has no room for the list its field opens in. */
+function RenameItem({ board }: { board: RecentBoard }) {
+  if (!fitsFullRail()) return null
+  return (
+    <ContextMenuItem
+      aria-keyshortcuts="F2"
+      onClick={() => startBoardRename(board)}
+    >
+      Rename
+      <ContextMenuShortcut aria-hidden>F2</ContextMenuShortcut>
+    </ContextMenuItem>
   )
 }
 
