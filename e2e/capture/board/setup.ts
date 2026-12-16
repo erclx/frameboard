@@ -160,7 +160,7 @@ export function chooseOnLoad(label: string): (page: Page) => Promise<void> {
  * modifier `$mod` means on the page's platform.
  */
 export function openOverlayOnLoad(
-  overlay: 'commands' | 'shortcuts' | 'find',
+  overlay: 'commands' | 'shortcuts' | 'settings' | 'find',
   query = '',
   drawn = '[data-layer] [data-frame]',
 ): (page: Page) => Promise<void> {
@@ -198,7 +198,11 @@ export function openOverlayOnLoad(
             return
           }
           const mac = /Mac/.test(navigator.platform)
-          const [letter, code] = kind === 'find' ? ['f', 'KeyF'] : ['k', 'KeyK']
+          const [letter, code] = {
+            commands: ['k', 'KeyK'],
+            settings: [',', 'Comma'],
+            find: ['f', 'KeyF'],
+          }[kind]
           key({ key: letter, code, metaKey: mac, ctrlKey: !mac })
           if (text) requestAnimationFrame(type)
         }
