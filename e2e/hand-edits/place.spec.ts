@@ -590,6 +590,39 @@ test.describe('placing text and shapes into a frame', () => {
     )
   })
 
+  for (const state of ['with its caret open', 'after a size was set']) {
+    test(`a click on Undo takes a blank Text out alone ${state}`, async ({
+      page,
+    }) => {
+      await page.goto(await server.ticketUrl())
+      await page.goto(`${server.url}/p/webapp/home`)
+      const bare = await belowAll(page)
+      await tools(page).getByRole('button', { name: 'Rectangle' }).click()
+      await page.mouse.click(bare.x - 100, bare.y + 60)
+      await expect.poll(read).toContain('data-name="Rectangle"')
+      await showsFile(page)
+      const drawn = read()
+      const placed = hero(page).locator('[data-name="Text"]')
+      await tools(page).getByRole('button', { name: 'Text' }).click()
+      await page.mouse.click(bare.x + 100, bare.y)
+      await expect(placed).toBeFocused()
+      if (state === 'after a size was set') {
+        await page.getByRole('textbox', { name: 'Font size' }).click()
+        await page.keyboard.type('48')
+        await page.keyboard.press('Tab')
+        await expect.poll(read).toContain('font-size: 48px')
+      }
+
+      await page.getByRole('button', { name: 'Undo' }).click()
+
+      await expect(placed).toHaveCount(0)
+      await expect.poll(read).toBe(drawn)
+
+      await page.getByRole('button', { name: 'Undo' }).click()
+      await expect.poll(read).not.toContain('data-name="Rectangle"')
+    })
+  }
+
   test('a press of the Text tool on a text opens it', async ({ page }) => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)

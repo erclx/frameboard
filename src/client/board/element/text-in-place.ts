@@ -11,7 +11,7 @@ import type { ElementChange } from '../inspector/element/write'
 import { modeStore } from '../mode'
 import type { BoardPoint } from '../notes/pick'
 import { type ElementKey, type SelectionStore, whenSettled } from '../selection'
-import { isNewText, newTextStore } from './new-text'
+import { endNewText, isNewText, newTextStore } from './new-text'
 
 /**
  * Sends the changes one edit makes to the element at `key` as one write and
@@ -244,6 +244,14 @@ function inInspector(target: EventTarget | null): boolean {
   )
 }
 
+/** Whether a press went to the toolbar's Undo, which answers for itself what it undoes. */
+function onUndo(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest('[data-action="edit.undo"]') !== null
+  )
+}
+
 /** Whether a key pressed here belongs to a control rather than the board. */
 function inControl(target: EventTarget | null): boolean {
   return (
@@ -284,6 +292,10 @@ export function editTextWhenShown(
   let unhint: (() => void) | null = null
   /** Whether the press that took the caret landed in the inspector. */
   let styling = false
+  /** Whether that press was on Undo, whose click then takes the Text out alone. */
+  let undoing = false
+  /** Answers an undo that came before the frame said whether its caret held words. */
+  let answerUndo: ((taken: boolean) => void) | null = null
   let ended = false
 
   const drop = () => {
@@ -298,10 +310,10 @@ export function editTextWhenShown(
     ended = true
     for (const stop of stops) stop()
     drop()
-    if (isNewText(newTextStore.getState(), key)) {
-      newTextStore.setState({ key: null, drawn: 0 })
-    }
-    if (blank) remove(leaving, key)
+    if (isNewText(newTextStore.getState(), key)) endNewText()
+    if (!blank) return
+    remove(leaving, key)
+    answerUndo?.(true)
   }
   const ring = () =>
     newTextStore.setState(({ drawn }) => ({ drawn: drawn + 1 }))
@@ -318,9 +330,11 @@ export function editTextWhenShown(
     if (caret) return
     unhint?.()
     unhint = null
-    const written: WriteText = (changes, at) => {
+    const written: WriteText = async (changes, at) => {
       end(false)
-      return write(changes, at)
+      const landed = await write(changes, at)
+      answerUndo?.(false)
+      return landed
     }
     const edit = editTextInPlace(container, key, written, {
       empty: true,
@@ -328,7 +342,8 @@ export function editTextWhenShown(
         if (caret !== edit) return
         caret = null
         if (gone) return reloaded()
-        if (!styling) return end(true)
+        // An undo already asked is answered by the Text going.
+        if (answerUndo || !(styling || undoing)) return end(true)
         wait()
       },
     })
@@ -387,7 +402,24 @@ export function editTextWhenShown(
     if (showing === 'caret') show()
   }
 
+  const takeOut = async (): Promise<boolean> => {
+    // Ctrl+Z over a Text given a style undoes the style, where a press on Undo is a press away from it.
+    if (showing === 'hint' && !undoing && key.hash !== placed.hash) return false
+    if (showing === 'hint' || !caret?.isOpen()) {
+      end(true)
+      return true
+    }
+    const answer = new Promise<boolean>((resolve) => {
+      answerUndo = resolve
+    })
+    const { activeElement } = document
+    if (activeElement instanceof HTMLElement) activeElement.blur()
+    return answer
+  }
+
   const pointerdown = ({ target }: PointerEvent) => {
+    undoing = onUndo(target)
+    if (undoing) return
     styling = inInspector(target)
     if (styling) {
       // An open caret may hold words, which the frame commits as the press takes its focus.
@@ -446,7 +478,7 @@ export function editTextWhenShown(
     if (!shownFrame(container, key.frame)) end(true)
   })
 
-  newTextStore.setState({ key, drawn: 0 })
+  newTextStore.setState({ key, drawn: 0, takeOut })
   board.addEventListener('pointerdown', pointerdown, true)
   board.addEventListener('keydown', keydown, true)
   board.addEventListener('pagehide', pagehide)

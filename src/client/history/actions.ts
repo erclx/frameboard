@@ -8,6 +8,7 @@ import {
   registerActions,
 } from '@/client/actions/registry'
 import { type EditLabel, whenFree } from '@/client/board/claims/waiting'
+import { newTextStore } from '@/client/board/element/new-text'
 import { catchUpTree, readTree } from '@/client/board/element/tree'
 import { dropPending } from '@/client/board/geometry/write'
 import { shownHash } from '@/client/board/inspector/element/write'
@@ -184,6 +185,7 @@ export function registerHistoryActions({
       else if (!trigger?.repeat) queued = start
     }
   }
+  const undo = step(calls.undo, 'Undo skipped', 'undo')
   const can = (count: 'undo' | 'redo') => () => {
     const { canWrite, history } = store.getState()
     return canWrite && history[count] > 0
@@ -195,7 +197,14 @@ export function registerHistoryActions({
       group: 'edit',
       keys: ['$mod+KeyZ'],
       repeat: true,
-      run: step(calls.undo, 'Undo skipped', 'undo'),
+      run: (trigger) => {
+        // A placed Text not yet used is the last thing done, though it may still hold its caret.
+        const { takeOut } = newTextStore.getState()
+        if (!takeOut) return undo(trigger)
+        void takeOut().then((taken) => {
+          if (!taken) undo(trigger)
+        })
+      },
       enabled: can('undo'),
       command: { label: 'Undo', icon: Undo2 },
     },

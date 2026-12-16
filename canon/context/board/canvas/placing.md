@@ -28,7 +28,7 @@ Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which d
 Its `editTextWhenShown` owns a placed Text from its insert to its first words, an empty `p` read as text-only. `src/frame-bridge/text-hint.ts` draws its hint on the live page alone, so no file, capture, or export holds one.
 
 - A press in the inspector, or in a menu or picker it opened, trades the caret for the hint, which each reload draws again, and Enter in a field or a press on the Text brings the caret back
-- Any other way out deletes a blank one with the `centered` and `step` its insert answered, and `recordUnused` in `history/stack.ts` drops both steps once the frame holds the bytes it had before
+- Any other way out, Undo through `takeOut` too, deletes a blank one with the `centered` and `step` its insert answered, and `recordUnused` in `history/stack.ts` drops both steps once the bytes match
 - The hint's margins give back the width it adds, so nothing beside the Text moves before its first letter
 - `tool.ts` holds the size it starts at, 32 px, then the last `font-size` a hand edit landed in this tab, unless that is a token the project lacks
 - A break is a newline, never a `<br>`, with `white-space: pre-line`

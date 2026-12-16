@@ -14,7 +14,7 @@ import {
   select,
   selectElement,
 } from '../selection'
-import { keepNewText, newTextStore } from './new-text'
+import { endNewText, keepNewText, newTextStore } from './new-text'
 import {
   editingTextStore,
   editTextInPlace,
@@ -35,7 +35,7 @@ afterEach(() => {
   vi.useRealTimers()
   container?.remove()
   container = undefined
-  newTextStore.setState({ key: null, drawn: 0 })
+  endNewText()
 })
 
 /** A page that announces its bytes and then answers nothing. */
@@ -1244,6 +1244,60 @@ describe('editTextWhenShown waiting on the inspector', () => {
       expect(removed).toEqual([])
     },
   )
+
+  describe('an undo asked while it stands', () => {
+    /** Presses the toolbar's Undo, answering what its click is told. */
+    function pressUndo() {
+      const undo = document.createElement('button')
+      undo.dataset.action = 'edit.undo'
+      aside?.append(undo)
+      pressOn(undo)
+      return newTextStore.getState().takeOut?.()
+    }
+
+    it('takes a Text out alone with its caret open', async () => {
+      const { field, edit, removed, iframe } = await waiting()
+      keyOn(field, 'Enter')
+      await expect.poll(() => typing(iframe)).toBe(true)
+
+      expect(await pressUndo()).toBe(true)
+
+      expect(removed).toHaveLength(1)
+      expect(edit.isOpen()).toBe(false)
+    })
+
+    it('takes a Text given a style out alone on a press', async () => {
+      const { styled, removed } = await waiting()
+      await styled()
+
+      expect(await pressUndo()).toBe(true)
+
+      expect(removed).toHaveLength(1)
+    })
+
+    it('goes ahead past words typed, once they are written', async () => {
+      const { field, removed, written, iframe } = await waiting()
+      keyOn(field, 'Enter')
+      await expect.poll(() => typing(iframe)).toBe(true)
+      const heading = iframe.contentDocument?.querySelector('h1')
+      if (!heading) throw new Error('No Text drawn')
+      heading.textContent = 'Hello'
+
+      expect(await pressUndo()).toBe(false)
+
+      expect(written).toHaveLength(1)
+      expect(removed).toEqual([])
+    })
+
+    it('goes ahead to the style set last with no press on Undo', async () => {
+      const { styled, removed } = await waiting('panel')
+      await styled()
+
+      expect(await newTextStore.getState().takeOut?.()).toBe(false)
+
+      expect(removed).toEqual([])
+    })
+  })
 
   it('leaves an undo of a style it was given to the board', async () => {
     const { styled, removed } = await waiting('panel')
