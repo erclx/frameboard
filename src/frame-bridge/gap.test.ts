@@ -454,14 +454,6 @@ describe('copy-corner', () => {
     expect(await cornerOf('', 'fb-old')).toEqual({ x: 120, y: 70 })
   })
 
-  it('says a tag its main gives a box needs none', async () => {
-    expect(await cornerOf('', 'fb-row')).toEqual({
-      x: 160,
-      y: 130,
-      boxed: true,
-    })
-  })
-
   it('answers nothing on a page showing other bytes', async () => {
     expect(await cornerOf('', 'fb-card', { hash: 'd'.repeat(64) })).toBeNull()
   })

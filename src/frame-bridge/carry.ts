@@ -37,7 +37,7 @@ interface Lifted {
   rest: FramePoint
   /** The point of the frame those offsets count from. */
   origin: FramePoint
-  size: Pick<LiftedBox, 'width' | 'height' | 'line' | 'boxed'>
+  size: Pick<LiftedBox, 'width' | 'height' | 'line'>
   /** The box its parent drew while it held the element, since one holding nothing else closes up. */
   home: DOMRect | null
 }
@@ -210,7 +210,7 @@ function begin(element: HTMLElement | SVGElement): Lifted {
   // Fixed passes a cropping ancestor, which still lists nothing past the frame's own edge.
   const position = isCropped(element) ? 'fixed' : 'absolute'
   const size = copy
-    ? standCopy(element, position)
+    ? { width: standCopy(element, position) }
     : stand(element, position, line)
   const now = startOf(element, line)
   return {

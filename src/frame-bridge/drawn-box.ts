@@ -16,23 +16,15 @@ export function isGivenBox(element: Element): boolean {
   return position === 'absolute' || position === 'fixed'
 }
 
-/** What standing a copy out of the flow wrote beside its place. */
-export interface CopyStand {
-  /** The width pinned on it, left out where it draws the same without one. */
-  width?: number
-  /** True when its tag has a box of its main's own, so none was given. */
-  boxed?: true
-}
-
 /**
  * Stands a copy at the corner its offsets count from, in a box of its own
  * where its tag draws none, writing on its live style for the caller to put
- * back. It keeps the width it drew where its main counts from what holds it.
+ * back. Answers the width it pinned where its main counts from what holds it.
  */
 export function standCopy(
   copy: HTMLElement,
   position: 'absolute' | 'fixed',
-): CopyStand {
+): number | undefined {
   const set = (property: string, value: string) =>
     copy.style.setProperty(property, value, 'important')
   // A hidden one says nothing of its tag's box until its own none is off.
@@ -46,11 +38,10 @@ export function standCopy(
   set('left', '0px')
   set('top', '0px')
   if (display === 'contents') set('display', 'block')
-  const stand: CopyStand = boxed ? { boxed } : {}
-  if (Math.abs(drawnRect(copy).width - drawn) <= 0.5) return stand
+  if (Math.abs(drawnRect(copy).width - drawn) <= 0.5) return undefined
   const pinned = Math.round((boxed && Number.parseFloat(width)) || drawn)
   set('width', `${pinned}px`)
-  return { ...stand, width: pinned }
+  return pinned
 }
 
 /**

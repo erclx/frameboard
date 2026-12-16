@@ -1416,8 +1416,6 @@ export interface FreeSpot {
   line?: 'nowrap' | 'wrap'
   /** Writes the size over a rule counting from the parent too, as a drag does. */
   pin?: boolean
-  /** For a component copy, that its tag draws a box of its own, so the placement gives it none. */
-  boxed?: boolean
   /** The parent's CSS size on each axis the element held in the flow, which the placement freezes. */
   parent?: { width?: number; height?: number }
 }

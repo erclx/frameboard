@@ -22,7 +22,7 @@ export interface FrameGap {
 /** The `left`, `top`, and drawn size a free drop writes, held over a rule that would count from the new parent. */
 export interface LandedSpot extends Pick<
   LiftedBox,
-  'width' | 'height' | 'line' | 'boxed'
+  'width' | 'height' | 'line'
 > {
   left: number
   top: number
@@ -135,7 +135,7 @@ export async function copySpotIn(
   at: BoardPoint,
   name: string,
   step: number,
-): Promise<{ left: number; top: number; boxed?: boolean } | null> {
+): Promise<{ left: number; top: number } | null> {
   const iframe = iframeOf(container, frame.ref)
   if (!iframe) return null
   const page = pageBox(frame.box, frame.device, frame.turn)
@@ -150,7 +150,6 @@ export async function copySpotIn(
     corner && {
       left: Math.round(corner.x - gap.origin.x),
       top: Math.round(corner.y - gap.origin.y),
-      ...(corner.boxed ? { boxed: true } : {}),
     }
   )
 }
@@ -161,7 +160,7 @@ export interface FreeLanding {
   parent: number
   x: number
   y: number
-  size: Pick<LiftedBox, 'width' | 'height' | 'line' | 'boxed'>
+  size: Pick<LiftedBox, 'width' | 'height' | 'line'>
 }
 
 /**
@@ -181,12 +180,12 @@ export async function landingAt(
   const lifted = await request(iframe, 'lift-at', { index, hash, by })
   if (!lifted) return null
   const page = pageBox(frame.box, frame.device, frame.turn)
-  const { parent, x, y, width, height, line, boxed } = lifted
+  const { parent, x, y, width, height, line } = lifted
   return {
     parent,
     x: page.x + x,
     y: page.y + y,
-    size: { width, height, line, ...(boxed ? { boxed } : {}) },
+    size: { width, height, line },
   }
 }
 

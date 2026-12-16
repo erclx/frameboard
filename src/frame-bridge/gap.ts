@@ -13,7 +13,6 @@ import {
 } from '@/shared/frame-bridge/gap'
 import type {
   BridgeOps,
-  CopyCorner,
   FramePoint,
   PickedElement,
 } from '@/shared/frame-bridge/messages'
@@ -402,14 +401,14 @@ function copyCorner(
     at,
     step,
   }: Pick<BridgeOps['copy-corner']['args'], 'name' | 'at' | 'step'>,
-): CopyCorner {
+): FramePoint {
   const taken = [...container.children].flatMap((child) => {
     const { left, top, width, height } = drawnRect(child)
     return width > 0 && height > 0 ? [{ left, top }] : []
   })
   const probe = document.createElement(name)
   container.append(probe)
-  const stand = isCopy(probe) ? standCopy(probe, 'absolute') : {}
+  if (isCopy(probe)) standCopy(probe, 'absolute')
   const tag = probe.getBoundingClientRect()
   const drawn = drawnRect(probe)
   probe.remove()
@@ -427,7 +426,6 @@ function copyCorner(
   return {
     x: x - (drawn.left - tag.left),
     y: y - (drawn.top - tag.top),
-    ...(stand.boxed ? { boxed: true } : {}),
   }
 }
 

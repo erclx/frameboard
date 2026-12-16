@@ -27,8 +27,6 @@ export interface Spot {
   readonly line?: SpotLine
   /** Writes the rendered size over a rule stating `auto` or a percentage too, which would count from its new containing block. */
   readonly pin?: boolean
-  /** For a component copy, that its tag draws a box with no placement, so it takes none from one. */
-  readonly boxed?: boolean
 }
 
 /** How text alone keeps its lines once placed. */
@@ -47,6 +45,8 @@ export interface PlaceFacts {
   readonly translate?: string
   /** True when its `display` as written is `none`. */
   readonly undrawn?: true
+  /** True for a component copy whose tag draws a box with no placement, so it takes none from one. */
+  readonly boxed?: true
 }
 
 /** A size a placement writes where no rule sets one, and back in flow may drop. */
@@ -134,10 +134,9 @@ const GIVEN_BOX = 'block'
 function boxGiven(
   source: string,
   element: Element,
-  spot: Spot,
   facts: PlaceFacts | undefined,
 ): CopyBox {
-  if (!isComponentName(element.tagName) || spot.boxed) return UNTOUCHED
+  if (!isComponentName(element.tagName) || facts?.boxed) return UNTOUCHED
   const kept = rawAttribute(source, element, SHOWN_DISPLAY_ATTRIBUTE)
   if (kept !== undefined) return UNTOUCHED
   const style = rawAttribute(source, element, 'style') ?? ''
@@ -339,9 +338,7 @@ export function placeElement(
           spot[axis] !== undefined && (copy || !own?.[axis] || pinned(axis)),
       )
     : []
-  const box = spot
-    ? boxGiven(source, element, spot, own)
-    : boxTaken(source, element)
+  const box = spot ? boxGiven(source, element, own) : boxTaken(source, element)
   const declarations: StyleDeclaration[] = spot
     ? [
         { property: 'position', value: 'absolute' },

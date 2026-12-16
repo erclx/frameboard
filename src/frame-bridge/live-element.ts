@@ -13,15 +13,10 @@ import {
   scaleOf,
   translates,
 } from '@/shared/frame-bridge/live-element'
+import type { FramePoint } from '@/shared/frame-bridge/messages'
 import { stepAttributes } from '@/shared/present-steps'
 
-import {
-  type CopyStand,
-  drawnRect,
-  isCopy,
-  isGivenBox,
-  standCopy,
-} from './drawn-box'
+import { drawnRect, isCopy, isGivenBox, standCopy } from './drawn-box'
 import type { Handlers } from './handler'
 
 /** The `class` each element a script of the frame's has restyled held before, null for none. */
@@ -188,14 +183,16 @@ function emptyParagraph(element: Element, text: string): boolean {
 }
 
 /** What a copy's place writes beside its offsets, and how far past them its main draws, its style put back after. */
-function copyStand(copy: HTMLElement): CopyStand & { x: number; y: number } {
+function copyStand(
+  copy: HTMLElement,
+): FramePoint & { width: number | undefined } {
   const attribute = copy.getAttribute('style')
-  const stand = standCopy(copy, 'absolute')
+  const width = standCopy(copy, 'absolute')
   const tag = copy.getBoundingClientRect()
   const drawn = drawnRect(copy)
   if (attribute === null) copy.removeAttribute('style')
   else copy.setAttribute('style', attribute)
-  return { ...stand, x: drawn.left - tag.left, y: drawn.top - tag.top }
+  return { width, x: drawn.left - tag.left, y: drawn.top - tag.top }
 }
 
 function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
@@ -269,7 +266,6 @@ function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
       wordsLeft: null,
       lines: null,
       parentHeld: HELD_NONE,
-      ...(stand.boxed ? { boxed: true } : {}),
     }
   }
   const marginLeft = parseFloat(style.marginLeft) || 0

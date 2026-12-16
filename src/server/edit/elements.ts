@@ -2,6 +2,8 @@ import type { DefaultTreeAdapterTypes } from 'parse5'
 
 import { buildCascade, type Cascade } from '@/server/checks/cascade'
 import type { FrameSource, Sheet } from '@/server/checks/frame-source'
+import { boxesTag, readMain } from '@/server/components/mains'
+import { isComponentName } from '@/shared/components'
 import { LOCKED_ATTRIBUTE, UNRENDERED_TAGS } from '@/shared/element-marks'
 import { stepAttributes, stepOf } from '@/shared/present-steps'
 import type { Layout, TreeElement } from '@/shared/records/elements'
@@ -22,7 +24,7 @@ export const LAYOUT_PROPERTIES: ReadonlySet<string> = new Set([
 
 const ROUND_PROPERTIES: ReadonlySet<string> = new Set(['border-radius'])
 
-/** What a placement reads: where an element is anchored, which axes a rule sizes, and whether one hides it. */
+/** What a placement reads: where an element is anchored, which axes a rule sizes, and whether one hides it or gives a copy a box. */
 const PLACE_PROPERTIES: ReadonlySet<string> = new Set([
   'position',
   'width',
@@ -134,6 +136,21 @@ export function elementPlaceFacts(
     const specified = cascade.specified(element, property)
     return specified && !specified.userAgent ? specified.value : null
   }
+  const boxes = new Map<string, boolean>()
+  /** Whether a copy's tag draws a box with no placement, by the frame's own rule or its main's. */
+  const boxed = (element: FrameSource['elements'][number]): boolean => {
+    const { name } = element
+    if (!isComponentName(name)) return false
+    const ruled = own(element, 'display')?.trim().toLowerCase()
+    if (ruled !== undefined && !/^(?:none|contents)\b/.test(ruled)) return true
+    let held = boxes.get(name)
+    if (held === undefined) {
+      const main = readMain(source.root, source.project, name)
+      held = main === null || boxesTag(main)
+      boxes.set(name, held)
+    }
+    return held
+  }
   return source.elements.map((element) => ({
     position: own(element, 'position'),
     width: own(element, 'width') !== null,
@@ -143,6 +160,7 @@ export function elementPlaceFacts(
     ...(/^\s*none\b/i.test(own(element, 'display') ?? '')
       ? { undrawn: true as const }
       : {}),
+    ...(boxed(element) ? { boxed: true as const } : {}),
   }))
 }
 

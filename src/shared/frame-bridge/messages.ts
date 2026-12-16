@@ -106,16 +106,10 @@ export interface PickedElement {
   tag: string
 }
 
-/** Where a new copy's tag stands in a frame's viewport, which its main may draw past. */
-export interface CopyCorner extends FramePoint {
-  /** True when the tag draws a box of its main's own, so a placement gives it none. */
-  boxed?: boolean
-}
-
 /** A child's `left` and `top` once the element holding it is gone, with the size it drew at where that holds its look. */
 export interface UnwrapPlace extends Pick<
   LiftedBox,
-  'width' | 'height' | 'line' | 'boxed'
+  'width' | 'height' | 'line'
 > {
   index: number
   left: number
@@ -278,7 +272,7 @@ export interface BridgeOps {
   /** The color a paint resolves to in the page's own theme, null for a page with no body. */
   paint: { args: { fill: string }; value: string | null; push: never }
   /**
-   * Where a new copy of a component lands in the container at `parent` to draw
+   * Where a new copy's tag lands in the container at `parent` for it to draw
    * centered on a point, `step` down and right past each sibling drawn from
    * that corner. Null when the frame shows other bytes or no element there.
    */
@@ -290,7 +284,7 @@ export interface BridgeOps {
       at: FramePoint
       step: number
     }
-    value: CopyCorner | null
+    value: FramePoint | null
     push: never
   }
   /** What sits under a frame point, hit-tested as the page draws, passing over locked elements when `unlocked`. */
@@ -743,7 +737,7 @@ const SCHEMAS: {
       at: pointSchema,
       step: z.number().finite().positive(),
     }),
-    value: pointSchema.extend({ boxed: z.boolean().optional() }).nullable(),
+    value: pointSchema.nullable(),
   },
   'pick-at': {
     args: z.object({ at: pointSchema, unlocked: z.boolean().optional() }),
@@ -810,7 +804,6 @@ const SCHEMAS: {
           width: z.number().finite().optional(),
           height: z.number().finite().optional(),
           line: z.enum(['nowrap', 'wrap']).optional(),
-          boxed: z.boolean().optional(),
         }),
       )
       .nullable(),

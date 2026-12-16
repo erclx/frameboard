@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { type DefaultTreeAdapterMap, parse } from 'parse5'
+import postcss, { Rule } from 'postcss'
 
 import { frameFrom, type FrameSource } from '@/server/checks/frame-source'
 import { ASSETS_FOLDER, FRAME_EXTENSION } from '@/shared/board-files'
@@ -121,6 +122,29 @@ export function usedMains(source: FrameSource): FrameSource[] {
   }
   visit(source)
   return [...reached.values()]
+}
+
+/**
+ * Whether a main gives its copies' tag a box, as any `:host` display but
+ * `contents` does. A main stating none leaves the tag an inline box.
+ */
+export function boxesTag(main: FrameSource): boolean {
+  let display: string | undefined
+  for (const { css } of main.sheets) {
+    let root
+    try {
+      root = postcss.parse(css)
+    } catch {
+      continue
+    }
+    for (const rule of root.nodes) {
+      if (!(rule instanceof Rule) || !rule.selectors.includes(':host')) continue
+      rule.walkDecls(/^display$/i, ({ value }) => {
+        display = value.trim().toLowerCase()
+      })
+    }
+  }
+  return display !== 'contents'
 }
 
 /** The distinct tags a frame or main holds whose main exists, in document order. */

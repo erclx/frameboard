@@ -271,12 +271,6 @@ describe('carrying a component copy', () => {
     })
   })
 
-  it('says a tag its main gives a box needs none', async () => {
-    const frame = await mount(`${COPY_TAGS}<fb-row></fb-row>`)
-
-    expect(await landing(frame, { x: 5, y: 5 })).toMatchObject({ boxed: true })
-  })
-
   it('still carries one a placement left with no box', async () => {
     const frame = await mount(
       `${COPY_TAGS}<fb-card style="position:absolute;left:240px;top:270px"></fb-card>`,

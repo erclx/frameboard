@@ -400,11 +400,14 @@ describe('placing a component copy', () => {
   })
 
   it('leaves a tag whose main gives it a box as that main draws it', () => {
-    const placed = place('<body><fb-row></fb-row></body>', {
-      left: 1,
-      top: 2,
-      boxed: true,
-    })
+    const source = '<body><fb-row></fb-row></body>'
+
+    const placed = placeElement(
+      source,
+      3,
+      { left: 1, top: 2 },
+      factsFor(source, { 3: { boxed: true } }),
+    )
 
     expect(placed).toMatchObject({
       ok: true,

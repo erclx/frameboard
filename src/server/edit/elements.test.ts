@@ -461,6 +461,42 @@ describe('elementPlaceFacts', () => {
     ).toMatchObject({ undrawn: true })
   })
 
+  it.each([
+    ['gives its tag a box', ':host { display: flex }', { boxed: true }],
+    ['states no display', 'i { color: red }', { boxed: true }],
+    [
+      'lists others beside the host',
+      ':host, i { display: grid }',
+      { boxed: true },
+    ],
+    [
+      'draws no box for its tag',
+      ':host { display: contents } :host([wide]) { display: flex }',
+      {},
+    ],
+  ])('reads a copy whose main %s', (_case, css, expected) => {
+    board = writeBoard({
+      'tokens.css': '',
+      'site/home/hero.html': '<body><fb-row></fb-row></body>',
+      'site/assets/components/fb-row.html': `<!doctype html><html><head><style>${css}</style></head><body><i></i></body></html>`,
+    })
+    const source = readFrame({
+      root: board.root,
+      project: 'site',
+      page: 'home',
+      name: 'hero',
+    })
+
+    const facts = elementPlaceFacts(source, tokenSheets(board.root, 'site'))
+
+    expect(facts[3]).toEqual({
+      position: null,
+      width: false,
+      height: false,
+      ...expected,
+    })
+  })
+
   it('names a size that counts from the parent, leaving out a length', () => {
     expect(
       factsOf('<div id="t" style="width: 100%; height: 40px"></div>'),
