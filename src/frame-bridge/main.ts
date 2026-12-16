@@ -111,7 +111,8 @@ const handlers: Handlers = {
 
 /** Posts to the board at `origin`, the one its request came from. */
 function send(message: BridgeMessage, origin: string): void {
-  board.postMessage(message, origin)
+  // The board reads the gap between the two clocks off it, ahead of any drag.
+  board.postMessage({ ...message, sent: performance.now() }, origin)
 }
 
 /**

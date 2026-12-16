@@ -8,7 +8,7 @@ import type {
 } from '@/shared/frame-bridge/live-element'
 import type { PreviewDeclaration } from '@/shared/frame-bridge/messages'
 
-import { follow, request } from '../bridge/channel'
+import { follow, onBoardClock, request } from '../bridge/channel'
 import { followFrame, shownHashOf } from '../bridge/shown'
 import { liveIframe } from '../frame-dom'
 import type { ElementKey } from '../selection'
@@ -77,7 +77,7 @@ export async function previewStep(
     index: key.index,
     declarations,
   })
-  if (shown) void holdAtPaint(key.frame, shown)
+  if (shown) void holdAtPaint(key.frame, iframe, shown)
   return shown
 }
 
@@ -89,7 +89,7 @@ function paintAt(at: number): Promise<void> {
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, PAINT_WAIT_MS)
     const tick = (time: number) => {
-      if (performance.timeOrigin + time < at) {
+      if (time < at) {
         requestAnimationFrame(tick)
         return
       }
@@ -103,9 +103,10 @@ function paintAt(at: number): Promise<void> {
 /** Holds a drag step's measure from the paint its frame shows the step in. */
 export async function holdAtPaint(
   frame: string,
+  iframe: HTMLIFrameElement,
   shown: ShownMeasure,
 ): Promise<void> {
-  if (shown.at !== undefined) await paintAt(shown.at)
+  if (shown.at !== undefined) await paintAt(onBoardClock(iframe, shown.at))
   holdMeasure(frame, shown)
 }
 

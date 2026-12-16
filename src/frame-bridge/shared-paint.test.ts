@@ -34,16 +34,15 @@ async function step(frame: HTMLIFrameElement, width: number) {
   return reply.value
 }
 
-/** Resolves with when the frame first shows a width, read off its own paints. */
+/** Resolves with when the frame first shows a width, on its own page's clock. */
 function shows(frame: HTMLIFrameElement, width: number): Promise<number> {
   const view = frame.contentWindow
   if (!view) throw new Error('The iframe holds no window')
   return new Promise((resolve) => {
     const look = (time: number) => {
-      const at = view.performance.timeOrigin + time
       // Past the step's own callback, which may be queued after this one.
       queueMicrotask(() => {
-        if (widthOf(frame) === `${width}px`) resolve(at)
+        if (widthOf(frame) === `${width}px`) resolve(time)
         else view.requestAnimationFrame(look)
       })
     }

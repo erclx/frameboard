@@ -513,6 +513,13 @@ const OPS: readonly string[] = [
   'theme',
 ] satisfies readonly BridgeOp[]
 
+/** When a message left the frame on its page's own clock, or null for one that does not say. */
+export function sentAt(data: unknown): number | null {
+  return isRecord(data) && Number.isFinite(data.sent)
+    ? (data.sent as number)
+    : null
+}
+
 /**
  * The bridge message an event carries, or null for one from any origin but
  * `origin` or of any other shape. An op's arguments are left for its handler

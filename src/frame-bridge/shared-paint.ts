@@ -9,7 +9,7 @@ const PAINT_WAIT_MS = 100
 
 type Styled = HTMLElement | SVGElement
 
-/** One step's `style`, shown from the first paint at or past `at`, on the clock every page of the machine shares. */
+/** One step's `style`, shown from the first paint at or past `at` on this page's own clock. */
 interface Waiting {
   style: string | null
   at: number
@@ -43,15 +43,14 @@ export function showPending(): void {
 }
 
 function onPaint(time: number): void {
-  const now = performance.timeOrigin + time
-  showUpTo(({ at }) => at <= now)
+  showUpTo(({ at }) => at <= time)
   if (queue.length > 0) requestAnimationFrame(onPaint)
 }
 
 /**
  * Draws one step on `target` and answers what `draw` read with it drawn, then
- * holds it back until the paint `at` names, so the board can draw its outline
- * in that same one.
+ * holds it back until the paint it names, so the board can draw its outline in
+ * that same one.
  */
 export function drawTogether<T>(
   target: Styled,
@@ -72,7 +71,7 @@ export function drawTogether<T>(
   }
   const style = target.getAttribute('style')
   setStyle(target, shown)
-  const at = performance.timeOrigin + performance.now() + LEAD_MS
+  const at = performance.now() + LEAD_MS
   queue.push({ style, at, after })
   if (queue.length === 1) requestAnimationFrame(onPaint)
   clearTimeout(timer)

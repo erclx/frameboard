@@ -11,7 +11,7 @@ import { frameOf } from '@/test/board'
 import { BRIDGE } from '@/test/frame-bridge'
 
 import CLIP from '../../../../test/fixtures/boards/basic/marketing/assets/clip.webm?url'
-import { request } from '../bridge/channel'
+import { onBoardClock, request } from '../bridge/channel'
 import { dropPending, holdBoxes } from '../geometry/write'
 import { holdHover, hoverElement } from '../hover'
 import { modeStore } from '../mode'
@@ -1177,7 +1177,8 @@ describe('ElementOverlay', () => {
         <ElementOverlay frames={[HERO]} container={container} />,
       )
       await expect.poll(() => outline(drawn)?.style.width).toBe('248px')
-      const at = performance.timeOrigin + performance.now() + 60
+      const iframe = container.querySelector('iframe')
+      if (!iframe) throw new Error('No frame mounted')
       const measure = {
         index: 3,
         box: { x: 30, y: 20, width: 60, height: 37 },
@@ -1186,8 +1187,9 @@ describe('ElementOverlay', () => {
         nested: false,
         margin: { top: 0, right: 0, bottom: 0, left: 0 },
       }
+      const at = performance.now() + 60 - onBoardClock(iframe, 0)
 
-      const held = holdAtPaint(HERO.ref, { hash: HASH, measure, at })
+      const held = holdAtPaint(HERO.ref, iframe, { hash: HASH, measure, at })
       await new Promise((painted) => requestAnimationFrame(painted))
       const before = outline(drawn)?.style.width
       await act(() => held)
@@ -1226,7 +1228,7 @@ describe('ElementOverlay', () => {
       await expect.poll(() => outline(drawn)?.style.width).toBe('248px')
       const step = Promise.resolve({
         hash: HASH,
-        at: performance.timeOrigin + performance.now() + 1000,
+        at: performance.now() + 1000,
         measure: {
           index: 3,
           box: { x: 30, y: 20, width: 60, height: 37 },

@@ -45,11 +45,11 @@ Holds the contract both sides import, since the frame bundle may import nothing 
 
 Owns the timing contract between a drag's shape and its outline, since the frame and the board paint in processes of their own. `drawTogether` draws a step, measures it, and puts it back in one task, then shows it in the first paint at or past the `at` its answer names.
 
-- The board moves the outline in that same paint, through `holdAtPaint` in `src/client/board/element/measures.ts`, on the epoch clock both pages read
+- The board moves the outline in that same paint, through `holdAtPaint` in `src/client/board/element/measures.ts`
+- `at` is on the frame page's own clock, and `onBoardClock` in the channel reads the gap off the quickest message that page sent, since a stepped wall clock parts the epochs two pages started with
 - `at` is 6 ms past the answer, which one core needs for it to cross and which keeps the shape in the paint it had before
 - `preview-styles` and `preview-move` wait this way, `gap-at` and `lift-at` read the waiting step and leave it, and any other op shows it at once
 - A reorder moves nodes rather than one style, so it shows at once, and a page painting nothing shows a step after 100 ms
-- `ResizeObserver` answers after its paint, so an outline drawn from a push would trail every step by a frame
 
 ## Gotchas
 

@@ -243,7 +243,7 @@ export interface MemberMeasure {
 export interface ShownMeasure {
   hash: string
   measure: MemberMeasure
-  /** When the frame shows it, in ms since the epoch: the first paint at or past this, absent for one shown already. */
+  /** The first paint at or past this shows it, on its page's own clock, absent for one shown already. */
   at?: number
 }
 

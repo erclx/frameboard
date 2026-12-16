@@ -120,7 +120,7 @@ export async function previewMove(
     at: over && { x: over.x - page.x, y: over.y - page.y },
     ...(at && by ? { by } : {}),
   })
-  if (shown) void holdAtPaint(ref, shown)
+  if (shown) void holdAtPaint(ref, iframe, shown)
   return shown
 }
 

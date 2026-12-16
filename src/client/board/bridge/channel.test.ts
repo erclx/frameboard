@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { BRIDGE_TAG } from '@/shared/frame-bridge/messages'
 
-import { follow, request, subscribe } from './channel'
+import { follow, onBoardClock, request, subscribe } from './channel'
 
 const HASH = 'c'.repeat(64)
 const BRIDGE =
@@ -326,5 +326,74 @@ describe('follow', () => {
     await drained
 
     expect(values).toEqual([])
+  })
+})
+
+describe('onBoardClock', () => {
+  const HOUR = 3_600_000
+  const BOX = { left: 0, top: 0, right: 10, bottom: 20 }
+
+  /** Answers one request as a page whose clock runs `skew` ahead would, after a crossing of `crossing` ms. */
+  async function answerFrom(
+    iframe: HTMLIFrameElement,
+    skew: number,
+    crossing = 0,
+  ) {
+    const asked = nextRequestId(iframe)
+    const answer = request(iframe, 'element-box', { index: 3, hash: HASH })
+    const id = await asked
+    postFrom(iframe, {
+      tag: BRIDGE_TAG,
+      kind: 'reply',
+      id,
+      ok: true,
+      value: BOX,
+      sent: performance.now() + skew - crossing,
+    })
+    await answer
+  }
+
+  it.each([
+    ['beside the board', 0],
+    ['an hour ahead, as a stepped wall clock leaves one', HOUR],
+    ['an hour behind', -HOUR],
+  ])('reads a moment of a frame whose clock is %s', async (_case, skew) => {
+    const iframe = await mount('')
+
+    await answerFrom(iframe, skew)
+
+    const now = performance.now()
+    expect(Math.abs(onBoardClock(iframe, now + skew) - now)).toBeLessThan(10)
+  })
+
+  it('keeps the quickest message, whose crossing hides the least of the gap', async () => {
+    const iframe = await mount('')
+    await answerFrom(iframe, HOUR)
+
+    await answerFrom(iframe, HOUR, 80)
+
+    const now = performance.now()
+    expect(Math.abs(onBoardClock(iframe, now + HOUR) - now)).toBeLessThan(10)
+  })
+
+  it('reads the clock afresh once another page shows in the frame', async () => {
+    const iframe = await mount('')
+    await answerFrom(iframe, HOUR)
+
+    // A page starts its clock at 0, so its gap is the larger one.
+    postFrom(iframe, {
+      tag: BRIDGE_TAG,
+      kind: 'shown',
+      page: 'p2',
+      hash: HASH,
+      sent: performance.now() - HOUR,
+    })
+
+    await expect
+      .poll(() => {
+        const now = performance.now()
+        return Math.abs(onBoardClock(iframe, now - HOUR) - now) < 10
+      })
+      .toBe(true)
   })
 })
