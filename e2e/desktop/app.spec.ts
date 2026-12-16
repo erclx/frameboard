@@ -249,6 +249,19 @@ async function pickSettings(used: 'first' | 'second' = 'first'): Promise<void> {
   )
 }
 
+/** Reloads the second window, answering as its new page commits rather than once it loads. */
+async function reloadSecond(): Promise<void> {
+  await running().evaluate(({ BrowserWindow }) => {
+    const second = BrowserWindow.getAllWindows().sort(
+      (a: { id: number }, b: { id: number }) => a.id - b.id,
+    )[1]
+    return new Promise<void>((resolve) => {
+      second.webContents.once('did-navigate', () => resolve())
+      second.webContents.reload()
+    })
+  })
+}
+
 /** Quits through the app's own path, killing its process when it has not closed in time. */
 async function quit(running: ElectronApplication): Promise<boolean> {
   const closed = new Promise<boolean>((resolve) => {
@@ -425,6 +438,8 @@ test('opens, reopens, switches through the rail, and stops its servers on quit',
       second.getByRole('heading', { name: 'Projects' }),
     ).toBeVisible()
 
+    // The reload leaves the app confirming the board again, when a pick must still land.
+    await reloadSecond()
     await pickSettings('second')
 
     await expect(sheet.getByText(/FRAMEBOARD_UPDATES/)).toBeVisible()

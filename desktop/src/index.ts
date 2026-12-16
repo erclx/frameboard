@@ -82,8 +82,15 @@ let firstLaunch = false
 let updates: Updates | null = null
 let updater: AppUpdater | null = null
 let captureBrowser: CaptureBrowserState = 'missing'
-/** What each window shows, a visit per navigation, its origin null on the start card, which takes no message. */
-const shown = new Map<BrowserWindow, { origin: string | null }>()
+/** One page a window shows, from its navigation on. */
+interface Visit {
+  /** The board's own origin, null on the start card, which takes no message, and until the board is confirmed. */
+  origin: string | null
+  /** Settles once the board is confirmed and its page listens. */
+  ready: Promise<void>
+}
+
+const shown = new Map<BrowserWindow, Visit>()
 let focused: BrowserWindow | null = null
 /** Whether the menu was last built for a window on a board, so a focus change rebuilds it only when that turns. */
 let onBoardInMenu = false
@@ -161,16 +168,14 @@ function createWindow(): BrowserWindow {
  * a board opened in a new tab is the same board.
  */
 function connectWindow(created: BrowserWindow): void {
-  shown.set(created, { origin: null })
+  shown.set(created, { origin: null, ready: Promise.resolve() })
   created.on('closed', () => {
     shown.delete(created)
     if (focused === created) focused = null
   })
-  created.webContents.on(
-    'did-navigate',
-    (_event, url) => void noteShown(created, url),
+  created.webContents.on('did-navigate', (_event, url) =>
+    noteShown(created, url),
   )
-  created.webContents.on('dom-ready', () => tellState([created]))
   created.webContents.on('will-navigate', (event, url) => {
     if (desktopRequest(url)) {
       event.preventDefault()
@@ -198,15 +203,33 @@ function usedWindow(): BrowserWindow | null {
 }
 
 /** Keeps which board a window shows, which the menu's board items and every message wait on. */
-async function noteShown(created: BrowserWindow, url: string): Promise<void> {
-  const visit: { origin: string | null } = { origin: null }
+function noteShown(created: BrowserWindow, url: string): void {
+  const listening = new Promise<void>((resolve) => {
+    created.webContents.once('dom-ready', () => resolve())
+  })
+  const confirm = async () => {
+    const onBoard = isBoardPage(url, await listServers())
+    // A later navigation or a closed window has put this visit behind it.
+    if (shown.get(created) !== visit) return
+    visit.origin = onBoard ? new URL(url).origin : null
+    menu()
+    await listening
+    tellState([created])
+  }
+  const visit: Visit = { origin: null, ready: Promise.resolve() }
   shown.set(created, visit)
-  const onBoard = isBoardPage(url, await listServers())
-  // A later navigation or a closed window has put this visit behind it.
-  if (shown.get(created) !== visit) return
-  visit.origin = onBoard ? new URL(url).origin : null
-  menu()
-  tellState([created])
+  visit.ready = confirm()
+}
+
+/** Opens a sheet once the window's page can hear it, so a pick made as a board loads still lands. */
+async function openSheet(
+  target: BrowserWindow,
+  sheet: MenuSheet,
+  byKey: boolean,
+): Promise<void> {
+  const visit = shown.get(target)
+  await visit?.ready
+  if (shown.get(target) === visit) tell(target, { type: 'open', sheet, byKey })
 }
 
 /** Raises a message in a window's own page while that page is a running board's. */
@@ -461,9 +484,9 @@ function menu(): void {
       newBoard: () => void openFromMenu('new', usedWindow()),
       openFolder: () => void openFromMenu('open', usedWindow()),
       showStart: () => void showStart(),
-      openSheet: (sheet: MenuSheet, byKey, picked) => {
+      openSheet: (sheet, byKey, picked) => {
         const target = picked instanceof BrowserWindow ? picked : usedWindow()
-        if (target) tell(target, { type: 'open', sheet, byKey })
+        if (target) void openSheet(target, sheet, byKey)
       },
       openPage: openOutside,
       installCaptureBrowser: () => void installFromMenu(),
