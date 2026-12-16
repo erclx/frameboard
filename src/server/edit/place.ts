@@ -1,6 +1,7 @@
 import { splitTopLevel } from '@/server/checks/cascade'
 import { isComponentName } from '@/shared/components'
 import { SHOWN_DISPLAY_ATTRIBUTE } from '@/shared/element-marks'
+import type { Mirrored } from '@/shared/frame-bridge/live-element'
 
 import { type Element, hasTag, parseFrame } from './address'
 import {
@@ -45,6 +46,10 @@ export interface PlaceFacts {
   /** Its `transform` and `translate` as written, absent when no author rule sets one. */
   readonly transform?: string
   readonly translate?: string
+  /** Its `scale` as written, absent when no author rule sets one. */
+  readonly scale?: string
+  /** The axes its own flip mirrors what it holds on, absent for none. */
+  readonly mirrors?: Mirrored
   /** True when its `display` as written is `none`. */
   readonly undrawn?: true
   /** True for a component copy whose tag draws a box with no placement, so it takes none from one. */

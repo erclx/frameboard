@@ -5,6 +5,7 @@ import type { FrameSource, Sheet } from '@/server/checks/frame-source'
 import { boxesTag, readMain } from '@/server/components/mains'
 import { isComponentName } from '@/shared/components'
 import { LOCKED_ATTRIBUTE, UNRENDERED_TAGS } from '@/shared/element-marks'
+import { mirrorsOf } from '@/shared/frame-bridge/live-element'
 import { stepAttributes, stepOf } from '@/shared/present-steps'
 import type { Layout, TreeElement } from '@/shared/records/elements'
 
@@ -35,6 +36,7 @@ const PLACE_PROPERTIES: ReadonlySet<string> = new Set([
   'max-height',
   'transform',
   'translate',
+  'scale',
   'display',
 ])
 
@@ -161,6 +163,7 @@ export function elementPlaceFacts(
     ...countedOf(own(element, 'width'), own(element, 'height')),
     ...limitedOf((property) => own(element, property)),
     ...shiftOf(own(element, 'transform'), own(element, 'translate')),
+    ...flipOf(own(element, 'scale'), own(element, 'transform')),
     ...(/^\s*none\b/i.test(own(element, 'display') ?? '')
       ? { undrawn: true as const }
       : {}),
@@ -206,6 +209,18 @@ function shiftOf(
   return {
     ...(transform === null ? {} : { transform }),
     ...(translate === null ? {} : { translate }),
+  }
+}
+
+/** The scale an author rule sets and the axes the element's flips mirror, each left out where there is none. */
+function flipOf(
+  scale: string | null,
+  transform: string | null,
+): Pick<PlaceFacts, 'scale' | 'mirrors'> {
+  const mirrors = mirrorsOf(scale ?? '', transform ?? '')
+  return {
+    ...(scale === null ? {} : { scale }),
+    ...(mirrors.x || mirrors.y ? { mirrors } : {}),
   }
 }
 

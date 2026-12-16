@@ -25,6 +25,39 @@ function factsFor(
 const tags = (html: string) =>
   parseFrame(html).elements.map((element) => element.tagName)
 
+describe('a text in a flipped container', () => {
+  // html 0, head 1, body 2, main 3, then its children from 4.
+  const unwrapped = (children: string) => {
+    const source = `<!doctype html><html><head></head><body><main style="scale: -1 1">${children}</main></body></html>`
+    const result = unwrapElement(
+      source,
+      3,
+      factsFor(source, { 3: { mirrors: { x: true, y: false } } }),
+    )
+    return result.ok
+      ? result.html.replace(/^[\s\S]*<body>|<\/body>[\s\S]*$/g, '')
+      : result.detail
+  }
+
+  it('loses the flip the Text tool wrote, so its letters still read', () => {
+    expect(unwrapped('<p style="color: red; scale: -1 1">a</p>')).toBe(
+      '<p style="color: red">a</p>',
+    )
+  })
+
+  it('keeps a flip down the page a person wrote beside it', () => {
+    expect(unwrapped('<p style="scale: -1 -1">a</p>')).toBe(
+      '<p style="scale: 1 -1">a</p>',
+    )
+  })
+
+  it('takes the flip of one drawn mirrored, as it was seen', () => {
+    expect(unwrapped('<p>a</p><i></i>')).toBe(
+      '<p style="scale: -1 1">a</p><i></i>',
+    )
+  })
+})
+
 describe('unwrapElement', () => {
   // html 0, head 1, body 2, header 3, div 4, h1 5, p 6, footer 7
   const SOURCE = fixture('card.html')

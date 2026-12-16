@@ -298,4 +298,52 @@ describe('moveAcross', () => {
       expect(bodyOf(moved)).toBe('<i>a</i>')
     })
   })
+
+  describe('a text whose frames turn it differently', () => {
+    const FLIPPED = '<main style="scale: -1 1"><b></b></main>'
+    const into = (target: ReturnType<typeof page>) => ({
+      parent: target.first,
+      before: null,
+    })
+
+    it('takes the opposite flip going into a flipped shape', () => {
+      const target = page(FLIPPED)
+
+      const moved = cross(
+        page('<p>a</p>'),
+        target,
+        [{ index: 3, at: { left: 4, top: 5 } }],
+        into(target),
+      )
+
+      expect(bodyOf(moved)).toContain(
+        '<p style="position: absolute; left: 4px; top: 5px; scale: -1 1">a</p>',
+      )
+    })
+
+    it('drops the flip the tool wrote coming out to a plain parent', () => {
+      const source = page(
+        '<main style="scale: -1 1"><p style="scale: -1 1">a</p></main>',
+      )
+
+      const moved = cross(source, page(''), [{ index: 4 }])
+
+      expect(bodyOf(moved)).toBe('<p>a</p>')
+    })
+
+    it('writes no flip between two shapes flipped alike, nor on a shape', () => {
+      const target = page(FLIPPED)
+
+      const moved = cross(
+        page('<main style="scale: -1 1"><p>a</p></main><i></i>'),
+        target,
+        [{ index: 4 }, { index: 5 }],
+        into(target),
+      )
+
+      expect(bodyOf(moved)).toBe(
+        '<main style="scale: -1 1"><b></b><p>a</p><i></i></main>',
+      )
+    })
+  })
 })
