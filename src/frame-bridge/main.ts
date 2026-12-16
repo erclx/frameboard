@@ -11,6 +11,7 @@ import {
 } from '@/shared/frame-bridge/messages'
 
 import { answersParent } from './board-origin'
+import { carryHandlers } from './carry'
 import { chromeHandlers } from './chrome'
 import { controlHandlers } from './controls'
 import { drawnRect } from './drawn-box'
@@ -48,6 +49,7 @@ const committed = new Map<string, () => void>()
 const carets = new Map<string, (at: FramePoint) => boolean>()
 
 const handlers: Handlers = {
+  ...carryHandlers,
   ...chromeHandlers,
   ...controlHandlers,
   ...gapHandlers,

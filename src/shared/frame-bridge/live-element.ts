@@ -197,6 +197,26 @@ export interface MeasuredBox {
   height: number
 }
 
+/** How a drag carries an element of no flex or grid: `free` under the pointer, or `text` nowhere, being part of a run of words. */
+export type CarriedAs = 'free' | 'text'
+
+/**
+ * Where an element carried out of the flow stands, its `left` and `top` as
+ * points of the frame's viewport, so any container's origin takes them.
+ */
+export interface LiftedBox {
+  hash: string
+  /** The index of the element holding it in the file. */
+  parent: number
+  x: number
+  y: number
+  /** The size it rendered at in the flow, left out where its words size it. */
+  width?: number
+  height?: number
+  /** For text alone, how it keeps its lines. */
+  line?: 'nowrap' | 'wrap'
+}
+
 /** One measured element, as the overlay draws it and a press reads it. */
 export interface MemberMeasure {
   index: number
@@ -209,6 +229,8 @@ export interface MemberMeasure {
   placed: Offsets | null
   /** Whether another measured element holds it, so a group drag leaves it to that one. */
   nested: boolean
+  /** How a drag carries it, absent for one that moves among its siblings or is placed already. */
+  carriedAs?: CarriedAs
   /** The margins its frame's window computed, 0 where it reads none. */
   margin: { top: number; right: number; bottom: number; left: number }
   /** True when a lock on it or an element holding it keeps canvas presses off it. */
@@ -350,10 +372,23 @@ const memberMeasureSchema: z.ZodType<MemberMeasure> = z.object({
   turns: z.boolean().optional(),
   placed: offsetsSchema.nullable(),
   nested: z.boolean(),
+  carriedAs: z.enum(['free', 'text']).optional(),
   margin: sidesSchema,
   locked: z.boolean().optional(),
   unboxed: z.boolean().optional(),
 })
+
+export const liftedBoxSchema: z.ZodType<LiftedBox | null> = z
+  .object({
+    hash: z.string(),
+    parent: index,
+    x: finite,
+    y: finite,
+    width: finite.optional(),
+    height: finite.optional(),
+    line: z.enum(['nowrap', 'wrap']).optional(),
+  })
+  .nullable()
 
 export const memberMeasuresSchema: z.ZodType<MemberMeasure[] | null> = z
   .array(memberMeasureSchema)

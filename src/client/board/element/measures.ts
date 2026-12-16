@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
 import type {
+  CarriedAs,
   FrameOverflow,
   MemberMeasure,
   ShownMeasure,
@@ -35,6 +36,11 @@ function changed(): void {
 function listen(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+/** How a drag carries the element, null until it is measured and for one its siblings make room for. */
+export function heldCarriedAs(key: ElementKey): CarriedAs | null {
+  return heldMeasures([key])?.[0]?.carriedAs ?? null
 }
 
 /** Whether the page draws a measured element, as it does not one with display none. */
@@ -76,7 +82,10 @@ export async function previewStep(
 }
 
 /** Takes one member's newer measure into the held selection, dropping one of another element or other bytes. */
-function holdMeasure(frame: string, { hash, measure }: ShownMeasure): void {
+export function holdMeasure(
+  frame: string,
+  { hash, measure }: ShownMeasure,
+): void {
   if (selection?.frame !== frame || selection.hash !== hash) return
   if (!selection.members.some(({ index }) => index === measure.index)) return
   const { nested: _alone, ...own } = measure

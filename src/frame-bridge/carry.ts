@@ -1,0 +1,232 @@
+import {
+  elementAt,
+  elementIndex,
+  renderedHash,
+} from '@/shared/frame-bridge/elements'
+import type { CarriedAs, LiftedBox } from '@/shared/frame-bridge/live-element'
+import type { FramePoint } from '@/shared/frame-bridge/messages'
+
+import { drawnRect } from './drawn-box'
+import type { Handlers } from './handler'
+import { linesOf, textAlone } from './live-element'
+import { tellMoved } from './preview-move'
+
+/** Parents whose inline children are the words of one run of text. */
+const PHRASING = new Set([
+  'a',
+  'button',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'label',
+  'p',
+  'pre',
+])
+
+/** Inline elements drawing a picture of their own, which stand apart from words beside none. */
+const PICTURES = new Set(['img', 'video', 'canvas', 'svg', 'model-viewer'])
+
+/** An element the drag took out of the flow, with what puts it back. */
+interface Lifted {
+  element: HTMLElement | SVGElement
+  attribute: string | null
+  /** The `left` and `top` that hold it where it drew in the flow. */
+  rest: FramePoint
+  size: Pick<LiftedBox, 'width' | 'height' | 'line'>
+}
+
+let lifted: Lifted | null = null
+
+function drawsInline(node: Node): boolean {
+  if (node.nodeType === Node.TEXT_NODE) return true
+  return (
+    node instanceof Element &&
+    getComputedStyle(node).display.startsWith('inline')
+  )
+}
+
+/** Whether the element is part of a run of words, as a link in a paragraph is. */
+function inText(element: Element, parent: Element): boolean {
+  if (!drawsInline(element)) return false
+  if (PHRASING.has(parent.localName) && !PICTURES.has(element.localName)) {
+    return true
+  }
+  return [...parent.childNodes].some(
+    (node) =>
+      node !== element &&
+      (node.textContent ?? '').trim() !== '' &&
+      drawsInline(node),
+  )
+}
+
+/**
+ * How a drag carries the element: `free` out of the flow under the pointer,
+ * `text` never, being words of its parent's run, and null among its siblings,
+ * as a child of flex or grid is, or one already placed.
+ */
+export function carriedAs(element: Element): CarriedAs | null {
+  if (lifted?.element === element) return inFlow(() => carriedAs(element))
+  const parent = element.parentElement
+  if (!parent || !document.body?.contains(parent)) return null
+  const { display, position } = getComputedStyle(element)
+  if (position === 'absolute' || position === 'fixed') return null
+  const around = getComputedStyle(parent).display
+  if (around.endsWith('flex') || around.endsWith('grid')) return null
+  if (inText(element, parent)) return 'text'
+  // A table's parts and a child of no box have nowhere to stand on their own.
+  if (display.startsWith('table-') || display === 'contents') return null
+  if (around === 'contents' || parent.closest('svg, math')) return null
+  return isLiftable(element) ? 'free' : null
+}
+
+/** Whether the element can stand out of the flow, which a `style` attribute of its own places. */
+export function isLiftable(
+  element: Element,
+): element is HTMLElement | SVGElement {
+  return element instanceof HTMLElement || element instanceof SVGElement
+}
+
+/** Where the element's words start for text on one line, which hugs them once placed, else its box. */
+function startOf(element: Element, line: LiftedBox['line']): FramePoint {
+  if (line !== 'nowrap') {
+    const { left, top } = drawnRect(element)
+    return { x: left, y: top }
+  }
+  const words = document.createRange()
+  words.selectNodeContents(element)
+  const { left, top } = words.getBoundingClientRect()
+  return { x: left, y: top }
+}
+
+/** Whether the width written counts from the parent, which a placement pins on one line of text too. */
+function countsFromParent(element: Element): boolean {
+  const map = (element as { computedStyleMap?: () => StylePropertyMapReadOnly })
+    .computedStyleMap
+  return map?.call(element).get('width')?.toString().includes('%') ?? false
+}
+
+function begin(element: HTMLElement | SVGElement): Lifted {
+  const attribute = element.getAttribute('style')
+  const style = getComputedStyle(element)
+  const px = (length: string) => {
+    const value = Number.parseFloat(length)
+    // A side drawing nothing states no size to keep.
+    return value >= 0.5 ? Math.round(value) : undefined
+  }
+  const lines = textAlone(element) ? linesOf(element) : 0
+  const line = lines === 0 ? undefined : lines > 1 ? 'wrap' : 'nowrap'
+  const pinned = line === undefined || line === 'wrap'
+  const width =
+    pinned || countsFromParent(element) ? px(style.width) : undefined
+  const height = line === undefined ? px(style.height) : undefined
+  const at = startOf(element, line)
+  const set = (property: string, value: string) =>
+    element.style.setProperty(property, value, 'important')
+  set('position', 'absolute')
+  set('left', '0px')
+  set('top', '0px')
+  if (width !== undefined) set('width', `${width}px`)
+  if (height !== undefined) set('height', `${height}px`)
+  if (line === 'nowrap') set('white-space', 'nowrap')
+  const now = startOf(element, line)
+  return {
+    element,
+    attribute,
+    rest: { x: at.x - now.x, y: at.y - now.y },
+    size: { width, height, line },
+  }
+}
+
+/**
+ * Takes the element out of the flow and draws it `by` from where it stood,
+ * writing nothing, so its siblings close up under the pointer as a write of
+ * it there will have them.
+ */
+export function lift(element: HTMLElement | SVGElement, by: FramePoint): void {
+  if (lifted?.element !== element) {
+    endLift()
+    lifted = begin(element)
+  }
+  const { x, y } = lifted.rest
+  element.style.setProperty('left', `${x + by.x}px`, 'important')
+  element.style.setProperty('top', `${y + by.y}px`, 'important')
+  tellMoved()
+}
+
+function putBack({ element, attribute }: Lifted): void {
+  if (attribute === null) element.removeAttribute('style')
+  else element.setAttribute('style', attribute)
+}
+
+/** Puts a lifted element back in the flow, its style as it was. */
+export function endLift(): void {
+  if (!lifted) return
+  putBack(lifted)
+  lifted = null
+  tellMoved()
+}
+
+/**
+ * Runs `read` with the lifted element back in the flow, out again after it in
+ * the same task, so nothing paints between. A gap among its own siblings
+ * would otherwise move as it leaves.
+ */
+export function inFlow<T>(read: () => T): T {
+  const held = lifted
+  if (!held) return read()
+  const out = held.element.getAttribute('style') ?? ''
+  putBack(held)
+  lifted = null
+  try {
+    return read()
+  } finally {
+    held.element.setAttribute('style', out)
+    lifted = held
+  }
+}
+
+/** The point an element's offsets count from where nothing but its ancestors' styles says, in frame pixels. */
+function containingOrigin(element: Element): FramePoint {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { position, transform } = getComputedStyle(node)
+    if (position === 'static' && transform === 'none') continue
+    const { left, top } = node.getBoundingClientRect()
+    return {
+      x: left + node.clientLeft - node.scrollLeft,
+      y: top + node.clientTop - node.scrollTop,
+    }
+  }
+  return { x: -scrollX, y: -scrollY }
+}
+
+/** Where a lifted element stands once drawn `by` from its place in the flow. */
+function boxOf(
+  { element, rest, size }: Lifted,
+  by: FramePoint,
+): Omit<LiftedBox, 'hash' | 'parent'> {
+  const origin = containingOrigin(element)
+  return { x: origin.x + rest.x + by.x, y: origin.y + rest.y + by.y, ...size }
+}
+
+export const carryHandlers: Handlers = {
+  'lift-at': ({ index, hash, by }) => {
+    const element =
+      renderedHash(document) === hash ? elementAt(document, index) : null
+    const parent =
+      element?.parentElement && elementIndex(document, element.parentElement)
+    if (!element || typeof parent !== 'number' || !isLiftable(element)) {
+      return null
+    }
+    if (lifted?.element === element) {
+      return { hash, parent, ...boxOf(lifted, by) }
+    }
+    // An Alt drag holds its original in the flow, so it is lifted for this one read.
+    const once = begin(element)
+    const box = boxOf(once, by)
+    putBack(once)
+    return { hash, parent, ...box }
+  },
+}

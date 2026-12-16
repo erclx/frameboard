@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { bindKeys, registerActions } from '@/client/actions/registry'
+import type { CarriedAs } from '@/shared/frame-bridge/live-element'
 
 import type { GroupMember } from '../element/group'
 import { heldOutline, holdOutline } from '../element/held'
@@ -319,7 +320,12 @@ describe('attachGestures', () => {
       })
 
       it('puts it back once the drop moves nothing', async () => {
-        const canvas = setupWithElement()
+        const canvas = setup(undefined, {
+          elementBox: ELEMENT_BOX,
+          lands: false,
+        })
+        detach = canvas.detach
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
 
         canvas.pointer.drag([200, 175], [200, 260])
         await answered()
@@ -347,6 +353,88 @@ describe('attachGestures', () => {
 
         expect(canvas.reorders).toEqual([{ x: 200, y: 260 }, null])
         canvas.pointer.up(200, 261, { altKey: true })
+      })
+    })
+
+    describe('in a plain container', () => {
+      function setupFree(lands = true, carriedAs: CarriedAs = 'free') {
+        const canvas = setup(undefined, {
+          elementBox: ELEMENT_BOX,
+          carriedAs,
+          lands,
+        })
+        detach = canvas.detach
+        act(() => selectElement(selectionStore, PAGE, ELEMENT))
+        return canvas
+      }
+
+      it('follows the pointer and lands by as far as the drag carried it', () => {
+        const canvas = setupFree()
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(230, 215)
+        canvas.pointer.move(240, 225)
+        canvas.pointer.up(240, 225)
+
+        expect(canvas.carried).toEqual([
+          { x: 30, y: 40 },
+          { x: 40, y: 50 },
+        ])
+        expect(canvas.moves).toEqual([
+          { page: PAGE, at: { x: 240, y: 225 }, key: ELEMENT },
+        ])
+        expect(canvas.drops).toEqual([{ x: 40, y: 50 }])
+      })
+
+      it('moves along one axis while Shift is held', () => {
+        const canvas = setupFree()
+
+        canvas.pointer.drag([200, 175], [240, 180], { shiftKey: true })
+
+        expect(canvas.drops).toEqual([{ x: 40, y: 0 }])
+      })
+
+      it('puts it back with nothing written on Esc', () => {
+        const canvas = setupFree()
+
+        canvas.pointer.down(200, 175)
+        canvas.pointer.move(230, 215)
+        pressEscape()
+        canvas.pointer.up(230, 215)
+
+        expect([canvas.carried, canvas.moves]).toEqual([
+          [{ x: 30, y: 40 }, null],
+          [],
+        ])
+      })
+
+      it('puts it back once the write is refused', async () => {
+        const canvas = setupFree(false)
+
+        canvas.pointer.drag([200, 175], [230, 215])
+        await answered()
+
+        expect(canvas.carried).toEqual([{ x: 30, y: 40 }, null])
+      })
+
+      it('lands a copy by as far as the drag drew it on an Alt release', () => {
+        const canvas = setupFree()
+
+        canvas.pointer.drag([200, 175], [230, 215], { altKey: true })
+
+        expect(canvas.moves).toEqual([])
+        expect(canvas.copies).toHaveLength(1)
+        expect(canvas.drops).toEqual([{ x: 30, y: 40 }])
+      })
+
+      it('never tears words out of their text, over a frame or bare canvas', () => {
+        const canvas = setupFree(true, 'text')
+
+        canvas.pointer.drag([200, 175], [230, 215])
+        canvas.pointer.drag([200, 175], [350, 355])
+
+        expect([canvas.moves, canvas.extracts]).toEqual([[], []])
+        expect(canvas.carried.filter((by) => by !== null)).toEqual([])
       })
     })
 
@@ -398,7 +486,7 @@ describe('attachGestures', () => {
         expect([inside, over, ghost()]).toEqual([null, null, null])
       })
 
-      it('keeps the outline of a carried element, which stays where it was', () => {
+      it('hides the outline of a carried element under the frame it would make', () => {
         const canvas = setupWithElement()
 
         canvas.pointer.down(200, 175)
@@ -408,7 +496,10 @@ describe('attachGestures', () => {
           .hasAttribute('data-dragged-out')
         canvas.pointer.up(350, 355)
 
-        expect(bare).toBe(false)
+        expect(bare).toBe(true)
+        expect(
+          canvas.part('[data-layer]').hasAttribute('data-dragged-out'),
+        ).toBe(false)
       })
 
       it('makes no frame released over another frame', () => {

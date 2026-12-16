@@ -37,6 +37,15 @@ export interface ShownGap {
   gap: Gap
 }
 
+/**
+ * Whether an element added at `gap` lands out of the flow, only in a
+ * container laying out neither flex nor grid, where a flow insert would land
+ * away from the point, and never nested in a shape, whose flow centers it.
+ */
+export function placesFree(gap: Pick<Gap, 'flow' | 'nested'>): boolean {
+  return !gap.flow && !gap.nested
+}
+
 const finite = z.number().finite()
 
 const index = z.number().int().nonnegative()

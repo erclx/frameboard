@@ -17,6 +17,7 @@ import {
   mountBeside,
   ROW,
   server,
+  STACK,
 } from './write-harness'
 
 const PAGE = 'studio/home'
@@ -223,7 +224,7 @@ describe('crossElements', () => {
   })
 
   it('carries an element in the flow into the gap under the drop', async () => {
-    await beside(COLUMN)
+    await beside(STACK)
     const selection = createSelectionStore()
     const { sent, send } = moved(5)
 
@@ -234,6 +235,7 @@ describe('crossElements', () => {
       FRAMES,
       { x: ABOUT.box.x + 50, y: ABOUT.box.y + 30 },
       FIRST,
+      { x: 500, y: 0 },
       { selection, live: createLiveStore(), send },
     )
 
@@ -248,5 +250,33 @@ describe('crossElements', () => {
       },
     ])
     expect(landed).toEqual({ frame: ABOUT.ref, index: 5, hash: LANDED })
+  })
+
+  it('lands an element in the flow where the drag drew it in a plain frame', async () => {
+    await beside(COLUMN)
+    const { sent, send } = moved(5)
+
+    await moveElement(
+      container,
+      PAGE,
+      FRAMES,
+      { x: ABOUT.box.x + 50, y: ABOUT.box.y + 30 },
+      FIRST,
+      { x: 520, y: 10 },
+      { selection: createSelectionStore(), live: createLiveStore(), send },
+    )
+
+    // The hero sits 500 to the left, and both frames' bodies have no margin.
+    expect(sent).toMatchObject([
+      {
+        ref: HERO.ref,
+        index: 4,
+        parent: 3,
+        to: {
+          ref: ABOUT.ref,
+          at: { left: 20, top: 10, height: 40, pin: true, orFlow: true },
+        },
+      },
+    ])
   })
 })

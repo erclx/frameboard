@@ -291,31 +291,63 @@ describe('gap-at for a carried element', () => {
     expect(gap).not.toHaveProperty('nested')
   })
 
-  it('moves into an empty shape under the point, nested', async () => {
+  it('moves a flex child into an empty shape under the point, nested', async () => {
     const frame = await mount(
-      '<p>Hi</p><div style="width:100px;height:100px;background:gray"></div>',
+      '<main style="display:flex;flex-direction:column"><p>Hi</p><div style="width:100px;height:100px;flex:none;background:gray"></div></main>',
     )
 
     // Below the paragraph, on the shape.
-    expect(await gapAt(frame, { x: 50, y: 80 }, 4)).toMatchObject({
-      parent: 5,
+    expect(await gapAt(frame, { x: 50, y: 100 }, 5)).toMatchObject({
+      parent: 6,
       before: null,
       nested: true,
     })
   })
 
-  it('answers null where the move would leave it in place', async () => {
-    const frame = await mount('<div></div><div></div>')
-
-    expect(await gapAt(frame, { x: 100, y: 10 }, 4)).toBeNull()
-  })
-
-  it('answers null for a move into the element itself', async () => {
+  it('answers null where the move would leave a flex child in place', async () => {
     const frame = await mount(
-      '<main style="padding:10px"><div></div><div></div></main>',
+      '<main style="display:flex"><div style="width:100px"></div><div style="width:100px"></div></main>',
     )
 
-    expect(await gapAt(frame, { x: 100, y: 45 }, 4)).toBeNull()
+    expect(await gapAt(frame, { x: 20, y: 10 }, 5)).toBeNull()
+  })
+
+  it('answers null for a move of a flex child into the element itself', async () => {
+    const frame = await mount(
+      '<main style="display:flex"><section style="padding:10px"><div></div><div></div></section></main>',
+    )
+
+    expect(await gapAt(frame, { x: 15, y: 45 }, 5)).toBeNull()
+  })
+
+  it('answers the plain parent it has under its own pointer, where a drop lands free', async () => {
+    const frame = await mount('<div></div><div></div>')
+
+    const gap = await gapAt(frame, { x: 100, y: 10 }, 4)
+
+    expect(gap).toMatchObject({ parent: 3, flow: false })
+  })
+
+  it('keeps a plain parent holding words of its own, which nothing new lands in', async () => {
+    const frame = await mount(
+      '<section style="height:200px">Words<div></div></section>',
+    )
+
+    expect(await gapAt(frame, { x: 100, y: 150 }, 5)).toMatchObject({
+      parent: 4,
+    })
+    expect(await gapAt(frame, { x: 100, y: 150 })).toMatchObject({ parent: 3 })
+  })
+
+  it('lands one carried free on an empty shape beside it, never inside', async () => {
+    const frame = await mount(
+      '<p>Hi</p><div style="width:100px;height:100px;background:gray"></div>',
+    )
+
+    const gap = await gapAt(frame, { x: 50, y: 80 }, 4)
+
+    expect(gap).toMatchObject({ parent: 3 })
+    expect(gap).not.toHaveProperty('nested')
   })
 })
 

@@ -44,14 +44,14 @@ export function previewMove(element: Element, before: Element | null): void {
     holdOrder(document, true)
     put(parent, element, before)
   }
-  tell()
+  tellMoved()
 }
 
 /** Puts a previewed element back where the file has it. */
 export function endPreviewMove(): void {
   if (!moved) return
   restore()
-  tell()
+  tellMoved()
 }
 
 /**
@@ -78,6 +78,7 @@ function restore(): void {
   holdOrder(document, false)
 }
 
-function tell(): void {
+/** Tells each listener a preview moved an element, as a lift does too. */
+export function tellMoved(): void {
   for (const listener of listeners) listener()
 }

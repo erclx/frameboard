@@ -25,13 +25,20 @@ async function mount(body: string) {
   return iframe
 }
 
+interface Carried {
+  index: number
+  hash: string
+  by: FramePoint
+}
+
 async function preview(
   frame: HTMLIFrameElement,
   at: FramePoint | null,
-  { index = A, hash = HASH } = {},
+  { index = A, hash = HASH, by }: Partial<Carried> = {},
 ) {
-  const { reply } = await ask(frame, 'preview-move', { index, hash, at })
-  return 'value' in reply ? reply.value : reply.error
+  const { reply } = await ask(frame, 'preview-move', { index, hash, at, by })
+  if ('error' in reply) throw new Error(reply.error)
+  return reply.value?.measure.box ?? null
 }
 
 const order = (frame: HTMLIFrameElement) =>
@@ -46,9 +53,10 @@ describe('preview-move', () => {
   it('moves the element among its siblings, which reflow', async () => {
     const frame = await mount(COLUMN)
 
-    const moved = await preview(frame, PAST_B)
+    const box = await preview(frame, PAST_B)
 
-    expect([moved, order(frame)]).toEqual([true, 'bac'])
+    expect(box).toMatchObject({ x: 0, y: 40 })
+    expect(order(frame)).toBe('bac')
   })
 
   it('puts it back as it stood on a null point', async () => {
@@ -56,9 +64,9 @@ describe('preview-move', () => {
     const original = frame.contentDocument?.body.innerHTML
     await preview(frame, PAST_B)
 
-    const moved = await preview(frame, null)
+    const box = await preview(frame, null)
 
-    expect(moved).toBe(false)
+    expect(box).toMatchObject({ y: 0 })
     expect(frame.contentDocument?.body.innerHTML).toBe(original)
   })
 
@@ -76,9 +84,9 @@ describe('preview-move', () => {
     const frame = await mount(COLUMN)
     await preview(frame, PAST_B)
 
-    const moved = await preview(frame, { x: 10, y: 10 })
+    await preview(frame, { x: 10, y: 10 })
 
-    expect([moved, order(frame)]).toEqual([false, 'abc'])
+    expect(order(frame)).toBe('abc')
   })
 
   it('answers the same gap for the drop, and the same elements at each index', async () => {
@@ -118,9 +126,9 @@ describe('preview-move', () => {
   ])('moves nothing in %s', async (_case, body, address) => {
     const frame = await mount(body)
 
-    const moved = await preview(frame, PAST_B, address)
+    await preview(frame, PAST_B, address)
 
-    expect([moved, order(frame)]).toEqual([false, 'abc'])
+    expect(order(frame)).toBe('abc')
   })
 
   it('moves nothing over another container', async () => {
@@ -128,8 +136,8 @@ describe('preview-move', () => {
       `${COLUMN}<section style="display:flex;height:80px"><div>d</div><div>e</div></section>`,
     )
 
-    const moved = await preview(frame, { x: 200, y: 160 })
+    await preview(frame, { x: 200, y: 160 }, { by: { x: 190, y: 150 } })
 
-    expect([moved, order(frame)]).toEqual([false, 'abcde'])
+    expect(order(frame)).toBe('abcde')
   })
 })

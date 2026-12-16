@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 
-import type { GapLine } from '@/shared/frame-bridge/gap'
+import { type GapLine, placesFree } from '@/shared/frame-bridge/gap'
 import { pageBox } from '@/shared/frame-device'
 import type { FrameRecord } from '@/shared/records/list'
 
@@ -79,7 +79,10 @@ export function DropLine({
         const spot =
           under && kind ? ghostFor(kind, at, under, armed.current) : null
         setGhost((held) => (sameGhost(held, spot) ? held : spot))
-        const next = under && !spot ? boardLine(under) : null
+        // A drop that lands free draws the element itself there.
+        const free =
+          spot !== null || (carried && under && placesFree(under.gap))
+        const next = under && !free ? boardLine(under) : null
         setLine((held) => (sameLine(held, next) ? held : next))
       })
     }

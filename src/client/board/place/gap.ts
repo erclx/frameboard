@@ -1,9 +1,11 @@
 import type { Gap } from '@/shared/frame-bridge/gap'
+import type { LiftedBox } from '@/shared/frame-bridge/live-element'
 import { pageBox } from '@/shared/frame-device'
 import type { FrameRecord } from '@/shared/records/list'
 
 import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
+import { holdMeasure } from '../element/measures'
 import { type BoardPoint, frameUnder } from '../notes/pick'
 import type { ElementKey } from '../selection'
 
@@ -12,6 +14,25 @@ export interface FrameGap {
   frame: FrameRecord
   hash: string
   gap: Gap
+}
+
+/** The `left`, `top`, and drawn size a free drop writes, held over a rule that would count from the new parent. */
+export interface LandedSpot extends Pick<
+  LiftedBox,
+  'width' | 'height' | 'line'
+> {
+  left: number
+  top: number
+  pin: true
+}
+
+function iframeOf(
+  container: ParentNode,
+  ref: string,
+): HTMLIFrameElement | null {
+  return container.querySelector<HTMLIFrameElement>(
+    `[data-frame="${CSS.escape(ref)}"] iframe`,
+  )
 }
 
 /**
@@ -26,9 +47,7 @@ async function askGap(
   carried?: number,
   nests = false,
 ): Promise<FrameGap | null> {
-  const iframe = container.querySelector<HTMLIFrameElement>(
-    `[data-frame="${CSS.escape(frame.ref)}"] iframe`,
-  )
+  const iframe = iframeOf(container, frame.ref)
   if (!iframe || shownHashOf(iframe) === null) return null
   const page = pageBox(frame.box, frame.device, frame.turn)
   const point = { x: at.x - page.x, y: at.y - page.y }
@@ -75,28 +94,80 @@ export function moveGapUnder(
 }
 
 /**
- * Shows a carried element at the gap under a point among its siblings in
- * their own flow, writing nothing, or puts it back on a null point and over
- * any other gap.
+ * Draws a carried element where a drop at a point would land it, writing
+ * nothing: among its own siblings in a flex or grid container, else `by` from
+ * its place, out of the flow. A null point or no `by` puts it back, and each
+ * answer moves the outline with it.
  */
-export function previewMove(
+export async function previewMove(
   container: ParentNode,
   frames: readonly FrameRecord[],
   at: BoardPoint | null,
-  { frame: ref, index, hash }: ElementKey,
-): void {
+  key: ElementKey,
+  by?: BoardPoint,
+): Promise<void> {
+  const { frame: ref, index, hash } = key
   const frame = frames.find((each) => each.ref === ref)
-  const iframe = container.querySelector<HTMLIFrameElement>(
-    `[data-frame="${CSS.escape(ref)}"] iframe`,
-  )
+  const iframe = iframeOf(container, ref)
   if (!frame || !iframe) return
   const page = pageBox(frame.box, frame.device, frame.turn)
   const over = at && frameUnder(frames, at)?.ref === ref ? at : null
-  void request(iframe, 'preview-move', {
+  const shown = await request(iframe, 'preview-move', {
     index,
     hash,
     at: over && { x: over.x - page.x, y: over.y - page.y },
+    ...(at && by ? { by } : {}),
   })
+  if (shown) holdMeasure(ref, shown)
+}
+
+/** Where a free drop lands an element on the board, its `left` and `top` as a board point, and the size it drew at. */
+export interface FreeLanding {
+  /** The index of the element holding it in its file. */
+  parent: number
+  x: number
+  y: number
+  size: Pick<LiftedBox, 'width' | 'height' | 'line'>
+}
+
+/**
+ * Where an element stands once it is carried `by` from its place in the flow,
+ * null when its page shows other bytes than the key's, as one reloaded
+ * during the drag does.
+ */
+export async function landingAt(
+  container: ParentNode,
+  frames: readonly FrameRecord[],
+  { frame: ref, index, hash }: ElementKey,
+  by: BoardPoint,
+): Promise<FreeLanding | null> {
+  const frame = frames.find((each) => each.ref === ref)
+  const iframe = iframeOf(container, ref)
+  if (!frame || !iframe) return null
+  const lifted = await request(iframe, 'lift-at', { index, hash, by })
+  if (!lifted) return null
+  const page = pageBox(frame.box, frame.device, frame.turn)
+  const { parent, x, y, width, height, line } = lifted
+  return {
+    parent,
+    x: page.x + x,
+    y: page.y + y,
+    size: { width, height, line },
+  }
+}
+
+/** The offsets in whole pixels an element landing at a board point takes in a gap's container, pinned at the size it drew. */
+export function spotIn(
+  { frame, gap }: FrameGap,
+  { x, y, size }: FreeLanding,
+): LandedSpot {
+  const page = pageBox(frame.box, frame.device, frame.turn)
+  return {
+    left: Math.round(x - page.x - gap.origin.x),
+    top: Math.round(y - page.y - gap.origin.y),
+    ...size,
+    pin: true,
+  }
 }
 
 /**

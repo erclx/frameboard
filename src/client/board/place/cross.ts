@@ -1,6 +1,7 @@
 import { toast } from '@/client/components/ui/toast'
 import { type LiveStore, liveStore } from '@/client/live/store'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
+import { placesFree } from '@/shared/frame-bridge/gap'
 import { pageBox } from '@/shared/frame-device'
 import type { MoveResult } from '@/shared/records/edit'
 import type { FrameRecord } from '@/shared/records/list'
@@ -17,13 +18,16 @@ import {
   type SelectionStore,
   selectionStore,
 } from '../selection'
-import { type FrameGap, gapUnder } from './gap'
-import { placesFree } from './tool'
+import { type FrameGap, type FreeLanding, gapUnder, spotIn } from './gap'
 
-/** An element a drag takes to another frame, with the canvas box it was let go at when it is out of the flow. */
+/**
+ * An element a drag takes to another frame, with the canvas box it was let go
+ * at when it is out of the flow, or where one carried out of it lands.
+ */
 export interface CrossingElement {
   key: ElementKey
   box: Box | null
+  landing?: FreeLanding | null
 }
 
 export interface CrossDeps {
@@ -140,27 +144,30 @@ export async function crossInto(
 
 /** What the move route takes, one element naming its own index and several their items. */
 function movedBody(
-  { frame, gap }: FrameGap,
+  under: FrameGap,
   elements: readonly CrossingElement[],
   from: string,
   to: string,
 ) {
+  const { frame, gap } = under
   const page = pageBox(frame.box, frame.device, frame.turn)
   const round = (value: number) => Math.round(value * 100) / 100
   const free = placesFree(gap)
-  const items = elements.map(({ key, box }) => ({
-    index: key.index,
-    ...(box && free
-      ? {
-          at: {
-            left: round(box.x - page.x - gap.origin.x),
-            top: round(box.y - page.y - gap.origin.y),
-            // The gap chose a free spot on its own, so a parent that cannot take it joins the flow instead.
-            orFlow: true,
-          },
+  const spotOf = ({ box, landing }: CrossingElement) =>
+    landing
+      ? spotIn(under, landing)
+      : box && {
+          left: round(box.x - page.x - gap.origin.x),
+          top: round(box.y - page.y - gap.origin.y),
         }
-      : {}),
-  }))
+  const items = elements.map((element) => {
+    const spot = free ? spotOf(element) : null
+    return {
+      index: element.key.index,
+      // The gap chose a free spot on its own, so a parent that cannot take it joins the flow instead.
+      ...(spot ? { at: { ...spot, orFlow: true } } : {}),
+    }
+  })
   const shared = {
     ref: elements[0]?.key.frame,
     hash: from,

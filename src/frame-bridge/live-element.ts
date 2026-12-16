@@ -255,7 +255,7 @@ function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
 const HELD_NONE: Placement['parentHeld'] = { width: null, height: null }
 
 /** Text alone as the server's `ownText` reads it, so a comment child keeps its box. */
-function textAlone(element: Element): boolean {
+export function textAlone(element: Element): boolean {
   return (
     element.childNodes.length > 0 &&
     [...element.childNodes].every((node) => node.nodeType === Node.TEXT_NODE) &&
@@ -264,7 +264,7 @@ function textAlone(element: Element): boolean {
 }
 
 /** The line boxes the element's text renders on, counted by their distinct tops. */
-function linesOf(element: Element): number {
+export function linesOf(element: Element): number {
   const words = document.createRange()
   words.selectNodeContents(element)
   const tops = new Set(
