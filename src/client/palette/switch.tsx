@@ -26,7 +26,7 @@ export function Switch({
       aria-checked={on}
       aria-disabled={disabled || undefined}
       onClick={disabled ? undefined : onTurn}
-      className="relative h-4 w-7 shrink-0 rounded-full bg-muted-foreground/75 outline-none focus-visible:ring-2 focus-visible:ring-ring aria-checked:bg-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      className="relative h-4 w-7 shrink-0 rounded-full bg-muted-foreground/75 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover aria-checked:bg-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
       {...described}
     >
       <span

@@ -23,12 +23,12 @@ export function updateDialog(
     case 'downloading':
       return told(
         `Frameboard ${answer.version} is downloading`,
-        'It installs when you quit, and Help offers a restart once it is ready.',
+        'Help offers a restart once it is ready.',
       )
     case 'ready':
       return offered(
         `Frameboard ${answer.version} is ready to install`,
-        'Restart now, or let it install when you quit.',
+        'Restart to install it.',
         'Restart to update',
         'Later',
         { action: 'restart', version: answer.version },

@@ -56,7 +56,6 @@ const SECTIONS: readonly Section[] = [
       { label: 'Play or Edit', actions: ['mode.toggle'] },
       { label: 'Find', actions: ['find.open'] },
       { label: 'Command palette', actions: ['palette.open'] },
-      { label: 'Settings', actions: ['settings.open'] },
       { label: 'This list', actions: ['help.shortcuts'] },
       { label: 'All projects', actions: ['nav.home'] },
     ],
@@ -82,6 +81,7 @@ const SECTIONS: readonly Section[] = [
       { label: 'Hide UI', actions: ['view.hideUi'] },
       { label: 'Undo', actions: ['edit.undo'] },
       { label: 'Redo', actions: ['edit.redo'] },
+      { label: 'Settings', actions: ['settings.open'] },
     ],
   },
   {

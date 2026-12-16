@@ -112,7 +112,8 @@ async function ready(): Promise<void> {
     applicationName: 'Frameboard',
     applicationVersion: app.getVersion(),
     website: LINKS.repository,
-    iconPath: join(here, 'icon.png'),
+    // The copy `asarUnpack` leaves outside the archive, which the panel cannot read into.
+    iconPath: join(here, 'icon.png').replace('app.asar', 'app.asar.unpacked'),
   })
   handleStartCard()
   updates = await createAppUpdates()
