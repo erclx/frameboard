@@ -9,9 +9,13 @@ How you pick what to edit on the board, and how an undo treats an agent's later 
 
 ## Selecting
 
-On the board, a click selects the frame's own child under the pointer, a double-click steps one level in, and a click on a sibling stays at that depth. A click on the frame's label or bare background selects the frame, and Cmd-click, or Ctrl-click on Windows and Linux, the deepest element.
+On the board, a click selects the frame's own child under the pointer, and a double-click steps one level in. From there a click stays as deep as it can, so with a chip in a card's row selected, the card's title is one click away. Cmd-click, or Ctrl-click on Windows and Linux, selects the deepest element.
 
-A hover outlines what a click would select and dots each element it directly holds. With an element selected, hold Alt over another to see the gaps between them in pixels.
+- A click on a frame's label selects the frame, as does a click inside one that holds nothing yet
+- A click on a frame's white space selects nothing, as bare canvas does, and a right-click there still opens the frame's menu
+- A click on white space or bare canvas that leaves an inspector field applies the field and keeps what you were editing
+
+A dotted outline marks the container a selected element sits in. A hover outlines what a click would select and dots each element it directly holds. With an element selected, hold Alt over another to see the gaps between them in pixels.
 
 - Enter, Shift+Enter, Esc, and Tab walk the tree. The layers panel lists each frame's elements, leaving out tags that draw nothing, and pointing at a row outlines its element.
 - The eye on an element's row, or Cmd+Shift+H, hides it in the page itself, and the lock, or Cmd+Shift+L, sends your clicks and drags to what sits behind it. A locked element still selects from its row.
