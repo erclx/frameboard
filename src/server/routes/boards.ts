@@ -192,10 +192,7 @@ export function boardsRoutes(
     return c.json({ ok: true, data: { root: wanted, forgotten } })
   })
 
-  /**
-   * Refuses a root the rail does not list, and a stopped one whose folder
-   * holds no board any more, since acting on either would make a board there.
-   */
+  /** Refuses a root the rail does not list, and a stopped one holding no board, since acting on it would make one there. */
   async function assertListed(
     wanted: string,
     act: 'started' | 'renamed',
