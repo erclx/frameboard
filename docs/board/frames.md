@@ -63,7 +63,8 @@ Press Create component beside the selected element's name, choose it from a righ
 - A dialog asks the name first, offering one grown from the element's text, since every copy is written as that tag
 - A name needs lowercase letters and a hyphen, such as `fb-button`, and one a component already holds is refused before anything is written
 - Create writes the component file and turns the element into its first copy, as one undo step
-- The Assets tab lists each component above the files, and a click on its tile places a copy in the selected frame
+- The copy keeps the element's place, so the component file holds its look alone
+- The Assets tab lists each component above the files, and a click on its tile places a copy in the selected frame. It lands Absolute in the middle of what you see of the frame, a little past a copy already there, or in the flow of a frame laid out with flex or grid.
 
 ## Play
 
