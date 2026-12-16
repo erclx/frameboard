@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { frameLabel } from '../support/canvas'
 import { framesLoaded } from '../support/frames'
 import { nextFrame, startRecording, summarize, takeSample } from './frame-gap'
 
@@ -145,9 +146,7 @@ test.describe('fifty live frames', () => {
     await waitForLiveFrames(page)
 
     const frame = page.locator('[data-frame="perf/grid/frame-00"]')
-    const box = await frame.boundingBox()
-    if (!box) throw new Error('no frame-00 on the page')
-    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    const from = await frameLabel(frame)
     const leftOf = () =>
       frame.evaluate(
         (el) =>
