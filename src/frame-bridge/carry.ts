@@ -35,6 +35,8 @@ interface Lifted {
   attribute: string | null
   /** The `left` and `top` that hold it where it drew in the flow. */
   rest: FramePoint
+  /** The point of the frame those offsets count from. */
+  origin: FramePoint
   size: Pick<LiftedBox, 'width' | 'height' | 'line'>
   /** The box its parent drew while it held the element, since one holding nothing else closes up. */
   home: DOMRect | null
@@ -42,26 +44,26 @@ interface Lifted {
 
 let lifted: Lifted | null = null
 
-function drawsInline(node: Node): boolean {
+/** Whether a node beside the element is words of the same run, a box laid out inline being a thing of its own. */
+function isWords(node: Node): boolean {
+  if ((node.textContent ?? '').trim() === '') return false
   if (node.nodeType === Node.TEXT_NODE) return true
-  return (
-    node instanceof Element &&
-    getComputedStyle(node).display.startsWith('inline')
-  )
+  return node instanceof Element && getComputedStyle(node).display === 'inline'
 }
 
-/** Whether the element is part of a run of words, as a link in a paragraph is. */
+/** Whether the element is part of a run of words, as a link in a paragraph is and a button beside another is not. */
 function inText(element: Element, parent: Element): boolean {
-  if (!drawsInline(element)) return false
+  const { display } = getComputedStyle(element)
+  if (!display.startsWith('inline')) return false
   if (PHRASING.has(parent.localName) && !PICTURES.has(element.localName)) {
     return true
   }
-  return [...parent.childNodes].some(
-    (node) =>
-      node !== element &&
-      (node.textContent ?? '').trim() !== '' &&
-      drawsInline(node),
+  const beside = [...parent.childNodes].filter(
+    (node) => node !== element && isWords(node),
   )
+  return display === 'inline'
+    ? beside.length > 0
+    : beside.some((node) => node.nodeType === Node.TEXT_NODE)
 }
 
 /**
@@ -110,6 +112,33 @@ function countsFromParent(element: Element): boolean {
   return map?.call(element).get('width')?.toString().includes('%') ?? false
 }
 
+/** Whether an ancestor crops what hangs past it, which a lift out of it would vanish behind. */
+function isCropped(element: Element): boolean {
+  for (
+    let node = element.parentElement;
+    node && node !== document.body;
+    node = node.parentElement
+  ) {
+    const { overflowX, overflowY } = getComputedStyle(node)
+    if (overflowX !== 'visible' || overflowY !== 'visible') return true
+  }
+  return false
+}
+
+/**
+ * Where a child of `parent` at `position` counts its offsets from, read off a
+ * probe, since a filter, a containment, or a hint of either anchors it too.
+ */
+function originUnder(parent: Element, position: string): FramePoint {
+  const probe = document.createElement('div')
+  probe.style.cssText = `all: initial; position: ${position}; left: 0; top: 0; width: 0; height: 0`
+  // Added and taken out in one task, so the page never paints it.
+  parent.append(probe)
+  const { left, top } = probe.getBoundingClientRect()
+  probe.remove()
+  return { x: left, y: top }
+}
+
 function begin(element: HTMLElement | SVGElement): Lifted {
   const attribute = element.getAttribute('style')
   const style = getComputedStyle(element)
@@ -125,10 +154,13 @@ function begin(element: HTMLElement | SVGElement): Lifted {
     pinned || countsFromParent(element) ? px(style.width) : undefined
   const height = line === undefined ? px(style.height) : undefined
   const at = startOf(element, line)
-  const home = element.parentElement?.getBoundingClientRect() ?? null
+  const parent = element.parentElement
+  const home = parent?.getBoundingClientRect() ?? null
+  // Fixed passes a cropping ancestor, which still lists nothing past the frame's own edge.
+  const position = isCropped(element) ? 'fixed' : 'absolute'
   const set = (property: string, value: string) =>
     element.style.setProperty(property, value, 'important')
-  set('position', 'absolute')
+  set('position', position)
   set('left', '0px')
   set('top', '0px')
   if (width !== undefined) set('width', `${width}px`)
@@ -139,6 +171,7 @@ function begin(element: HTMLElement | SVGElement): Lifted {
     element,
     attribute,
     rest: { x: at.x - now.x, y: at.y - now.y },
+    origin: parent ? originUnder(parent, position) : { x: 0, y: 0 },
     size: { width, height, line },
     home,
   }
@@ -203,26 +236,11 @@ export function inFlow<T>(read: () => T): T {
   }
 }
 
-/** The point an element's offsets count from where nothing but its ancestors' styles says, in frame pixels. */
-function containingOrigin(element: Element): FramePoint {
-  for (let node = element.parentElement; node; node = node.parentElement) {
-    const { position, transform } = getComputedStyle(node)
-    if (position === 'static' && transform === 'none') continue
-    const { left, top } = node.getBoundingClientRect()
-    return {
-      x: left + node.clientLeft - node.scrollLeft,
-      y: top + node.clientTop - node.scrollTop,
-    }
-  }
-  return { x: -scrollX, y: -scrollY }
-}
-
 /** Where a lifted element stands once drawn `by` from its place in the flow. */
 function boxOf(
-  { element, rest, size }: Lifted,
+  { rest, origin, size }: Lifted,
   by: FramePoint,
 ): Omit<LiftedBox, 'hash' | 'parent'> {
-  const origin = containingOrigin(element)
   return { x: origin.x + rest.x + by.x, y: origin.y + rest.y + by.y, ...size }
 }
 

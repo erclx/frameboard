@@ -141,6 +141,43 @@ describe('carrying an element out of the flow', () => {
     expect(topOf(frame, '#b')).toBe(60)
   })
 
+  it.each([
+    'position: relative',
+    'backdrop-filter: blur(8px)',
+    'filter: blur(0px)',
+    'translate: 4px 0',
+    'contain: layout',
+    'will-change: transform',
+  ])('answers the same landing out of a card with %s', async (anchors) => {
+    const card = (style: string) =>
+      `<section style="margin:20px;padding:10px;${style}"><div style="width:80px;height:40px"></div></section>`
+    const plain = await landing(
+      await mount(
+        card(anchors.startsWith('translate') ? 'margin-left:24px' : ''),
+      ),
+      { x: 50, y: 70 },
+      FIRST + 1,
+    )
+    iframe?.remove()
+
+    const anchored = await mount(card(anchors))
+    const drawn = await carry(anchored, { x: 50, y: 70 }, undefined, FIRST + 1)
+    const held = await landing(anchored, { x: 50, y: 70 }, FIRST + 1)
+
+    expect(held).toEqual(plain)
+    expect(drawn).toMatchObject({ x: held?.x, y: held?.y })
+  })
+
+  it('draws past a card that crops its content', async () => {
+    const frame = await mount(
+      '<section style="position:relative;overflow:hidden;width:100px;height:60px"><div id="a" style="width:80px;height:40px"></div></section>',
+    )
+
+    await carry(frame, { x: 150, y: 150 }, { x: 190, y: 170 }, FIRST + 1)
+
+    expect(frame.contentDocument?.elementFromPoint(190, 170)?.id).toBe('a')
+  })
+
   it('answers nothing on a page showing other bytes', async () => {
     const frame = await mount(TWO)
 
@@ -240,6 +277,24 @@ describe('how a drag carries an element', () => {
     [
       'a word beside words in a block',
       '<div>Words <b>bold</b></div>',
+      FIRST + 1,
+      'text',
+    ],
+    [
+      'a button beside another',
+      '<div><button>One</button> <button>Two</button></div>',
+      FIRST + 1,
+      'free',
+    ],
+    [
+      'a badge beside a label',
+      '<div><span>Label</span> <b style="display:inline-flex">3</b></div>',
+      FIRST + 2,
+      'free',
+    ],
+    [
+      'a button inside a sentence',
+      '<div>Press <button>Go</button> now</div>',
       FIRST + 1,
       'text',
     ],
