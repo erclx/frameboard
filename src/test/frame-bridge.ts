@@ -8,6 +8,19 @@ import {
 export const BRIDGE =
   '<script data-frameboard type="module" src="/src/frame-bridge/main.ts"></script>'
 
+/** Defines five components in a test frame, each copy drawing its main in a shadow root as the project's script does. */
+export const COPY_TAGS = `<script data-frameboard>
+for (const [name, main] of Object.entries({
+  'fb-card': '<style>:host { display: contents }</style><section style="width:80px;height:40px"></section>',
+  'fb-fill': '<style>:host { display: contents }</style><section style="height:40px"></section>',
+  'fb-old': '<style>:host { display: contents }</style><section style="position:absolute;left:40px;top:60px;width:80px;height:40px"></section>',
+  'fb-row': '<style>:host { display: flex; width: 80px; height: 40px }</style><i></i>',
+  'fb-chip': '<style>:host { display: contents }</style><b style="display:inline-block;width:30px;height:16px"></b>',
+})) customElements.define(name, class extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = main }
+})
+</script>`
+
 /** The frame's answer to one request, and what it pushed under it so far. */
 export interface Asked<O extends BridgeOp> {
   /** The request's id, which an act op names to reach its subscription. */

@@ -55,6 +55,8 @@ export interface Placement {
   lines: number | null
   /** The parent's CSS width and height while the element sits in its flow, each null where taking the element out leaves that axis alone. */
   parentHeld: { width: number | null; height: number | null }
+  /** For a component copy, that its tag draws a box of its own, so a placement gives it none. */
+  boxed?: boolean
 }
 
 /**
@@ -475,6 +477,7 @@ const liveElementSchema: z.ZodType<LiveElement> = z.object({
       width: finite.nullable(),
       height: finite.nullable(),
     }),
+    boxed: z.boolean().optional(),
   }),
   layout: liveLayoutSchema,
   inline: z.object({

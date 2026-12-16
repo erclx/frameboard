@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { FramePoint } from '@/shared/frame-bridge/messages'
-import { ask, bridgedFrame } from '@/test/frame-bridge'
+import { ask, bridgedFrame, COPY_TAGS } from '@/test/frame-bridge'
 
 const HASH = 'c'.repeat(64)
 /** The first element of the body. Indices past the stamp and bridge: html 0, head 1, style 2, body 3. */
@@ -222,22 +222,9 @@ describe('carrying an element out of the flow', () => {
   })
 })
 
-/** Defines each copy's tag in the frame, drawing its main in a shadow root as the project's script does. */
-const DEFINE = `<script data-frameboard>
-for (const [name, main] of Object.entries({
-  'fb-card': '<style>:host { display: contents }</style><section style="width:80px;height:40px"></section>',
-  'fb-fill': '<style>:host { display: contents }</style><section style="height:40px"></section>',
-  'fb-old': '<style>:host { display: contents }</style><section style="position:absolute;left:40px;top:60px;width:80px;height:40px"></section>',
-  'fb-row': '<style>:host { display: flex; width: 80px; height: 40px }</style><i></i>',
-  'fb-chip': '<style>:host { display: contents }</style><b style="display:inline-block;width:30px;height:16px"></b>',
-})) customElements.define(name, class extends HTMLElement {
-  constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = main }
-})
-</script>`
-
 describe('carrying a component copy', () => {
   it('draws it as far as the pointer went, in the box its place needs', async () => {
-    const frame = await mount(`${DEFINE}<fb-card></fb-card><div></div>`)
+    const frame = await mount(`${COPY_TAGS}<fb-card></fb-card><div></div>`)
 
     const box = await carry(frame, { x: 50, y: 70 })
 
@@ -252,7 +239,7 @@ describe('carrying a component copy', () => {
   })
 
   it('puts it back as it was', async () => {
-    const frame = await mount(`${DEFINE}<fb-card></fb-card>`)
+    const frame = await mount(`${COPY_TAGS}<fb-card></fb-card>`)
     const before = frame.contentDocument?.body.innerHTML
     await carry(frame, { x: 50, y: 70 })
 
@@ -263,14 +250,14 @@ describe('carrying a component copy', () => {
   })
 
   it('keeps the width of one whose main fills its parent', async () => {
-    const frame = await mount(`${DEFINE}<fb-fill></fb-fill>`)
+    const frame = await mount(`${COPY_TAGS}<fb-fill></fb-fill>`)
 
     expect(await carry(frame, { x: 5, y: 5 })).toMatchObject({ width: 400 })
     expect(await landing(frame, { x: 5, y: 5 })).toMatchObject({ width: 400 })
   })
 
   it('follows the pointer from where a main holding its own place draws', async () => {
-    const frame = await mount(`${DEFINE}<fb-old></fb-old>`)
+    const frame = await mount(`${COPY_TAGS}<fb-old></fb-old>`)
 
     expect(await carry(frame, { x: 10, y: 20 })).toEqual({
       x: 50,
@@ -285,14 +272,14 @@ describe('carrying a component copy', () => {
   })
 
   it('says a tag its main gives a box needs none', async () => {
-    const frame = await mount(`${DEFINE}<fb-row></fb-row>`)
+    const frame = await mount(`${COPY_TAGS}<fb-row></fb-row>`)
 
     expect(await landing(frame, { x: 5, y: 5 })).toMatchObject({ boxed: true })
   })
 
   it('still carries one a placement left with no box', async () => {
     const frame = await mount(
-      `${DEFINE}<fb-card style="position:absolute;left:240px;top:270px"></fb-card>`,
+      `${COPY_TAGS}<fb-card style="position:absolute;left:240px;top:270px"></fb-card>`,
     )
 
     expect(await carriedAs(frame)).toBe('free')
@@ -414,7 +401,7 @@ describe('how a drag carries an element', () => {
     ],
     [
       'a copy drawn as a badge in a sentence',
-      `${DEFINE}<p>New <fb-chip></fb-chip></p>`,
+      `${COPY_TAGS}<p>New <fb-chip></fb-chip></p>`,
       FIRST + 1,
       'text',
     ],

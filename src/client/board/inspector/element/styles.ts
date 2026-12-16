@@ -15,7 +15,7 @@ import type { ElementKey } from '../../selection'
  * line starts at its words when `hugs` says no length sizes its width.
  */
 export function freeSpot(
-  { left, top, width, height, wordsLeft, lines, parentHeld }: Placement,
+  { left, top, width, height, wordsLeft, lines, parentHeld, boxed }: Placement,
   hugs: boolean,
 ): FreeSpot {
   const line = lines === null ? undefined : lines > 1 ? 'wrap' : 'nowrap'
@@ -30,6 +30,7 @@ export function freeSpot(
     ...(height === null ? {} : { height }),
     ...(line === undefined ? {} : { line }),
     ...(Object.keys(parent).length === 0 ? {} : { parent }),
+    ...(boxed ? { boxed } : {}),
   }
 }
 

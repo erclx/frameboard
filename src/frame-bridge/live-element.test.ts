@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { ask, BRIDGE, bridgedFrame } from '@/test/frame-bridge'
+import { ask, BRIDGE, bridgedFrame, COPY_TAGS } from '@/test/frame-bridge'
 
 const HASH = 'c'.repeat(64)
 
@@ -317,5 +317,62 @@ describe('keep-previews', () => {
     })
 
     expect(heading(frame).style.width).toBe('120px')
+  })
+})
+
+describe('where Absolute holds a component copy', () => {
+  async function placementOf(copy: string) {
+    const frame = await bridgedFrame(`${COPY_TAGS}${copy}`, {
+      hash: HASH,
+      head: '<style data-frameboard>body{margin:0}</style>',
+      style: 'display:block;width:400px;height:300px;border:0',
+    })
+    iframe = frame
+    const { reply } = await ask(frame, 'live-element', {
+      hash: HASH,
+      indexes: [3],
+    })
+    if ('error' in reply) throw new Error(reply.error)
+    return reply.value?.[0]?.placement
+  }
+
+  it('answers where it draws and no size, with the text it carries its main’s', async () => {
+    expect(await placementOf('<fb-card>Save</fb-card>')).toMatchObject({
+      free: false,
+      left: 0,
+      top: 0,
+      width: null,
+      height: null,
+      lines: null,
+      wordsLeft: null,
+    })
+  })
+
+  it('answers the width of one whose main fills its parent', async () => {
+    expect(await placementOf('<fb-fill></fb-fill>')).toMatchObject({
+      width: 400,
+      height: null,
+    })
+  })
+
+  it('counts from the tag where its main holds a place of its own', async () => {
+    expect(await placementOf('<fb-old></fb-old>')).toMatchObject({
+      left: 0,
+      top: 0,
+    })
+  })
+
+  it('says a tag its main gives a box needs none', async () => {
+    expect(await placementOf('<fb-row></fb-row>')).toMatchObject({
+      boxed: true,
+    })
+  })
+
+  it('reads one whose place draws no box as in the flow', async () => {
+    expect(
+      await placementOf(
+        '<fb-card style="position:absolute;left:240px;top:270px"></fb-card>',
+      ),
+    ).toMatchObject({ free: false, left: 0, top: 0 })
   })
 })

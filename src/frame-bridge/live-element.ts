@@ -15,7 +15,13 @@ import {
 } from '@/shared/frame-bridge/live-element'
 import { stepAttributes } from '@/shared/present-steps'
 
-import { drawnRect } from './drawn-box'
+import {
+  type CopyStand,
+  drawnRect,
+  isCopy,
+  isGivenBox,
+  standCopy,
+} from './drawn-box'
 import type { Handlers } from './handler'
 
 /** The `class` each element a script of the frame's has restyled held before, null for none. */
@@ -86,13 +92,13 @@ export function readLayout(
   }
 }
 
-/** An element's laid out size, read off what it draws where it takes `display: contents`, as a copy's host does. */
+/** An element's laid out size, read off what it draws where its tag has no box of its own, as a copy's has none. */
 function drawnSize(
   element: Element,
   node: HTMLElement | null,
   style: CSSStyleDeclaration,
 ): { width: number; height: number } {
-  if (style.display !== 'contents') {
+  if (style.display !== 'contents' && !isGivenBox(element)) {
     return {
       width: Math.round(node?.offsetWidth ?? 0),
       height: Math.round(node?.offsetHeight ?? 0),
@@ -181,8 +187,22 @@ function emptyParagraph(element: Element, text: string): boolean {
   )
 }
 
+/** What a copy's place writes beside its offsets, and how far past them its main draws, its style put back after. */
+function copyStand(copy: HTMLElement): CopyStand & { x: number; y: number } {
+  const attribute = copy.getAttribute('style')
+  const stand = standCopy(copy, 'absolute')
+  const tag = copy.getBoundingClientRect()
+  const drawn = drawnRect(copy)
+  if (attribute === null) copy.removeAttribute('style')
+  else copy.setAttribute('style', attribute)
+  return { ...stand, x: drawn.left - tag.left, y: drawn.top - tag.top }
+}
+
 function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
-  const free = style.position === 'absolute' || style.position === 'fixed'
+  // A tag drawing no box sits in the flow whatever its position says.
+  const free =
+    (style.position === 'absolute' || style.position === 'fixed') &&
+    style.display !== 'contents'
   const size = (length: string) => {
     const value = parseFloat(length)
     return Number.isNaN(value) ? null : Math.round(value)
@@ -237,6 +257,21 @@ function placementOf(element: Element, style: CSSStyleDeclaration): Placement {
     originY = box.top + anchor.clientTop - anchor.scrollTop
   }
   const box = drawnRect(element)
+  const stand = isCopy(element) && !free ? copyStand(element) : null
+  if (stand) {
+    return {
+      free,
+      left: Math.round(box.left - originX - stand.x),
+      top: Math.round(box.top - originY - stand.y),
+      width: stand.width ?? null,
+      height: null,
+      inline,
+      wordsLeft: null,
+      lines: null,
+      parentHeld: HELD_NONE,
+      ...(stand.boxed ? { boxed: true } : {}),
+    }
+  }
   const marginLeft = parseFloat(style.marginLeft) || 0
   const words = wordsLeft(element, style)
   return {
