@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { parseFrame } from './address'
 import type { PlaceFacts } from './place'
-import { unwrapElement } from './unwrap'
+import { type ChildPlace, type Placing, unwrapElement } from './unwrap'
 
 const FIXTURES = new URL('../../../test/fixtures/unwrap/', import.meta.url)
 const fixture = (name: string) => readFileSync(new URL(name, FIXTURES), 'utf8')
@@ -125,6 +125,89 @@ describe('unwrapElement', () => {
     )
 
     expect(unwrapped).toMatchObject({ ok: false, reason: 'invalid-container' })
+  })
+
+  describe('with the places its children stood at', () => {
+    const SOURCE =
+      '<body><p>Before</p><div style="position: absolute; left: 60px; top: 120px; display: flex"><i></i><b>Hi</b></div></body>'
+    const AT = { 4: { position: 'absolute' } } as const
+    const placing = (...places: ChildPlace[]): Placing => ({
+      places,
+      factsOf: (html) => factsFor(html),
+    })
+    const unwrapped = unwrapElement(
+      SOURCE,
+      4,
+      factsFor(SOURCE, AT),
+      placing(
+        { index: 5, left: 60, top: 120, width: 40, height: 30, pin: true },
+        { index: 6, left: 100, top: 120, line: 'nowrap', pin: true },
+      ),
+    )
+
+    it('stands each child there, a line of text kept on its line', () => {
+      expect(unwrapped).toMatchObject({
+        ok: true,
+        html: '<body><p>Before</p><i style="position: absolute; left: 60px; top: 120px; width: 40px; height: 30px"></i><b style="position: absolute; left: 100px; top: 120px; white-space: nowrap">Hi</b></body>',
+        children: [4, 5],
+      })
+    })
+
+    it('holds the removal and the places in one span, so one undo takes back both', () => {
+      expect(unwrapped.ok && unwrapped.span).toMatchObject({
+        scope: 'element',
+        index: 2,
+        before: SOURCE,
+        after: unwrapped.ok && unwrapped.html,
+      })
+    })
+
+    it('leaves a static parent static, which the places never count from', () => {
+      const source = `<body><section>${'<div style="position: absolute"><i></i></div>'}</section></body>`
+
+      const placed = unwrapElement(
+        source,
+        4,
+        factsFor(source, AT),
+        placing({ index: 5, left: 1, top: 2 }),
+      )
+
+      expect(placed).toMatchObject({
+        ok: true,
+        html: '<body><section><i style="position: absolute; left: 1px; top: 2px"></i></section></body>',
+      })
+    })
+
+    it('takes out a container holding a placed child given a place', () => {
+      const source =
+        '<body><div style="position: absolute; left: 10px; top: 10px"><b style="position: absolute; left: 4px; top: 4px">a</b></div></body>'
+
+      const placed = unwrapElement(
+        source,
+        3,
+        factsFor(source, {
+          3: { position: 'absolute' },
+          4: { position: 'absolute' },
+        }),
+        placing({ index: 4, left: 14, top: 14 }),
+      )
+
+      expect(placed).toMatchObject({
+        ok: true,
+        html: '<body><b style="position: absolute; left: 14px; top: 14px">a</b></body>',
+      })
+    })
+
+    it('refuses a place for an element the container does not hold', () => {
+      const placed = unwrapElement(
+        SOURCE,
+        4,
+        factsFor(SOURCE, AT),
+        placing({ index: 3, left: 0, top: 0 }),
+      )
+
+      expect(placed).toMatchObject({ ok: false, reason: 'invalid-address' })
+    })
   })
 
   it('takes out a static container holding a placed child, whose place counts from past it', () => {

@@ -112,6 +112,16 @@ export interface CopyCorner extends FramePoint {
   boxed?: boolean
 }
 
+/** A child's `left` and `top` once the element holding it is gone, with the size it drew at where that holds its look. */
+export interface UnwrapPlace extends Pick<
+  LiftedBox,
+  'width' | 'height' | 'line' | 'boxed'
+> {
+  index: number
+  left: number
+  top: number
+}
+
 /** What sits under a point in a frame. */
 export interface PickAt {
   /** The hash of the bytes the frame shows, null for a page the route never stamped. */
@@ -317,6 +327,16 @@ export interface BridgeOps {
   'lift-at': {
     args: ElementAddress & { by: FramePoint }
     value: LiftedBox | null
+    push: never
+  }
+  /**
+   * Where each child of a placed element stands once that element is gone,
+   * empty where its children join a flow instead, null when the frame shows
+   * other bytes or nothing there.
+   */
+  'unwrap-places': {
+    args: ElementAddress
+    value: UnwrapPlace[] | null
     push: never
   }
   /** Forgets the frame's previews once a write of what they show landed with no reload. */
@@ -535,6 +555,7 @@ const OPS: readonly string[] = [
   'text-edit',
   'text-written',
   'theme',
+  'unwrap-places',
 ] satisfies readonly BridgeOp[]
 
 /** When a message left the frame on its page's own clock, or null for one that does not say. */
@@ -778,6 +799,22 @@ const SCHEMAS: {
   'lift-at': {
     args: addressSchema.extend({ by: pointSchema }),
     value: liftedBoxSchema,
+  },
+  'unwrap-places': {
+    args: addressSchema,
+    value: z
+      .array(
+        z.object({
+          index: indexSchema,
+          left: z.number().finite(),
+          top: z.number().finite(),
+          width: z.number().finite().optional(),
+          height: z.number().finite().optional(),
+          line: z.enum(['nowrap', 'wrap']).optional(),
+          boxed: z.boolean().optional(),
+        }),
+      )
+      .nullable(),
   },
   'preview-style': {
     args: z.object({

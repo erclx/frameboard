@@ -4,7 +4,7 @@ import {
   renderedHash,
 } from '@/shared/frame-bridge/elements'
 import type { CarriedAs, LiftedBox } from '@/shared/frame-bridge/live-element'
-import type { FramePoint } from '@/shared/frame-bridge/messages'
+import type { FramePoint, UnwrapPlace } from '@/shared/frame-bridge/messages'
 
 import { drawnRect, drawsBox, isCopy, standCopy } from './drawn-box'
 import type { Handlers } from './handler'
@@ -250,9 +250,19 @@ export function lift(element: HTMLElement | SVGElement, by: FramePoint): void {
   tellMoved()
 }
 
+/** Puts an element's `style` attribute back as it was read. */
+function restyle(element: Element, attribute: string | null): void {
+  if (attribute !== null) {
+    element.setAttribute('style', attribute)
+    return
+  }
+  // Read first, since Chromium leaves an empty attribute on one it never wrote out.
+  element.getAttribute('style')
+  element.removeAttribute('style')
+}
+
 function putBack({ element, attribute }: Lifted): void {
-  if (attribute === null) element.removeAttribute('style')
-  else element.setAttribute('style', attribute)
+  restyle(element, attribute)
 }
 
 /** Puts a lifted element back in the flow, its style as it was. */
@@ -290,7 +300,82 @@ function boxOf(
   return { x: origin.x + rest.x + by.x, y: origin.y + rest.y + by.y, ...size }
 }
 
+/** Stands an element unturned and unflipped, at the shift its transform gives it. */
+function unturn(element: HTMLElement | SVGElement): void {
+  const { transform } = getComputedStyle(element)
+  const set = (property: string, value: string) =>
+    element.style.setProperty(property, value, 'important')
+  set('rotate', 'none')
+  set('scale', 'none')
+  if (transform === 'none') return
+  const { m41, m42 } = new DOMMatrix(transform)
+  set('transform', `translate(${m41}px, ${m42}px)`)
+}
+
+/** A placed element's own offsets in pixels, null for one in the flow. */
+function offsetsOf(element: Element): FramePoint | null {
+  const { position, left, top } = getComputedStyle(element)
+  if (position !== 'absolute') return null
+  const at = { x: parseFloat(left), y: parseFloat(top) }
+  return Number.isNaN(at.x) || Number.isNaN(at.y) ? null : at
+}
+
+/**
+ * Where each child of a placed `holder` stands with it gone, against the box
+ * the holder's own offsets count from and as the holder draws unturned. Empty
+ * where flex or grid takes the children, or one could not stand on its own.
+ */
+function unwrapPlaces(holder: HTMLElement | SVGElement): UnwrapPlace[] {
+  const parent = holder.parentElement
+  const { position, display } = getComputedStyle(holder)
+  if (!parent || (position !== 'absolute' && position !== 'fixed')) return []
+  if (display === 'none' || display === 'contents') return []
+  const around = getComputedStyle(parent).display
+  if (around.endsWith('flex') || around.endsWith('grid')) return []
+  const attribute = holder.getAttribute('style')
+  unturn(holder)
+  try {
+    const origin = originUnder(parent, 'absolute')
+    const box = holder.getBoundingClientRect()
+    // Where a placed child's offsets count from, inside the border.
+    const inner = {
+      x: box.left + holder.clientLeft - holder.scrollLeft,
+      y: box.top + holder.clientTop - holder.scrollTop,
+    }
+    const places: UnwrapPlace[] = []
+    for (const child of holder.children) {
+      const index = elementIndex(document, child)
+      if (index === null) continue
+      const at = (x: number, y: number) => ({
+        index,
+        left: Math.round(x - origin.x),
+        top: Math.round(y - origin.y),
+      })
+      const own = offsetsOf(child)
+      if (own) {
+        places.push(at(inner.x + own.x, inner.y + own.y))
+        continue
+      }
+      // One drawing nothing, as a hidden one does, holds no place to keep.
+      if (!drawsBox(child)) continue
+      if (!canStand(child)) return []
+      const once = begin(child)
+      const { x, y, ...size } = boxOf(once, { x: 0, y: 0 })
+      putBack(once)
+      places.push({ ...at(x, y), ...size })
+    }
+    return places
+  } finally {
+    restyle(holder, attribute)
+  }
+}
+
 export const carryHandlers: Handlers = {
+  'unwrap-places': ({ index, hash }) => {
+    const holder =
+      renderedHash(document) === hash ? elementAt(document, index) : null
+    return holder && isLiftable(holder) ? unwrapPlaces(holder) : null
+  },
   'lift-at': ({ index, hash, by }) => {
     const element =
       renderedHash(document) === hash ? elementAt(document, index) : null

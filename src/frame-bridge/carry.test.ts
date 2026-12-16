@@ -425,3 +425,81 @@ describe('how a drag carries an element', () => {
     expect(frame.contentDocument?.body.innerHTML).toBe(before)
   })
 })
+
+describe('where the children of a removed container stand', () => {
+  async function placesOf(body: string, index = FIRST) {
+    const frame = await mount(body)
+    const before = frame.contentDocument?.body.innerHTML
+    const { reply } = await ask(frame, 'unwrap-places', { index, hash: HASH })
+    expect(frame.contentDocument?.body.innerHTML).toBe(before)
+    return 'value' in reply ? reply.value : reply.error
+  }
+
+  const AT = 'position:absolute;left:60px;top:120px'
+  const ROW =
+    '<div style="width:40px;height:30px"></div><div style="width:50px;height:30px"></div>'
+
+  it('counts the container’s border, padding, and margin, and each child’s size', async () => {
+    const places = await placesOf(
+      `<main style="${AT};display:flex;gap:10px;margin:2px;border:3px solid;padding:5px">${ROW}</main>`,
+    )
+
+    expect(places).toEqual([
+      { index: FIRST + 1, left: 70, top: 130, width: 40, height: 30 },
+      { index: FIRST + 2, left: 120, top: 130, width: 50, height: 30 },
+    ])
+  })
+
+  it('shifts a placed child’s own offsets and leaves its size to its file', async () => {
+    const places = await placesOf(
+      `<main style="${AT};width:200px;height:80px;border:3px solid"><i style="position:absolute;left:10px;top:20px;width:9px"></i></main>`,
+    )
+
+    expect(places).toEqual([{ index: FIRST + 1, left: 73, top: 143 }])
+  })
+
+  it('keeps a line of text on its line', async () => {
+    const places = await placesOf(`<main style="${AT}"><p>Hi there</p></main>`)
+
+    expect(places).toEqual([
+      { index: FIRST + 1, left: 60, top: 120, line: 'nowrap' },
+    ])
+  })
+
+  it.each([
+    ['turned', 'rotate:30deg'],
+    ['flipped', 'scale:-1 1'],
+    ['turned by a transform', 'transform:rotate(30deg)'],
+  ])('reads a container %s as it stands unturned', async (_case, look) => {
+    const places = await placesOf(
+      `<main style="${AT};display:flex;${look}">${ROW}</main>`,
+    )
+
+    expect(places).toMatchObject([
+      { left: 60, top: 120 },
+      { left: 100, top: 120 },
+    ])
+  })
+
+  it('keeps the shift that centers a container', async () => {
+    const places = await placesOf(
+      `<main style="position:absolute;left:200px;top:100px;display:flex;transform:translate(-50%, -50%)">${ROW}</main>`,
+    )
+
+    expect(places).toMatchObject([
+      { left: 155, top: 85 },
+      { left: 195, top: 85 },
+    ])
+  })
+
+  it.each([
+    ['a container in the flow', `<main>${ROW}</main>`, FIRST],
+    [
+      'a container flex lays out around',
+      `<section style="display:flex;position:relative"><main style="${AT}">${ROW}</main></section>`,
+      FIRST + 1,
+    ],
+  ])('answers none for %s, whose children join it', async (_c, body, index) => {
+    expect(await placesOf(body, index)).toEqual([])
+  })
+})
