@@ -8,14 +8,19 @@ import { request, subscribe } from '../bridge/channel'
 import { shownHashOf, subscribeShown } from '../bridge/shown'
 import { selectedElementBox } from '../geometry/hit'
 import type { ElementChange } from '../inspector/element/write'
+import { modeStore } from '../mode'
 import type { BoardPoint } from '../notes/pick'
-import type { ElementKey, SelectionStore } from '../selection'
+import { type ElementKey, type SelectionStore, whenSettled } from '../selection'
+import { isNewText, newTextStore } from './new-text'
 
 /**
- * Sends the changes one edit makes to its element as one write and one undo
- * step, answering whether they were written.
+ * Sends the changes one edit makes to the element at `key` as one write and
+ * one undo step, answering whether they were written.
  */
-export type WriteText = (changes: readonly ElementChange[]) => Promise<boolean>
+export type WriteText = (
+  changes: readonly ElementChange[],
+  key: ElementKey,
+) => Promise<boolean>
 
 /** An in-place text edit the board can end or move the caret of, open or still waiting on its frame. */
 export interface TextEditing {
@@ -33,8 +38,8 @@ export interface TextEditOptions {
   at?: FramePoint
   /** Opens an element holding no text, as only a placed Text is, holding a caret. */
   empty?: boolean
-  /** Takes an end leaving no text, in place of a write, which a placed Text is removed on. */
-  blank?: () => void
+  /** Takes an end leaving no text, in place of a write, `gone` when its page went rather than its caret. */
+  blank?: (gone: boolean) => void
 }
 
 /** An in-place text edit the board asked a frame to open. */
@@ -130,11 +135,11 @@ export function editTextInPlace(
       over()
       giveBack()
       if (end.kind === 'closed') {
-        blank?.()
+        blank?.(false)
         return
       }
       if (blank && end.text.trim() === '') {
-        blank()
+        blank(false)
         void request(iframe, 'text-written', { edit: edit.id, written: false })
         return
       }
@@ -150,7 +155,7 @@ export function editTextInPlace(
           value: 'pre-line',
         })
       }
-      void write(changes).then((written) =>
+      void write(changes, key).then((written) =>
         request(iframe, 'text-written', { edit: edit.id, written }),
       )
     },
@@ -161,7 +166,7 @@ export function editTextInPlace(
     over()
     if (!typing) return
     giveBack()
-    blank?.()
+    blank?.(true)
   })
   function over() {
     open = false
@@ -225,112 +230,262 @@ export function framePoint(
   return { x: at.x - page.x, y: at.y - page.y }
 }
 
-/**
- * The placed Text not yet used, from its insert until its edit ends, which
- * takes no marks or chip. Its writes move its hash and never its index.
- */
-export const newTextStore = createStore<{
-  key: ElementKey | null
-  /** Whether it takes the edit ring, from its first caret on, since its box is nothing until the hint draws. */
-  ringed: boolean
-}>()(() => ({ key: null, ringed: false }))
+/** What a menu, a popover, or a picker draws in, outside the panel that opened it. */
+const PORTAL = '[data-base-ui-portal]'
 
-/** Whether `key` names the placed Text not yet used, whatever its writes left its hash at. */
-export function isNewText(
-  { key: placed }: { key: ElementKey | null },
-  key: ElementKey | null,
-): boolean {
+/**
+ * Whether a press went to the inspector, or to a menu or a picker, which
+ * nothing but the inspector opens while a Text waits.
+ */
+function inInspector(target: EventTarget | null): boolean {
   return (
-    placed !== null &&
-    key !== null &&
-    placed.frame === key.frame &&
-    placed.index === key.index
+    target instanceof Element &&
+    target.closest(`[data-inspector], ${PORTAL}`) !== null
   )
 }
 
+/** Whether a key pressed here belongs to a control rather than the board. */
+function inControl(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(
+      `button, a, input, select, textarea, [contenteditable], [role], ${PORTAL}`,
+    ) !== null
+  )
+}
+
+/** Runs `run` once the control the event is on has had its turn with it. */
+function afterEvent(run: () => void): void {
+  setTimeout(run)
+}
+
+/** What a placed Text still to be used shows, a caret to type at or the hint alone while the inspector styles it. */
+type Showing = 'caret' | 'hint'
+
 /**
- * Opens a placed Text, empty, once its frame shows the key's bytes. It ends
- * written, or blank and handed to `remove` once, as when the selection moves
- * on, the frame never opens it, or the page leaves, marked as `leaving`.
+ * Opens a placed Text, empty, once its frame shows the key's bytes. A press in
+ * the inspector leaves it waiting under its hint, which each style it writes
+ * keeps, until Enter there or a press on it brings the caret back. It ends
+ * written, or left blank any other way and handed to `remove` once, at the
+ * key it then holds and marked as `leaving` with the page.
  */
 export function editTextWhenShown(
   container: HTMLElement,
-  key: ElementKey,
+  placed: ElementKey,
   write: WriteText,
   selection: SelectionStore,
-  remove: (leaving: boolean) => void,
+  remove: (leaving: boolean, key: ElementKey) => void,
 ): TextEditing {
-  let current: TextEdit | null = null
-  let waiting = true
+  const board = container.ownerDocument.defaultView ?? window
+  /** The Text at the bytes its last write left, which its selection follows. */
+  let key = placed
+  let showing: Showing = 'caret'
+  /** The edit asked of the bytes its frame shows, opening or open. */
+  let caret: TextEdit | null = null
+  /** Takes the hint off the page, set while it waits with no caret. */
+  let unhint: (() => void) | null = null
+  /** Whether the press that took the caret landed in the inspector. */
+  let styling = false
   let ended = false
-  newTextStore.setState({ key, ringed: false })
-  const board = container.ownerDocument.defaultView
-  const end = (empty: boolean, leaving = false) => {
+
+  const drop = () => {
+    const held = caret
+    caret = null
+    held?.cancel()
+    unhint?.()
+    unhint = null
+  }
+  const end = (blank: boolean, leaving = false) => {
     if (ended) return
     ended = true
-    board?.removeEventListener('pagehide', leave)
-    if (newTextStore.getState().key === key)
+    for (const stop of stops) stop()
+    drop()
+    if (isNewText(newTextStore.getState(), key)) {
       newTextStore.setState({ key: null, ringed: false })
-    if (empty) remove(leaving)
+    }
+    if (blank) remove(leaving, key)
   }
-  function leave() {
-    stop()
-    current?.cancel()
-    end(true, true)
-  }
-  const written: WriteText = (changes) => {
-    end(false)
-    return write(changes)
-  }
-  const showsKey = () => {
+  const ring = () => newTextStore.setState({ ringed: true })
+
+  /** Shows the caret or the hint once the frame shows the Text's bytes, which each reload asks again. */
+  const show = () => {
+    if (ended) return
     const iframe = shownFrame(container, key.frame)
-    return iframe !== null && shownHashOf(iframe) === key.hash
+    if (!iframe || shownHashOf(iframe) !== key.hash) return
+    if (showing === 'caret') openCaret()
+    else hint(iframe)
   }
-  const stop = () => {
-    waiting = false
-    container.removeEventListener('load', attempt, true)
-    unsubscribe()
-  }
-  function attempt() {
-    current?.cancel()
+  const openCaret = () => {
+    if (caret) return
+    unhint?.()
+    unhint = null
+    const written: WriteText = (changes, at) => {
+      end(false)
+      return write(changes, at)
+    }
     const edit = editTextInPlace(container, key, written, {
       empty: true,
-      blank: () => end(true),
+      blank: (gone) => {
+        if (caret !== edit) return
+        caret = null
+        if (gone) return reloaded()
+        if (!styling) return end(true)
+        wait()
+      },
     })
-    current = edit
+    caret = edit
     void edit.opened.then((opened) => {
-      if (!opened) {
-        // A frame on other bytes is still to reload, and one on these has had its turn.
-        if (edit !== current || !waiting || !showsKey()) return
-        stop()
+      if (caret !== edit) return
+      if (opened) {
+        ring()
+        return
+      }
+      caret = null
+      // A frame gone to other bytes is asked again there, and one still on these has had its turn.
+      const iframe = shownFrame(container, key.frame)
+      if (iframe && shownHashOf(iframe) === key.hash) end(true)
+    })
+  }
+  const hint = (iframe: HTMLIFrameElement) => {
+    if (unhint) return
+    const { opened, close } = subscribe(
+      iframe,
+      'text-hint',
+      { index: key.index, hash: key.hash },
+      () => {},
+    )
+    unhint = close
+    void opened.then((hinted) => {
+      if (unhint !== close) return
+      if (hinted) ring()
+      // Words reached it without its caret, so it is in use.
+      if (hinted === false) end(false)
+    })
+  }
+  /** Follows a page reloading under the Text, which its own write does, or ends with a frame that left. */
+  const reloaded = () => {
+    unhint = null
+    // Its own style write can reload it before its caret's end is heard.
+    if (styling) showing = 'hint'
+    if (!shownFrame(container, key.frame)) end(true)
+    else show()
+  }
+  const wait = () => {
+    showing = 'hint'
+    drop()
+    show()
+  }
+  /** Brings the caret back, once a write the field just left has landed, since its reload would take it. */
+  const reopen = async () => {
+    showing = 'caret'
+    styling = false
+    const { activeElement } = document
+    if (activeElement instanceof HTMLElement) activeElement.blur()
+    await new Promise<void>((resolve) => {
+      afterEvent(resolve)
+    })
+    await whenSettled(key.frame)
+    if (showing === 'caret') show()
+  }
+
+  const pointerdown = ({ target }: PointerEvent) => {
+    styling = inInspector(target)
+    if (styling) {
+      // An open caret may hold words, which the frame commits as the press takes its focus.
+      if (showing === 'caret' && !caret?.isOpen()) wait()
+      return
+    }
+    if (showing === 'caret') return
+    // The canvas brings the caret back on a press on the Text itself.
+    afterEvent(() => {
+      if (showing === 'hint') end(true)
+    })
+  }
+  const keydown = (event: KeyboardEvent) => {
+    if (showing === 'caret') return
+    const { key: pressed, target } = event
+    const free = !inControl(target)
+    const take = (run: () => void) => {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      run()
+    }
+    if (pressed === 'Enter') {
+      if (free) return take(() => void reopen())
+      const field = target instanceof Element && target.matches('input')
+      if (field && target.closest('[data-inspector]')) {
+        afterEvent(() => {
+          if (!ended) void reopen()
+        })
+      }
+      return
+    }
+    if (pressed === 'Escape') {
+      if (free) return take(() => end(true))
+      // A menu or a picker closes on its own first.
+      if (target instanceof Element && !target.closest(PORTAL)) {
+        afterEvent(() => end(true))
+      }
+      return
+    }
+    if (!free) return
+    const unplaces =
+      pressed.toLowerCase() === 'z' &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.shiftKey &&
+      key.hash === placed.hash
+    if (pressed === 'Delete' || pressed === 'Backspace' || unplaces) {
+      take(() => end(true))
+    }
+  }
+  const pagehide = () => end(true, true)
+  const removal = new MutationObserver(() => {
+    if (!shownFrame(container, key.frame)) end(true)
+  })
+
+  newTextStore.setState({ key, ringed: false })
+  board.addEventListener('pointerdown', pointerdown, true)
+  board.addEventListener('keydown', keydown, true)
+  board.addEventListener('pagehide', pagehide)
+  // A load does not bubble, so a frame reloading is caught on the way down.
+  container.addEventListener('load', show, true)
+  removal.observe(container, { childList: true, subtree: true })
+  const stops = [
+    () => removal.disconnect(),
+    () => board.removeEventListener('pointerdown', pointerdown, true),
+    () => board.removeEventListener('keydown', keydown, true),
+    () => board.removeEventListener('pagehide', pagehide),
+    () => container.removeEventListener('load', show, true),
+    selection.subscribe(({ element }) => {
+      if (element?.frame !== key.frame || element.index !== key.index) {
         end(true)
         return
       }
-      // An edit opening after a later load, or after the wait ended, is stale.
-      if (edit !== current || !waiting) {
-        edit.cancel()
-        return
-      }
-      newTextStore.setState({ ringed: true })
-      stop()
-    })
-  }
-  const unsubscribe = selection.subscribe(({ element }) => {
-    if (element?.frame === key.frame && element.index === key.index) return
-    stop()
-    end(true)
-  })
-  // A load does not bubble, so a frame reloading is caught on the way down.
-  container.addEventListener('load', attempt, true)
-  board?.addEventListener('pagehide', leave)
-  attempt()
+      key = element
+      show()
+    }),
+    subscribeShown((changed) => {
+      if (changed !== shownFrame(container, key.frame)) return
+      if (shownHashOf(changed) === null) reloaded()
+      else show()
+    }),
+    newTextStore.subscribe((state) => {
+      if (!isNewText(state, key)) end(false)
+    }),
+    modeStore.subscribe(({ mode, tool }) => {
+      if (mode !== 'edit' || tool !== 'move') end(true)
+    }),
+  ]
+  show()
   return {
-    cancel: () => {
-      stop()
-      current?.cancel()
-      end(true)
+    cancel: () => end(true),
+    isOpen: () => !ended && (showing === 'hint' || caret?.isOpen() === true),
+    caretAt: async (at) => {
+      if (showing === 'hint') {
+        await reopen()
+        return true
+      }
+      return (await caret?.caretAt(at)) ?? false
     },
-    isOpen: () => current?.isOpen() ?? false,
-    caretAt: (at) => current?.caretAt(at) ?? Promise.resolve(false),
   }
 }

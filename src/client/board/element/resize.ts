@@ -30,8 +30,8 @@ import { type ElementKey, lastWritten, sharesIndices } from '../selection'
 import type { GroupMember, MemberEdit } from './group'
 import { holdThrough } from './held'
 import { hasBox, heldGhost, heldMeasures, previewStep } from './measures'
+import { isNewText, newTextStore } from './new-text'
 import { offsetDeclarations, redrawnAt } from './offsets'
-import { isNewText, newTextStore } from './text-in-place'
 
 /** What a corner drag's write reads off the element it resizes. */
 export type ResizeTarget = Pick<ResizeRead, 'kind' | 'inset'> &

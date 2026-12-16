@@ -26,9 +26,10 @@ import {
 } from '../selection'
 import { heldOutline, holdOutline, holdThrough } from './held'
 import { holdAtPaint, previewStep } from './measures'
+import { newTextStore } from './new-text'
 import { ElementGhosts, ElementOverlay } from './overlay'
 import { rotatingStore } from './rotate'
-import { editingTextStore, newTextStore } from './text-in-place'
+import { editingTextStore } from './text-in-place'
 import { trees } from './tree'
 
 const HASH = 'c'.repeat(64)

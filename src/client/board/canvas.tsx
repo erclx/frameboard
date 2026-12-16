@@ -216,7 +216,7 @@ export function Canvas({
   const picks = useRef(0)
   // Kept, since a double-click's first press selects the frame before it arrives.
   const pressedOn = useRef<ElementKey | null>(null)
-  // The in-place text edit open or waiting on a frame's reload, which a press inside keeps.
+  // The in-place text edit open or waiting, on a frame's reload or with a placed Text on the inspector, which a press inside keeps.
   const editing = useRef<{ key: ElementKey; edit: TextEditing } | null>(null)
   useEffect(
     () => () => {
@@ -842,14 +842,14 @@ export function Canvas({
   ): Promise<boolean> => {
     if (!layer) return Promise.resolve(false)
     // A text with a break carries its white-space beside it, as one undo step.
-    const write: WriteText = ([change, ...rest]) =>
+    const write: WriteText = ([change, ...rest], at) =>
       !change
         ? Promise.resolve(false)
         : rest.length === 0
-          ? writeElement(page.ref, key, change)
+          ? writeElement(page.ref, at, change)
           : writeElements(
               page.ref,
-              [change, ...rest].map((each) => ({ key, change: each })),
+              [change, ...rest].map((each) => ({ key: at, change: each })),
             )
     editing.current?.edit.cancel()
     editing.current = null
@@ -861,9 +861,9 @@ export function Canvas({
           key,
           write,
           selectionStore,
-          (leaving) => {
-            if (leaving) deleteOnLeave(key, unused)
-            else void deleteElement(page.ref, key, { unused })
+          (leaving, at) => {
+            if (leaving) deleteOnLeave(at, unused)
+            else void deleteElement(page.ref, at, { unused })
           },
         ),
       }

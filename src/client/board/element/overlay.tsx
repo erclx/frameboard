@@ -28,6 +28,7 @@ import { hasBox, useGhosts, useMeasures } from './measures'
 import { useLiveMedia } from './media'
 import { MediaBar } from './media-bar'
 import { ModelHandles } from './model-handles/handles'
+import { isNewText, newTextStore } from './new-text'
 import {
   drawsOverflow,
   droppedOnLeave,
@@ -35,7 +36,7 @@ import {
   pictureUrl,
 } from './overflow'
 import { rotatingStore } from './rotate'
-import { editingTextStore, isNewText, newTextStore } from './text-in-place'
+import { editingTextStore } from './text-in-place'
 import { useElementTree, useHolder } from './tree'
 import { TurnSurface } from './turn-surface'
 

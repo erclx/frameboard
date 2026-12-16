@@ -6,12 +6,19 @@ import { frameOf } from '@/test/board'
 import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
 import type { ElementChange } from '../inspector/element/write'
-import { createSelectionStore, selectElement } from '../selection'
+import { modeStore } from '../mode'
+import {
+  awaitHash,
+  createSelectionStore,
+  type ElementKey,
+  select,
+  selectElement,
+} from '../selection'
+import { keepNewText, newTextStore } from './new-text'
 import {
   editingTextStore,
   editTextInPlace,
   editTextWhenShown,
-  newTextStore,
   pressInEdit,
 } from './text-in-place'
 
@@ -28,7 +35,7 @@ afterEach(() => {
   vi.useRealTimers()
   container?.remove()
   container = undefined
-  newTextStore.setState({ key: null })
+  newTextStore.setState({ key: null, ringed: false })
 })
 
 /** A page that announces its bytes and then answers nothing. */
@@ -879,6 +886,7 @@ describe('editTextWhenShown on a placed Text', () => {
     return {
       ...mounted,
       key,
+      selection,
       heading,
       edit,
       changes,
@@ -962,11 +970,12 @@ describe('editTextWhenShown on a placed Text', () => {
     expect(removed()).toBe(0)
   })
 
-  it('removes it once when the frame reloads under it', async () => {
-    const { iframe, edit, leaving } = await placed()
+  it('removes it once when a reload to another writer’s bytes drops the selection', async () => {
+    const { iframe, selection, edit, leaving } = await placed()
 
     await show(iframe, source('<h1></h1>', HASH))
     await settled(iframe)
+    select(selection, 'studio/home', [FRAME])
 
     expect(leaving).toEqual([false])
     expect(edit.isOpen()).toBe(false)
@@ -1008,6 +1017,298 @@ describe('editTextWhenShown on a placed Text', () => {
     press(heading, 'Escape')
 
     await expect.poll(() => leaving).toEqual([false])
+  })
+})
+
+describe('editTextWhenShown waiting on the inspector', () => {
+  const STYLED = 'e'.repeat(64)
+  let aside: HTMLElement | undefined
+
+  afterEach(() => {
+    aside?.remove()
+    aside = undefined
+  })
+
+  /** The inspector's panel holding a size field, beside a menu it opened outside the panel. */
+  function inspector() {
+    aside = document.createElement('section')
+    aside.innerHTML =
+      '<aside data-inspector><p>Typography</p><input aria-label="Font size"></aside><div data-base-ui-portal><div role="menu"><button>Bold</button></div></div><main>Canvas</main>'
+    document.body.append(aside)
+    const held = (selector: string) => {
+      const found = aside?.querySelector<HTMLElement>(selector)
+      if (!found) throw new Error(`No ${selector} drawn`)
+      return found
+    }
+    return {
+      panel: held('p'),
+      field: held('input'),
+      menuItem: held('button'),
+      canvas: held('main'),
+    }
+  }
+
+  /** Presses a part of the board as a pointer does, which takes the focus the frame held. */
+  function pressOn(target: HTMLElement) {
+    target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    const { activeElement } = document
+    if (activeElement instanceof HTMLElement) activeElement.blur()
+    if (target instanceof HTMLInputElement) target.focus()
+  }
+  /** Presses a key on the board, answering whether it was taken from what it went to. */
+  function keyOn(
+    target: HTMLElement,
+    key: string,
+    over: KeyboardEventInit = {},
+  ) {
+    return !target.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...over,
+      }),
+    )
+  }
+  const afterPress = () => new Promise((resolve) => setTimeout(resolve))
+  const hinted = (iframe: HTMLIFrameElement) => {
+    const heading = iframe.contentDocument?.querySelector('h1')
+    return heading ? getComputedStyle(heading, '::before').content : undefined
+  }
+  const typing = (iframe: HTMLIFrameElement) =>
+    iframe.contentDocument?.querySelector('h1')?.hasAttribute(EDITING)
+  const HINT = '"Type something"'
+
+  /** An empty heading placed and open for typing, then left for `target` in the inspector. */
+  async function waiting(part: 'panel' | 'field' | 'menuItem' = 'field') {
+    const board = inspector()
+    const mounted = await mount()
+    const key = { ...KEY, hash: NEXT }
+    const selection = createSelectionStore()
+    selectElement(selection, 'studio/home', key)
+    const written: { changes: readonly ElementChange[]; key: ElementKey }[] = []
+    const removed: { leaving: boolean; key: ElementKey }[] = []
+    const edit = editTextWhenShown(
+      mounted.container,
+      key,
+      async (changes, at) => {
+        written.push({ changes, key: at })
+        return true
+      },
+      selection,
+      (leaving, at) => {
+        removed.push({ leaving, key: at })
+      },
+    )
+    const { iframe } = mounted
+    await show(iframe, source('<h1></h1>', NEXT))
+    await expect.poll(() => edit.isOpen()).toBe(true)
+    pressOn(board[part])
+    await expect.poll(() => typing(iframe)).toBe(false)
+    await expect.poll(() => hinted(iframe)).toBe(HINT)
+    /** Lands a style the inspector wrote, which reloads the frame at other bytes. */
+    const styled = async (hash = STYLED) => {
+      selectElement(selection, 'studio/home', { ...key, hash })
+      await show(iframe, source('<h1 style="font-size: 40px"></h1>', hash))
+    }
+    return { ...board, iframe, selection, edit, key, written, removed, styled }
+  }
+
+  it.each(['panel', 'field', 'menuItem'] as const)(
+    'keeps the Text under its hint, ringed with no caret, on a press on the %s',
+    async (part) => {
+      const { edit, removed } = await waiting(part)
+
+      expect(removed).toEqual([])
+      expect(edit.isOpen()).toBe(true)
+      expect(newTextStore.getState().ringed).toBe(true)
+    },
+  )
+
+  it('shows the hint again at the bytes a style left', async () => {
+    const { iframe, styled, removed } = await waiting()
+
+    await styled()
+
+    await expect.poll(() => hinted(iframe)).toBe(HINT)
+    expect(typing(iframe)).toBe(false)
+    expect(removed).toEqual([])
+  })
+
+  it('brings the caret back on Enter in a field, once the style it wrote shows', async () => {
+    const { iframe, field, edit, styled, written, removed } = await waiting()
+    const done = awaitHash(FRAME)
+
+    keyOn(field, 'Enter')
+    await afterPress()
+    expect(typing(iframe)).toBe(false)
+    await styled()
+    done()
+
+    await expect.poll(() => typing(iframe)).toBe(true)
+    const heading = iframe.contentDocument?.querySelector('h1')
+    if (!heading) throw new Error('No Text drawn')
+    heading.textContent = 'Hello'
+    press(heading, 'Escape')
+    await expect.poll(() => written).toHaveLength(1)
+    expect(written[0]).toEqual({
+      changes: [{ kind: 'text', value: 'Hello' }],
+      key: { ...KEY, hash: STYLED },
+    })
+    expect(removed).toEqual([])
+    expect(edit.isOpen()).toBe(false)
+  })
+
+  it('brings the caret back on Enter with no field focused', async () => {
+    const { iframe } = await waiting('panel')
+
+    expect(keyOn(document.body, 'Enter')).toBe(true)
+
+    await expect.poll(() => typing(iframe)).toBe(true)
+  })
+
+  it('brings the caret back on a press on the Text, which the canvas hands it', async () => {
+    const { iframe, canvas, edit, removed } = await waiting()
+
+    pressOn(canvas)
+    await edit.caretAt({ x: 5, y: 5 })
+
+    await expect.poll(() => typing(iframe)).toBe(true)
+    expect(removed).toEqual([])
+  })
+
+  it('leaves Enter in a menu to the menu', async () => {
+    const { iframe, menuItem } = await waiting()
+
+    expect(keyOn(menuItem, 'Enter')).toBe(false)
+    await afterPress()
+
+    expect(typing(iframe)).toBe(false)
+  })
+
+  it('removes it at the bytes the last style left on a press on the canvas', async () => {
+    const { canvas, styled, removed } = await waiting()
+    await styled()
+
+    pressOn(canvas)
+
+    await expect
+      .poll(() => removed)
+      .toEqual([{ leaving: false, key: { ...KEY, hash: STYLED } }])
+    expect(newTextStore.getState().key).toBeNull()
+  })
+
+  it('removes it on Escape though a field holds focus, after the field had its turn', async () => {
+    const { field, removed } = await waiting()
+
+    expect(keyOn(field, 'Escape')).toBe(false)
+    expect(removed).toEqual([])
+
+    await expect.poll(() => removed).toHaveLength(1)
+  })
+
+  it('leaves Escape in an open menu to the menu', async () => {
+    const { menuItem, removed } = await waiting()
+
+    keyOn(menuItem, 'Escape')
+    await afterPress()
+
+    expect(removed).toEqual([])
+  })
+
+  it.each([
+    ['Escape', {}],
+    ['Delete', {}],
+    ['Backspace', {}],
+    ['z', { ctrlKey: true }],
+  ])('removes it alone on %s with no field focused', async (pressed, over) => {
+    const { removed } = await waiting('panel')
+
+    expect(keyOn(document.body, pressed, over)).toBe(true)
+
+    expect(removed).toHaveLength(1)
+  })
+
+  it('leaves an undo of a style it was given to the board', async () => {
+    const { styled, removed } = await waiting('panel')
+    await styled()
+
+    expect(keyOn(document.body, 'z', { ctrlKey: true })).toBe(false)
+
+    expect(removed).toEqual([])
+  })
+
+  it('leaves a key in a field to the field', async () => {
+    const { field, removed } = await waiting()
+
+    expect(keyOn(field, 'Backspace')).toBe(false)
+
+    expect(removed).toEqual([])
+  })
+
+  it.each([
+    [
+      'the page switches',
+      ({ edit }: Awaited<ReturnType<typeof waiting>>) => edit.cancel(),
+    ],
+    ['another tool is picked', () => modeStore.setState({ tool: 'shape' })],
+    [
+      'its frame leaves',
+      ({ iframe }: { iframe: HTMLElement }) => iframe.remove(),
+    ],
+  ])('removes it once when %s', async (_name, leave) => {
+    const held = await waiting()
+
+    leave(held)
+    await expect.poll(() => held.removed).toHaveLength(1)
+    modeStore.setState({ tool: 'move' })
+
+    held.edit.cancel()
+    expect(held.removed).toEqual([{ leaving: false, key: held.key }])
+  })
+
+  it('removes it marked as leaving when the board closes', async () => {
+    const { removed, key } = await waiting()
+
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+
+    expect(removed).toEqual([{ leaving: true, key }])
+  })
+
+  it('keeps it once the Text field writes words in it', async () => {
+    const { key, edit, removed } = await waiting()
+
+    keepNewText(key)
+
+    expect(edit.isOpen()).toBe(false)
+    expect(removed).toEqual([])
+  })
+
+  it('waits from a press that lands before its caret opens', async () => {
+    const { field } = inspector()
+    const { container, iframe } = await mount()
+    const key = { ...KEY, hash: NEXT }
+    const selection = createSelectionStore()
+    selectElement(selection, 'studio/home', key)
+    let removed = 0
+    const edit = editTextWhenShown(
+      container,
+      key,
+      recorder().write,
+      selection,
+      () => {
+        removed += 1
+      },
+    )
+
+    pressOn(field)
+    await show(iframe, source('<h1></h1>', NEXT))
+
+    await expect.poll(() => hinted(iframe)).toBe(HINT)
+    expect(typing(iframe)).toBe(false)
+    expect(document.activeElement).toBe(field)
+    expect(removed).toBe(0)
+    edit.cancel()
   })
 })
 

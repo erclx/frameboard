@@ -4,6 +4,7 @@ import type { EditResult } from '@/shared/records/edit'
 
 import { shownHashOf } from '../../bridge/shown'
 import { WaitDropped, whenFree } from '../../claims/waiting'
+import { keepNewText } from '../../element/new-text'
 import { catchUpTree, trees } from '../../element/tree'
 import { liveIframe, stampRenderedHash } from '../../frame-dom'
 import { noteTextSize } from '../../place/tool'
@@ -188,6 +189,7 @@ export function writeElement(
   change: ElementChange,
   deps: WriteDeps = {},
 ): Promise<boolean> {
+  if (change.kind === 'text' && change.value.trim() !== '') keepNewText(key)
   return sendElement(
     page,
     key,
