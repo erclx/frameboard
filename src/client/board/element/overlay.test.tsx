@@ -43,7 +43,7 @@ let layer: HTMLDivElement | undefined
 
 afterEach(() => {
   act(() => holdOutline(null))
-  act(() => newTextStore.setState({ key: null }))
+  act(() => newTextStore.setState({ key: null, ringed: false }))
   act(() => editingTextStore.setState({ key: null }))
   act(() => clear(selectionStore))
   layer?.remove()
@@ -823,18 +823,46 @@ describe('ElementOverlay', () => {
       expect(chip(drawn)).toHaveTextContent(size)
     })
 
-    it('draws the box of a placed Text open for typing with no outline, marks, or chip', async () => {
-      act(() =>
-        newTextStore.setState({
-          key: { frame: HERO.ref, index: 3, hash: HASH },
-        }),
+    describe('a placed Text not yet used', () => {
+      const key = { frame: HERO.ref, index: 3, hash: HASH }
+      const placed = (ringed: boolean, hash = HASH) =>
+        act(() => newTextStore.setState({ key: { ...key, hash }, ringed }))
+
+      it('draws no outline, marks, or chip until its first caret', async () => {
+        placed(false)
+
+        const drawn = await selecting('<h1>Hello, world</h1>')
+
+        expect(outline(drawn)?.style.outline).toBe('none')
+        expect(marks(drawn)).toBe(0)
+        expect(chip(drawn)).toBeNull()
+      })
+
+      it.each([
+        ['while it waits with no caret', null],
+        ['while it holds the caret', key],
+        [
+          'at the bytes a style set before the first letter left',
+          null,
+          'd'.repeat(64),
+        ],
+      ])(
+        'takes the edit ring alone %s',
+        async (_name, caret, hash?: string) => {
+          placed(true, hash)
+          act(() => editingTextStore.setState({ key: caret }))
+
+          const drawn = await selecting('<h1>Hello, world</h1>')
+
+          expect(outline(drawn)).toHaveAttribute('data-element-editing')
+          expect(outline(drawn)?.style.outline).toContain('solid')
+          expect(outline(drawn)?.style.outlineOffset).toBe(
+            'calc(3px / var(--zoom, 1))',
+          )
+          expect(marks(drawn)).toBe(0)
+          expect(chip(drawn)).toBeNull()
+        },
       )
-
-      const drawn = await selecting('<h1>Hello, world</h1>')
-
-      expect(outline(drawn)?.style.outline).toBe('none')
-      expect(marks(drawn)).toBe(0)
-      expect(chip(drawn)).toBeNull()
     })
 
     it('draws the plain outline with a light hairline just outside it', async () => {
@@ -869,11 +897,12 @@ describe('ElementOverlay', () => {
       act(() =>
         newTextStore.setState({
           key: { frame: HERO.ref, index: 3, hash: HASH },
+          ringed: true,
         }),
       )
       const drawn = await selecting('<h1>Hello, world</h1>')
 
-      act(() => newTextStore.setState({ key: null }))
+      act(() => newTextStore.setState({ key: null, ringed: false }))
 
       expect(outline(drawn)?.style.outline).toContain('solid')
       expect(marks(drawn)).toBe(4)

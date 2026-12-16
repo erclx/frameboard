@@ -226,12 +226,27 @@ export function framePoint(
 }
 
 /**
- * The placed Text open for typing or waiting on its frame, which draws a
- * caret alone, with no outline, marks, or chip, until its edit ends.
+ * The placed Text not yet used, from its insert until its edit ends, which
+ * takes no marks or chip. Its writes move its hash and never its index.
  */
-export const newTextStore = createStore<{ key: ElementKey | null }>()(() => ({
-  key: null,
-}))
+export const newTextStore = createStore<{
+  key: ElementKey | null
+  /** Whether it takes the edit ring, from its first caret on, since its box is nothing until the hint draws. */
+  ringed: boolean
+}>()(() => ({ key: null, ringed: false }))
+
+/** Whether `key` names the placed Text not yet used, whatever its writes left its hash at. */
+export function isNewText(
+  { key: placed }: { key: ElementKey | null },
+  key: ElementKey | null,
+): boolean {
+  return (
+    placed !== null &&
+    key !== null &&
+    placed.frame === key.frame &&
+    placed.index === key.index
+  )
+}
 
 /**
  * Opens a placed Text, empty, once its frame shows the key's bytes. It ends
@@ -248,14 +263,14 @@ export function editTextWhenShown(
   let current: TextEdit | null = null
   let waiting = true
   let ended = false
-  newTextStore.setState({ key })
+  newTextStore.setState({ key, ringed: false })
   const board = container.ownerDocument.defaultView
   const end = (empty: boolean, leaving = false) => {
     if (ended) return
     ended = true
     board?.removeEventListener('pagehide', leave)
     if (newTextStore.getState().key === key)
-      newTextStore.setState({ key: null })
+      newTextStore.setState({ key: null, ringed: false })
     if (empty) remove(leaving)
   }
   function leave() {
@@ -292,8 +307,12 @@ export function editTextWhenShown(
         return
       }
       // An edit opening after a later load, or after the wait ended, is stale.
-      if (edit !== current || !waiting) edit.cancel()
-      else stop()
+      if (edit !== current || !waiting) {
+        edit.cancel()
+        return
+      }
+      newTextStore.setState({ ringed: true })
+      stop()
     })
   }
   const unsubscribe = selection.subscribe(({ element }) => {

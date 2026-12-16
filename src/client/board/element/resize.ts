@@ -31,7 +31,7 @@ import type { GroupMember, MemberEdit } from './group'
 import { holdThrough } from './held'
 import { hasBox, heldGhost, heldMeasures, previewStep } from './measures'
 import { offsetDeclarations, redrawnAt } from './offsets'
-import { newTextStore } from './text-in-place'
+import { isNewText, newTextStore } from './text-in-place'
 
 /** What a corner drag's write reads off the element it resizes. */
 export type ResizeTarget = Pick<ResizeRead, 'kind' | 'inset'> &
@@ -49,14 +49,7 @@ function drawsLive(container: ParentNode, ref: string): boolean {
  * null for one locked, not measured, or a placed Text still open for typing.
  */
 function heldHandles(container: ParentNode, key: ElementKey) {
-  const typing = newTextStore.getState().key
-  if (
-    typing?.frame === key.frame &&
-    typing.index === key.index &&
-    typing.hash === key.hash
-  ) {
-    return null
-  }
+  if (isNewText(newTextStore.getState(), key)) return null
   if (!drawsLive(container, key.frame)) return null
   const member = heldMeasures([key])?.[0]
   return member && !member.locked ? member : null
