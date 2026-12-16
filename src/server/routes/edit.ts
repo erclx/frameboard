@@ -231,6 +231,8 @@ const removeSchema = z.union([
     hash: z.string().regex(/^[0-9a-f]{64}$/),
     /** The centering the element's insert answered, taken back in the same step where the shape still states it. */
     uncenter: centeredSchema.optional(),
+    /** The step the insert of an element never used answered, which goes with this one where the frame reads as it did before both. */
+    step: z.int().min(0).optional(),
   }),
   z.object({
     ref: z.string().min(1).max(1024),
@@ -684,18 +686,21 @@ export function editRoutes(
     const journal = history.journal()
     journal.inserted(frame.path, ref, result.span)
     if (result.parent) journal.element(frame.path, ref, result.parent)
+    const isText = element?.kind === 'text'
     history.record({
       id: journal.id,
       changes: journal.changes,
       page: null,
       frames: [ref],
+      ...(isText ? { placedOn: body.hash } : {}),
     })
     await follow(frame, body.hash, result.hash, result.remap)
     const data: InsertResult = {
       ref,
       index: result.index,
       hash: result.hash,
-      ...(result.centered ? { centered: result.centered } : {}),
+      ...(isText && result.centered ? { centered: result.centered } : {}),
+      ...(isText ? { step: journal.id } : {}),
     }
     return c.json({ ok: true, data })
   })
@@ -753,12 +758,14 @@ export function editRoutes(
     }
     const journal = history.journal()
     journal.deletedElement(frame.path, ref, result.span, result.shape)
-    history.record({
+    const removal = {
       id: journal.id,
       changes: journal.changes,
       page: null,
       frames: [ref],
-    })
+    }
+    if (body.step === undefined) history.record(removal)
+    else history.recordUnused(removal, body.step, result.hash)
     await follow(frame, body.hash, result.hash, result.remap)
     const data: RemoveResult = { ref, hash: result.hash }
     return c.json({ ok: true, data })

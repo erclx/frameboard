@@ -18,7 +18,6 @@ import {
 import { type ElementSpan, relocate, spanText } from './element-span'
 import { hideElement, type MayShow } from './hide'
 import {
-  type CenteredPlaced,
   ensureViewerScript,
   type ExtractedElement,
   extractElement,
@@ -35,6 +34,7 @@ import {
 import type { Crossed } from './move'
 import { type PartChange, writePartRule } from './part-rule'
 import {
+  type Placed,
   type PlacedSize,
   placeElement,
   type PlaceFacts,
@@ -309,7 +309,7 @@ export type FrameFileInsert =
  * source, as `placeElement` does, so the cascade facts it reads are the
  * inserted source's own.
  */
-export type PlaceInserted = (html: string, index: number) => CenteredPlaced
+export type PlaceInserted = (html: string, index: number) => Placed
 
 /**
  * Writes one new element, refusing a moved hash with no search, since the

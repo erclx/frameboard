@@ -16,7 +16,7 @@ export const editResultSchema = z.object({
 
 export type EditResult = z.infer<typeof editResultSchema>
 
-/** The centering a Text wrote on the empty shape it landed in, which a removal of it unused takes back. */
+/** What a Text wrote on what holds it, centering itself in an empty shape or anchoring to it, which a removal of it unused takes back. */
 export const centeredSchema = z.object({
   /** The shape's index in the file as written. */
   index: z.int().min(0),
@@ -24,7 +24,12 @@ export const centeredSchema = z.object({
   declarations: z
     .array(
       z.object({
-        property: z.enum(['display', 'align-items', 'justify-content']),
+        property: z.enum([
+          'display',
+          'align-items',
+          'justify-content',
+          'position',
+        ]),
         value: z.string().max(64),
         was: z.string().max(256).optional(),
       }),
@@ -42,8 +47,10 @@ export const insertResultSchema = z.object({
   hash,
   /** Each copy several copies landed, in file order, with `index` the last. */
   indexes: z.array(z.int().min(0)).optional(),
-  /** The shape a Text centered itself in, absent when it wrote nothing there. */
+  /** The shape a Text centered itself in or anchors to, absent when it wrote nothing there. */
   centered: centeredSchema.optional(),
+  /** The undo step a Text's insert recorded, which a removal of it unused names. */
+  step: z.int().min(0).optional(),
 })
 
 export type InsertResult = z.infer<typeof insertResultSchema>

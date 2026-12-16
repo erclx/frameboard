@@ -1154,18 +1154,13 @@ const CENTERING = [
   { property: 'justify-content', value: 'center' },
 ] as const
 
-/** A placement, with the centering it added to the shape it went in. */
-export type CenteredPlaced =
-  | (Extract<Placed, { ok: true }> & { readonly centered?: Centered })
-  | EditRefused
-
 /**
  * Centers a text just placed into an empty `div`, as a drawn shape is, both
  * ways in the shape's flow, with no margin on the text, leaving a parent that
  * holds anything else as it was. Answers what it added to the shape.
  */
-export function centerInShape(source: string, index: number): CenteredPlaced {
-  const unchanged: CenteredPlaced = {
+export function centerInShape(source: string, index: number): Placed {
+  const unchanged: Placed = {
     ok: true,
     html: source,
     spans: [],
@@ -1217,17 +1212,28 @@ export function centerInShape(source: string, index: number): CenteredPlaced {
 }
 
 /**
- * Takes back the centering an unused Text left on its shape, dropping only a
- * declaration the shape still states as written, null where none is.
+ * Takes back what an unused Text wrote on what held it, dropping only a
+ * declaration still stated as written, null where none is. An anchor another
+ * placed element took up since stays.
  */
 export function uncenterShape(
   source: string,
   { index, declarations }: Centered,
 ): Placed | null {
-  const shape = parseFrame(source).elements[index]
-  const style = shape ? (rawAttribute(source, shape, 'style') ?? '') : ''
+  const { elements } = parseFrame(source)
+  const shape = elements[index]
+  const styleOf = (element: Element) =>
+    rawAttribute(source, element, 'style') ?? ''
+  const style = shape ? styleOf(shape) : ''
+  const inside = shape
+    ? elements.slice(index + 1, index + 1 + descendants(shape))
+    : []
+  const anchors = inside.some((element) =>
+    declaredValues(styleOf(element), 'position').includes('absolute'),
+  )
   const left = declarations.flatMap(({ property, value, was = '' }) =>
-    declaredValues(style, property).at(-1) === value
+    declaredValues(style, property).at(-1) === value &&
+    !(property === 'position' && anchors)
       ? [{ property, value: was }]
       : [],
   )

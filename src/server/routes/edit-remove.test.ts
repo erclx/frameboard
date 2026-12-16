@@ -40,7 +40,7 @@ describe('POST /api/frames/remove', () => {
 
   const remove = (body: unknown) => send('remove', body)
 
-  function send(route: 'remove' | 'insert', body: unknown) {
+  function send(route: 'remove' | 'insert' | 'edit', body: unknown) {
     return editRoutes(
       board.root,
       {
@@ -144,6 +144,105 @@ describe('POST /api/frames/remove', () => {
       await remove({ ...removal, uncenter: undefined })
 
       expect(read()).toContain('justify-content: center')
+    })
+  })
+
+  describe('a Text left unused', () => {
+    const BODY = 4
+
+    /** Places a Text the way the tool does, answering what its removal sends. */
+    async function placed(at?: { left: number; top: number }, parent = BODY) {
+      const answer = await send('insert', {
+        ref: HERO,
+        hash: hash(),
+        parent,
+        before: null,
+        element: { kind: 'text', size: '32px' },
+        ...(at ? { at } : {}),
+      })
+      const { data } = (await answer.json()) as { data: InsertResult }
+      return (over: object = {}) =>
+        remove({
+          ref: HERO,
+          index: data.index,
+          hash: hash(),
+          uncenter: data.centered,
+          step: data.step,
+          ...over,
+        })
+    }
+    const style = (index: number, value: string) =>
+      send('edit', {
+        ref: HERO,
+        index,
+        hash: hash(),
+        change: { kind: 'style', property: 'font-size', value },
+      })
+    const textIndex = () =>
+      parseFrame(read()).elements.findIndex((element) =>
+        element.attrs.some(({ value }) => value === 'Text'),
+      )
+
+    it('leaves the file and the undo stack as they were', async () => {
+      await style(HEADLINE, '20px')
+      const before = read()
+
+      const unused = await placed({ left: 40, top: 30 })
+      const response = await unused()
+
+      expect(response.status).toBe(200)
+      expect(read()).toBe(before)
+      expect(history.counts()).toEqual({ undo: 1, redo: 0 })
+    })
+
+    it('takes the styling set before the first letter with it', async () => {
+      const before = read()
+      const unused = await placed({ left: 40, top: 30 })
+      await style(textIndex(), '40px')
+      await style(textIndex(), '48px')
+      await history.undo()
+
+      await unused()
+
+      expect(read()).toBe(before)
+      expect(history.counts()).toEqual({ undo: 0, redo: 0 })
+    })
+
+    it('takes the anchor it wrote on a shape back too', async () => {
+      agentWrites(
+        read().replace('<h1', '<div style="display: flex"><b>a</b></div><h1'),
+      )
+      const before = read()
+      const unused = await placed({ left: 4, top: 5 }, HEADLINE)
+      expect(read()).toContain(
+        '<div style="display: flex; position: relative">',
+      )
+
+      await unused()
+
+      expect(read()).toBe(before)
+      expect(history.counts().undo).toBe(0)
+    })
+
+    it('leaves the step it always did once an agent changed the frame', async () => {
+      const unused = await placed({ left: 40, top: 30 })
+      agentWrites(read().replace('hero</h1>', 'Agent</h1>'))
+
+      await unused()
+
+      expect(read()).toContain('Agent</h1>')
+      expect(read()).not.toContain('data-name="Text"')
+      expect(history.counts().undo).toBe(2)
+    })
+
+    it('leaves the step it always did with none named, or one no longer there', async () => {
+      const named = await placed({ left: 40, top: 30 })
+      await named({ step: undefined })
+      expect(history.counts().undo).toBe(2)
+
+      const gone = await placed({ left: 40, top: 30 })
+      await gone({ step: 999 })
+      expect(history.counts().undo).toBe(4)
     })
   })
 

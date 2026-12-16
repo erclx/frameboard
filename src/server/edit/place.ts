@@ -2,6 +2,7 @@ import { splitTopLevel } from '@/server/checks/cascade'
 import { isComponentName } from '@/shared/components'
 import { SHOWN_DISPLAY_ATTRIBUTE } from '@/shared/element-marks'
 import type { Mirrored } from '@/shared/frame-bridge/live-element'
+import type { Centered } from '@/shared/records/edit'
 
 import { type Element, hasTag, parseFrame } from './address'
 import {
@@ -90,6 +91,8 @@ export type Placed =
       readonly spans: readonly ElementSpan[]
       /** The sizes a placement wrote, so back in flow can name them to drop. */
       readonly sized: readonly PlacedSize[]
+      /** What it wrote on the parent for the element's own sake, which a Text taken out unused takes back. */
+      readonly centered?: Centered
     }
   | EditRefused
 
@@ -292,6 +295,7 @@ export function placeElement(
   const spans: ElementSpan[] = []
   let html = source
   const parentDeclarations: StyleDeclaration[] = []
+  let centered: Centered | undefined
   if (spot && !FRAME_ROOTS.has(parent.tagName)) {
     if (isStatic(factsOf(parent))) {
       const anchored = reanchored(parent, element, factsOf)
@@ -301,7 +305,14 @@ export function placeElement(
           `a positioned <${parent.tagName}> would move the <${anchored.tagName}> anchored above it, so nothing was written`,
         )
       }
-      parentDeclarations.push({ property: 'position', value: 'relative' })
+      const anchor = { property: 'position', value: 'relative' } as const
+      parentDeclarations.push(anchor)
+      const style = rawAttribute(source, parent, 'style') ?? ''
+      const was = declaredValues(style, 'position').at(-1)
+      centered = {
+        index: at.get(parent) ?? 0,
+        declarations: [{ ...anchor, ...(was === undefined ? {} : { was }) }],
+      }
     }
   }
   if (!spot && !FRAME_ROOTS.has(parent.tagName)) {
@@ -379,7 +390,13 @@ export function placeElement(
   const written = writeTag(html, index, declarations, box)
   if (!written.ok) return written
   spans.push(written.span)
-  return { ok: true, html: written.html, spans, sized }
+  return {
+    ok: true,
+    html: written.html,
+    spans,
+    sized,
+    ...(centered ? { centered } : {}),
+  }
 }
 
 export type Stood = { readonly ok: true; readonly html: string } | EditRefused
