@@ -8,7 +8,7 @@ import { request } from '../bridge/channel'
 import { shownHashOf } from '../bridge/shown'
 import { WaitDropped } from '../claims/waiting'
 import { askThroughReload } from '../element/through-reload'
-import { catchUpTree } from '../element/tree'
+import { catchUpTree, treeOf } from '../element/tree'
 import { liveIframe } from '../frame-dom'
 import { inFrameTurn, type Landed, sentence } from '../inspector/element/write'
 import {
@@ -20,19 +20,27 @@ import {
 } from '../selection'
 import type { PlaceDeps } from './write'
 
-/** Where a container's children stand with it gone, as the frame showing its bytes draws them, empty where none does. */
+/** Where a container's children stand with it gone, null where no page showing its bytes answers. */
 async function placesWithout({
   frame,
   hash,
   index,
-}: ElementKey): Promise<UnwrapPlace[]> {
-  const places = await askThroughReload(frame, async () => {
+}: ElementKey): Promise<UnwrapPlace[] | null> {
+  return askThroughReload(frame, async () => {
     const iframe = liveIframe(frame)
     return iframe && shownHashOf(iframe) === hash
       ? request(iframe, 'unwrap-places', { index, hash })
       : null
   })
-  return places ?? []
+}
+
+/** Whether the frame's tree lists the element out of the flow, where its children have places to keep. */
+function isPlaced({ frame, hash, index }: ElementKey): boolean {
+  const tree = treeOf(frame)
+  return (
+    tree?.hash === hash &&
+    tree.elements.some((row) => row.index === index && row.placed)
+  )
 }
 
 /**
@@ -66,8 +74,17 @@ export async function unwrapElement(
   // Read at the press, while the page still shows the bytes it named.
   const asked = placesWithout(key)
   const landed = await inFrameTurn(ref, async (prior): Promise<Landed> => {
-    const [before, places] = await Promise.all([prior, asked])
+    const [before, read] = await Promise.all([prior, asked])
     if (before === null) return null
+    if (read === null && isPlaced(key)) {
+      notify({
+        title: 'Container kept',
+        description:
+          'The frame is not drawn yet, so nothing was written. Bring it into view and try again.',
+      })
+      return null
+    }
+    const places = read ?? []
     const follows = before !== undefined && before.from.includes(key.hash)
     const rebased = follows && (!before.shifted || before.at.has(key.index))
     const from = rebased ? before.to : key.hash

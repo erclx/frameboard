@@ -1,13 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { createLiveStore } from '@/client/live/store'
 import type { Claim } from '@/shared/records/claims'
 
+import { trees } from '../element/tree'
 import { createSelectionStore, selectElement } from '../selection'
 import { unwrapElement } from './unwrap'
 import { ANSWERED, HASH, HERO, mount, server } from './write-harness'
 
 describe('unwrapElement', () => {
+  afterEach(() => {
+    trees.store.setState({ byRef: {} })
+  })
+
   const CONTAINER = { frame: HERO.ref, index: 4, hash: HASH }
 
   it('sends the container and selects its former children where they landed', async () => {
@@ -84,6 +89,47 @@ describe('unwrapElement', () => {
         index,
       })
     })
+  })
+
+  it('keeps a placed container whose frame draws no page to read, and says so', async () => {
+    trees.store.setState({
+      byRef: {
+        [HERO.ref]: {
+          status: 'ready',
+          version: 0,
+          tree: {
+            ref: HERO.ref,
+            hash: HASH,
+            elements: [
+              {
+                index: 4,
+                parent: null,
+                tag: 'div',
+                name: 'Card',
+                textOnly: false,
+                layout: 'block',
+                round: false,
+                placed: true,
+              },
+            ],
+          },
+        },
+      },
+    })
+    const told: string[] = []
+    const { sent, send } = server(200, {})
+
+    const unwrapped = await unwrapElement('studio/home', CONTAINER, {
+      selection: createSelectionStore(),
+      live: createLiveStore(),
+      send,
+      notify: ({ description }) => told.push(description),
+    })
+
+    expect([unwrapped, sent]).toEqual([false, []])
+    expect(told).toEqual([
+      'The frame is not drawn yet, so nothing was written. Bring it into view and try again.',
+    ])
   })
 
   it('sends nothing for a frame an agent holds and says who holds it', async () => {
