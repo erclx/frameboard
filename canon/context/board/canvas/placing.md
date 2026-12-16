@@ -17,9 +17,9 @@ Moving and resizing an element once placed is in `canon/context/board/canvas/han
 
 Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which drop one element at the gap `gap.ts` reads, and the drop of a tile or an element over bare canvas, which makes a frame, an element's through `POST /api/frames/extract` under its source's head and kit. `write.ts` posts a kind, never markup, then selects what landed.
 
-- A point over a leaf, an inline element, text, an empty box, or an SVG takes its parent's gap beside it, but a Text nests in an empty `div` and a carried element in its middle half
+- A point over a leaf, an inline element, text, an empty box, or an SVG takes its parent's gap beside it, but a Text nests in an empty `div` and one carried out of flex or grid in its middle half
 - `placesFree` in `tool.ts` lands an element free and last at the point, unless its container is flex, grid, or a nesting shape, which centers a Text, and a Divider joins the flow
-- `drop-line.tsx` marks the gap with a 2px blue line, never over a loading frame or a carried element's own spot, and gives way to `drop-ghost.tsx` over bare canvas or where a free click lands
+- A point over a leaf, inline element, text, empty box, or SVG takes its parent's gap beside it, but a Text nests in an empty `div`, as one carried out of flex or grid does in its middle half
 - A placed Text opens as an empty `p`, read as text-only, under a bare caret, deleted left blank once the edit ends or the page leaves. A break is a newline, never a `<br>`, with `white-space: pre-line`
 - `asset-size.ts` caps a file at its container and, placed free, at the frame past the point, and `asset-drop.ts` swallows a system file dropped on the hit layer so it never opens in place of the board
 
@@ -27,9 +27,18 @@ Owns the Text, Shape, and Image tools, keys T, R, O, L, and Cmd+Shift+K, which d
 
 Owns the drop of one element or several over another frame, which moves them into it through `POST /api/frames/move` with a `to`, in both frames' turns and as one undo step across both files. A claim on either frame or a lock on the target refuses it, with neither file written.
 
-- A placed element lands where the drag drew it, joining the gap instead in a flex or grid container, and one in the flow lands at the gap
+- An element lands where the drag drew it, placed or in the flow, joining the gap instead in a flex or grid container
 - The server's `edit/move.ts` writes the look the old frame's own sheets and inheritance gave the element as its style, and undoes what only the new frame's rules would add
 - A rule inside a media, container, or supports query is left out, and so is a theme rule's other side, so a class drawn apart in dark keeps its light value
+
+### `src/frame-bridge/carry.ts`
+
+Owns the free drag, lifting a carried element out of the flow under the pointer in the frame's own document, so its siblings close up as the drop will have them. `carriedAs` reads `free` in a parent with no flex or grid, `text` for part of a run of words, which no drag moves, and null where it reorders.
+
+- A flex or grid child lifts too once the pointer leaves its container for a plain one or its frame
+- The lift sets the declarations a placement writes, then measures the shape and corrects its offsets, so no margin, hugging line, or containing block moves it off the pointer
+- `lift-at` answers where the drop stands it at the key's bytes, so a page that reloaded during the drag answers null and nothing is written
+- A drop's spot carries `pin`, which has `placeElement` write the drawn size over an `auto` or percentage rule, since either would count from the new parent
 
 ### `src/frame-bridge/preview-move.ts`
 
@@ -41,3 +50,6 @@ Owns the live reorder, moving a carried element among its siblings in the frame'
 ### `src/client/board/place/write.ts`
 
 Owns what each landing writes. `placeInFrame` lands a file at the center of one named frame's part in view, whatever is stacked above it, and answers null for a frame with no live page.
+
+- `moveElement` sends one request, being `placeFree` in the plain parent the element keeps, the move route with a `spot` in one it enters, and the gap alone in flex or grid
+- A blank Text's removal hands back the `centered` its insert answered, so the shape it nested in reads as it did before

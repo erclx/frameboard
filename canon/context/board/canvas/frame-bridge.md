@@ -41,6 +41,13 @@ Holds the contract both sides import, since the frame bundle may import nothing 
 - A step's meaning sits one level up in `src/shared/present-steps.ts`, which the presented page, the server's element tree, and the Steps list all call, so a number or a bad value never means two things
 - `model-transform` pushes the attributes to write, since it waits on a viewer that frames its camera on a load and never on a live scale, and holds only what that framing would not answer
 
+### `src/frame-bridge/preview.ts`
+
+Draws a drag's steps. `preview-styles` carries every declaration of one step and replaces the last step's whole, answering the element's measure from the same task, which the board draws its outline from.
+
+- `ResizeObserver` answers after its paint, so an outline drawn from a push trails every step by a frame
+- A frame paints in a process of its own, so on a loaded machine a stray answer still lands one paint late
+
 ## Gotchas
 
 - A source run builds the bridge in memory once per process, so a change under `src/frame-bridge/` needs `bun run dev` restarted to reach a frame

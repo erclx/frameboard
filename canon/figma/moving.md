@@ -32,14 +32,15 @@ Each Figma behavior quotes its help page, read on 2026-12-12, and each Frameboar
 
 [Use the horizontal and vertical flows in auto layout](https://help.figma.com/hc/en-us/articles/31289464393751-Use-the-horizontal-and-vertical-flows-in-auto-layout) lists "Click-and-drag the object to a new position." to reorder and "Drag the object outside of the auto layout frame" to remove a child.
 
-- Frameboard: a canvas drag reorders an auto layout child live and takes a child out, shipped in #580 and #591
-- Gap: none
+- Frameboard: a canvas drag reorders an auto layout child live, shipped in #580, and one dragged out follows the pointer and lands Absolute where it is dropped, in one undo step
+- Frameboard: a child of a container with no auto layout follows the pointer from the start and lands the same way, its siblings closing up
+- Gap: Figma has no flow outside auto layout, while an agent's page has one, so a drag there takes the element out of it for good
 
 ## Shift axis lock
 
 No help page read on 2026-12-12 states a Shift lock on a move. [Adjust alignment, rotation, position, and dimensions](https://help.figma.com/hc/en-us/articles/360039956914-Adjust-the-Position-or-Dimensions-of-layers) gives Shift to arrow nudges alone. It says "The arrow keys will use your small nudge settings, hold down Shift to use the big nudge settings instead."
 
-- Frameboard: Shift down on a frame, a placed element, or a group locks the drag to an axis or 45 degrees, shipped in #591
+- Frameboard: Shift down on a frame, a placed element, one that follows the pointer, or a group locks the drag to an axis or 45 degrees, shipped in #591
 - Gap: none in Frameboard, and no row carries the unsourced Figma side, which `leads.md` lists
 
 ## Alt distances

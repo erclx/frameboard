@@ -20,7 +20,7 @@ Each Figma behavior quotes its help page, read on 2026-12-12, and each Frameboar
 
 That page is FigJam's. The Figma Design page [Adjust alignment, rotation, position, and dimensions](https://help.figma.com/hc/en-us/articles/360039956914-Adjust-the-Position-or-Dimensions-of-layers) says "Use the right-click menu to apply a flip transformation, or the keyboard shortcuts", Shift+H and Shift+V, and states no flip by dragging.
 
-- The operator measured on 2026-12-11 that Figma Design flips a layer when a handle crosses the opposite edge
+- The operator measured on 2026-12-11 that Figma Design flips a layer when a handle crosses the opposite edge, and on 2026-12-16 that a text layer mirrors its letters the same way
 - Frameboard: a corner or edge dragged past the opposite side sizes to the pointer's distance past it and writes the mirrored `scale` the Flip buttons write, in one undo step, through `flipResizeBox` in `src/client/board/geometry/resize.ts`
 - Gap: none
 
