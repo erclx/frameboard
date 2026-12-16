@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>card</title>
+  </head>
+  <body
+    style="
+      margin: 0;
+      height: 600px;
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-text);
+      font-size: 18px;
+    "
+  >
+    <section
+      data-name="Card"
+      style="
+        position: absolute;
+        left: 40px;
+        top: 40px;
+        width: 360px;
+        padding: 24px;
+        box-sizing: border-box;
+        background: var(--muted);
+      "
+    >
+      <h2 data-name="Title" style="margin: 0 0 24px">Weekly plan</h2>
+      <div data-name="Row" style="display: flex; gap: 24px; width: 224px">
+        <div
+          data-name="Square 1"
+          style="width: 100px; height: 100px; background: var(--primary)"
+        ></div>
+        <div
+          data-name="Square 2"
+          style="width: 100px; height: 100px; background: var(--accent)"
+        ></div>
+      </div>
+    </section>
+    <div
+      data-name="Shape A"
+      style="
+        position: absolute;
+        left: 480px;
+        top: 60px;
+        width: 120px;
+        height: 90px;
+        background: var(--primary);
+      "
+    ></div>
+    <div
+      data-name="Shape B"
+      style="
+        position: absolute;
+        left: 480px;
+        top: 220px;
+        width: 120px;
+        height: 90px;
+        background: var(--accent);
+      "
+    ></div>
+  </body>
+</html>
