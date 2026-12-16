@@ -115,6 +115,8 @@ export function installSource(
   now: () => Date = () => new Date(),
 ): ReleaseSource {
   let changed: (known: KnownUpdate) => void = () => {}
+  // The app installs on quit itself, since the updater decides that once, as a download ends.
+  updater.autoInstallOnAppQuit = false
   // electron-updater throws an error event nobody listens for.
   updater.on('error', () => {})
   updater.on('update-downloaded', ({ version }) =>
@@ -147,7 +149,6 @@ export function installSource(
     },
     setAutomatic(on) {
       updater.autoDownload = on
-      updater.autoInstallOnAppQuit = on
     },
   }
 }
@@ -265,6 +266,11 @@ export function createUpdates({
       change({ automatic: on })
       // A check already out may have been told not to download, so ask once more after it.
       if (on) void Promise.resolve(pending).then(() => check(false))
+    },
+
+    /** Whether a plain quit installs, which the choice as it stands then decides. */
+    installsOnQuit(): boolean {
+      return state.automatic && state.known?.status === 'ready'
     },
 
     /** Checks at once and on every interval, while automatic updates are on. */

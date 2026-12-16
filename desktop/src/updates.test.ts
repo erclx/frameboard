@@ -207,10 +207,7 @@ describe('a check on a copy that installs updates', () => {
     const { updates } = installing(fake, { automatic: false })
 
     expect(await updates.check()).toEqual({ status: 'available', ...NEWER })
-    expect([
-      fake.updater.autoDownload,
-      fake.updater.autoInstallOnAppQuit,
-    ]).toEqual([false, false])
+    expect(fake.updater.autoDownload).toBe(false)
   })
 
   it('downloads the release once automatic updates turn on', async () => {
@@ -227,13 +224,35 @@ describe('a check on a copy that installs updates', () => {
     )
   })
 
-  it('leaves a downloaded update uninstalled on quit once turned off', async () => {
+  it('installs a downloaded update on quit only while automatic updates are on', async () => {
     const fake = fakeUpdater('0.74.0')
     const { updates } = installing(fake)
+    const before = updates.installsOnQuit()
     await updates.check()
     fake.downloaded('0.74.0')
 
+    const on = updates.installsOnQuit()
     updates.setAutomatic(false)
+
+    expect([before, on, updates.installsOnQuit()]).toEqual([false, true, false])
+  })
+
+  it('installs on quit an update that finished downloading while off, once turned back on', async () => {
+    const fake = fakeUpdater('0.74.0')
+    const { updates } = installing(fake)
+    await updates.check()
+    updates.setAutomatic(false)
+    fake.downloaded('0.74.0')
+
+    updates.setAutomatic(true)
+
+    expect(updates.installsOnQuit()).toBe(true)
+  })
+
+  it('leaves the install on quit to the app, never to the updater', () => {
+    const fake = fakeUpdater(null)
+
+    installing(fake)
 
     expect(fake.updater.autoInstallOnAppQuit).toBe(false)
   })

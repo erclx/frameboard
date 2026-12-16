@@ -530,4 +530,10 @@ app.on('before-quit', (event) => {
   })
 })
 
+// An update the app installs on a plain quit goes last, once every window has closed.
+app.on('quit', (_event, code) => {
+  if (code !== 0 || restartIntoUpdate || !updates?.installsOnQuit()) return
+  updater?.quitAndInstall(true, false)
+})
+
 app.on('window-all-closed', () => app.quit())
