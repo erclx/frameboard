@@ -22,7 +22,7 @@ export interface FrameGap {
 /** The `left`, `top`, and drawn size a free drop writes, held over a rule that would count from the new parent. */
 export interface LandedSpot extends Pick<
   LiftedBox,
-  'width' | 'height' | 'line'
+  'width' | 'height' | 'line' | 'boxed'
 > {
   left: number
   top: number
@@ -124,13 +124,44 @@ export async function previewMove(
   return shown
 }
 
+/**
+ * The `left` and `top` a new copy of a component takes in a gap's container
+ * to draw centered on a board point, `step` board pixels past each sibling
+ * drawn from that corner. Null when the page shows other bytes than the gap.
+ */
+export async function copySpotIn(
+  container: ParentNode,
+  { frame, hash, gap }: FrameGap,
+  at: BoardPoint,
+  name: string,
+  step: number,
+): Promise<{ left: number; top: number; boxed?: boolean } | null> {
+  const iframe = iframeOf(container, frame.ref)
+  if (!iframe) return null
+  const page = pageBox(frame.box, frame.device, frame.turn)
+  const corner = await request(iframe, 'copy-corner', {
+    name,
+    hash,
+    parent: gap.parent,
+    at: { x: at.x - page.x, y: at.y - page.y },
+    step,
+  })
+  return (
+    corner && {
+      left: Math.round(corner.x - gap.origin.x),
+      top: Math.round(corner.y - gap.origin.y),
+      ...(corner.boxed ? { boxed: true } : {}),
+    }
+  )
+}
+
 /** Where a free drop lands an element on the board, its `left` and `top` as a board point, and the size it drew at. */
 export interface FreeLanding {
   /** The index of the element holding it in its file. */
   parent: number
   x: number
   y: number
-  size: Pick<LiftedBox, 'width' | 'height' | 'line'>
+  size: Pick<LiftedBox, 'width' | 'height' | 'line' | 'boxed'>
 }
 
 /**
@@ -150,12 +181,12 @@ export async function landingAt(
   const lifted = await request(iframe, 'lift-at', { index, hash, by })
   if (!lifted) return null
   const page = pageBox(frame.box, frame.device, frame.turn)
-  const { parent, x, y, width, height, line } = lifted
+  const { parent, x, y, width, height, line, boxed } = lifted
   return {
     parent,
     x: page.x + x,
     y: page.y + y,
-    size: { width, height, line },
+    size: { width, height, line, ...(boxed ? { boxed } : {}) },
   }
 }
 

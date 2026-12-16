@@ -106,6 +106,12 @@ export interface PickedElement {
   tag: string
 }
 
+/** Where a new copy's tag stands in a frame's viewport, which its main may draw past. */
+export interface CopyCorner extends FramePoint {
+  /** True when the tag draws a box of its main's own, so a placement gives it none. */
+  boxed?: boolean
+}
+
 /** What sits under a point in a frame. */
 export interface PickAt {
   /** The hash of the bytes the frame shows, null for a page the route never stamped. */
@@ -261,6 +267,23 @@ export interface BridgeOps {
   }
   /** The color a paint resolves to in the page's own theme, null for a page with no body. */
   paint: { args: { fill: string }; value: string | null; push: never }
+  /**
+   * Where a new copy of a component lands in the container at `parent` so it
+   * draws centered on a point, `step` down and right past each sibling drawn
+   * from that corner already. Null when the frame shows other bytes or no
+   * element there.
+   */
+  'copy-corner': {
+    args: {
+      name: string
+      hash: string
+      parent: number
+      at: FramePoint
+      step: number
+    }
+    value: CopyCorner | null
+    push: never
+  }
   /** What sits under a frame point, hit-tested as the page draws, passing over locked elements when `unlocked`. */
   'pick-at': {
     args: { at: FramePoint; unlocked?: boolean }
@@ -468,6 +491,7 @@ const OPS: readonly string[] = [
   'controls',
   'controls-act',
   'controls-edits',
+  'copy-corner',
   'element-box',
   'element-boxes',
   'focus-keys',
@@ -690,6 +714,16 @@ const SCHEMAS: {
     args: z.object({ indexes: z.array(indexSchema) }),
     value: pinCornersSchema,
     push: pinCornersSchema,
+  },
+  'copy-corner': {
+    args: z.object({
+      name: z.string(),
+      hash: z.string(),
+      parent: indexSchema,
+      at: pointSchema,
+      step: z.number().finite().positive(),
+    }),
+    value: pointSchema.extend({ boxed: z.boolean().optional() }).nullable(),
   },
   'pick-at': {
     args: z.object({ at: pointSchema, unlocked: z.boolean().optional() }),

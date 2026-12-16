@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { createLiveStore } from '@/client/live/store'
 import { frameOf } from '@/test/board'
+import { COPY_TAGS } from '@/test/frame-bridge'
 
 import { writeElement } from '../inspector/element/write'
+import { createModeStore } from '../mode'
+import { placeElement } from '../place/write'
+import { ANSWERED, HERO as SHOWN, mount, server } from '../place/write-harness'
 import { createSelectionStore, select, selectElement } from '../selection'
 import { mainSurfaceUrl, placeCopy, writePart } from './calls'
 
@@ -64,6 +69,63 @@ describe('placeCopy', () => {
     })
 
     expect(place).not.toHaveBeenCalled()
+  })
+})
+
+describe('where a copy from Assets lands', () => {
+  /** Places a copy in a 400 by 300 frame showing `body`, at a canvas zoom, answering what it sends. */
+  async function placedIn(body: string, zoom = 1) {
+    await mount(`${body}${COPY_TAGS}`)
+    const selection = createSelectionStore()
+    select(selection, 'studio/home', [SHOWN.ref])
+    const { sent, send } = server(200, {
+      ok: true,
+      data: { ref: SHOWN.ref, index: 3, hash: ANSWERED },
+    })
+    await placeCopy('fb-card', {
+      selection,
+      inView: () => ({ frame: SHOWN, part: SHOWN.box }),
+      place: (container, page, frames, at, kind, deps) =>
+        placeElement(container, page, frames, at, kind, {
+          ...deps,
+          selection,
+          mode: createModeStore(1280),
+          live: createLiveStore(),
+          zoom: () => zoom,
+          send,
+        }),
+    })
+    return sent[0]
+  }
+
+  const FIRST =
+    '<fb-card style="position:absolute;left:160px;top:130px;display:block"></fb-card>'
+
+  it('takes the middle of a plain frame, out of the flow', async () => {
+    expect(await placedIn('')).toMatchObject({
+      parent: 2,
+      before: null,
+      at: { left: 160, top: 130, orFlow: true },
+    })
+  })
+
+  it.each([
+    ['100%', 1, { left: 176, top: 146 }],
+    ['50%', 0.5, { left: 192, top: 162 }],
+  ])(
+    'lands a second copy 16 screen pixels past the first at %s',
+    async (_case, zoom, at) => {
+      expect(await placedIn(FIRST, zoom)).toMatchObject({ parent: 2, at })
+    },
+  )
+
+  it('joins the flow of a flex frame', async () => {
+    const sent = await placedIn(
+      '<style data-frameboard>body{display:flex}</style>',
+    )
+
+    expect(sent).toMatchObject({ parent: 2 })
+    expect(sent).not.toHaveProperty('at')
   })
 })
 

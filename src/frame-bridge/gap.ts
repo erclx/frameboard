@@ -11,7 +11,12 @@ import {
   placesFree,
   type ShownGap,
 } from '@/shared/frame-bridge/gap'
-import type { FramePoint, PickedElement } from '@/shared/frame-bridge/messages'
+import type {
+  BridgeOps,
+  CopyCorner,
+  FramePoint,
+  PickedElement,
+} from '@/shared/frame-bridge/messages'
 
 import {
   canStand,
@@ -22,6 +27,7 @@ import {
   lift,
   overHome,
 } from './carry'
+import { drawnRect, isCopy, standCopy } from './drawn-box'
 import type { Handlers } from './handler'
 import { shownMeasure } from './measure'
 import {
@@ -157,6 +163,8 @@ function holds(element: Element, nests: Nesting, at: FramePoint): boolean {
   if (
     element.namespaceURI !== HTML_NS ||
     LEAVES.has(element.localName) ||
+    // A copy's place gives its tag a box, and what it holds stays its own.
+    isCopy(element) ||
     element.childElementCount === 0
   ) {
     return false
@@ -379,6 +387,50 @@ function paintOf(fill: string): string | null {
   return color
 }
 
+/** How near two corners sit to read as one spot, past what rounding to a pixel moves either. */
+const SAME_SPOT_PX = 1
+
+/**
+ * Where a new copy of `name` stands in `container` to draw centered on a
+ * point, stepped past each child drawn from that corner, so a second copy
+ * never covers the first. Read off a probe the page never paints.
+ */
+function copyCorner(
+  container: Element,
+  {
+    name,
+    at,
+    step,
+  }: Pick<BridgeOps['copy-corner']['args'], 'name' | 'at' | 'step'>,
+): CopyCorner {
+  const taken = [...container.children].flatMap((child) => {
+    const { left, top, width, height } = drawnRect(child)
+    return width > 0 && height > 0 ? [{ left, top }] : []
+  })
+  const probe = document.createElement(name)
+  container.append(probe)
+  const stand = isCopy(probe) ? standCopy(probe, 'absolute') : {}
+  const tag = probe.getBoundingClientRect()
+  const drawn = drawnRect(probe)
+  probe.remove()
+  let x = Math.round(at.x - drawn.width / 2)
+  let y = Math.round(at.y - drawn.height / 2)
+  while (
+    taken.some(
+      ({ left, top }) =>
+        Math.abs(left - x) <= SAME_SPOT_PX && Math.abs(top - y) <= SAME_SPOT_PX,
+    )
+  ) {
+    x += step
+    y += step
+  }
+  return {
+    x: x - (drawn.left - tag.left),
+    y: y - (drawn.top - tag.top),
+    ...(stand.boxed ? { boxed: true } : {}),
+  }
+}
+
 export const gapHandlers: Handlers = {
   'pick-at': ({ at, unlocked }) => ({
     hash: renderedHash(document),
@@ -428,4 +480,9 @@ export const gapHandlers: Handlers = {
     return value && { ...value, at: shows }
   },
   paint: ({ fill }) => paintOf(fill),
+  'copy-corner': ({ hash, parent, ...args }) => {
+    const container =
+      renderedHash(document) === hash ? elementAt(document, parent) : null
+    return container && copyCorner(container, args)
+  },
 }

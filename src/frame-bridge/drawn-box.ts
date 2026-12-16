@@ -37,11 +37,11 @@ export function standCopy(
     copy.style.setProperty(property, value, 'important')
   const { display, width } = getComputedStyle(copy)
   const drawn = drawnRect(copy).width
-  const boxed = display !== 'contents'
+  const boxed = display !== 'contents' && !isGivenBox(copy)
   set('position', position)
   set('left', '0px')
   set('top', '0px')
-  if (!boxed) set('display', 'block')
+  if (display === 'contents') set('display', 'block')
   const stand: CopyStand = boxed ? { boxed } : {}
   if (Math.abs(drawnRect(copy).width - drawn) <= 0.5) return stand
   const pinned = Math.round((boxed && Number.parseFloat(width)) || drawn)

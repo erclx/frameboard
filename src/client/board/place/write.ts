@@ -58,6 +58,7 @@ import {
 import { crossInto } from './cross'
 import type { FlowGuess } from './flow-guess'
 import {
+  copySpotIn,
   type FrameGap,
   gapUnder,
   type LandedSpot,
@@ -93,12 +94,17 @@ export interface PlaceDeps {
   corner?: BoardPoint
   /** The main a component copy places, by its tag. */
   component?: string
+  /** The canvas's scale, which a second copy's step past the first reads. */
+  zoom?: () => number
 }
 
 interface PlaceFileDeps extends PlaceDeps {
   /** Reads a file's natural size, from the server in the app. */
   measure?: typeof naturalSize
 }
+
+/** How far a new copy lands past one drawn from the same corner, in screen pixels, so it shows at any zoom. */
+const COPY_STEP = 16
 
 /** The side a Rectangle or an Ellipse takes with no drag, as the insert route writes it. */
 const SHAPE_SIDE = 100
@@ -129,19 +135,25 @@ export async function placeElement(
     asset,
     corner,
     component,
+    zoom = canvasView.zoom,
   }: PlaceDeps = {},
 ): Promise<PlacedKey | null> {
   const under = await gapUnder(container, frames, at, kind === 'text')
   if (!under || (kind === 'asset' && !asset)) return null
   if (kind === 'component' && component === undefined) return null
   const { gap } = under
-  // A copy's host draws no box of its own, so it joins the flow rather than taking a spot.
-  const free = kind !== 'divider' && kind !== 'component' && placesFree(gap)
+  const free = kind !== 'divider' && placesFree(gap)
   const point = corner ?? at
   const fit = free && asset && !size ? fitAt(asset.natural, point, under) : null
+  // Its main alone knows its size, so the page answers where it centers.
+  const copied =
+    free && component !== undefined
+      ? await copySpotIn(container, under, at, component, COPY_STEP / zoom())
+      : null
   const spot = free
     ? {
-        ...spotFor(kind, fit?.corner ?? point, under, !corner && !size),
+        ...(copied ??
+          spotFor(kind, fit?.corner ?? point, under, !corner && !size)),
         // The gap chose a free spot on its own, so a parent that cannot take it joins the flow instead.
         orFlow: true,
       }
@@ -483,8 +495,9 @@ function pageFrames(
 
 /**
  * Lands the selected element where a drag `by` this far dropped it, in its own
- * frame or another: free in a plain container, else in the gap. Sends nothing
- * for no change, a page reloaded to other bytes, or a held frame.
+ * frame or another: free in a plain container where it can stand on its own,
+ * else in the gap. Sends nothing for no change, a page reloaded to other
+ * bytes, or a held frame.
  */
 export async function moveElement(
   container: ParentNode,
@@ -507,9 +520,12 @@ export async function moveElement(
     landingAt(container, frames, key, by),
   ])
   if (!under) return null
-  const free = placesFree(under.gap)
   const own = under.frame.ref === key.frame
-  if ((free && !landing) || (own && under.hash !== key.hash)) {
+  const iframe = liveIframe(key.frame)
+  const shown = own ? under.hash : iframe && shownHashOf(iframe)
+  // One that cannot stand on its own, such as a table row, goes to the gap alone.
+  const free = placesFree(under.gap) && landing !== null
+  if (shown !== key.hash) {
     notify({
       title: 'Nothing moved',
       description: 'The frame changed during the drag, so nothing was written.',
@@ -525,7 +541,7 @@ export async function moveElement(
     )
     return crossed?.[0] ?? null
   }
-  const spot = free && landing ? spotIn(under, landing) : null
+  const spot = free ? spotIn(under, landing) : null
   if (spot && landing?.parent === under.gap.parent) {
     if (by.x === 0 && by.y === 0) return null
     const placed = await placeFree(page, key, spot, deps)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createLiveStore } from '@/client/live/store'
+import { COPY_TAGS } from '@/test/frame-bridge'
 
 import { createSelectionStore } from '../selection'
 import { moveElement } from './write'
@@ -214,6 +215,58 @@ describe('moveElement', () => {
 
       expect(sent).toEqual([
         { ref: HERO.ref, hash: HASH, index: 5, parent: 7, before: null },
+      ])
+    })
+
+    it('reorders one that cannot stand out of the flow, rather than placing it', async () => {
+      const container = await mount(
+        '<main><div style="display:contents"><p>a</p></div><div style="height:40px"></div></main>',
+      )
+      const { sent, urls, send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, index: 5, hash: ANSWERED },
+      })
+
+      await moveElement(
+        container,
+        'studio/home',
+        [HERO],
+        { x: HERO.box.x + 100, y: HERO.box.y + 250 },
+        { ...ROW_KEY, index: 4 },
+        { x: 0, y: 200 },
+        { ...deps(), send },
+      )
+
+      expect(urls).toEqual(['/api/frames/move'])
+      expect(sent).toEqual([
+        { ref: HERO.ref, hash: HASH, index: 4, parent: 2, before: null },
+      ])
+    })
+
+    it('places a component copy where it was dropped, at no size of its own', async () => {
+      const container = await mount(`<fb-card></fb-card>${COPY_TAGS}`)
+      const { sent, send } = server(200, {
+        ok: true,
+        data: { ref: HERO.ref, index: 3, hash: ANSWERED, sized: [] },
+      })
+
+      await moveElement(
+        container,
+        'studio/home',
+        [HERO],
+        { x: HERO.box.x + 260, y: HERO.box.y + 260 },
+        { ...ROW_KEY, index: 3 },
+        { x: 240, y: 240 },
+        { ...deps(), send },
+      )
+
+      expect(sent).toEqual([
+        {
+          ref: HERO.ref,
+          hash: HASH,
+          index: 3,
+          spot: { left: 240, top: 240, pin: true },
+        },
       ])
     })
 

@@ -1,12 +1,13 @@
 import { toast } from '@/client/components/ui/toast'
 import { type LiveStore, liveStore } from '@/client/live/store'
 import { BoardWriteError, writeBoard } from '@/client/live/write'
+import { isComponentName } from '@/shared/components'
 import { placesFree } from '@/shared/frame-bridge/gap'
 import { pageBox } from '@/shared/frame-device'
 import type { MoveResult } from '@/shared/records/edit'
 import type { FrameRecord } from '@/shared/records/list'
 
-import { catchUpTree } from '../element/tree'
+import { catchUpTree, treeOf } from '../element/tree'
 import type { Box } from '../geometry/box'
 import { inFrameTurn, type Landed, sentence } from '../inspector/element/write'
 import type { BoardPoint } from '../notes/pick'
@@ -18,7 +19,13 @@ import {
   type SelectionStore,
   selectionStore,
 } from '../selection'
-import { type FrameGap, type FreeLanding, gapUnder, spotIn } from './gap'
+import {
+  type FrameGap,
+  type FreeLanding,
+  gapUnder,
+  landingAt,
+  spotIn,
+} from './gap'
 
 /**
  * An element a drag takes to another frame, with the canvas box it was let go
@@ -62,7 +69,26 @@ export async function crossElements(
     })
     return null
   }
-  return crossInto(under, page, elements, deps)
+  // A placed copy can draw past the corner its offsets name, which its frame alone knows.
+  const landings = await Promise.all(
+    elements.map(async (element) => {
+      const { box, key } = element
+      if (!box || !isCopyRow(key)) return element
+      const landing = await landingAt(container, frames, key, { x: 0, y: 0 })
+      return landing ? { ...element, landing } : element
+    }),
+  )
+  return crossInto(under, page, landings, deps)
+}
+
+/** Whether the element is a component's copy, by the tag its frame's tree lists. */
+function isCopyRow({ frame, index, hash }: ElementKey): boolean {
+  const tree = treeOf(frame)
+  const row =
+    tree?.hash === hash
+      ? tree.elements.find((element) => element.index === index)
+      : undefined
+  return row !== undefined && isComponentName(row.tag)
 }
 
 /** Moves elements of one frame into a gap read in another, in both frames' turns. */

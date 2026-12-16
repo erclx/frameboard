@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { FramePoint } from '@/shared/frame-bridge/messages'
-import { ask, bridgedFrame } from '@/test/frame-bridge'
+import { ask, bridgedFrame, COPY_TAGS } from '@/test/frame-bridge'
 
 const HASH = 'c'.repeat(64)
 
@@ -408,5 +408,71 @@ describe('paint', () => {
 
     expect(asked.reply).toEqual({ value: 'rgb(1, 2, 3)' })
     expect(frame.contentDocument?.body.childElementCount).toBe(0)
+  })
+})
+
+describe('copy-corner', () => {
+  async function cornerOf(
+    body: string,
+    name: string,
+    { hash = HASH, step = 16 } = {},
+  ) {
+    const frame = await mount(`${COPY_TAGS}${body}`)
+    const before = frame.contentDocument?.body.innerHTML
+    const { reply } = await ask(frame, 'copy-corner', {
+      name,
+      hash,
+      parent: 3,
+      at: { x: 200, y: 150 },
+      step,
+    })
+    expect(frame.contentDocument?.body.innerHTML).toBe(before)
+    return 'value' in reply ? reply.value : reply.error
+  }
+
+  const AT = (left: number, top: number) =>
+    `<fb-card style="position:absolute;left:${left}px;top:${top}px;display:block"></fb-card>`
+
+  it('centers an 80 by 40 copy on the point', async () => {
+    expect(await cornerOf('', 'fb-card')).toEqual({ x: 160, y: 130 })
+  })
+
+  it('steps past each copy drawn from that corner already', async () => {
+    expect(await cornerOf(`${AT(160, 130)}${AT(176, 146)}`, 'fb-card')).toEqual(
+      { x: 192, y: 162 },
+    )
+  })
+
+  it('steps by what the board asks, which its zoom sets', async () => {
+    expect(await cornerOf(AT(160, 130), 'fb-card', { step: 32 })).toEqual({
+      x: 192,
+      y: 162,
+    })
+  })
+
+  it('counts from the tag where its main holds a place of its own', async () => {
+    expect(await cornerOf('', 'fb-old')).toEqual({ x: 120, y: 70 })
+  })
+
+  it('says a tag its main gives a box needs none', async () => {
+    expect(await cornerOf('', 'fb-row')).toEqual({
+      x: 160,
+      y: 130,
+      boxed: true,
+    })
+  })
+
+  it('answers nothing on a page showing other bytes', async () => {
+    expect(await cornerOf('', 'fb-card', { hash: 'd'.repeat(64) })).toBeNull()
+  })
+})
+
+describe('a point over a placed copy', () => {
+  it('gives the gap of what holds it, never one inside it', async () => {
+    const frame = await mount(
+      `${COPY_TAGS}<fb-card style="position:absolute;left:20px;top:20px;display:block"><i></i></fb-card>`,
+    )
+
+    expect(await gapAt(frame, { x: 40, y: 40 })).toMatchObject({ parent: 3 })
   })
 })

@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { createLiveStore } from '@/client/live/store'
+import { COPY_TAGS } from '@/test/frame-bridge'
 
+import { trees } from '../element/tree'
 import { createSelectionStore } from '../selection'
 import { crossElements } from './cross'
 import { moveElement } from './write'
@@ -48,6 +50,10 @@ describe('crossElements', () => {
     container = await mount(COLUMN)
   })
 
+  afterEach(() => {
+    trees.store.setState({ byRef: {} })
+  })
+
   /** The second frame's page, its body the container at index 2. */
   const beside = (body: string) => mountBeside(container, body)
 
@@ -86,6 +92,63 @@ describe('crossElements', () => {
     ])
     expect(landed).toEqual([{ frame: ABOUT.ref, index: 3, hash: LANDED }])
     expect(selection.getState().element).toEqual(landed?.[0])
+  })
+
+  it('lands a placed copy whose main draws past its tag where the drag drew it', async () => {
+    container.remove()
+    container = await mount(
+      `<fb-old style="position:absolute;left:10px;top:20px;display:block"></fb-old>${COPY_TAGS}`,
+    )
+    await beside('')
+    trees.store.setState({
+      byRef: {
+        [HERO.ref]: {
+          status: 'ready',
+          version: 0,
+          tree: {
+            ref: HERO.ref,
+            hash: HASH,
+            elements: [
+              {
+                index: 3,
+                parent: null,
+                tag: 'fb-old',
+                name: 'fb-old',
+                textOnly: false,
+                layout: 'block',
+                round: false,
+                placed: true,
+              },
+            ],
+          },
+        },
+      },
+    })
+    const { sent, send } = moved(3)
+
+    await crossElements(
+      container,
+      PAGE,
+      FRAMES,
+      { x: ABOUT.box.x + 200, y: ABOUT.box.y + 250 },
+      [
+        {
+          key: { ...FIRST, index: 3 },
+          // Its main draws 40 by 60 past the tag, so the box says 50 by 80.
+          box: {
+            x: HERO.box.x + 50,
+            y: HERO.box.y + 80,
+            width: 80,
+            height: 40,
+          },
+        },
+      ],
+      { selection: createSelectionStore(), live: createLiveStore(), send },
+    )
+
+    expect(sent).toMatchObject([
+      { to: { at: { left: HERO.box.x + 10 - ABOUT.box.x, top: 20 } } },
+    ])
   })
 
   it('sends several in one request and selects them all', async () => {

@@ -5,6 +5,7 @@ import type { Gap } from '@/shared/frame-bridge/gap'
 import type { Claim } from '@/shared/records/claims'
 import type { ElementTree, TreeElement } from '@/shared/records/elements'
 import { boardOf, frameOf, pageOf } from '@/test/board'
+import { COPY_TAGS } from '@/test/frame-bridge'
 
 import { type TreeEntry, trees } from '../element/tree'
 import { writeElement } from '../inspector/element/write'
@@ -317,7 +318,7 @@ describe('placeElement under each placing mode', () => {
         live: createLiveStore(),
         send,
         size: drawn?.size,
-        component: kind === 'component' ? 'fb-button' : undefined,
+        component: kind === 'component' ? 'fb-card' : undefined,
         corner: drawn && {
           x: HERO.box.x + drawn.corner.x,
           y: HERO.box.y + drawn.corner.y,
@@ -337,16 +338,24 @@ describe('placeElement under each placing mode', () => {
     })
   })
 
-  it('joins a component copy to the flow where a shape would land free', async () => {
-    const sent = await sendAt(COLUMN, 'component', { x: 80, y: 70 })
+  it('centers a component copy on the point, out of the flow', async () => {
+    const sent = await sendAt(COPY_TAGS, 'component', { x: 80, y: 70 })
 
     expect(sent).toEqual({
       ref: HERO.ref,
       hash: HASH,
-      parent: 3,
+      parent: 2,
       before: null,
-      element: { kind: 'component', name: 'fb-button' },
+      element: { kind: 'component', name: 'fb-card' },
+      at: { left: 40, top: 50, orFlow: true },
     })
+  })
+
+  it('joins a component copy to the gap of a flex parent', async () => {
+    const sent = await sendAt(ROW, 'component', { x: 120, y: 20 })
+
+    expect(sent).toMatchObject({ parent: 3, before: 5 })
+    expect(sent).not.toHaveProperty('at')
   })
 
   it('lands a drawn rectangle at the corner of its box, at its size', async () => {

@@ -147,8 +147,8 @@ export interface PlaceCopyDeps {
 
 /**
  * Places a copy of `name` at the center of the one selected frame's part in
- * view, as a drop there would, joining the flow there. Says why and places
- * nothing while no one frame is selected or it is out of view.
+ * view, free there, or in the flow where flex or grid lays it out. Says why
+ * and places nothing while no one frame is selected or it is out of view.
  */
 export async function placeCopy(
   name: string,
