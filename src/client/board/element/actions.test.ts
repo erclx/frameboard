@@ -103,6 +103,7 @@ function setup({
 } = {}) {
   const selection = createSelectionStore()
   const mode = createModeStore(1280)
+  let press = () => {}
   const deleted: unknown[][] = []
   /** Each duplicate asked for, with the elements and offsets it carried. */
   const duplicated: unknown[][] = []
@@ -134,6 +135,9 @@ function setup({
     noteOpen: () => noteOpen,
     boardFocused,
     writable: () => writable,
+    onPress: (settle) => {
+      press = settle
+    },
     remove: (...args) => void deleted.push(args),
     duplicate: (...args) => void duplicated.push(args),
     copy: (...args) => void clipboard.push(['copy', ...args]),
@@ -167,6 +171,8 @@ function setup({
       }
     },
   })
+  /** A press on the board, which the actions settle what they hold at. */
+  const pressBoard = () => press()
   const action = (id: string): Action => {
     const found = actions.find((candidate) => candidate.id === id)
     if (!found) throw new Error(`no action ${id}`)
@@ -180,6 +186,7 @@ function setup({
     action,
     at,
     actions,
+    pressBoard,
     deleted,
     duplicated,
     clipboard,
@@ -1070,6 +1077,18 @@ describe('nudging elements', () => {
     vi.advanceTimersByTime(NUDGE_REST_MS)
 
     expect(edits).toEqual([])
+  })
+
+  it('sends the run so far at a press on the board, so a drag starts where it left', () => {
+    const { selection, action, pressBoard, edits } = setup({ members: FREE })
+    both(selection)
+    action('element.nudgeRight').run()
+
+    pressBoard()
+    const sent = edits[0]?.commits.length
+    vi.advanceTimersByTime(NUDGE_REST_MS)
+
+    expect([sent, edits[0]?.commits.length]).toEqual([1, 1])
   })
 
   it('sends the run so far before a press on another selection starts its own', () => {

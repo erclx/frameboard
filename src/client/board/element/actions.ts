@@ -97,6 +97,8 @@ export interface ElementContext {
   boardFocused: () => boolean
   /** True while this tab may write. */
   writable: () => boolean
+  /** Runs `settle` at each press on the board, before the press reads where anything sits. */
+  onPress: (settle: () => void) => void
   /** Deletes the selected elements, which `deleteElements` does on the board. */
   remove: (page: string, keys: readonly ElementKey[]) => void
   /** Lands a copy of each element beside its original, which `duplicateElements` does on the board. */
@@ -310,6 +312,8 @@ export function elementActions(context: ElementContext): Action[] {
       done.edit.cancel()
     }
   }
+  // A drag pressed while a run rests would start short of it, and the run's write would then undo the drag.
+  context.onPress(flush)
   const nudge = (dx: number, dy: number) => ({
     enabled: () => nudged() !== null,
     run: () => {
@@ -789,6 +793,7 @@ export function useElementActions(
   openText?: RefObject<((key: ElementKey) => void) | null>,
 ): void {
   useEffect(() => {
+    const presses = new AbortController()
     const unregister = registerActions(
       elementActions({
         page: () => page,
@@ -798,6 +803,11 @@ export function useElementActions(
         noteOpen: () => notesUi.getState().open !== null,
         boardFocused: focusOnBoard,
         writable: () => liveStore.getState().canWrite,
+        onPress: (settle) =>
+          addEventListener('pointerdown', settle, {
+            capture: true,
+            signal: presses.signal,
+          }),
         remove: (at, keys) => void deleteElements(at, keys),
         duplicate: (at, elements) => void duplicateElements(at, elements),
         copy: (_at, keys) => copyElements(keys),
@@ -836,6 +846,7 @@ export function useElementActions(
     ]
     return () => {
       for (const stop of unsubscribe) stop()
+      presses.abort()
       unregister()
     }
   }, [page, openText])
