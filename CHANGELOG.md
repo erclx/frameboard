@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.75.0](https://github.com/erclx/frameboard/compare/v0.74.0...v0.75.0) (2026-12-16)
+
+
+### Features
+
+* **canvas:** hint, size, and style a new text before its first letter ([#623](https://github.com/erclx/frameboard/issues/623)) ([146051b](https://github.com/erclx/frameboard/commit/146051b6cbdf0c1ab0959dbadbfbd9347583c7ef))
+* **canvas:** take a new text out with one undo after typing ([#624](https://github.com/erclx/frameboard/issues/624)) ([8571e6d](https://github.com/erclx/frameboard/commit/8571e6d7befeebc0e526b122536054f709d3d782))
+
+
+### Bug Fixes
+
+* **canvas:** keep copies, aligned shapes, and unwrapped parts in place ([#621](https://github.com/erclx/frameboard/issues/621)) ([cc73bd8](https://github.com/erclx/frameboard/commit/cc73bd84ad19c1b90cfbcf01a1b02d2c4f602757))
+* **capture:** replace a broken capture browser without a restart ([#625](https://github.com/erclx/frameboard/issues/625)) ([486241d](https://github.com/erclx/frameboard/commit/486241d95cc6db51e30567743f43153656036cb6))
+
 ## [0.74.0](https://github.com/erclx/frameboard/compare/v0.73.0...v0.74.0) (2026-12-16)
 
 
