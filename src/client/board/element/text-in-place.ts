@@ -500,7 +500,9 @@ export function editTextWhenShown(
       show()
     }),
     subscribeShown((changed) => {
-      if (changed !== shownFrame(container, key.frame)) return
+      // A reload shows the new page beside the one it replaces, whose going is heard.
+      const live = shownFrame(container, key.frame)
+      if (changed.parentElement !== live?.parentElement) return
       if (shownHashOf(changed) === null) reloaded()
       else show()
     }),

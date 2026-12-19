@@ -16,10 +16,12 @@ const answers = new WeakMap<
   { hash: string; clicks: boolean }
 >()
 
-/** The live iframes the canvas draws, one per frame it did not cull. */
+/** The live iframes the canvas draws, one per frame it did not cull, leaving out a page kept as a still. */
 function liveIframes(): HTMLIFrameElement[] {
   return [
-    ...document.querySelectorAll<HTMLIFrameElement>('[data-frame] > iframe'),
+    ...document.querySelectorAll<HTMLIFrameElement>(
+      '[data-frame] > iframe:not([data-still])',
+    ),
   ]
 }
 

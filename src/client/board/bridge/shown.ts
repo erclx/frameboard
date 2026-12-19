@@ -36,6 +36,14 @@ export function holdShown(iframe: HTMLIFrameElement, hash: string): void {
 }
 
 /**
+ * Holds nothing for an iframe whose page the board replaced, telling the
+ * listeners as a page going does, since its own last word may come much later.
+ */
+export function releaseShown(iframe: HTMLIFrameElement): void {
+  hold(iframe, null)
+}
+
+/**
  * Hears each change to any iframe's held hash, being a new page, a restamp,
  * or a page going, until the answer is called.
  */

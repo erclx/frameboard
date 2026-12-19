@@ -5,20 +5,25 @@ import { treeOf, trees } from './tree'
 /** How long a question waits at most on a frame that never shows its page again. */
 const RELOAD_WAIT_MS = 2000
 
-/** Whether a frame's page is up and shows the bytes its tree names, at once for a tree the server refused. */
-function settled(ref: string, iframe: HTMLIFrameElement): boolean {
+/**
+ * Whether a frame's page is up and shows the bytes its tree names, at once for
+ * a tree the server refused. Its iframe is read each time, since a reload
+ * shows the new page in another.
+ */
+function settled(ref: string): boolean {
   if (trees.store.getState().byRef[ref]?.status === 'refused') return true
-  const shown = shownHashOf(iframe)
+  const iframe = liveIframe(ref)
+  const shown = iframe && shownHashOf(iframe)
   const tree = treeOf(ref)
   return shown !== null && (tree === null || tree.hash === shown)
 }
 
 /** Resolves once the frame settles, or after the wait for one that never does. */
-function onceSettled(ref: string, iframe: HTMLIFrameElement): Promise<void> {
-  if (settled(ref, iframe)) return Promise.resolve()
+function onceSettled(ref: string): Promise<void> {
+  if (settled(ref)) return Promise.resolve()
   return new Promise((resolve) => {
     const check = () => {
-      if (settled(ref, iframe)) done()
+      if (settled(ref)) done()
     }
     const stops = [subscribeShown(check), trees.store.subscribe(check)]
     const timer = setTimeout(done, RELOAD_WAIT_MS)
@@ -53,7 +58,7 @@ export async function askThroughReload<T>(
   const answer = ask()
   await Promise.race([answer, left])
   stop()
-  if (!gone && settled(ref, iframe)) return answer
-  await onceSettled(ref, iframe)
+  if (!gone && settled(ref)) return answer
+  await onceSettled(ref)
   return ask()
 }
