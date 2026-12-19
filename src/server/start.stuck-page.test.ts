@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -121,6 +121,33 @@ describe.skipIf(shell === null)(
 
       expect(stalled.findings).toMatchObject([{ rule: 'not-checked' }])
       expect(answered.findings).toEqual([])
+    })
+
+    it('measures and draws the frames after a looping one', async () => {
+      const layout = join(board.root, 'studio/home/layout.json')
+      const file = JSON.parse(readFileSync(layout, 'utf8'))
+      file.frames.hero.hugHeight = true
+      file.frames.mobile.hugHeight = true
+      writeFileSync(layout, JSON.stringify(file))
+      await start(3000)
+      const draw = (ref: string) =>
+        fetch(
+          `http://127.0.0.1:${server.port}/api/frames/png?ref=${ref}&theme=light&scale=1`,
+        )
+
+      writeFrame(HERO, LOOP)
+      const stuck = draw(HERO)
+      const after = draw(MOBILE)
+      writeFrame(MOBILE, '<div style="height: 1234px">Tall</div>')
+
+      expect((await stuck).status).toBe(500)
+      expect((await after).status).toBe(200)
+      await expect
+        .poll(
+          () => JSON.parse(readFileSync(layout, 'utf8')).frames.mobile.height,
+          { timeout: 20_000 },
+        )
+        .toBe(1234)
     })
 
     it('closes while a page is stuck, well before its time runs out', async () => {
