@@ -26,7 +26,11 @@ import {
 } from './capture/browser'
 import { measureAcross } from './capture/fit'
 import { createWarmFilmstripRenderer } from './capture/images'
-import { createWarmRenderer } from './capture/render'
+import {
+  createWarmRenderer,
+  MEASURE_LIFE_MS,
+  PAGE_LIFE_MS,
+} from './capture/render'
 import { createThumbnailStore, type ThumbnailStore } from './capture/thumbnails'
 import { createWarmBrowser } from './capture/warm-browser'
 import { type ChangeTracker, createChangeTracker } from './changes/tracker'
@@ -124,6 +128,8 @@ export interface StartOptions {
   openUrl: (url: string) => void
   /** Launches the warm browser, the headless shell unless a test stands in. */
   launch?: Launcher
+  /** How long any page stays open on a warm browser, unless a test asks for less. */
+  pageLifeMs?: number
   /** What runs ahead of each slice of the start's static check, unless a test stands in. */
   pause?: () => Promise<void>
   /** The command a note starts a session with, from `FRAMEBOARD_DISPATCH`, run in `cwd`. */
@@ -224,6 +230,7 @@ async function listen({
   port,
   openUrl,
   launch,
+  pageLifeMs: lifeMs = PAGE_LIFE_MS,
   pause,
   dispatch,
   openRoute,
@@ -436,12 +443,21 @@ async function listen({
   )
   // Renders, checks, and fits read frames where a tab does.
   const baseUrl = () => `http://${HOSTNAME}:${frameOrigin.port}`
-  const renderFrame = createWarmRenderer({ baseUrl, browser, scale: 2 })
-  const renderFilmstrip = createWarmFilmstripRenderer({ baseUrl, browser })
+  const renderFrame = createWarmRenderer({
+    baseUrl,
+    browser,
+    scale: 2,
+    lifeMs,
+  })
+  const renderFilmstrip = createWarmFilmstripRenderer({
+    baseUrl,
+    browser,
+    lifeMs,
+  })
   const thumbnails = createThumbnailStore({
     root,
     run: randomUUID().slice(0, 8),
-    render: createWarmRenderer({ baseUrl, browser, scale: 0.5 }),
+    render: createWarmRenderer({ baseUrl, browser, scale: 0.5, lifeMs }),
     onRendered: (theme, stamps) =>
       hub.broadcast({ type: 'thumbnails', theme, stamps }),
   })
@@ -466,6 +482,7 @@ async function listen({
               ...viewDevice(frame, box.width),
             },
             config: readConfig(root, frame.project),
+            lifeMs,
           }),
         ),
       )
@@ -505,11 +522,12 @@ async function listen({
           box: box ?? frame.box,
           hugWidth: box === undefined && frame.hugWidth,
           fonts: 'wait',
+          lifeMs: Math.min(lifeMs, MEASURE_LIFE_MS),
         }),
       ),
     )
   const lift: LiftRules = (frame, index) =>
-    browser.use((shell) => liftThrough(shell, baseUrl())(frame, index))
+    browser.use((shell) => liftThrough(shell, baseUrl(), lifeMs)(frame, index))
   const hug = createHug({
     root,
     measure,

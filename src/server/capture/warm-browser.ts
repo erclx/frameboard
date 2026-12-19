@@ -22,31 +22,57 @@ class BrokenBrowserError extends Error {
   }
 }
 
+/** A page closed at its time limit, which is its own content's fault and never its browser's. */
+export class PageExpiredError extends Error {
+  readonly life: PageLife
+
+  constructor(life: PageLife) {
+    super(`${life.of} did not finish within ${life.ms / 1000} s.`)
+    this.name = 'PageExpiredError'
+    this.life = life
+  }
+}
+
+/** How long a page may stay open, and what it shows, as its error names it. */
+export interface PageLife {
+  ms: number
+  of: string
+}
+
 export interface OpenedPage {
   page: Page
-  /** Closes the page and the context it opened in, within `PAGE_TIMEOUT_MS`. */
+  /**
+   * Closes the page and the context it opened in, within `PAGE_TIMEOUT_MS`. It
+   * rejects with `PageExpiredError` for a page its time limit closed first.
+   */
   close: () => Promise<void>
 }
 
 /**
  * Opens a page in a context of its own, with a time limit on its open and its
  * close, since a starved browser can hang at either for good. A warm browser
- * failing one is replaced, so open every page on one through it.
+ * failing one is replaced, so open every page on one through it. `life` closes
+ * a page still open past it, which rejects every wait on that page.
  */
 export async function openPage(
   browser: Browser,
   options: BrowserContextOptions,
+  life?: PageLife,
 ): Promise<OpenedPage> {
   assertPageOpens(options)
   const opening = openInContext(browser, options)
   try {
     const { page, close } = await withinLimit(opening, 'opened')
+    const clock = life && startClock(browser, page, life)
     return {
       page,
-      close: () =>
-        withinLimit(close(), 'closed').catch((error: unknown) => {
+      close: async () => {
+        const expired = clock?.stop()
+        await withinLimit(close(), 'closed').catch((error: unknown) => {
           throw new BrokenBrowserError(browser, error)
-        }),
+        })
+        if (expired) throw expired
+      },
     }
   } catch (error) {
     // A page arriving after its caller gave up would hold its context open.
@@ -65,6 +91,32 @@ function assertPageOpens({ viewport }: BrowserContextOptions): void {
     `A page of ${width} by ${height} px is past the ${MAX_PAGE_SIDE} px a browser opens on a side. Pick a smaller size.`,
     { width, height, max: MAX_PAGE_SIDE },
   )
+}
+
+/**
+ * Closes `page` once its life passes, since a page stuck in a loop never
+ * answers an evaluate. A browser that cannot even close it is closed itself,
+ * as nothing else would reject that wait. `stop` answers the error of a page
+ * already past its life.
+ */
+function startClock(
+  browser: Browser,
+  page: Page,
+  life: PageLife,
+): { stop: () => PageExpiredError | null } {
+  let expired: PageExpiredError | null = null
+  const timer = setTimeout(() => {
+    expired = new PageExpiredError(life)
+    void withinLimit(page.close(), 'closed').catch(() =>
+      browser.close().catch(() => {}),
+    )
+  }, life.ms)
+  return {
+    stop: () => {
+      clearTimeout(timer)
+      return expired
+    },
+  }
 }
 
 async function withinLimit<T>(

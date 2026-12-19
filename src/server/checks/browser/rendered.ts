@@ -35,6 +35,8 @@ export interface CheckRenderedOptions {
   /** The frame at the box it shows, with the device its page draws under at that width. */
   frame: RenderedTarget & { device?: Device | null; turn?: Turn }
   config: ProjectChecks
+  /** How long each theme's page may stay open, as `openFrame` takes it. */
+  lifeMs?: number
 }
 
 /**
@@ -43,7 +45,7 @@ export interface CheckRenderedOptions {
  */
 export async function checkRendered(
   browser: Browser,
-  { baseUrl, root, frame: shown, config }: CheckRenderedOptions,
+  { baseUrl, root, frame: shown, config, lifeMs }: CheckRenderedOptions,
 ): Promise<Finding[]> {
   // A phone's page starts under its status bar, so the rules read that page.
   const { device, turn, ...target } = shown
@@ -59,6 +61,7 @@ export async function checkRendered(
       box: frame.box,
       theme,
       fonts: 'wait',
+      lifeMs,
     })
     try {
       // Finished, since a `wait` open can leave an entrance mid-slide.

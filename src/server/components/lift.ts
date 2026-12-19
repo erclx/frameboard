@@ -59,14 +59,20 @@ export type LiftRules = (
 /**
  * A lift through `browser` on the frames `baseUrl` serves, keeping the light read's rules
  * and dropping what either theme drops, so a rule only dark reaches is still reported.
+ * `lifeMs` limits each page as `openFrame` takes it.
  */
-export function liftThrough(browser: Browser, baseUrl: string): LiftRules {
+export function liftThrough(
+  browser: Browser,
+  baseUrl: string,
+  lifeMs?: number,
+): LiftRules {
   const read = async (frame: FrameRecord, index: number, theme: Theme) => {
     const opened = await openFrame(browser, {
       baseUrl,
       ref: frame.ref,
       box: pageSize(frame.box, frame.device, frame.turn),
       theme,
+      lifeMs,
     })
     try {
       const rules = await opened.page.evaluate(liftRules, index)
