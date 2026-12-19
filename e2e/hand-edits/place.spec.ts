@@ -12,6 +12,7 @@ import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel, liveCanvas, liveLayer } from '../support/canvas'
 import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
+import { colorsAt, paintedDuring } from '../support/painted'
 
 const HERO = 'webapp/home/hero'
 const ROW =
@@ -1743,5 +1744,66 @@ test.describe('placing text and shapes into a frame', () => {
       await expect.poll(leftNear(940)).toBe(true)
       await expect(ghost).toHaveCount(0)
     })
+  })
+
+  test('a radius, Absolute, and an Alt drop paint the frame in every painted frame after them', async ({
+    page,
+  }) => {
+    const card =
+      '<div data-name="Card" style="position: absolute; left: 60px; top: 300px; width: 300px; height: 200px; background: rgb(0, 255, 0)"><div data-name="Inner" style="width: 80px; height: 60px; background: rgb(255, 0, 0)"></div></div>'
+    writeFileSync(path(), read().replace('</body>', `${card}\n  </body>`))
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    const refused: string[] = []
+    page.on('console', (message) => {
+      if (message.text().includes('postMessage')) refused.push(message.text())
+    })
+    const drawn = await hero(page).locator('[data-name="Card"]').boundingBox()
+    if (!drawn) throw new Error('The hero draws no card')
+    // Low in the card, past everything the edits move.
+    const bare = {
+      x: drawn.x + drawn.width / 2,
+      y: drawn.y + drawn.height * 0.9,
+    }
+    const inner = await centerOf(page, '[data-name="Inner"]')
+    await page.keyboard.down('ControlOrMeta')
+    await page.mouse.click(inner.x, inner.y)
+    await page.keyboard.up('ControlOrMeta')
+    const inspector = page.locator('[data-inspector]')
+    const radius = inspector.getByRole('textbox', { name: 'Corner radius' })
+    await expect(radius).toBeVisible()
+
+    const painted = [
+      await paintedDuring(page, async () => {
+        await radius.fill('12')
+        await radius.press('Enter')
+        await expect.poll(read).toContain('border-radius: 12px')
+        await showsFile(page)
+      }),
+      await paintedDuring(page, async () => {
+        await inspector
+          .getByRole('button', { name: 'Absolute', exact: true })
+          .click()
+        await expect
+          .poll(read)
+          .toMatch(/data-name="Inner" style="[^"]*absolute/)
+        await showsFile(page)
+      }),
+      await paintedDuring(page, async () => {
+        await page.mouse.move(inner.x, inner.y)
+        await page.keyboard.down('Alt')
+        await page.mouse.down()
+        await page.mouse.move(drawn.x + drawn.width + 60, inner.y, { steps: 6 })
+        await page.mouse.up()
+        await page.keyboard.up('Alt')
+        await expect.poll(() => read().match(/"Inner"/g)).toHaveLength(2)
+        await showsFile(page)
+      }),
+    ]
+
+    expect(
+      painted.map((frames) => [...new Set(colorsAt(frames, bare))]),
+    ).toEqual([['0,255,0'], ['0,255,0'], ['0,255,0']])
+    expect(refused).toEqual([])
   })
 })
