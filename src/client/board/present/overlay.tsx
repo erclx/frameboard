@@ -588,9 +588,8 @@ function walkLive(
 
 /**
  * Walks a frame's steps as `walk` says on each page it shows. `loaded` is
- * whether any page shows its steps yet, since an iframe's first page is blank
- * and a stepped slide must not flash whole, and `ready` whether this one does,
- * or the reply wait passed since it loaded.
+ * whether any page has shown its steps, since a stepped slide must not flash
+ * whole, and `ready` whether this one has or its reply wait passed.
  */
 function useStepWalk(
   iframe: RefObject<HTMLIFrameElement | null>,
