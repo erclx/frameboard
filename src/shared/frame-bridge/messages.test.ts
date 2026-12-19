@@ -315,6 +315,7 @@ describe('the motion and present ops', () => {
     ['steps-show', { steps: 's1', shown: 0, entering: null }],
     ['step-preview', { index: 4, effect: 'wipe' }],
     ['hold-animations', {}],
+    ['hold-still', {}],
     ['hide-controls', {}],
     ['pointer-move', {}],
     ['keys', { keys: ['ArrowRight'], keepTyping: false, keepButtons: true }],

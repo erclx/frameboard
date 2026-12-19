@@ -28,6 +28,7 @@ import { previewHandlers } from './preview'
 import { reachHandlers } from './reach'
 import { showPending, withPending } from './shared-paint'
 import { stepHandlers } from './steps'
+import { holdStill } from './still'
 import { openTextEdit } from './text-edit'
 import { hintIn } from './text-hint'
 
@@ -56,6 +57,9 @@ const committed = new Map<string, () => void>()
 /** The open text edits by their request id, each moving its caret to a point. */
 const carets = new Map<string, (at: FramePoint) => boolean>()
 
+/** Set once the board holds the page as a picture of itself, which hears nothing after. */
+let still = false
+
 const handlers: Handlers = {
   ...carryHandlers,
   ...chromeHandlers,
@@ -75,6 +79,11 @@ const handlers: Handlers = {
     if (!element) return null
     const { left, top, right, bottom } = drawnRect(element)
     return { left, top, right, bottom }
+  },
+  'hold-still': () => {
+    holdStill(document)
+    still = true
+    return true
   },
   'text-edit': (args, { id, push, onClose }) => {
     const element = addressed(args)
@@ -162,7 +171,7 @@ if (board !== window) {
   onceParsed(document, () => announce())
   window.addEventListener('pagehide', () => announce(null))
   window.addEventListener('message', (event) => {
-    if (event.source !== board) return
+    if (still || event.source !== board) return
     const { origin } = event
     if (!answersParent(origin, ownOrigin)) return
     const message = readBridgeMessage(event, origin)

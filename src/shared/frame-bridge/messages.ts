@@ -403,6 +403,12 @@ export interface BridgeOps {
     value: boolean
     push: never
   }
+  /**
+   * Makes the page a picture of itself once the board has loaded the next one
+   * under it: its clips and animations stop, and it hears nothing after,
+   * since a close would undo what it shows.
+   */
+  'hold-still': { args: Record<string, never>; value: true; push: never }
   /** Hides every drawn control until closed, answering whether it held a head. */
   'hide-controls': { args: Record<string, never>; value: boolean; push: never }
   /** Pushes on a pointer move in the page, at most once a frame, until closed. */
@@ -519,6 +525,7 @@ const OPS: readonly string[] = [
   'hide-scrollbar',
   'hide-strips',
   'hold-animations',
+  'hold-still',
   'keep-previews',
   'keys',
   'lift-at',
@@ -876,6 +883,7 @@ const SCHEMAS: {
     value: z.boolean(),
   },
   'hold-animations': { args: noArgsSchema, value: z.boolean() },
+  'hold-still': { args: noArgsSchema, value: z.literal(true) },
   'hide-controls': { args: noArgsSchema, value: z.boolean() },
   'pointer-move': { args: noArgsSchema, value: z.boolean(), push: z.null() },
   motion: {
