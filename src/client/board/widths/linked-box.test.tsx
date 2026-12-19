@@ -226,6 +226,21 @@ describe('LinkedBoxes', () => {
     ])
   })
 
+  it('keeps the page it showed over the one its frame reloads to', () => {
+    const { container, rerender } = render(
+      <LinkedBoxes frame={HERO} live version={0} />,
+    )
+    const [box] = boxes(container)
+    const before = box?.querySelector('iframe')
+
+    rerender(<LinkedBoxes frame={HERO} live version={1} />)
+
+    const [live, still] = box?.querySelectorAll('iframe') ?? []
+    expect(live?.getAttribute('src')).toMatch(/&v=1$/)
+    expect(still).toBe(before)
+    expect(still).toHaveAttribute('data-still')
+  })
+
   it('flips with its frame', () => {
     const { container } = render(<LinkedBoxes frame={HERO} live version={0} />)
 

@@ -22,8 +22,10 @@ import type {
 } from '@/shared/records/components'
 
 import { frameLabel } from '../assets/describe'
+import { useFrameStill } from '../frame-still'
 import { ExportMenu } from '../inspector/export-section'
 import { type MainView as MainViewState, showPanel, useMode } from '../mode'
+import { PageIframes } from '../page-iframes'
 import { leaveMain } from './actions'
 import {
   type EditMain,
@@ -171,17 +173,29 @@ export function MainView({
         </Button>
       </nav>
       <div className="min-h-0 flex-1 overflow-auto p-8">
-        <div className="mx-auto h-full max-w-[960px] overflow-hidden rounded-lg border border-dashed border-muted-foreground/60 bg-card">
+        <div className="relative mx-auto h-full max-w-[960px] overflow-hidden rounded-lg border border-dashed border-muted-foreground/60 bg-card">
           {url === null ? null : (
-            <iframe
-              src={url}
+            <MainPage
+              // Another main's page never stands in for this one while it loads.
+              key={`${main.project}/${main.name}`}
+              url={url}
               title={`${main.name} in each variant`}
-              className="size-full border-0"
             />
           )}
         </div>
       </div>
     </section>
+  )
+}
+
+/** The main's own page, whose address moves with each edit made here. */
+function MainPage({ url, title }: { url: string; title: string }) {
+  return (
+    <PageIframes
+      pages={useFrameStill(url)}
+      title={title}
+      className="size-full border-0"
+    />
   )
 }
 
