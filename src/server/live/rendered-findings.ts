@@ -1,3 +1,5 @@
+import { isUnchecked, notChecked } from '@/server/checks/browser/not-checked'
+import { boardPath } from '@/server/checks/frame-source'
 import { FrameboardError } from '@/shared/errors'
 import type { Finding } from '@/shared/records/check'
 import type { FrameRecord, ListResult } from '@/shared/records/list'
@@ -10,24 +12,39 @@ export type CheckFrame = (frame: FrameRecord) => Promise<Finding[] | null>
 
 /**
  * Runs `check` at the own box and each linked width, leaving out a linked
- * finding the own box already reported, since it is no fault of that width.
+ * finding the own box already reported. A failed one adds a `not-checked` and
+ * leaves the widths after it unread, since each could cost a page's whole life.
  */
 export async function acrossWidths(
-  frame: Pick<FrameRecord, 'box' | 'widths'>,
+  /** The frame, its `path` as its findings name it. */
+  frame: Pick<FrameRecord, 'ref' | 'path' | 'box' | 'widths'>,
   check: (box: { width: number; height: number }) => Promise<Finding[] | null>,
 ): Promise<Finding[] | null> {
-  const own = await check({ width: frame.box.width, height: frame.box.height })
+  const read = async (box: { width: number; height: number }) => {
+    try {
+      return await check(box)
+    } catch (error) {
+      if (isBrowserMissing(error)) throw error
+      return [notChecked(frame, error)]
+    }
+  }
+  const own = await read({ width: frame.box.width, height: frame.box.height })
   if (own === null) return null
   const seen = new Set(own.map(sameness))
   const findings = [...own]
   for (const { width, height } of frame.widths) {
-    const linked = await check({ width, height })
+    if (isUnchecked(findings)) break
+    const linked = await read({ width, height })
     if (linked === null) return null
     for (const finding of linked) {
       if (!seen.has(sameness(finding))) findings.push({ ...finding, width })
     }
   }
   return findings
+}
+
+function isBrowserMissing(error: unknown): boolean {
+  return error instanceof FrameboardError && error.code === 'browser-not-found'
 }
 
 function sameness(finding: Finding): string {
@@ -44,6 +61,16 @@ export interface RenderedFindings {
   queue: (board: ListResult, refs: string[]) => void
   /** Moves whichever of `refs` are queued ahead of the rest, in queue order. */
   front: (refs: readonly string[]) => void
+  /**
+   * Which of `refs` to queue again for a caller asking now, being the ones
+   * whose last check failed, less any a caller before it left without hearing.
+   */
+  retries: (refs: readonly string[]) => string[]
+  /**
+   * Notes that a caller left before its answer on `refs`, so the next one
+   * hears a failure instead of waiting on the same check again.
+   */
+  unheard: (refs: readonly string[]) => void
   /** Resolves once no recheck of any of `refs` is queued or running. */
   settle: (refs: string[]) => Promise<void>
   /** `browser-not-found` while the last recheck could not launch a browser. */
@@ -66,7 +93,7 @@ export function createRenderedFindings({
   onResult,
 }: {
   check: CheckFrame
-  /** `ran` is false for the empty list a failed recheck lands. */
+  /** `ran` is false for a list holding `not-checked`, which is no whole reading. */
   onResult: (ref: string, findings: Finding[], ran: boolean) => void
 }): RenderedFindings {
   // What each frame rendered from when last queued, being its box and file time.
@@ -78,6 +105,10 @@ export function createRenderedFindings({
   let failure: 'browser-not-found' | null = null
   // The frames no browser launched for, which the next launch checks.
   const missed = new Set<string>()
+  // The frames whose last landed check failed, and the ones a caller left without hearing of.
+  const failed = new Set<string>()
+  const untold = new Set<string>()
+  let root = ''
   let closed = false
   let waiters: Waiter[] = []
 
@@ -98,6 +129,17 @@ export function createRenderedFindings({
     waiters = still
   }
 
+  const land = (ref: string, findings: Finding[]) => {
+    const ran = !isUnchecked(findings)
+    if (ran) {
+      failed.delete(ref)
+      untold.delete(ref)
+    } else {
+      failed.add(ref)
+    }
+    onResult(ref, findings, ran)
+  }
+
   const pump = () => {
     if (running !== null || closed) return
     const next = pending.entries().next()
@@ -112,7 +154,7 @@ export function createRenderedFindings({
         failure = null
         missed.delete(ref)
         // A stale reading lands nothing, and the write's batch queues the frame again.
-        if (findings && current()) onResult(ref, findings, true)
+        if (findings && current()) land(ref, findings)
         for (const other of missed) {
           const record = known.get(other)
           if (record && !pending.has(other)) enqueue(other, record)
@@ -120,16 +162,14 @@ export function createRenderedFindings({
         missed.clear()
       })
       .catch((error: unknown) => {
-        if (
-          error instanceof FrameboardError &&
-          error.code === 'browser-not-found'
-        ) {
+        if (isBrowserMissing(error)) {
           failure = 'browser-not-found'
           missed.add(ref)
           return
         }
-        // Clears the older file's findings, and the next write requeues it.
-        if (current()) onResult(ref, [], false)
+        if (!current()) return
+        const path = boardPath(root, frame.path)
+        land(ref, [notChecked({ ref, path }, error)])
       })
       .finally(() => {
         running = null
@@ -154,8 +194,11 @@ export function createRenderedFindings({
         seen.delete(ref)
         pending.delete(ref)
         generation.delete(ref)
+        failed.delete(ref)
+        untold.delete(ref)
       }
       known = frames
+      root = board.root
       const due = new Set(refs)
       for (const [ref, frame] of frames) {
         const from = drawnFrom(frame)
@@ -176,6 +219,17 @@ export function createRenderedFindings({
         ...queued.filter(([ref]) => named.has(ref)),
         ...queued.filter(([ref]) => !named.has(ref)),
       ])
+    },
+    retries: (refs) =>
+      refs.filter((ref) => {
+        const isTold = !untold.delete(ref)
+        // One already queued or running answers this caller afresh.
+        return isTold && failed.has(ref) && !busy([ref])
+      }),
+    unheard: (refs) => {
+      for (const ref of refs) {
+        if (failed.has(ref) || busy([ref])) untold.add(ref)
+      }
     },
     settle: (refs) =>
       new Promise((resolve) => {

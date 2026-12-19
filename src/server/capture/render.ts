@@ -53,6 +53,15 @@ import { openPage, type WarmBrowser } from './warm-browser'
 
 /** How long a frame has to load, its faces and images included, before its capture fails. */
 export const LOAD_TIMEOUT_MS = 10_000
+
+/**
+ * How long a page stays open on a server's warm browser, its load and every
+ * read of it included, so one stuck in a loop never holds its queue for good.
+ */
+export const PAGE_LIFE_MS = 30_000
+
+/** A measured page's shorter life, since a measure holds the board's batch. */
+export const MEASURE_LIFE_MS = 15_000
 export { MAX_COMPOSITE_SIDE } from '@/shared/capture-limits'
 
 export interface OpenFrameOptions {
@@ -78,6 +87,11 @@ export interface OpenFrameOptions {
    * animation still listed at its start, a short unfilled entrance included.
    */
   motion?: 'settle' | 'hold'
+  /**
+   * How long the page may stay open, unlimited for a command's own browser.
+   * Past it every wait on the page ends, and `close` rejects naming the frame.
+   */
+  lifeMs?: number
 }
 
 export interface OpenFrame {
@@ -105,13 +119,18 @@ export async function openFrame(
     fonts = 'require',
     timeoutMs = LOAD_TIMEOUT_MS,
     motion = 'settle',
+    lifeMs,
   }: OpenFrameOptions,
 ): Promise<OpenFrame> {
-  const { page, close } = await openPage(browser, {
-    viewport: { width: box.width, height: box.height },
-    deviceScaleFactor: scale,
-    colorScheme: theme,
-  })
+  const { page, close } = await openPage(
+    browser,
+    {
+      viewport: { width: box.width, height: box.height },
+      deviceScaleFactor: scale,
+      colorScheme: theme,
+    },
+    lifeMs === undefined ? undefined : { ms: lifeMs, of: ref },
+  )
   const deadline = Date.now() + timeoutMs
   try {
     if (motion === 'hold') await holdAnimationClock(page)
@@ -202,12 +221,15 @@ export function createWarmRenderer({
   baseUrl,
   browser: warm,
   scale: defaultScale,
+  lifeMs,
 }: {
   /** Read per render, since the server's port is known only once listening. */
   baseUrl: () => string
   browser: WarmBrowser
   /** The default device pixels per CSS pixel: 2 for the PNG route, 0.5 for a thumbnail. */
   scale: number
+  /** How long each frame's page may stay open, as `openFrame` takes it. */
+  lifeMs?: number
 }): RenderFrame {
   // Renders run in turn, so a frame calling the route in a loop costs one tab.
   let queue: Promise<unknown> = Promise.resolve()
@@ -231,6 +253,7 @@ export function createWarmRenderer({
           box: pageSize(frame.box, device, frame.turn),
           theme,
           scale,
+          lifeMs,
         })
         let shot: Buffer
         let colors: PageColors | null = null

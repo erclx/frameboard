@@ -521,6 +521,7 @@ export async function renderFilmstrip(
     scale = 1,
     count,
     motionTimeoutMs = LOAD_TIMEOUT_MS,
+    lifeMs,
   }: {
     baseUrl: string
     frame: {
@@ -534,6 +535,8 @@ export async function renderFilmstrip(
     scale?: number
     count: number
     motionTimeoutMs?: number
+    /** How long the frame's page may stay open, as `openFrame` takes it. */
+    lifeMs?: number
   },
 ): Promise<RenderedFilmstrip> {
   const view = { width: frame.box.width, height: frame.box.height }
@@ -547,6 +550,7 @@ export async function renderFilmstrip(
     theme,
     scale,
     motionTimeoutMs,
+    lifeMs,
     moments: (found) => filmstripMoments(frame.ref, found, count),
   })
   const tiles = held.map(
@@ -579,6 +583,7 @@ async function holdShots(
     theme,
     scale,
     motionTimeoutMs,
+    lifeMs,
     moments,
   }: {
     baseUrl: string
@@ -590,6 +595,7 @@ async function holdShots(
     theme: Theme
     scale: number
     motionTimeoutMs: number
+    lifeMs?: number
     moments: (motion: Motion) => number[]
   },
 ): Promise<{
@@ -606,6 +612,7 @@ async function holdShots(
     theme,
     scale,
     motion: 'hold',
+    lifeMs,
   })
   try {
     // Each theme's context seeks on its own, so no shot waits on another.
@@ -754,10 +761,13 @@ export type RenderFilmstrip = (
 export function createWarmFilmstripRenderer({
   baseUrl,
   browser: warm,
+  lifeMs,
 }: {
   /** Read per render, since the server's port is known only once listening. */
   baseUrl: () => string
   browser: WarmBrowser
+  /** How long each strip's frame page may stay open, as `openFrame` takes it. */
+  lifeMs?: number
 }): RenderFilmstrip {
   let queue: Promise<unknown> = Promise.resolve()
 
@@ -770,6 +780,7 @@ export function createWarmFilmstripRenderer({
           theme,
           scale,
           count,
+          lifeMs,
         }),
       )
       return strip.bytes

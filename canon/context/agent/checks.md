@@ -27,13 +27,14 @@ Owns the browser tier, the rules that read a rendered page. `checkRendered` open
 
 | Rule                  | Reads                                                                                         |
 | --------------------- | --------------------------------------------------------------------------------------------- |
-| `clipped`             | Uncropped boxes grown to their line box against the frame's box, the only error in the tier   |
+| `clipped`             | Uncropped boxes grown to their line box against the frame's box, an error in the tier         |
 | `scrollbar`           | Overflow past 1 px of slack                                                                   |
 | `viewport`            | A reread at twice the viewport height through `fit`'s `readContentSize`, after a resize       |
 | `scroll-effect`       | Sticky outside an inner scroll box, a `scroll` listener, or a scroll timeline in a hug frame  |
 | `dropped-declaration` | Each declaration the page's `CSS.supports` refuses, at its source location, with no theme     |
 | `min-font-size`       | Text below the floor, once `project.json` sets its `checks` key                               |
 | `min-contrast`        | Text contrast, once its `checks` key is set, skipping text over an image, gradient, or effect |
+| `not-checked`         | No page, landing as an error when a check fails or outlives `PAGE_LIFE_MS`                    |
 
 The server's checker runs every rule once per box through `acrossWidths` in `rendered-findings.ts`, and the bullets below hold what the code does not say.
 
@@ -41,13 +42,14 @@ The server's checker runs every rule once per box through `acrossWidths` in `ren
 - A `scroll` frame overflows on purpose, so `clipped` reads its width alone and `viewport` skips it, and `viewport` skips a frame holding a fixed height, reading only one whose height hugs its content
 - `dropped-declaration` skips custom properties, `@supports`, other at-rules, the `-moz-`, `-ms-`, and `-o-` prefixes, and a `-webkit-` fallback beside its standard property
 - A frame holds its static findings, then its last agent write's change findings, then its last browser findings, in `src/server/live/`, which `canon/context/server/board.md` owns
-- A frame queued for recheck again before its result lands drops that result, a failed recheck lands an empty list, and a reading of a file since rewritten lands nothing
+- A frame queued for recheck again before its result lands drops that result, a failed recheck lands `not-checked` and stores no key, and a reading of a file since rewritten lands nothing
 
 ### `src/server/routes/checks.ts`
 
 Owns `POST /api/checks`, behind the write token, which `check` calls with the refs it read. It rescans the board first, moves those frames to the front of both queues, hands a write the watcher has not batched yet to the change tracker, and waits out that write's grace and every pending check of those frames before answering.
 
-- It answers the held change findings, then the held browser findings, and `browser: { ran: true }`
+- It answers the held change findings, then the held browser findings, and `browser: { ran: true }` even where a frame holds `not-checked`
+- It queues each asked frame holding `not-checked` again, `checks.off` or not, except one whose failure landed for a caller that had left, so a `check` past its 120 seconds is told on its next call
 - A browser that does not launch answers `browser: { ran: false, reason: 'browser-not-found' }` with the change findings alone
 - `check` with no live server sets `browser.reason` to `server-not-running`, and a live pid whose health probe or 120-second post timed out sets `server-not-answering`, each with its own last line
 

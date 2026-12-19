@@ -46,6 +46,7 @@ export async function measureContent(
     box,
     hugWidth,
     fonts,
+    lifeMs,
   }: {
     baseUrl: string
     ref: string
@@ -53,6 +54,8 @@ export async function measureContent(
     hugWidth: boolean
     /** As `openFrame` takes it, so the server measures what the board shows. */
     fonts?: OpenFrameOptions['fonts']
+    /** How long each page it opens may stay open, as `openFrame` takes it. */
+    lifeMs?: number
   },
 ): Promise<ContentSize> {
   const reference = referenceHeight(box.width)
@@ -62,6 +65,7 @@ export async function measureContent(
     box: { width: box.width, height: reference },
     theme: 'light',
     fonts,
+    lifeMs,
   })
   let size: ContentSize
   try {
@@ -91,6 +95,7 @@ export async function measureContent(
     baseUrl,
     ref,
     box: { width: size.width, height: size.height },
+    lifeMs,
   })
   if (confirmed.height !== size.height) {
     throw new FrameboardError(
@@ -145,6 +150,7 @@ async function readFreshAt(
     baseUrl: string
     ref: string
     box: { width: number; height: number }
+    lifeMs?: number
   },
 ): Promise<Reading> {
   const opened = await openFrame(browser, {

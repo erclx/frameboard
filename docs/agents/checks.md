@@ -15,6 +15,8 @@ The checks report what keeps a frame from rendering right, at once to the agent 
 - A running server adds the rules only a browser can see, such as clipped content, an inner scrollbar, dropped CSS, and a sticky effect in a frame that never scrolls
 - A running server also warns when an agent's write changes a rule that an element's own `style` attribute overrides, since that element keeps the value you may have set by hand
 
+A frame the server's browser could not finish, such as one whose script never ends, carries the error `not-checked`. Run `frameboard check` again to check it afresh. With that rule turned off, such a frame reads as clean.
+
 A server running but too busy to answer in time, such as one still in its start sweep, reports `browser.reason` as `server-not-answering`. Check again in a moment rather than starting a second server, which only `server-not-running` calls for.
 
 A project turns off a rule that does not fit it, an error rule included.

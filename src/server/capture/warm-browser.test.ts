@@ -6,6 +6,7 @@ import {
   MAX_PAGE_SIDE,
   openPage,
   PAGE_TIMEOUT_MS,
+  PageExpiredError,
 } from './warm-browser'
 
 const CRASHED = 'browserContext.newPage: Target crashed'
@@ -67,6 +68,37 @@ async function readPage(browser: Browser): Promise<Browser> {
   const opened = await openPage(browser, {})
   await opened.close()
   return browser
+}
+
+/** A page whose one read never answers until the page itself closes. */
+function stuckPage({ closes = true } = {}) {
+  let fail: (error: Error) => void = () => {}
+  const read = new Promise<never>((_resolve, reject) => {
+    fail = reject
+  })
+  const page = {
+    evaluate: () => read,
+    close: () => {
+      if (!closes) return new Promise<void>(() => {})
+      fail(new Error('page.evaluate: Target page has been closed'))
+      return Promise.resolve()
+    },
+  } as unknown as Page
+  return { page, fail }
+}
+
+const LIFE_MS = 30_000
+const LIFE = { ms: LIFE_MS, of: 'site/home/hero' }
+
+/** A task reading one page as the renderers do, its time on the page limited. */
+async function readWithinLife(browser: Browser): Promise<Browser> {
+  const { page, close } = await openPage(browser, {}, LIFE)
+  try {
+    await page.evaluate('1')
+    return browser
+  } finally {
+    await close()
+  }
 }
 
 const crash = async (): Promise<Page> => {
@@ -358,5 +390,67 @@ describe('openPage past its time limits', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(state.contexts).toBe(0)
+  })
+
+  it('ends a read that never answers once its page is past its life, keeping the browser', async () => {
+    const stuck = stubBrowser({ newPage: async () => stuckPage().page })
+    const { launch, state } = launcher(stuck)
+    const warm = createWarmBrowser(launch)
+
+    const reading = warm.use(readWithinLife).catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(LIFE_MS)
+
+    expect(await reading).toBeInstanceOf(PageExpiredError)
+    expect(String(await reading)).toContain(
+      'site/home/hero did not finish within 30 s',
+    )
+    expect(stuck.state).toMatchObject({ contexts: 0, closed: false })
+    await expect(warm.use(readPage)).resolves.toBe(stuck.browser)
+    expect(state.launches).toBe(1)
+  })
+
+  it('leaves a page with no life to a read of any length', async () => {
+    const { page } = stuckPage()
+    const { browser } = stubBrowser({ newPage: async () => page })
+    const opened = await openPage(browser, {})
+    let ended = false
+    void opened.page.evaluate('1').catch(() => {
+      ended = true
+    })
+
+    await vi.advanceTimersByTimeAsync(LIFE_MS * 10)
+
+    expect(ended).toBe(false)
+  })
+
+  it('stops the clock of a page that finished in time', async () => {
+    let closes = 0
+    const page = { close: async () => void (closes += 1) } as unknown as Page
+    const { browser } = stubBrowser({ newPage: async () => page })
+
+    const opened = await openPage(browser, {}, LIFE)
+    await opened.close()
+    await vi.advanceTimersByTimeAsync(LIFE_MS)
+
+    expect(closes).toBe(0)
+  })
+
+  it('has a warm browser replaced when it cannot close a page past its life', async () => {
+    const { page, fail } = stuckPage({ closes: false })
+    const stuck = stubBrowser({ newPage: async () => page })
+    const shut = stuck.browser.close
+    stuck.browser.close = async () => {
+      await shut()
+      fail(new Error('page.evaluate: Browser has been closed'))
+    }
+    const fresh = stubBrowser({
+      newPage: async () => ({ evaluate: async () => 1 }) as unknown as Page,
+    })
+    const warm = createWarmBrowser(launcher(stuck, fresh).launch)
+
+    const reading = warm.use(readWithinLife)
+    await vi.advanceTimersByTimeAsync(LIFE_MS + PAGE_TIMEOUT_MS)
+
+    await expect(reading).resolves.toBe(fresh.browser)
   })
 })
