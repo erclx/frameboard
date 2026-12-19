@@ -12,9 +12,8 @@ export type CheckFrame = (frame: FrameRecord) => Promise<Finding[] | null>
 
 /**
  * Runs `check` at the own box and each linked width, leaving out a linked
- * finding the own box already reported, since it is no fault of that width. A
- * box whose check fails lands one `not-checked` after what the boxes before it
- * found, and the rest go unread, since each could cost a whole page's life.
+ * finding the own box already reported. A failed one adds a `not-checked` and
+ * leaves the widths after it unread, since each could cost a page's whole life.
  */
 export async function acrossWidths(
   /** The frame, its `path` as its findings name it. */

@@ -49,10 +49,9 @@ export interface OpenedPage {
 }
 
 /**
- * Opens a page in a context of its own, with a time limit on its open and its
- * close, since a starved browser can hang at either for good. A warm browser
- * failing one is replaced, so open every page on one through it. `life` closes
- * a page still open past it, which rejects every wait on that page.
+ * Opens a page in a context of its own, each open and close within a limit, as
+ * a warm browser failing one is replaced, so open every page through it. One
+ * still open past its `life` is closed, which rejects every wait on it.
  */
 export async function openPage(
   browser: Browser,
@@ -94,10 +93,9 @@ function assertPageOpens({ viewport }: BrowserContextOptions): void {
 }
 
 /**
- * Closes `page` once its life passes, since a page stuck in a loop never
- * answers an evaluate. A browser that cannot even close it is closed itself,
- * as nothing else would reject that wait. `stop` answers the error of a page
- * already past its life.
+ * Closes `page` once its life passes, and a browser that cannot close it, as
+ * nothing else rejects a wait on a looping page. `stop` answers the error of a
+ * page already past its life.
  */
 function startClock(
   browser: Browser,
