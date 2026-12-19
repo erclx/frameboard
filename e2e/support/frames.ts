@@ -1,6 +1,12 @@
 import type { Frame, Page } from '@playwright/test'
 
 /**
+ * A frame's live page, which a locator finds under a `[data-frame]`, leaving
+ * out the old page kept over it as a still while it reloads.
+ */
+export const LIVE_PAGE = 'iframe:not([data-still])'
+
+/**
  * The page inside each iframe `selector` matches, in document order, null for
  * one showing none. Read through Playwright, since a frame on its own port
  * hides its document from the board's page.

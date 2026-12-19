@@ -11,6 +11,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { liveCanvas } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 
 const CLI = resolve('dist/cli.js')
 const SESSION = 'e2e-session-1'
@@ -61,7 +62,7 @@ test.describe('notes sent to a listening session', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/studio/home`)
     const hero = page.locator('[data-frame="studio/home/hero"]')
-    await expect(hero.locator('iframe')).toBeVisible()
+    await expect(hero.locator(LIVE_PAGE)).toBeVisible()
 
     await page.getByRole('button', { name: 'Note', exact: true }).click()
     const box = await hero.boundingBox()
@@ -107,7 +108,7 @@ test.describe('notes sent to a listening session', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/studio/home`)
     const hero = page.locator('[data-frame="studio/home/hero"]')
-    await expect(hero.locator('iframe')).toBeVisible()
+    await expect(hero.locator(LIVE_PAGE)).toBeVisible()
 
     await page.getByRole('button', { name: 'Note', exact: true }).click()
     const box = await hero.boundingBox()
@@ -189,7 +190,7 @@ test.describe('a note thread longer than the canvas', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/studio/home`)
     const hero = page.locator('[data-frame="studio/home/hero"]')
-    await expect(hero.locator('iframe')).toBeVisible()
+    await expect(hero.locator(LIVE_PAGE)).toBeVisible()
     await page.getByRole('button', { name: 'Note', exact: true }).click()
     const box = await hero.boundingBox()
     if (!box) throw new Error('the hero frame has no box')

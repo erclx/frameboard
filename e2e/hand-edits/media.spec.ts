@@ -14,6 +14,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 const HERO = 'webapp/home/hero'
@@ -28,7 +29,7 @@ test.describe('video and audio placed by hand', () => {
   const read = () => readFileSync(path(), 'utf8')
   const tools = (page: Page) => page.getByRole('toolbar', { name: 'Tools' })
   const hero = (page: Page) =>
-    page.frameLocator(`[data-frame="${HERO}"] iframe`)
+    page.frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
 
   test.beforeEach(async () => {
     board = copyFixtureBoard('basic')
@@ -170,7 +171,7 @@ test.describe('video and audio placed by hand', () => {
         '<video data-name="clip.webm" src="../assets/clip.webm" controls autoplay muted loop playsinline style="width: 160px; height: 90px; object-fit: cover"></video>',
       )
     const video = page
-      .frameLocator('[data-frame="webapp/home/clip"] iframe')
+      .frameLocator(`[data-frame="webapp/home/clip"] ${LIVE_PAGE}`)
       .locator('video')
     await expect
       .poll(() => video.evaluate((node: HTMLVideoElement) => node.paused))

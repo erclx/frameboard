@@ -8,6 +8,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 const HERO = 'webapp/home/hero'
@@ -25,7 +26,7 @@ test.describe('controls drawn in a frame', () => {
   const path = () => join(board.root, `${HERO}.html`)
   const read = () => readFileSync(path(), 'utf8')
   const hero = (page: Page) =>
-    page.frameLocator(`[data-frame="${HERO}"] iframe`)
+    page.frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
   const slider = (page: Page, name: string) =>
     hero(page).getByRole('slider', { name })
   const bar = (page: Page) =>
@@ -126,7 +127,7 @@ test.describe('controls drawn in a frame', () => {
 
     const slide = page
       .getByRole('dialog', { name: /^Presenting/ })
-      .frameLocator('iframe')
+      .frameLocator(LIVE_PAGE)
     await expect(slide.locator('#photo')).toBeVisible()
     await expect(slide.getByRole('slider', { name: 'Brightness' })).toBeHidden()
     await expect(slide.getByText('Black and white')).toBeHidden()
@@ -138,7 +139,8 @@ test.describe('a phone frame as tall as its page, entered in Play', () => {
   let board: FixtureBoard
   let server: BoardServer
 
-  const frame = (page: Page) => page.locator(`[data-frame="${ABOUT}"] iframe`)
+  const frame = (page: Page) =>
+    page.locator(`[data-frame="${ABOUT}"] ${LIVE_PAGE}`)
   const scrollY = (page: Page) =>
     frame(page)
       .contentFrame()
@@ -181,7 +183,7 @@ test.describe('a phone frame as tall as its page, entered in Play', () => {
     await expect(frame(page)).toBeVisible()
     await page.getByRole('button', { name: 'Play' }).click()
     await page
-      .frameLocator(`[data-frame="${ABOUT}"] iframe`)
+      .frameLocator(`[data-frame="${ABOUT}"] ${LIVE_PAGE}`)
       .locator('#top')
       .click({ position: { x: 20, y: 20 } })
     await expect(page.getByText('In frame, Esc to leave')).toBeVisible()
@@ -205,7 +207,7 @@ test.describe('a phone frame as tall as its page, entered in Play', () => {
     await page.goto(`${server.url}/p/webapp/home`)
     await expect(frame(page)).toBeVisible()
     await page.getByRole('button', { name: 'Play' }).click()
-    const tuner = page.frameLocator(`[data-frame="${ABOUT}"] iframe`)
+    const tuner = page.frameLocator(`[data-frame="${ABOUT}"] ${LIVE_PAGE}`)
     await tuner.locator('#photo').click()
     await expect(page.getByText('In frame, Esc to leave')).toBeVisible()
 

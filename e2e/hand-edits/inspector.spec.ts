@@ -15,6 +15,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 const HERO = 'webapp/home/hero'
@@ -58,7 +59,7 @@ test.describe('editing a selected element by hand', () => {
   /** Cmd-clicks the hero's headline and waits for its sections. */
   async function selectHeadline(page: Page): Promise<void> {
     const headline = page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('h1')
     await expect(headline).toBeVisible()
     // Retried, since the canvas refits once frames load and moves the headline.
@@ -242,7 +243,7 @@ test.describe('editing a selected element by hand', () => {
     const at = createHash('sha256').update(original).digest('hex')
     // Asked of the frame port the hero loads from, never the board's own.
     const src = await page
-      .locator(`[data-frame="${HERO}"] iframe`)
+      .locator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .getAttribute('src')
     const frames = new URL(src ?? '').origin
     await expect
@@ -380,7 +381,7 @@ test.describe('editing a selected element by hand', () => {
       await expect.poll(read).toContain('opacity: 0.5')
       // Read once the frame shows the written bytes, since the drop comes with the reload.
       await expect(
-        page.frameLocator(`[data-frame="${HERO}"] iframe`).locator('h1'),
+        page.frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`).locator('h1'),
       ).toHaveAttribute('style', /opacity: 0\.5/)
       await expect(
         page.getByRole('heading', { name: 'Appearance' }),
@@ -418,7 +419,7 @@ test.describe('filling a selected frame by hand', () => {
     page,
   }) => {
     const headline = page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('h1')
     await expect(headline).toBeVisible()
     // As for the headline above, a click before the canvas fits lands beside the frame.
@@ -494,7 +495,7 @@ test.describe('showing a selected frame at another width by hand', () => {
     page,
   }) => {
     const headline = page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('h1')
     await expect(headline).toBeVisible()
     // As for the headline above, a click before the canvas fits lands beside the frame.
@@ -546,7 +547,7 @@ test.describe('exporting a selected frame', () => {
     page,
   }) => {
     const headline = page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('h1')
     await expect(headline).toBeVisible()
     // Export sits on its own tab, which holds while the selection lands.
@@ -600,7 +601,7 @@ test.describe('the colors a selected frame uses', () => {
       origin: new URL(server.url).origin,
     })
     const headline = page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('h1')
     await expect(headline).toBeVisible()
     // As above, a click before the canvas fits lands beside the frame.
@@ -650,7 +651,7 @@ test.describe('the colors a selected frame uses', () => {
         ),
     )
     const headline = page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('h1')
     await expect(headline).toHaveCSS('color', 'rgb(79, 70, 229)')
     await expect(async () => {
@@ -715,7 +716,7 @@ test.describe('setting the flow of one row a shared rule styles', () => {
   /** Cmd-clicks the second row and waits for its sections. */
   async function selectSecond(page: Page): Promise<void> {
     const second = page
-      .frameLocator(`[data-frame="${ABOUT}"] iframe`)
+      .frameLocator(`[data-frame="${ABOUT}"] ${LIVE_PAGE}`)
       .locator('[data-name="Second"]')
     await expect(second).toBeVisible()
     // A click inside the row's padding, clear of its spans, selects the row itself.
@@ -792,7 +793,7 @@ test.describe('placing a hugging card’s child and putting it back across a rel
   const path = () => join(board.root, `${ABOUT}.html`)
   const read = () => readFileSync(path(), 'utf8')
   const frame = (page: Page) =>
-    page.frameLocator(`[data-frame="${ABOUT}"] iframe`)
+    page.frameLocator(`[data-frame="${ABOUT}"] ${LIVE_PAGE}`)
 
   test.beforeEach(async ({ page }) => {
     board = copyFixtureBoard('basic')

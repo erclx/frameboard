@@ -8,6 +8,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 const HERO = 'webapp/home/hero'
@@ -51,7 +52,7 @@ test.describe('a component copy', () => {
     page,
   }) => {
     const before = readFileSync(hero, 'utf8')
-    const frame = page.frameLocator(`[data-frame="${HERO}"] iframe`)
+    const frame = page.frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
     const label = (copy: number): Locator =>
       frame.locator('fb-button').nth(copy).locator('[part="label"]')
     await page.goto(await server.ticketUrl())
@@ -120,7 +121,7 @@ test.describe('a drawn component copy', () => {
     page,
   }) => {
     const copy = page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('fb-button')
       .first()
     const button = copy.locator('button')
@@ -178,7 +179,7 @@ test.describe('where a component copy stands', () => {
     server = await serveBoard(board.root)
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
-    return page.frameLocator(`[data-frame="${HERO}"] iframe`)
+    return page.frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
   }
 
   async function boxOf(locator: Locator) {

@@ -10,6 +10,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 const CLI = resolve('dist/cli.js')
@@ -38,7 +39,7 @@ test.describe('a kit set on one frame', () => {
 
   /** A frame's root once its heading has drawn, so a read of its tokens sees every sheet it loads. */
   async function rootOf(page: Page, frame: string) {
-    const content = page.frameLocator(`iframe[title="${frame}"]`)
+    const content = page.frameLocator(`${LIVE_PAGE}[title="${frame}"]`)
     await expect(content.getByRole('heading')).toBeVisible()
     return content.locator('html')
   }

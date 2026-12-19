@@ -13,6 +13,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 const BOARD = '/p/webapp/home'
@@ -54,13 +55,13 @@ test.afterEach(async () => {
 
 const presenting = (page: Page) =>
   page.getByRole('dialog', { name: /^Presenting/ })
-const shown = (page: Page) => presenting(page).locator('iframe')
+const shown = (page: Page) => presenting(page).locator(LIVE_PAGE)
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Presenting' })
 
 async function open(page: Page) {
   await page.goto(`${server.url}${BOARD}`)
   await expect(
-    page.locator('[data-frame="webapp/home/hero"] iframe'),
+    page.locator(`[data-frame="webapp/home/hero"] ${LIVE_PAGE}`),
   ).toBeVisible()
 }
 
@@ -216,7 +217,7 @@ test.describe('a deck with a transition and a stepped slide', () => {
   })
 
   const arriving = (page: Page) =>
-    presenting(page).locator('[data-present-layer="enter"] iframe')
+    presenting(page).locator(`[data-present-layer="enter"] ${LIVE_PAGE}`)
   const step = (page: Page, id: string) =>
     arriving(page).contentFrame().locator(`#${id}`)
 
@@ -225,7 +226,7 @@ test.describe('a deck with a transition and a stepped slide', () => {
   }) => {
     await open(page)
     const onCanvas = page
-      .locator('[data-frame="webapp/home/about"] iframe')
+      .locator(`[data-frame="webapp/home/about"] ${LIVE_PAGE}`)
       .contentFrame()
     await expect(onCanvas.locator('#two')).toBeVisible()
     await page.keyboard.press('Shift+P')
@@ -274,7 +275,7 @@ test.describe('a deck with a transition and a stepped slide', () => {
 
     await expect(overview).toHaveCount(0)
     await expect(arriving(page)).toHaveAttribute('title', 'closing')
-    await expect(presenting(page).locator('iframe')).toHaveCount(1)
+    await expect(presenting(page).locator(LIVE_PAGE)).toHaveCount(1)
 
     await page.keyboard.press('g')
     await page.keyboard.press('ArrowLeft')

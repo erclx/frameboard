@@ -12,6 +12,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel, liveLayer } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 const CLI = resolve('dist/cli.js')
@@ -32,7 +33,7 @@ interface Box {
  */
 async function settledBox(page: Page, selector: string): Promise<Box> {
   const target = page
-    .frameLocator(`[data-frame="${HERO}"] iframe`)
+    .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
     .locator(selector)
   let settled: Box | null = null
   await expect
@@ -153,7 +154,7 @@ test.describe('selecting an element inside a frame', () => {
 
     expect(JSON.parse(edit.stdout)).toMatchObject({ ok: true })
     await expect(
-      page.frameLocator(`[data-frame="${HERO}"] iframe`).locator('h1'),
+      page.frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`).locator('h1'),
     ).toHaveText('Ship it')
     await expect(outline).toBeHidden()
     await expect.poll(async () => (await selection()).element).toBeNull()
@@ -269,7 +270,7 @@ test.describe('selecting an element inside a frame', () => {
     const original = read()
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
-    const frame = page.frameLocator(`[data-frame="${HERO}"] iframe`)
+    const frame = page.frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
     const rows = page.getByRole('list', { name: 'Elements of hero' })
     const open = async () => {
       await page
@@ -341,7 +342,7 @@ test.describe('selecting an element inside a frame', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
     const command = page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('code')
     const box = await settledBox(page, 'code')
     const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
@@ -469,7 +470,8 @@ test.describe('selecting an element inside a frame', () => {
     const path = () => join(board.root, `${HERO}.html`)
     const read = () => readFileSync(path(), 'utf8')
     const outline = (page: Page) => page.locator('[data-element-selection]')
-    const live = (page: Page) => page.locator(`[data-frame="${HERO}"] iframe`)
+    const live = (page: Page) =>
+      page.locator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
 
     /** One of a shape's inline lengths in the file, in pixels. */
     const length = (shape: 'A' | 'B', property: string) =>
@@ -593,7 +595,7 @@ test.describe('selecting an element inside a frame', () => {
     }
 
     const hero = (page: Page) =>
-      page.frameLocator(`[data-frame="${HERO}"] iframe`)
+      page.frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
 
     test('land on the shape after an inspector field keeps focus, a first drag included', async ({
       page,
@@ -757,7 +759,7 @@ test.describe('selecting an element inside a frame', () => {
     await cmdClick(page, 'h1')
     await expect(outlines).toHaveCount(1)
     const caption = await page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('p')
       .boundingBox()
     if (!caption) throw new Error('the caption has no box on screen')
@@ -880,7 +882,7 @@ test.describe('selecting an element inside a frame', () => {
       /<h1 data-name="Headline" style="position: absolute;[^"]*">hero<\/h1>\s*<\/body>/,
     )
     const copy = page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('h1')
       .last()
     await expect
@@ -1024,7 +1026,7 @@ test.describe('selecting an element inside a frame', () => {
     const box = await hero.boundingBox()
     if (!box) throw new Error('the hero has no box on screen')
     const headline = await page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('h1')
       .boundingBox()
     if (!headline) throw new Error('the headline has no box on screen')

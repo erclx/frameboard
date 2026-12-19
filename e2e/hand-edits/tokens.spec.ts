@@ -10,10 +10,11 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
-const HERO = '[data-frame="webapp/home/hero"] iframe'
-const LANDING = '[data-frame="marketing/launch/landing"] iframe'
+const HERO = `[data-frame="webapp/home/hero"] ${LIVE_PAGE}`
+const LANDING = `[data-frame="marketing/launch/landing"] ${LIVE_PAGE}`
 
 /** A custom property as the frame's root element computes it. */
 function tokenIn(page: Page, frame: string, name: string) {

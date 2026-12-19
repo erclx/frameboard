@@ -8,12 +8,13 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { LIVE_PAGE } from '../support/frames'
 
 const BOARD = '/p/webapp/home'
 const FRAMES = ['webapp/home/about', 'webapp/home/hero']
 
 function frameRoot(page: Page, ref: string) {
-  return page.frameLocator(`[data-frame="${ref}"] iframe`).locator('html')
+  return page.frameLocator(`[data-frame="${ref}"] ${LIVE_PAGE}`).locator('html')
 }
 
 /** Marks each frame's window, so a reload, which makes a new window, drops the mark. */
@@ -143,7 +144,7 @@ test.describe('serve --tokens', () => {
 
     await expect(
       page
-        .frameLocator('[data-frame="webapp/home/hero"] iframe')
+        .frameLocator(`[data-frame="webapp/home/hero"] ${LIVE_PAGE}`)
         .locator('body'),
     ).toHaveCSS('color', 'rgb(1, 2, 3)')
   })

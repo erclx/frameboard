@@ -9,6 +9,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { LIVE_PAGE } from '../support/frames'
 
 const CLI = resolve('dist/cli.js')
 const run = promisify(execFile)
@@ -162,7 +163,7 @@ test.describe('a note card in a read-only tab', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/studio/home`)
     const hero = page.locator('[data-frame="studio/home/hero"]')
-    await expect(hero.locator('iframe')).toBeVisible()
+    await expect(hero.locator(LIVE_PAGE)).toBeVisible()
     await page.getByRole('button', { name: 'Note', exact: true }).click()
     const box = await hero.boundingBox()
     if (!box) throw new Error('the hero frame has no box')

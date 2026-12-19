@@ -8,6 +8,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { LIVE_PAGE } from '../support/frames'
 
 const BOARD = '/p/webapp/home'
 
@@ -37,15 +38,15 @@ test.afterEach(async () => {
 
 const presenting = (page: Page) =>
   page.getByRole('dialog', { name: /^Presenting/ })
-const shown = (page: Page) => presenting(page).locator('iframe')
+const shown = (page: Page) => presenting(page).locator(LIVE_PAGE)
 const nowSlide = (presenter: Page) =>
-  presenter.getByRole('region', { name: 'Now' }).locator('iframe')
+  presenter.getByRole('region', { name: 'Now' }).locator(LIVE_PAGE)
 
 /** Opens the board and presents with the presenter view, answering the window it opens. */
 async function presentWithPresenter(page: Page): Promise<Page> {
   await page.goto(`${server.url}${BOARD}`)
   await expect(
-    page.locator('[data-frame="webapp/home/hero"] iframe'),
+    page.locator(`[data-frame="webapp/home/hero"] ${LIVE_PAGE}`),
   ).toBeVisible()
   const popup = page.waitForEvent('popup')
   await page.keyboard.press('Alt+Shift+P')

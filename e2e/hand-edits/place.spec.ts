@@ -10,6 +10,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel, liveCanvas, liveLayer } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 const HERO = 'webapp/home/hero'
@@ -45,7 +46,7 @@ test.describe('placing text and shapes into a frame', () => {
     hero(page).locator('style[data-frameboard]').getAttribute('data-hash')
   const tools = (page: Page) => page.getByRole('toolbar', { name: 'Tools' })
   const hero = (page: Page) =>
-    page.frameLocator(`[data-frame="${HERO}"] iframe`)
+    page.frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
 
   /** The screen point at the center of the hero's element matching `selector`. */
   async function centerOf(page: Page, selector: string) {
@@ -124,7 +125,7 @@ test.describe('placing text and shapes into a frame', () => {
     await page.mouse.click(below.x + 10, below.y + below.height + 80)
     await page.keyboard.press('Enter')
     const desktop = page.frameLocator(
-      '[data-frame="webapp/home/desktop"] iframe',
+      `[data-frame="webapp/home/desktop"] ${LIVE_PAGE}`,
     )
     const body = await desktop.locator('body').boundingBox()
     if (!body) throw new Error('The new frame draws no body')
@@ -454,7 +455,7 @@ test.describe('placing text and shapes into a frame', () => {
     ).toHaveAttribute('data-selected', 'true')
     await expect(
       page
-        .frameLocator('[data-frame="webapp/home/one"] iframe')
+        .frameLocator(`[data-frame="webapp/home/one"] ${LIVE_PAGE}`)
         .locator('[data-name="One"]'),
     ).toBeVisible()
     expect(layout().one).toMatchObject({ hugWidth: true, hugHeight: true })
@@ -815,7 +816,7 @@ test.describe('placing text and shapes into a frame', () => {
 
     // The screen point just inside the third character, read off the frame's own layout.
     const frame = await page
-      .locator(`[data-frame="${HERO}"] iframe`)
+      .locator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .boundingBox()
     if (!frame) throw new Error('The hero draws no frame')
     const { left, top, height, width } = await hero(page)
@@ -1673,7 +1674,7 @@ test.describe('placing text and shapes into a frame', () => {
       page,
     }) => {
       const { center, zoom } = await selectBox(page)
-      const iframe = page.locator(`[data-frame="${HERO}"] iframe`)
+      const iframe = page.locator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       const src = await iframe.getAttribute('src')
       const renderedAt = await iframe.getAttribute('data-rendered-at')
       expect(renderedAt).not.toBeNull()
