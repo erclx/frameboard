@@ -10,6 +10,7 @@ import { CONTRAST_RULES } from './browser/contrast'
 import { DECLARATION_RULES } from './browser/declarations'
 import { FONT_SIZE_RULES } from './browser/font-size'
 import { LAYOUT_RULES } from './browser/layout'
+import { NOT_CHECKED_RULES } from './browser/not-checked'
 import { SCROLL_EFFECT_RULES } from './browser/scroll-effect'
 import { CUSTOM_PROPERTY_RULES } from './custom-properties'
 import { FONT_RULES } from './fonts'
@@ -45,6 +46,7 @@ export const RULES: RuleDoc[] = [
   ...CONTRAST_RULES,
   ...DECLARATION_RULES,
   ...SCROLL_EFFECT_RULES,
+  ...NOT_CHECKED_RULES,
 ]
 
 /** Checks every frame on one page. */

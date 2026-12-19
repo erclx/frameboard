@@ -468,14 +468,15 @@ async function listen({
   const rendered = createRenderedFindings({
     check: async (frame) => {
       rendering = (await keysOf(frame))?.rendered
-      const list = await acrossWidths(frame, (box) =>
+      const path = boardPath(root, frame.path)
+      const list = await acrossWidths({ ...frame, path }, (box) =>
         browser.use((shell) =>
           checkRendered(shell, {
             baseUrl: baseUrl(),
             root,
             frame: {
               ref: frame.ref,
-              path: boardPath(root, frame.path),
+              path,
               box,
               scroll: frame.scroll,
               hugHeight: frame.hugHeight,
@@ -576,7 +577,7 @@ async function listen({
         inTurn(async () => {
           try {
             const board = await scanBoard(root)
-            rendered.queue(board, [])
+            rendered.queue(board, rendered.retries(refs))
             startChecks.front(refs)
             rendered.front(refs)
             // Takes in an unbatched agent write, so its findings land before the answer.
@@ -597,6 +598,7 @@ async function listen({
         await startChecks.settle(refs)
         await rendered.settle(refs)
       },
+      unheard: rendered.unheard,
       rendered: findings.rendered,
       changed: findings.changed,
       unavailable: rendered.unavailable,

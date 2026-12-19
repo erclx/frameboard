@@ -13,6 +13,7 @@ import { checkContrast, CONTRAST_RULES } from './contrast'
 import { checkDeclarations, DECLARATION_RULES } from './declarations'
 import { checkFontSize, FONT_SIZE_RULES } from './font-size'
 import { checkLayout, LAYOUT_RULES, type RenderedTarget } from './layout'
+import { NOT_CHECKED_RULES } from './not-checked'
 import { checkScrollEffect, SCROLL_EFFECT_RULES } from './scroll-effect'
 
 /** Every browser rule, in the order `docs` lists them. */
@@ -22,6 +23,7 @@ export const BROWSER_RULES = [
   ...CONTRAST_RULES,
   ...DECLARATION_RULES,
   ...SCROLL_EFFECT_RULES,
+  ...NOT_CHECKED_RULES,
 ]
 
 /** The rules that read one theme's page and land one finding at most. */

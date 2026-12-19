@@ -48,6 +48,7 @@ function buildApp(
     // Stand-ins, so the optional route groups mount for the write walk.
     checks: {
       refresh: async () => {},
+      unheard: () => {},
       settle: async () => {},
       rendered: () => ({}),
       changed: () => ({}),

@@ -39,6 +39,7 @@ function fakeChecks(
 ) {
   const asked: string[][] = []
   const steps: string[] = []
+  const unheard: string[][] = []
   const checks: BrowserChecks = {
     refresh: async () => {
       steps.push('refresh')
@@ -51,9 +52,12 @@ function fakeChecks(
       Object.fromEntries(refs.map((ref) => [ref, held[ref] ?? []])),
     changed: (refs) =>
       Object.fromEntries(refs.map((ref) => [ref, changes[ref] ?? []])),
+    unheard: (refs) => {
+      unheard.push(refs)
+    },
     unavailable: () => unavailable,
   }
-  return { checks, asked, steps }
+  return { checks, asked, steps, unheard }
 }
 
 function post(
@@ -89,6 +93,21 @@ describe('POST /api/checks', () => {
     await post(checks, { refs: ['site/home/hero'] })
 
     expect(steps).toEqual(['refresh', 'settle'])
+  })
+
+  it('tells the checker of a caller that left before its answer', async () => {
+    const { checks, unheard } = fakeChecks({})
+    const caller = new AbortController()
+    checks.settle = async () => caller.abort()
+
+    await checkRoutes(ACCESS, checks).request('/api/checks', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify({ refs: ['site/home/hero'] }),
+      signal: caller.signal,
+    })
+
+    expect(unheard).toEqual([['site/home/hero']])
   })
 
   it('answers a held change finding ahead of the browser ones', async () => {
