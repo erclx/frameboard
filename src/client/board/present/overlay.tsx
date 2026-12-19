@@ -36,9 +36,11 @@ import { Bezel } from '../device/bezel'
 import { usePageColors } from '../device/page-colors'
 import { rotateFrame, turnRefusal } from '../device/turn'
 import { useWaitingOnFirstLoad } from '../frame-loading'
+import { useFramePages, useStillUntilPainted } from '../frame-still'
 import { useThemeInFrame } from '../frame-theme'
 import { useHiddenScrollbar } from '../hidden-scrollbar'
 import { LoadingBlock } from '../loading-block'
+import { PageIframes } from '../page-iframes'
 import { PresentBar } from './bar'
 import { presentScale } from './fit'
 import { Overview } from './overview'
@@ -585,21 +587,22 @@ function walkLive(
 }
 
 /**
- * Walks a frame's steps as `walk` says on each page it shows. Answers whether
- * the page shows its steps yet, since an iframe's first page is blank and a
- * stepped slide must not flash whole, or the reply wait passed since it loaded.
+ * Walks a frame's steps as `walk` says on each page it shows. `loaded` is
+ * whether any page shows its steps yet, since an iframe's first page is blank
+ * and a stepped slide must not flash whole, and `ready` whether this one does,
+ * or the reply wait passed since it loaded.
  */
 function useStepWalk(
   iframe: RefObject<HTMLIFrameElement | null>,
   walk: StepWalk,
   plays: boolean,
-): boolean {
-  const [loaded, setLoaded] = useState(false)
+): { loaded: boolean; ready: boolean } {
+  const [shown, setShown] = useState<typeof iframe | null>(null)
 
   useEffect(() => {
     const element = iframe.current
     if (walk === 'off' || !element) return
-    const ready = () => setLoaded(true)
+    const ready = () => setShown(iframe)
     let timer: ReturnType<typeof setTimeout> | undefined
     const waited = () => {
       clearTimeout(timer)
@@ -619,7 +622,7 @@ function useStepWalk(
     }
   }, [iframe, walk, plays])
 
-  return loaded
+  return { loaded: shown !== null, ready: walk === 'off' || shown === iframe }
 }
 
 /**
@@ -648,7 +651,15 @@ function PresentedFrame({
     | 'turn'
   >
 } & LiveProps) {
-  const iframe = useRef<HTMLIFrameElement>(null)
+  const version = useLive((state) => state.reloads[frame.ref] ?? 0)
+  // Read at load, since a later flip rewrites the root rather than restart the page.
+  const frameOrigin = useFrameOrigin()
+  const src = useMemo(
+    () => framePageUrl(frameOrigin, frame.ref, frameTheme(frame.ref), version),
+    [frame.ref, version, frameOrigin],
+  )
+  const pages = useFramePages(src)
+  const { iframe } = pages.live
   const shown = shownBox(frame)
   // A page-tall phone shown one screen tall scrolls with no bar, as a scroll frame does on the board.
   useHiddenScrollbar(iframe, true, shown.height < frame.box.height)
@@ -667,7 +678,9 @@ function PresentedFrame({
           : {}),
       }
     : {}
-  const loaded = useStepWalk(iframe, walk, plays)
+  const { loaded, ready } = useStepWalk(iframe, walk, plays)
+  // An agent's write to a slide shows once its page stands at the step it was on.
+  useStillUntilPainted(pages, ready)
   // The iframe stays mounted across slides, so only its first page waits.
   const waiting = useWaitingOnFirstLoad(iframe, true)
   const theme = useFrameTheme(frame.ref)
@@ -678,28 +691,21 @@ function PresentedFrame({
     insetsPage(frame.device, frame.turn),
     theme,
   )
-  const version = useLive((state) => state.reloads[frame.ref] ?? 0)
-  // Read at load, since a later flip rewrites the root rather than restart the page.
-  const frameOrigin = useFrameOrigin()
-  const src = useMemo(
-    () => framePageUrl(frameOrigin, frame.ref, frameTheme(frame.ref), version),
-    [frame.ref, version, frameOrigin],
-  )
   useEffect(() => {
     const element = iframe.current
     if (!element || !held) return
     return holdOnEachPage(element, 'hold-animations')
-  }, [held])
+  }, [iframe, held])
   useEffect(() => {
     const element = iframe.current
     if (!element) return
     return holdOnEachPage(element, 'hide-controls')
-  }, [])
+  }, [iframe])
   useEffect(() => {
     const element = iframe.current
     if (!element || !keys) return
     return followPage(element, () => bindPresentKeys(element))
-  }, [keys])
+  }, [iframe, keys])
   useEffect(() => {
     const element = iframe.current
     if (!element || !keys || !wake) return
@@ -707,18 +713,18 @@ function PresentedFrame({
       element,
       () => subscribe(element, 'pointer-move', {}, () => wake()).close,
     )
-  }, [keys, wake])
+  }, [iframe, keys, wake])
   return (
     <>
-      <iframe
-        ref={iframe}
+      <PageIframes
+        pages={pages}
         title={frame.name}
-        src={src ?? undefined}
         allow={FRAME_ALLOW}
         aria-busy={waiting || undefined}
         style={{ colorScheme: theme, ...page }}
+        className="block size-full border-0 bg-[color:Canvas]"
         // Hidden until its steps are hidden, so a stepped slide never flashes whole.
-        className={`block size-full border-0 bg-[color:Canvas] ${loaded ? '' : 'invisible'}`}
+        liveClassName={loaded ? undefined : 'invisible'}
       />
       {waiting ? <LoadingBlock theme={theme} corners={corners} /> : null}
       {frame.device ? (
