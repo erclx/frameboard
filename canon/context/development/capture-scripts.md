@@ -93,6 +93,10 @@ A running `preview` and the drive copy it serves carry these conditions.
 
 - `canon pr drive-copy` rebuilds the copy but leaves its `.run/` alone, which `[preview]` in `canon/config/app.toml` keeps, so a running `preview` keeps its address file and board key
 - The rebuild copies the checkout as it stands, so the seeded pages and the reservation on `webapp/settings` reach the copy through the `seed` key, which runs `scripts/drive-seed.ts`
+
+A UI pass and a drive of that copy add these.
+
+- A UI pass serves the head from its own checkout, `install` building it, `serve` starting `preview` on the pass's own port, and `port` naming the base, so a worker's older preview is never driven
 - The edit link from `preview` works once, so a late reader or a take opens `/api/access/open`, which a server reused from a bare `serve` answers with 404
 - A claim lives in the ignored `.run/` and lapses after five minutes, so a drive renews it with `bun dist/cli.js editing <frame-ref> --root <copyRoot>/test/fixtures/boards/basic --session drive-review`
 - The board port `dev` starts serves `src/client` unbuilt, so opening it directly gets a page that never loads, and only Vite's address works
