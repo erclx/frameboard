@@ -62,6 +62,9 @@ export const ROW_COLUMNS =
 export const ROW =
   'grid h-12 items-center px-4 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset data-popup-open:ring-2 data-popup-open:ring-primary data-popup-open:ring-inset data-selected:ring-2 data-selected:ring-primary data-selected:ring-inset'
 
+/** The grey of a list row's times, deepened on hover since it falls under 4.5:1 on the hover fill. */
+const ROW_TIME = 'text-muted-foreground group-hover/row:text-foreground/70'
+
 /**
  * A project's card in the grid, with its corner buttons per
  * `card-hover-buttons-720`.
@@ -187,7 +190,7 @@ export function ProjectRow({
   const canWrite = useLive((state) => state.canWrite)
   const selecting = useSelecting()
   return (
-    <div className="group/project relative">
+    <div className="group/project group/row relative">
       <ProjectLink
         project={project}
         tabbable={tabbable}
@@ -563,7 +566,7 @@ export function Edited({
   return (
     <span
       data-edited
-      className="truncate text-body text-muted-foreground"
+      className={cn('truncate text-body', ROW_TIME)}
       title={new Date(project.modifiedAt).toLocaleString()}
     >
       {prefix}
@@ -579,7 +582,7 @@ function Created({ project }: { project: ProjectRecord }) {
   return (
     <time
       dateTime={project.createdAt}
-      className="text-body text-muted-foreground"
+      className={cn('text-body', ROW_TIME)}
       title={created.toLocaleString()}
     >
       {formatDay(created)}

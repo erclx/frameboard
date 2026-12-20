@@ -3,6 +3,38 @@
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
 
+/* Geist's widths over Arial, so a first paint holds its layout until Geist lands. Each size-adjust is Geist's width over Arial's on the chrome's own words. */
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 400;
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 104.4%;
+  ascent-override: 96.74%;
+  descent-override: 28.74%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 500;
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 107.2%;
+  ascent-override: 94.22%;
+  descent-override: 27.99%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+@font-face {
+  font-family: 'Geist Fallback';
+  font-weight: 600 700;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 101.5%;
+  ascent-override: 99.51%;
+  descent-override: 29.56%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+
 @custom-variant dark (&:is(.dark *));
 /* A control focused by a pointer carries data-pointer-focus, set in focus/pointer-mark.ts, so its ring shows for keyboard focus alone. */
 @custom-variant focus-visible (&:focus-visible:where(:not([data-pointer-focus])));
@@ -78,7 +110,7 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-sans: 'Geist Variable', 'Geist Fallback', sans-serif;
   --color-guide: var(--guide);
   --color-success: var(--success);
   --color-faint: var(--faint);

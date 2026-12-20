@@ -9,6 +9,13 @@ scripts = ["canon/drive/basics.md"]
 writes = ["test/fixtures/boards/basic"]
 keep = ["test/fixtures/boards/basic/.run"]
 seed = ["bun", "scripts/drive-seed.ts"]
+install = ["bash", "-c", "bun install --frozen-lockfile && bun run build"]
+serve = [
+  "bash",
+  "-c",
+  "PREVIEW_PORT=$(bash scripts/worktree-port.sh 4173) exec bun scripts/preview.ts",
+]
+port = 4173
 
 [health]
 # canon pr local probes this path before it posts a preview link.

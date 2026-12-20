@@ -33,7 +33,7 @@ Owns folders one level deep, each recorded by name in `board.json` and filled by
 
 ### `src/client/home/rail/`
 
-Owns the board rail beside home in a writing tab, listing every board the machine served as a 260px list or a 60px strip of initials, with Open folder and New board at its foot. A row whose folder lost its board reads Folder not found, starts nothing, and its menu offers Remove from list alone.
+Owns the board rail beside home in a writing tab, listing every board the machine served as a 260px list or a 60px strip of initials, with Open folder and New board at its foot. A row whose folder lost its board starts nothing, offers Remove from list alone, and speaks its Folder not found before its folder, as a starting row does its state.
 
 | Gesture on a row                   | Does                                                                   |
 | ---------------------------------- | ---------------------------------------------------------------------- |

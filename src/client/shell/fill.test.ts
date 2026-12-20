@@ -131,7 +131,7 @@ describe('the static home shell', () => {
       root().querySelector('[aria-label="a, ~/a, stopped"]'),
     ).not.toBeNull()
     expect(
-      root().querySelector('[aria-label="b, ~/b, folder not found"]'),
+      root().querySelector('[aria-label="b, folder not found, ~/b"]'),
     ).toHaveTextContent('Folder not found')
   })
 

@@ -153,13 +153,15 @@ describe('App', () => {
     afterEach(() => {
       modeStore.setState({ hideUi: false })
       inspectorTabStore.setState({ tab: 'design' })
-      localStorage.removeItem('react-resizable-panels:frameboard.board.panels')
+      localStorage.removeItem(
+        'react-resizable-panels:frameboard.board.panels:left:canvas:right',
+      )
     })
 
     it('opens the left panel at its remembered width', () => {
       localStorage.setItem(
-        'react-resizable-panels:frameboard.board.panels',
-        JSON.stringify({ 'left,canvas,right': { layout: [25, 56.25, 18.75] } }),
+        'react-resizable-panels:frameboard.board.panels:left:canvas:right',
+        JSON.stringify({ left: 25, canvas: 56.25, right: 18.75 }),
       )
 
       renderAt('/p/studio/home')

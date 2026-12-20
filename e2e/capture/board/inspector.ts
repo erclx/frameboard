@@ -144,10 +144,8 @@ async function wideHeadline(page: Page): Promise<void> {
 async function narrowInspector(page: Page): Promise<void> {
   await page.addInitScript(() => {
     localStorage.setItem(
-      'react-resizable-panels:frameboard.board.panels',
-      JSON.stringify({
-        'left,canvas,right': { layout: [18.75, 65.625, 15.625] },
-      }),
+      'react-resizable-panels:frameboard.board.panels:left:canvas:right',
+      JSON.stringify({ left: 18.75, canvas: 65.625, right: 15.625 }),
     )
   })
 }
