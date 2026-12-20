@@ -2,12 +2,20 @@ import { renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { BRIDGE_TAG } from '@/shared/frame-bridge/messages'
+import type { FrameRecord } from '@/shared/records/list'
 import { BRIDGE } from '@/test/frame-bridge'
 
-import { request } from '../bridge/channel'
+import { onBoardClock, request } from '../bridge/channel'
 import { holdShown, shownHashOf } from '../bridge/shown'
 import { stampRenderedHash } from '../frame-dom'
-import { heldGhost, heldMeasures, useGhosts, useMeasures } from './measures'
+import { previewMove } from '../place/gap'
+import {
+  heldGhost,
+  heldMeasures,
+  holdAtPaint,
+  useGhosts,
+  useMeasures,
+} from './measures'
 
 const HASH = 'c'.repeat(64)
 const NEXT = 'd'.repeat(64)
@@ -154,6 +162,61 @@ describe('useMeasures', () => {
     await request(iframe, 'element-box', { index: 3, hash: HASH })
 
     expect(result.current).toBeNull()
+  })
+})
+
+describe('drag steps in quick succession', () => {
+  /** A flex column at 3 holding two 50 px rows, the first at 4 and the second at 5. */
+  const COLUMN =
+    '<div style="display:flex;flex-direction:column;width:200px"><div style="height:50px"></div><div style="height:50px"></div></div>'
+  const FIRST = { frame: FRAME, index: 4, hash: HASH }
+  const SECOND = { frame: FRAME, index: 5, hash: HASH }
+  const FRAMES = [
+    { ref: FRAME, box: { x: 0, y: 0, width: 400, height: 300 } } as FrameRecord,
+  ]
+
+  /** Resolves once a waiting step's paint is past, when the board has taken its measure or dropped it. */
+  async function paintPast(iframe: HTMLIFrameElement, at: number | undefined) {
+    if (at === undefined) throw new Error('The step named no paint')
+    const shows = onBoardClock(iframe, at)
+    const next = () => new Promise<number>(requestAnimationFrame)
+    while ((await next()) < shows);
+    await next()
+  }
+
+  it('keeps the place a reorder drew over a step still waiting on its paint', async () => {
+    const { layer, iframe } = await mount(COLUMN)
+    const { result } = renderHook(() => useMeasures(layer, [FIRST]))
+    await expect.poll(() => result.current?.[0]?.box.y).toBe(0)
+
+    const still = previewMove(layer, FRAMES, { x: 100, y: 30 }, FIRST)
+    await previewMove(layer, FRAMES, { x: 100, y: 95 }, FIRST)
+    await paintPast(iframe, (await still)?.at)
+
+    expect(result.current?.[0]?.box.y).toBe(50)
+  })
+
+  it('holds a waiting step past a newer step of another element', async () => {
+    const { layer, iframe } = await mount(COLUMN)
+    const keys = [FIRST, SECOND]
+    const { result } = renderHook(() => useMeasures(layer, keys))
+    await expect.poll(() => result.current?.length).toBe(2)
+    const [first, second] = result.current ?? []
+    if (!first || !second) throw new Error('The rows went unmeasured')
+
+    // Handed in as answers, since a row the frame moved would push its measure too.
+    const waiting = holdAtPaint(FRAME, iframe, {
+      hash: HASH,
+      measure: { ...first, box: { ...first.box, x: 12 } },
+      at: performance.now(),
+    })
+    await holdAtPaint(FRAME, iframe, {
+      hash: HASH,
+      measure: { ...second, box: { ...second.box, x: 34 } },
+    })
+    await waiting
+
+    expect(result.current?.map(({ box }) => box.x)).toEqual([12, 34])
   })
 })
 
