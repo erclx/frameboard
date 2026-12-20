@@ -30,7 +30,7 @@ The limit bounds a run that hangs, so a stuck run no longer holds a slot for goo
 Sets how long each project's tests may wait. A limit here only catches a hang, so a test waits on what it checks and a slow machine never fails it.
 
 - The node project gives a test 30 seconds, past Vitest's 5, since a child process can take longer than that to start on a Windows runner
-- A node test block sets a limit of its own only past those 30 seconds
+- A node test block sets no limit of its own under those 30 seconds
 - The node project keeps Vitest's 10 second hook limit, and `REMOVAL` in `test/support/temp-board.ts` stays inside it, retrying a temp folder Windows still holds for 3.6 seconds
 - The browser project polls for 5 seconds rather than Vitest's 1, which the node project keeps, since a frame's bridge can answer past 1 second on a loaded machine
 - `scripts/lib/tester-frame.ts` wraps the browser provider to find a file's frame by its iframe id, since the provider's own `frame()` can return the file before, until a Vitest upgrade fixes it

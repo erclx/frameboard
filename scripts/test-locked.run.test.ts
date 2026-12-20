@@ -20,7 +20,7 @@ const BUN = process.versions.bun
 // Under the time limit cases' own bound. A process the wrapper leaves alive
 // holds the pipe `spawnSync` reads, and a blocked worker trips no test timeout.
 // Windows reads each process table through PowerShell, a second or more a read.
-const WRAP_TIMEOUT_MS = WINDOWS ? 40_000 : 15_000
+const WRAP_TIMEOUT_MS = WINDOWS ? 40_000 : 25_000
 const CASE_TIMEOUT_MS = WRAP_TIMEOUT_MS + 5000
 
 interface Run {

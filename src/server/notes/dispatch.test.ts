@@ -133,9 +133,14 @@ describe('createDispatcher', () => {
   })
 
   it('refuses a command failing as late as claude --bg refusing a folder', async () => {
-    const dispatch = dispatcher(
-      shell('sleep 0.7; exit 1', 'ping -n 2 127.0.0.1 > nul & exit 1'),
-    )
+    const dispatch = createDispatcher({
+      command: shell('sleep 0.7; exit 1', 'ping -n 2 127.0.0.1 > nul & exit 1'),
+      cwd: board.root,
+      root: board.root,
+      env: { PATH: process.env.PATH },
+      // The app's own window, which a cold Windows shell can outlast.
+      windowMs: WINDOWS ? WINDOW_MS : undefined,
+    })
 
     await expect(dispatch(NOTE)).rejects.toMatchObject({
       code: 'dispatch-failed',
