@@ -27,6 +27,28 @@ async function widthOf(page: Page): Promise<number> {
 }
 
 /**
+ * A place on screen once two reads a frame apart agree, since the canvas
+ * draws a load's fit and a zoom key's step in later frames.
+ */
+async function settled(
+  page: Page,
+  read: () => Promise<{ x: number; y: number }>,
+): Promise<{ x: number; y: number }> {
+  let place = await read()
+  await expect
+    .poll(async () => {
+      const before = place
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(done)),
+      )
+      place = await read()
+      return place.x === before.x && place.y === before.y
+    })
+    .toBe(true)
+  return place
+}
+
+/**
  * Wheels down over the panel's middle until `last` stands at its foot, which
  * a short window leaves below the panel until then.
  */
@@ -108,22 +130,23 @@ test.describe('the board shell', () => {
     await page.goto(BOARD)
     const frame = liveCanvas(page).locator('[data-frame]').first()
     await expect(frame).toBeVisible()
-    // Off 100 %, so a pan counted in board pixels would miss.
-    await page.keyboard.press('ControlOrMeta+Equal')
-    await expect(frame).toBeVisible()
     const box = async () => {
       const { x, y } = (await frame.boundingBox()) ?? { x: NaN, y: NaN }
       return { x: Math.round(x), y: Math.round(y) }
     }
-    const shown = await box()
+    const fitted = await settled(page, box)
+    // Off 100 %, so a pan counted in board pixels would miss.
+    await page.keyboard.press('ControlOrMeta+Equal')
+    await expect.poll(box).not.toEqual(fitted)
+    const shown = await settled(page, box)
 
     await page.keyboard.press('ControlOrMeta+Backslash')
     await expect(leftPanel(page)).toHaveCount(0)
-    expect(await box()).toEqual(shown)
+    await expect.poll(box).toEqual(shown)
 
     await page.keyboard.press('ControlOrMeta+Backslash')
     await expect(leftPanel(page)).toBeVisible()
-    expect(await box()).toEqual(shown)
+    await expect.poll(box).toEqual(shown)
   })
 
   test('opens with its UI hidden on a window under 1024 wide', async ({
