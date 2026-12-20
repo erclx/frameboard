@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.76.0](https://github.com/erclx/frameboard/compare/v0.75.0...v0.76.0) (2026-12-20)
+
+
+### Features
+
+* **checks:** report a frame the browser could not check ([#626](https://github.com/erclx/frameboard/issues/626)) ([c7a4e62](https://github.com/erclx/frameboard/commit/c7a4e62bb8b001966a8ce8f1c9d183a0576fd7c3))
+
+
+### Bug Fixes
+
+* **canvas:** hold outline and place through edits, drop emptied text ([#629](https://github.com/erclx/frameboard/issues/629)) ([59a9dc1](https://github.com/erclx/frameboard/commit/59a9dc18dc48546609cce449b4a2337f9bda7192))
+* **canvas:** keep a frame drawn while an edit reloads it ([#627](https://github.com/erclx/frameboard/issues/627)) ([624073f](https://github.com/erclx/frameboard/commit/624073f3142b4353f8e4546bf4707e4e49d3a748))
+* **server:** list and save past a file Windows holds ([#630](https://github.com/erclx/frameboard/issues/630)) ([feeb5a0](https://github.com/erclx/frameboard/commit/feeb5a03c6b1ef8ed9b8a98d63d9034bb8bed62c))
+
 ## [0.75.0](https://github.com/erclx/frameboard/compare/v0.74.0...v0.75.0) (2026-12-16)
 
 
