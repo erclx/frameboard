@@ -9,6 +9,7 @@ import {
 import { createPortal } from 'react-dom'
 
 import { type Action, findAction, isEnabled } from '@/client/actions/registry'
+import { cn } from '@/client/lib/cn'
 import {
   FRAME_ALLOW,
   framePageUrl,
@@ -721,9 +722,11 @@ function PresentedFrame({
         allow={FRAME_ALLOW}
         aria-busy={waiting || undefined}
         style={{ colorScheme: theme, ...page }}
-        className="block size-full border-0 bg-[color:Canvas]"
         // Hidden until its steps are hidden, so a stepped slide never flashes whole.
-        liveClassName={loaded ? undefined : 'invisible'}
+        className={cn(
+          'block size-full border-0 bg-[color:Canvas]',
+          !loaded && 'invisible',
+        )}
       />
       {waiting ? <LoadingBlock theme={theme} corners={corners} /> : null}
       {frame.device ? (

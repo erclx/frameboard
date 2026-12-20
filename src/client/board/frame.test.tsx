@@ -13,6 +13,7 @@ import type { FrameRecord } from '@/shared/records/list'
 import { ringFocused } from '@/test/focus-ring'
 import { ask, bridgeIn } from '@/test/frame-bridge'
 
+import { holdShown } from './bridge/shown'
 import { openFindings } from './findings/open'
 import { Frame, LabelRename } from './frame'
 import { stampRenderedHash } from './frame-dom'
@@ -673,6 +674,7 @@ describe('Frame', () => {
       <Frame frame={frame('a')} live version={0} muted />,
     )
 
+    act(() => holdShown(iframeOf(container, 'a'), 'c'.repeat(64)))
     rerender(<Frame frame={frame('a')} live version={1} muted />)
 
     const strengths = [...container.querySelectorAll('iframe')].map(

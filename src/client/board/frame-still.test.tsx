@@ -28,6 +28,9 @@ function pageAt(body: string): string {
 
 const urls: string[] = []
 
+/** The hash a bridged page announces. */
+const HASH = 'c'.repeat(64)
+
 afterEach(() => {
   for (const url of urls.splice(0)) URL.revokeObjectURL(url)
 })
@@ -42,7 +45,7 @@ function liveIn(container: HTMLElement): HTMLIFrameElement {
   return live
 }
 
-/** A view showing a loaded first page, ready for its address to move. */
+/** A view showing a loaded first page that announced its bytes, ready for its address to move. */
 async function loadedView(props: Partial<ViewProps> = {}) {
   const first = pageAt(
     `<base href="${location.origin}"><p>First</p><video muted></video>`,
@@ -52,6 +55,7 @@ async function loadedView(props: Partial<ViewProps> = {}) {
   await new Promise((resolve) =>
     old.addEventListener('load', resolve, { once: true }),
   )
+  act(() => holdShown(old, HASH))
   return { ...view, first, old }
 }
 
@@ -92,6 +96,19 @@ describe('a page whose address moves', () => {
     expect(rest).toEqual([])
   })
 
+  it('goes on in the one iframe, with no still, when it moves before it announced its bytes', () => {
+    const { container, rerender } = render(
+      <View src={pageAt('<p>First</p>')} />,
+    )
+    const first = liveIn(container)
+    const next = pageAt('<p>Next</p>')
+
+    rerender(<View src={next} />)
+
+    expect(iframesIn(container)).toEqual([first])
+    expect(first.src).toBe(next)
+  })
+
   it('lets go of the old page at once and stops what it plays', async () => {
     const { rerender, old } = await loadedView()
     await bridgeIn(old)
@@ -102,7 +119,7 @@ describe('a page whose address moves', () => {
     // A page that waits on its steps stays under the still while the old one is asked.
     rerender(<View src={pageAt('<p>Next</p>')} ready={false} />)
 
-    expect(before).toEqual(['c'.repeat(64), false])
+    expect(before).toEqual([HASH, false])
     expect(shownHashOf(old)).toBeNull()
     await expect.poll(() => video?.paused).toBe(true)
   })

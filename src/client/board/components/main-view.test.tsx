@@ -13,6 +13,7 @@ import type {
   MainFacts,
 } from '@/shared/records/components'
 
+import { holdShown } from '../bridge/shown'
 import { createModeStore, modeStore } from '../mode'
 import { createSelectionStore } from '../selection'
 import { enterMain } from './actions'
@@ -123,6 +124,8 @@ describe('MainView', () => {
       <MainView main={MAIN} load={async () => LIST} />,
     )
     const before = container.querySelector('iframe')
+    if (!before) throw new Error('The view draws no iframe')
+    act(() => holdShown(before, 'c'.repeat(64)))
 
     act(() => liveStore.setState({ reloads: { 'site/home/settings': 1 } }))
     const [, still] = container.querySelectorAll('iframe')

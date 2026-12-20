@@ -50,6 +50,7 @@ Owns what a view shows while its page reloads, so no painted frame is empty. A n
 
 ## Gotchas
 
+- A page moved before it announced its bytes is kept as no still, since `hold-still` cannot reach it, so its one iframe goes on to the new address
 - Play keeps no still and reloads the one iframe, and neither iframe of a pair ever moves, since a moved one reloads
 - A frame with clipping off paints elements past any edge in Edit from the PNG route, capped by `PAINTED_MAX`, and one in a previewed or linked box takes none
 - A fold, a turn, or naming the foldable that widens a body pushes each frame to its right on its rows by the growth, in one write and undo step, and a shrink or a bare show pushes nothing

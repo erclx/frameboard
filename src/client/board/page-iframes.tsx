@@ -12,8 +12,6 @@ interface PageIframesProps extends Omit<
   'ref' | 'src'
 > {
   pages: FramePages
-  /** Classes on the live page alone. */
-  liveClassName?: string
 }
 
 /**
@@ -24,7 +22,6 @@ export function PageIframes({
   pages: { live, still },
   title,
   className,
-  liveClassName,
   style,
   'aria-busy': busy,
   ...shared
@@ -37,7 +34,7 @@ export function PageIframes({
         title={title}
         src={live.src ?? undefined}
         aria-busy={busy}
-        className={cn(className, liveClassName)}
+        className={className}
         // Clear under the still, since a see-through or dimmed page would show both.
         style={still ? { ...style, opacity: 0 } : style}
         {...shared}

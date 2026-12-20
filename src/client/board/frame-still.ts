@@ -5,6 +5,7 @@ import {
   useEffect,
   useLayoutEffect,
   useState,
+  useSyncExternalStore,
 } from 'react'
 
 import { request } from './bridge/channel'
@@ -34,7 +35,7 @@ export interface FramePages {
 
 type Held = Omit<FramePages, 'drop'>
 
-/** The pages once the address moved, the first painted one staying through a second move. */
+/** The pages once the address moved, the first shown one staying through a second move. */
 function turned({ live, still }: Held, src: string | null, keeps: boolean) {
   if (!keeps || src === null || live.src === null) {
     return { live: { ...live, src }, still: null }
@@ -44,9 +45,9 @@ function turned({ live, still }: Held, src: string | null, keeps: boolean) {
 }
 
 /**
- * The page at `src`, and over it the one it replaces. A new address loads in
- * an iframe of its own, live at once, while the old one is frozen and let go.
- * Without `keeps` the one iframe goes to each address, as Play restarts it.
+ * The page at `src`, live at once in an iframe of its own, and over it the
+ * one it replaces, frozen and let go. The one iframe goes to each address
+ * without `keeps`, or before its page announces itself and can be frozen.
  */
 export function useFramePages(src: string | null, keeps = true): FramePages {
   const [held, setHeld] = useState<Held>(() => ({
@@ -54,7 +55,13 @@ export function useFramePages(src: string | null, keeps = true): FramePages {
     still: null,
   }))
   const { live, still } = held
-  if (live.src !== src) setHeld(turned(held, src, keeps))
+  const announced = useSyncExternalStore(subscribeShown, () => {
+    const element = live.iframe.current
+    return element !== null && shownHashOf(element) !== null
+  })
+  // Over a still the page between is never shown, so it needs no word of its own.
+  const turns = keeps && (announced || still !== null)
+  if (live.src !== src) setHeld(turned(held, src, turns))
   else if (still && !keeps) setHeld({ live, still: null })
   const drop = useCallback(
     () => setHeld((now) => (now.still ? { live: now.live, still: null } : now)),
