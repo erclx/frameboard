@@ -315,13 +315,15 @@ test.describe('editing a selected element by hand', () => {
     const area = page.getByRole('slider', { name: 'Saturation and brightness' })
     // A press during the opening lands where the area has yet to grow.
     await expect
-      .poll(() =>
-        area.evaluate(
-          (element) =>
-            element
-              .closest('[data-slot="popover-content"]')
-              ?.getAnimations({ subtree: true }).length,
-        ),
+      .poll(
+        () =>
+          area.evaluate(
+            (element) =>
+              element
+                .closest('[data-slot="popover-content"]')
+                ?.getAnimations({ subtree: true }).length,
+          ),
+        { timeout: 5_000 },
       )
       .toBe(0)
     const field = await area.boundingBox()
