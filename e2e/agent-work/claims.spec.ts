@@ -11,6 +11,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 
 const CLI = resolve('dist/cli.js')
 const run = promisify(execFile)
@@ -45,7 +46,7 @@ test.describe('a frame an agent claims', () => {
   }) => {
     await page.goto(`${server.url}/p/studio/home`)
     const hero = page.locator('[data-frame="studio/home/hero"]')
-    await expect(hero.locator('iframe')).toBeVisible()
+    await expect(hero.locator(LIVE_PAGE)).toBeVisible()
 
     await editing('studio/home/hero', '--session', 'sess-a')
 
@@ -73,7 +74,7 @@ test.describe('a frame an agent claims', () => {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/studio/home`)
     const mobile = page.locator('[data-frame="studio/home/mobile"]')
-    await expect(mobile.locator('iframe')).toBeVisible()
+    await expect(mobile.locator(LIVE_PAGE)).toBeVisible()
     // The inspector's fields light once the server grants this tab writes.
     const hero = await frameLabel(
       page.locator('[data-frame="studio/home/hero"]'),
@@ -206,7 +207,7 @@ test.describe('an element edit on a claimed frame', () => {
   /** Opens the page and Cmd-clicks the hero's headline until the inspector shows it. */
   async function selectHeadline(page: Page) {
     const headline = page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('h1')
     await expect(headline).toBeVisible()
     await expect(async () => {

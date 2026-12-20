@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 
 import { cn } from '@/client/lib/cn'
 import {
@@ -23,10 +23,12 @@ import { usePageColors } from '../device/page-colors'
 import { FINDINGS_MARK, severityOf } from '../findings/level'
 import { FindingsCount } from '../findings/mark'
 import { bindFrameKeys } from '../frame-keys'
+import { useFrameStill } from '../frame-still'
 import { useThemeInFrame } from '../frame-theme'
 import { useDrawnBox } from '../geometry/write'
 import { useHiddenScrollbar } from '../hidden-scrollbar'
 import { useMode } from '../mode'
+import { PageIframes } from '../page-iframes'
 import { useEntered } from '../play/entered'
 import { ScrollRail } from '../scroll/rail'
 import { useSelection } from '../selection'
@@ -85,7 +87,6 @@ export function LinkedBox({
   version,
   findings,
 }: LinkedBoxProps) {
-  const iframe = useRef<HTMLIFrameElement>(null)
   const theme = useFrameTheme(frame.ref)
   const playing = useMode((state) => state.mode === 'play')
   const entered = useEntered(frame.ref) && playing
@@ -108,6 +109,8 @@ export function LinkedBox({
         : null,
     [loaded, frameOrigin],
   )
+  const pages = useFrameStill(src, !playing)
+  const { iframe } = pages.live
 
   const device = linkedDevice(frame, box.width)
   useThemeInFrame(iframe, theme, live)
@@ -122,7 +125,7 @@ export function LinkedBox({
     const element = iframe.current
     if (!playing || !element) return
     return bindFrameKeys(element, PLAY_KEYS, { keepTyping: false })
-  }, [playing, live])
+  }, [iframe, playing, live])
 
   const count = findings?.length ?? 0
   const severity = severityOf(findings ?? [])
@@ -175,10 +178,9 @@ export function LinkedBox({
         ) : null}
       </div>
       {live ? (
-        <iframe
-          ref={iframe}
+        <PageIframes
+          pages={pages}
           title={label}
-          src={src ?? undefined}
           allow={FRAME_ALLOW}
           style={{ colorScheme: theme, ...page }}
           className="block size-full border-0 bg-[color:Canvas]"

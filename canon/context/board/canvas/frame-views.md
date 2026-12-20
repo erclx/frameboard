@@ -1,13 +1,13 @@
 ---
 title: Frame views
-description: How one frame draws on the canvas past its own box, being its linked widths, its device body, and its scroll rail
+description: How one frame draws on the canvas past its own box and through a reload, being its linked widths, its device body, its scroll rail, and the still kept over a reloading page
 ---
 
 # Frame views
 
 ## Overview
 
-Owns what the canvas draws around one frame beyond the frame itself, being the views at each linked width, the device body with its bar, and the rail of a scroll frame. The canvas, its modes, and the chrome around it sit in `canon/context/board/canvas/shell.md`.
+Owns what the canvas draws around one frame beyond the frame itself, being the views at each linked width, the device body with its bar, and the rail of a scroll frame. It also owns what a frame shows while it reloads. The canvas, its modes, and the chrome around it sit in `canon/context/board/canvas/shell.md`.
 
 ## Layout
 
@@ -38,7 +38,19 @@ Owns `rail.tsx`, the rail a frame `scrollsInBox` names draws in Edit, being a sc
 - A frame's rail shows on hover or selection, and a linked box's while its frame is selected, since the pointer marks the frame alone
 - The scroll offset lives on the iframe's window and is never written to the layout or to undo
 
+### `src/client/board/frame-still.ts`
+
+Owns what a view shows while its page reloads, so no painted frame is empty. A new address loads in an iframe of its own, live at once, and the last painted page stays over it as a still. The canvas, linked widths, a component's main, and a slide all draw the pair through `page-iframes.tsx`.
+
+- The live iframe comes first in the document, so each lookup of a frame's `iframe` finds it, and a lookup of every iframe leaves out `[data-still]`
+- The still goes two paints after the page loads, 1 s after it announces its bytes, or 3 s after its address changed, and a slide's also waits on its step
+- `hold-still` stops the old page's clips and shuts it to the board before any effect closes a request on it, since a close would show its hidden steps or its scrollbar
+- The old iframe's hash is let go in the same commit, so what followed its page ends as it did when one iframe reloaded
+- The live page is clear until the still goes, since a dimmed or see-through page would show both
+
 ## Gotchas
 
+- A page moved before it announced its bytes is kept as no still, since `hold-still` cannot reach it, so its one iframe goes on to the new address
+- Play keeps no still and reloads the one iframe, and neither iframe of a pair ever moves, since a moved one reloads
 - A frame with clipping off paints elements past any edge in Edit from the PNG route, capped by `PAINTED_MAX`, and one in a previewed or linked box takes none
 - A fold, a turn, or naming the foldable that widens a body pushes each frame to its right on its rows by the growth, in one write and undo step, and a shrink or a bare show pushes nothing

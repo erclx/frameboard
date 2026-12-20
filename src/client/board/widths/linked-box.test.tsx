@@ -7,6 +7,7 @@ import { flipFrame, themeStore } from '@/client/theme/store'
 import type { Finding } from '@/shared/records/check'
 import { frameOf } from '@/test/board'
 
+import { holdShown } from '../bridge/shown'
 import { LinkedBoxes } from './linked-box'
 
 const HERO = frameOf('hero', {
@@ -224,6 +225,23 @@ describe('LinkedBoxes', () => {
       `${location.origin}/frames/studio/home/hero.html?theme=light&v=3`,
       `${location.origin}/frames/studio/home/hero.html?theme=light&v=3`,
     ])
+  })
+
+  it('keeps the page it showed over the one its frame reloads to', () => {
+    const { container, rerender } = render(
+      <LinkedBoxes frame={HERO} live version={0} />,
+    )
+    const [box] = boxes(container)
+    const before = box?.querySelector('iframe')
+    if (!before) throw new Error('The width draws no iframe')
+    act(() => holdShown(before, 'c'.repeat(64)))
+
+    rerender(<LinkedBoxes frame={HERO} live version={1} />)
+
+    const [live, still] = box?.querySelectorAll('iframe') ?? []
+    expect(live?.getAttribute('src')).toMatch(/&v=1$/)
+    expect(still).toBe(before)
+    expect(still).toHaveAttribute('data-still')
   })
 
   it('flips with its frame', () => {

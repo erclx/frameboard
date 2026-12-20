@@ -11,6 +11,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel, liveCanvas } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 const MOBILE = '[data-frame="studio/home/mobile"]'
@@ -163,7 +164,7 @@ test.describe('frame geometry by hand', () => {
     await page.mouse.up()
     const scrolled = () =>
       mobile
-        .locator(':scope > iframe')
+        .locator(`:scope > ${LIVE_PAGE}`)
         .contentFrame()
         .locator('html')
         .evaluate(() => window.scrollY)
@@ -209,7 +210,7 @@ test.describe('frame geometry by hand', () => {
     await expect
       .poll(() =>
         mobile
-          .locator(':scope > iframe')
+          .locator(`:scope > ${LIVE_PAGE}`)
           .contentFrame()
           .locator('html')
           .evaluate(() => window.scrollY),
@@ -311,7 +312,7 @@ test.describe('frame geometry by hand', () => {
     await openAsWriter(page, server)
     const mobile = page.locator(MOBILE)
     const status = mobile.locator('[data-bezel-status]')
-    const heading = page.frameLocator(`${MOBILE} iframe`).locator('h1')
+    const heading = page.frameLocator(`${MOBILE} ${LIVE_PAGE}`).locator('h1')
     await expect(heading).toBeVisible()
     const bar = await status.boundingBox()
     const shown = await heading.boundingBox()
@@ -352,7 +353,7 @@ test.describe('frame geometry by hand', () => {
       server = await serveBoard(board.root)
       await openAsWriter(page, server)
       const drawn = page
-        .frameLocator('[data-frame="studio/home/hero"] iframe')
+        .frameLocator(`[data-frame="studio/home/hero"] ${LIVE_PAGE}`)
         .locator('[data-name="Box"]')
       await expect(drawn).toBeVisible()
       const at = await center(drawn)

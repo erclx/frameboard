@@ -13,6 +13,7 @@ import type {
   MainFacts,
 } from '@/shared/records/components'
 
+import { holdShown } from '../bridge/shown'
 import { createModeStore, modeStore } from '../mode'
 import { createSelectionStore } from '../selection'
 import { enterMain } from './actions'
@@ -80,7 +81,12 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => {
-    liveStore.setState({ canWrite: false, framePort: null, frameHost: null })
+    liveStore.setState({
+      canWrite: false,
+      framePort: null,
+      frameHost: null,
+      reloads: {},
+    })
     modeStore.setState({ narrow: false, hideUi: false, sheet: null })
   })
 })
@@ -111,6 +117,24 @@ describe('MainView', () => {
     expect(container.querySelector('iframe')?.getAttribute('src')).toMatch(
       /^http:\/\/localhost:4000\/frames\/site\/assets\/components\/fb-button\.html\?main=1&/,
     )
+  })
+
+  it("keeps the main's page over the one an edit reloads, and none over another main's", () => {
+    const { container, rerender } = render(
+      <MainView main={MAIN} load={async () => LIST} />,
+    )
+    const before = container.querySelector('iframe')
+    if (!before) throw new Error('The view draws no iframe')
+    act(() => holdShown(before, 'c'.repeat(64)))
+
+    act(() => liveStore.setState({ reloads: { 'site/home/settings': 1 } }))
+    const [, still] = container.querySelectorAll('iframe')
+    rerender(
+      <MainView main={{ ...MAIN, name: 'fb-card' }} load={async () => LIST} />,
+    )
+
+    expect(still).toBe(before)
+    expect(container.querySelectorAll('iframe')).toHaveLength(1)
   })
 
   it('lists the frames its copies stand in from the follow line', async () => {

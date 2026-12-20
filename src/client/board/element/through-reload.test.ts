@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BRIDGE_TAG } from '@/shared/frame-bridge/messages'
 import type { ElementTree } from '@/shared/records/elements'
 
+import { releaseShown, shownHashOf } from '../bridge/shown'
 import { askThroughReload } from './through-reload'
 import { trees } from './tree'
 
@@ -73,6 +74,22 @@ describe('askThroughReload', () => {
     announce(NEW)
 
     await expect(answer).resolves.toBe(2)
+  })
+
+  it('asks the page a reload loads beside the one that took the question', async () => {
+    // Held still, so the wait for a frame that never shows again cannot answer it.
+    vi.useFakeTimers()
+    const answer = askThroughReload(REF, () => asking(true))
+    const old = iframe
+    iframe = document.createElement('iframe')
+    old.before(iframe)
+    releaseShown(old)
+    hold(NEW)
+    page = crypto.randomUUID()
+    announce(NEW)
+
+    await expect(answer).resolves.toBe(2)
+    expect(shownHashOf(old)).toBeNull()
   })
 
   it('asks again once a page older than the tree reloads', async () => {

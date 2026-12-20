@@ -9,6 +9,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { liveCanvas, liveLayer } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 
 const BOARD = '/p/webapp/home'
 
@@ -244,8 +245,8 @@ test.describe('Play', () => {
     page,
   }) => {
     await page.goto(`${server.url}${BOARD}`)
-    const iframe = page.locator('iframe[title="hero"]')
-    const hero = page.frameLocator('iframe[title="hero"]')
+    const iframe = page.locator(`${LIVE_PAGE}[title="hero"]`)
+    const hero = page.frameLocator(`${LIVE_PAGE}[title="hero"]`)
     const start = hero.getByRole('button', { name: 'Get started' })
     await expect(start).toBeVisible()
     const frame = await (await iframe.elementHandle())?.contentFrame()

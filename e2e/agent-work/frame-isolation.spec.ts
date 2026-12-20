@@ -8,8 +8,9 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { LIVE_PAGE } from '../support/frames'
 
-const HERO = '[data-frame="studio/home/hero"] iframe'
+const HERO = `[data-frame="studio/home/hero"] ${LIVE_PAGE}`
 
 /** The writes `frame-isolation.html` sends, each by a script inside the frame. */
 const FRAME_WRITES = 22

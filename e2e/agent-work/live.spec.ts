@@ -12,7 +12,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { liveCanvas, liveLayer } from '../support/canvas'
-import { framePages, framesLoaded } from '../support/frames'
+import { framePages, framesLoaded, LIVE_PAGE } from '../support/frames'
 
 const HOME = '/p/studio/home'
 
@@ -29,7 +29,7 @@ async function marks(page: Page): Promise<Record<string, boolean>> {
   const marked: Record<string, boolean> = {}
   for (const holder of await page.locator('[data-frame]').elementHandles()) {
     const ref = (await holder.getAttribute('data-frame')) ?? ''
-    const frame = await (await holder.$('iframe'))?.contentFrame()
+    const frame = await (await holder.$(LIVE_PAGE))?.contentFrame()
     marked[ref] = Boolean(
       await frame?.evaluate(
         () => (window as unknown as { mark?: boolean }).mark,
@@ -47,7 +47,7 @@ test.describe('the live board', () => {
     board = copyFixtureBoard('live')
     server = await serveBoard(board.root)
     await page.goto(`${server.url}${HOME}`)
-    await expect(page.locator('[data-layer] iframe')).toHaveCount(2)
+    await expect(page.locator(`[data-layer] ${LIVE_PAGE}`)).toHaveCount(2)
     await expect.poll(() => framesLoaded(page)).toBe(true)
     await markFrames(page)
   })
@@ -72,7 +72,7 @@ test.describe('the live board', () => {
       .poll(() => marks(page))
       .toEqual({ 'studio/home/hero': false, 'studio/home/mobile': true })
     await expect(
-      page.frameLocator('iframe[title="hero"]').getByRole('heading'),
+      page.frameLocator(`${LIVE_PAGE}[title="hero"]`).getByRole('heading'),
     ).toHaveText('Studio, edited')
     expect(await layer.evaluate((element) => element.style.transform)).toBe(
       view,
@@ -95,7 +95,7 @@ test.describe('the live board', () => {
   test('reads the new bytes of an asset the frame already loaded once it changes', async ({
     page,
   }) => {
-    const dot = page.frameLocator('iframe[title="hero"]').getByRole('img')
+    const dot = page.frameLocator(`${LIVE_PAGE}[title="hero"]`).getByRole('img')
     // A cached asset would answer old bytes here, and a torn read answers null to repoll.
     const served = () =>
       dot

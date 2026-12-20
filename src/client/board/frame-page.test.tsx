@@ -52,10 +52,9 @@ describe('Frame on a new page', () => {
         hash: SHOWN,
       }),
     )
-    const reloaded = loaded(iframeOf(container))
 
     rerender(<Frame frame={FRAME} live version={1} />)
-    await reloaded
+    await loaded(iframeOf(container))
     await bridgeIn(iframeOf(container), { hash })
   }
 

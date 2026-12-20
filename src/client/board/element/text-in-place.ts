@@ -113,10 +113,11 @@ export function editTextInPlace(
     if (editingTextStore.getState().key === key)
       editingTextStore.setState({ key: null })
   }
-  // Focus goes back where it was, so the board's keys still reach the board.
+  // Focus goes back where it was, from the new page too, which a reload hands it to first.
   const giveBack = () => {
-    if (document.activeElement !== iframe) return
-    iframe.blur()
+    const held = document.activeElement
+    if (held !== iframe && held !== shownFrame(container, key.frame)) return
+    if (held instanceof HTMLElement) held.blur()
     if (focused instanceof HTMLElement) focused.focus()
   }
   // A frame on another origin cannot take focus itself, so the board hands it over.
@@ -500,7 +501,9 @@ export function editTextWhenShown(
       show()
     }),
     subscribeShown((changed) => {
-      if (changed !== shownFrame(container, key.frame)) return
+      // A reload shows the new page beside the one it replaces, whose going is heard.
+      const live = shownFrame(container, key.frame)
+      if (changed.parentElement !== live?.parentElement) return
       if (shownHashOf(changed) === null) reloaded()
       else show()
     }),

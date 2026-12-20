@@ -9,7 +9,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel, liveLayer } from '../support/canvas'
-import { framePages, framesLoaded } from '../support/frames'
+import { framePages, framesLoaded, LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 test.describe('page structure by hand, and its undo', () => {
@@ -89,13 +89,14 @@ test.describe('page structure by hand, and its undo', () => {
     expect(pageOrder()).toEqual(['home', 'pricing'])
   })
 
-  const canvasFrames = (page: Page) => framePages(page, '[data-frame] iframe')
+  const canvasFrames = (page: Page) =>
+    framePages(page, `[data-frame] ${LIVE_PAGE}`)
 
   // Marks each frame's window, so a later read tells a kept iframe from a reloaded one.
   async function markFrames(page: Page): Promise<number> {
-    await expect(page.locator('[data-frame] iframe')).toHaveCount(2)
+    await expect(page.locator(`[data-frame] ${LIVE_PAGE}`)).toHaveCount(2)
     await expect
-      .poll(() => framesLoaded(page, '[data-frame] iframe'))
+      .poll(() => framesLoaded(page, `[data-frame] ${LIVE_PAGE}`))
       .toBe(true)
     const frames = await canvasFrames(page)
     for (const frame of frames) {
@@ -117,7 +118,7 @@ test.describe('page structure by hand, and its undo', () => {
   /** The `src` of every frame on the canvas, which a reload changes at once. */
   function frameSources(page: Page): Promise<(string | null)[]> {
     return page
-      .locator('[data-frame] iframe')
+      .locator(`[data-frame] ${LIVE_PAGE}`)
       .evaluateAll((all) => all.map((frame) => frame.getAttribute('src')))
   }
 
@@ -184,7 +185,7 @@ test.describe('page structure by hand, and its undo', () => {
     await expect(page).toHaveURL(/\/p\/studio\/start$/)
     await batchHandled(page, before)
     await expect(
-      page.locator('[data-frame="studio/start/hero"] iframe'),
+      page.locator(`[data-frame="studio/start/hero"] ${LIVE_PAGE}`),
     ).toBeAttached()
     expect(await frameSources(page)).toEqual(sources)
     expect(await keptFrames(page)).toBe(marked)
@@ -207,7 +208,7 @@ test.describe('page structure by hand, and its undo', () => {
     await expect(page).toHaveURL(/\/p\/atelier\/home$/)
     await batchHandled(page, beforeRename)
     await expect(
-      page.locator('[data-frame="atelier/home/hero"] iframe'),
+      page.locator(`[data-frame="atelier/home/hero"] ${LIVE_PAGE}`),
     ).toBeAttached()
     expect(await frameSources(page)).toEqual(sources)
     expect(await keptFrames(page)).toBe(marked)
@@ -218,7 +219,7 @@ test.describe('page structure by hand, and its undo', () => {
     await expect(page).toHaveURL(/\/p\/studio\/home$/)
     await batchHandled(page, beforeUndo)
     await expect(
-      page.locator('[data-frame="studio/home/hero"] iframe'),
+      page.locator(`[data-frame="studio/home/hero"] ${LIVE_PAGE}`),
     ).toBeAttached()
     expect(await frameSources(page)).toEqual(sources)
     expect(await keptFrames(page)).toBe(marked)
@@ -591,7 +592,7 @@ test.describe('page structure by hand, and its undo', () => {
     /** Cmd-clicks the element `selector` names in a frame, once its frame has drawn it. */
     async function pick(page: Page, ref: string, selector: string) {
       const target = page
-        .frameLocator(`[data-frame="${ref}"] iframe`)
+        .frameLocator(`[data-frame="${ref}"] ${LIVE_PAGE}`)
         .locator(selector)
       await expect(target).toBeVisible()
       const box = await target.boundingBox()

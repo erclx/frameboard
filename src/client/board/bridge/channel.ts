@@ -131,7 +131,7 @@ function post<O extends BridgeOp>(
 ): Subscription<O> {
   listen()
   const id = crypto.randomUUID()
-  // The one read of a frame's window, which posting needs whatever its origin.
+  // The first read of a frame's window, which posting needs whatever its origin.
   const target = iframe.contentWindow
   const origin = originOf(iframe)
   const close = () => {
@@ -159,8 +159,19 @@ function post<O extends BridgeOp>(
       : undefined
     open.set(id, { op, target, origin, resolve: settle, onPush })
   })
-  send(target, origin, { tag: BRIDGE_TAG, kind: 'request', id, op, args })
+  if (!unloaded(iframe)) {
+    send(target, origin, { tag: BRIDGE_TAG, kind: 'request', id, op, args })
+  }
   return { id, opened, close }
+}
+
+/**
+ * Whether an iframe yet to load still holds the empty page it started with,
+ * at the board's own origin, where the browser drops each post to the frame's
+ * and logs it as an error.
+ */
+function unloaded(iframe: HTMLIFrameElement): boolean {
+  return iframe.src !== '' && iframe.contentDocument?.URL === 'about:blank'
 }
 
 function originOf(iframe: HTMLIFrameElement): string {

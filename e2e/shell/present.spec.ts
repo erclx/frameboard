@@ -13,7 +13,9 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
+import { colorsAt, middleOf, paintedDuring } from '../support/painted'
 
 const BOARD = '/p/webapp/home'
 const CLI = resolve('dist/cli.js')
@@ -54,13 +56,13 @@ test.afterEach(async () => {
 
 const presenting = (page: Page) =>
   page.getByRole('dialog', { name: /^Presenting/ })
-const shown = (page: Page) => presenting(page).locator('iframe')
+const shown = (page: Page) => presenting(page).locator(LIVE_PAGE)
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Presenting' })
 
 async function open(page: Page) {
   await page.goto(`${server.url}${BOARD}`)
   await expect(
-    page.locator('[data-frame="webapp/home/hero"] iframe'),
+    page.locator(`[data-frame="webapp/home/hero"] ${LIVE_PAGE}`),
   ).toBeVisible()
 }
 
@@ -216,7 +218,7 @@ test.describe('a deck with a transition and a stepped slide', () => {
   })
 
   const arriving = (page: Page) =>
-    presenting(page).locator('[data-present-layer="enter"] iframe')
+    presenting(page).locator(`[data-present-layer="enter"] ${LIVE_PAGE}`)
   const step = (page: Page, id: string) =>
     arriving(page).contentFrame().locator(`#${id}`)
 
@@ -225,7 +227,7 @@ test.describe('a deck with a transition and a stepped slide', () => {
   }) => {
     await open(page)
     const onCanvas = page
-      .locator('[data-frame="webapp/home/about"] iframe')
+      .locator(`[data-frame="webapp/home/about"] ${LIVE_PAGE}`)
       .contentFrame()
     await expect(onCanvas.locator('#two')).toBeVisible()
     await page.keyboard.press('Shift+P')
@@ -251,6 +253,48 @@ test.describe('a deck with a transition and a stepped slide', () => {
     await expect(bar(page)).toContainText('3 / 3')
   })
 
+  test("an agent's write to a stepped slide never blanks it, keeps its step, and steps on by key", async ({
+    page,
+  }) => {
+    const about = join(board.root, 'webapp/home/about.html')
+    const slide = (words: string) =>
+      '<!doctype html><title>about</title><body style="margin: 0; background: rgb(0, 0, 255)">' +
+      '<div id="one" data-step="1" style="height: 120px; background: rgb(0, 255, 0)"></div>' +
+      `<div id="two" data-step="2" style="height: 120px; background: rgb(255, 0, 0)"></div><p>${words}</p></body>`
+    writeFileSync(about, slide('Before'))
+    await open(page)
+    await page.keyboard.press('Shift+P')
+    await page.keyboard.press('ArrowRight')
+    await expect(
+      bar(page).getByRole('img', { name: 'Step 0 of 2' }),
+    ).toBeAttached()
+    await page.keyboard.press('ArrowRight')
+    await expect(step(page, 'one')).toBeVisible()
+    // The slide's own window takes the keys, which its next page must take over.
+    await arriving(page).click()
+    const one = await step(page, 'one').boundingBox()
+    const two = await step(page, 'two').boundingBox()
+    if (!one || !two) throw new Error('The slide draws no steps')
+
+    const frames = await paintedDuring(page, async () => {
+      writeFileSync(about, slide('After'))
+      await expect(
+        arriving(page).contentFrame().getByText('After'),
+      ).toBeVisible()
+    })
+    await page.keyboard.press('ArrowRight')
+
+    const seen = new Set(
+      colorsAt(frames, middleOf(one)).map(
+        (color, at) => `${color} over ${colorsAt(frames, middleOf(two))[at]}`,
+      ),
+    )
+    // The first step in green, and the slide's own blue where the second waits.
+    expect([...seen]).toEqual(['0,255,0 over 0,0,255'])
+    await expect(step(page, 'two')).toBeVisible()
+    await expect(arriving(page)).toHaveAttribute('title', 'about')
+  })
+
   test('jumps mid-deck from the overview, landing on a slide at its first step', async ({
     page,
   }) => {
@@ -274,7 +318,7 @@ test.describe('a deck with a transition and a stepped slide', () => {
 
     await expect(overview).toHaveCount(0)
     await expect(arriving(page)).toHaveAttribute('title', 'closing')
-    await expect(presenting(page).locator('iframe')).toHaveCount(1)
+    await expect(presenting(page).locator(LIVE_PAGE)).toHaveCount(1)
 
     await page.keyboard.press('g')
     await page.keyboard.press('ArrowLeft')

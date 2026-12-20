@@ -9,6 +9,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 
 const HERO = 'studio/home/hero'
 // A red box sliding 800 px right over 4 s, so its left edge names the moment.
@@ -27,7 +28,7 @@ test.describe("scrubbing a frame's motion", () => {
     )
   const boxLeft = (page: Page) =>
     page
-      .frameLocator(`[data-frame="${HERO}"] iframe`)
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
       .locator('#box')
       .evaluate((box) => Math.round(box.getBoundingClientRect().left))
 
@@ -201,7 +202,7 @@ test.describe("a slide's effects picked from tiles", () => {
   /** Cmd-clicks the hero's headline and opens the Slides tab on it. */
   async function selectHeadline(page: Page): Promise<void> {
     const headline = page
-      .frameLocator(`[data-frame="${WEBAPP_HERO}"] iframe`)
+      .frameLocator(`[data-frame="${WEBAPP_HERO}"] ${LIVE_PAGE}`)
       .locator('h1')
     await expect(headline).toBeVisible()
     // Retried, since the canvas refits once frames load and moves the headline.

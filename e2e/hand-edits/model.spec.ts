@@ -14,6 +14,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
+import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
 
 const HERO = 'webapp/home/hero'
@@ -62,7 +63,7 @@ test.describe('a 3D model placed by hand', () => {
   const read = () => readFileSync(path(), 'utf8')
   const tools = (page: Page) => page.getByRole('toolbar', { name: 'Tools' })
   const hero = (page: Page) =>
-    page.frameLocator(`[data-frame="${HERO}"] iframe`)
+    page.frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
   const viewer = (page: Page) => hero(page).locator('model-viewer')
   /** The angle across the file states, or null before a turn writes one. */
   const turned = () => {

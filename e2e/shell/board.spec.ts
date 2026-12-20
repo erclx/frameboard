@@ -9,6 +9,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { liveCanvas } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 import { openSheetAtDesktop } from '../support/shortcuts-sheet'
 
 test.describe('the board', () => {
@@ -78,7 +79,7 @@ test.describe('the board', () => {
     page,
   }) => {
     await page.goto(`${server.url}/p/studio/home`)
-    const hero = page.frameLocator('iframe[title="hero"]')
+    const hero = page.frameLocator(`${LIVE_PAGE}[title="hero"]`)
 
     await expect(hero.getByRole('heading')).toHaveCSS(
       'color',
@@ -174,10 +175,10 @@ test.describe('the board', () => {
     await pinch(page, -1500)
 
     await expect(
-      page.locator('[data-frame="studio/pricing/faq"] iframe'),
+      page.locator(`[data-frame="studio/pricing/faq"] ${LIVE_PAGE}`),
     ).toHaveCount(0)
     await expect(
-      page.locator('[data-frame="studio/pricing/plans"] iframe'),
+      page.locator(`[data-frame="studio/pricing/plans"] ${LIVE_PAGE}`),
     ).toHaveCount(1)
     await expect(canvas).toBeVisible()
   })

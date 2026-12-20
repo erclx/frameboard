@@ -4,7 +4,7 @@ import { BRIDGE_TAG, EDITING } from '@/shared/frame-bridge/messages'
 import { frameOf } from '@/test/board'
 
 import { request } from '../bridge/channel'
-import { shownHashOf } from '../bridge/shown'
+import { releaseShown, shownHashOf } from '../bridge/shown'
 import type { ElementChange } from '../inspector/element/write'
 import { modeStore } from '../mode'
 import {
@@ -355,6 +355,23 @@ describe('editTextInPlace', () => {
 
     expect(edit.isOpen()).toBe(false)
     expect(editingTextStore.getState().key).toBeNull()
+    expect(document.activeElement).toBe(board)
+  })
+
+  it('hands focus back when a reload moves it to the new page while the edit is opening', async () => {
+    const { container, iframe } = await mount()
+    const board = document.createElement('button')
+    container.append(board)
+    board.focus()
+    const edit = editTextInPlace(container, KEY, recorder().write)
+
+    const next = document.createElement('iframe')
+    iframe.before(next)
+    releaseShown(iframe)
+    next.focus()
+    const opened = await edit.opened
+
+    expect(opened).toBe(false)
     expect(document.activeElement).toBe(board)
   })
 
@@ -1133,6 +1150,18 @@ describe('editTextWhenShown waiting on the inspector', () => {
     await expect.poll(() => hinted(iframe)).toBe(HINT)
     expect(typing(iframe)).toBe(false)
     expect(removed).toEqual([])
+  })
+
+  it('shows the hint on the page a reload loads beside the old one', async () => {
+    const { iframe, selection, key } = await waiting()
+    const next = document.createElement('iframe')
+    iframe.before(next)
+    releaseShown(iframe)
+
+    selectElement(selection, 'studio/home', { ...key, hash: STYLED })
+    await show(next, source('<h1 style="font-size: 40px"></h1>', STYLED))
+
+    await expect.poll(() => hinted(next)).toBe(HINT)
   })
 
   it('brings the caret back on Enter in a field, once the style it wrote shows', async () => {

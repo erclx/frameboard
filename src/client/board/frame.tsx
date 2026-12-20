@@ -1,5 +1,12 @@
 import { ExternalLink, Lock, Moon, MoveHorizontal, Sun } from 'lucide-react'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { RenameField } from '@/client/components/rename-field'
 import {
@@ -59,6 +66,7 @@ import { openFindings, useFindingsOpen } from './findings/open'
 import { RESTAMPED } from './frame-dom'
 import { bindFrameKeys } from './frame-keys'
 import { useWaitingOnFirstLoad } from './frame-loading'
+import { useFrameStill } from './frame-still'
 import { useThemeInFrame } from './frame-theme'
 import { useDrawnBox, usePendingBox } from './geometry/write'
 import { useHiddenScrollbar } from './hidden-scrollbar'
@@ -66,6 +74,7 @@ import { LoadingBlock } from './loading-block'
 import { useMode } from './mode'
 import { useMotionDriver } from './motion/seek'
 import { formatMoment, releaseMotion, useMotionHold } from './motion/store'
+import { PageIframes } from './page-iframes'
 import { useEntered } from './play/entered'
 import { measureHeight } from './preview/height'
 import { measurePreview, usePreview } from './preview/store'
@@ -126,7 +135,6 @@ export const Frame = memo(function Frame({
   const selectedAlone = useSelection(
     (state) => state.frames.length === 1 && state.frames[0] === frame.ref,
   )
-  const iframe = useRef<HTMLIFrameElement>(null)
   const playing = useMode((state) => state.mode === 'play')
   const canWrite = useLive((state) => state.canWrite)
   // While notes are hidden, a slide holding one says so on its label.
@@ -163,11 +171,13 @@ export const Frame = memo(function Frame({
         : null,
     [loaded, frameOrigin],
   )
+  const pages = useFrameStill(src, !playing)
+  const { iframe } = pages.live
 
   useThemeInFrame(iframe, theme, live)
 
   // Stamps the rendered file, so a pick made before an agent's reload is refused.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = iframe.current
     if (!live || !element) return
     const stamp = () => {
@@ -175,7 +185,7 @@ export const Frame = memo(function Frame({
     }
     element.addEventListener('load', stamp)
     return () => element.removeEventListener('load', stamp)
-  }, [live])
+  }, [iframe, live])
 
   // Drops an element selection on a new page's foreign bytes, which may have shifted every index.
   useEffect(() => {
@@ -195,7 +205,7 @@ export const Frame = memo(function Frame({
       }
       return () => {}
     })
-  }, [live, frame.ref])
+  }, [iframe, live, frame.ref])
 
   // Read at the width's reference height, as the server's fit reads it.
   const previewWidth = preview?.width
@@ -231,7 +241,7 @@ export const Frame = memo(function Frame({
       stop()
       element.removeEventListener(RESTAMPED, measure)
     }
-  }, [live, previewWidth, hugHeight, frame.ref, statusBar])
+  }, [iframe, live, previewWidth, hugHeight, frame.ref, statusBar])
 
   // An entered page-tall phone shows one screen with its page scrolling, while its label and notes keep the stored box.
   const drawnHeight = entered
@@ -262,18 +272,18 @@ export const Frame = memo(function Frame({
     const element = iframe.current
     if (!live || !shownShort || !element) return
     return () => void request(element, 'scroll-act', { act: 'to', top: 0 })
-  }, [live, shownShort])
+  }, [iframe, live, shownShort])
 
   useEffect(() => {
     const element = iframe.current
     if (!playing || !element) return
     return bindFrameKeys(element, PLAY_KEYS, { keepTyping: false })
-  }, [playing, live])
+  }, [iframe, playing, live])
 
   // An entered frame takes the keys, so focus moves into its page.
   useEffect(() => {
     if (entered && live) iframe.current?.focus()
-  }, [entered, live])
+  }, [iframe, entered, live])
 
   // Play shows the frames as they ship, so a claim draws nothing there.
   const claimed = claim && !playing ? claim : undefined
@@ -388,10 +398,9 @@ export const Frame = memo(function Frame({
         <OpenAlone frameRef={frame.ref} name={frame.name} inset={inset} />
       )}
       {live ? (
-        <iframe
-          ref={iframe}
+        <PageIframes
+          pages={pages}
           title={frame.name}
-          src={src ?? undefined}
           allow={FRAME_ALLOW}
           aria-busy={waiting || undefined}
           // A flipped frame with no background paints its own theme's color.

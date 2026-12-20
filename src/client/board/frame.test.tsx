@@ -13,6 +13,7 @@ import type { FrameRecord } from '@/shared/records/list'
 import { ringFocused } from '@/test/focus-ring'
 import { ask, bridgeIn } from '@/test/frame-bridge'
 
+import { holdShown } from './bridge/shown'
 import { openFindings } from './findings/open'
 import { Frame, LabelRename } from './frame'
 import { stampRenderedHash } from './frame-dom'
@@ -117,6 +118,19 @@ describe('Frame in Play', () => {
   afterEach(() => {
     while (cleanups.length > 0) cleanups.pop()?.()
     act(() => modeStore.setState({ mode: 'edit' }))
+  })
+
+  it('reloads the one iframe in Play, keeping no still', () => {
+    act(() => modeStore.setState({ mode: 'play' }))
+    const { container, rerender } = render(
+      <Frame frame={frame('a')} live version={0} />,
+    )
+    const before = iframeOf(container, 'a')
+
+    rerender(<Frame frame={frame('a')} live version={1} />)
+
+    expect([...container.querySelectorAll('iframe')]).toEqual([before])
+    expect(before.getAttribute('src')).toMatch(/&v=1$/)
   })
 
   it('hands Esc pressed inside the frame to the board, once per press after a reload', async () => {
@@ -272,12 +286,11 @@ describe('Frame', () => {
         <Frame frame={{ ...frame('a'), scroll: true }} live version={0} />,
       )
       await bridged(iframeOf(container, 'a'))
-      const reloaded = loaded(iframeOf(container, 'a'))
 
       rerender(
         <Frame frame={{ ...frame('a'), scroll: true }} live version={1} />,
       )
-      await reloaded
+      await loaded(iframeOf(container, 'a'))
       await bridgeIn(iframeOf(container, 'a'))
 
       await expect
@@ -654,6 +667,20 @@ describe('Frame', () => {
     expect(iframeOf(container, 'a').getAttribute('src')).toMatch(/&v=1$/)
     expect(iframeOf(container, 'b')).toBe(untouched)
     expect(untouched.getAttribute('src')).toMatch(/&v=0$/)
+  })
+
+  it('draws a muted frame at one strength while it reloads', () => {
+    const { container, rerender } = render(
+      <Frame frame={frame('a')} live version={0} muted />,
+    )
+
+    act(() => holdShown(iframeOf(container, 'a'), 'c'.repeat(64)))
+    rerender(<Frame frame={frame('a')} live version={1} muted />)
+
+    const strengths = [...container.querySelectorAll('iframe')].map(
+      (iframe) => getComputedStyle(iframe).opacity,
+    )
+    expect(strengths).toEqual(['0', '0.45'])
   })
 
   it('keeps the page it loaded when only its ref is renamed', () => {

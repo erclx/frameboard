@@ -12,7 +12,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel } from '../support/canvas'
-import { framesLoaded } from '../support/frames'
+import { framesLoaded, LIVE_PAGE } from '../support/frames'
 import { nextFrame, startRecording, summarize, takeSample } from './frame-gap'
 
 const FRAME_COUNT = 50
@@ -101,9 +101,12 @@ function frameHtml(index: number): string {
 
 /** Waits for all fifty frames to mount live and finish loading. */
 async function waitForLiveFrames(page: Page): Promise<void> {
-  await expect(page.locator('[data-layer] iframe')).toHaveCount(FRAME_COUNT, {
-    timeout: 30_000,
-  })
+  await expect(page.locator(`[data-layer] ${LIVE_PAGE}`)).toHaveCount(
+    FRAME_COUNT,
+    {
+      timeout: 30_000,
+    },
+  )
   await expect.poll(() => framesLoaded(page), { timeout: 30_000 }).toBe(true)
 }
 
@@ -197,7 +200,9 @@ test.describe('fifty live frames', () => {
     await page.goto(`${server.url}/p/perf/grid`)
     await waitForLiveFrames(page)
 
-    const iframe = page.locator('[data-frame="perf/grid/frame-00"] iframe')
+    const iframe = page.locator(
+      `[data-frame="perf/grid/frame-00"] ${LIVE_PAGE}`,
+    )
     const element = iframe.contentFrame().locator('[data-name="Box"]')
     const shown = await shownBox(iframe, element)
     await page.keyboard.down('ControlOrMeta')
@@ -250,7 +255,7 @@ test.describe('fifty live frames', () => {
   test('pan and zoom within the smoothness bar', async ({ page }, testInfo) => {
     // Panning and zooming write nothing, so this tab needs no ticket.
     await page.goto(`${server.url}/p/perf/grid`)
-    const iframes = page.locator('[data-layer] iframe')
+    const iframes = page.locator(`[data-layer] ${LIVE_PAGE}`)
     await waitForLiveFrames(page)
 
     const box = await page.locator('[data-canvas]').boundingBox()

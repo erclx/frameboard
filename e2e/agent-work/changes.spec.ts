@@ -11,6 +11,7 @@ import {
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { liveCanvas, liveLayer } from '../support/canvas'
+import { LIVE_PAGE } from '../support/frames'
 
 const CLI = resolve('dist/cli.js')
 const SESSION = 'e2e-follow-1'
@@ -73,7 +74,7 @@ test.describe('what an agent changed', () => {
 
     await expect(page).toHaveURL(/\/p\/studio\/pricing$/)
     const plans = page.locator('[data-frame="studio/pricing/plans"]')
-    await expect(plans.locator('iframe')).toBeVisible()
+    await expect(plans.locator(LIVE_PAGE)).toBeVisible()
     await expect(
       page.locator('[data-change-glow="studio/pricing/plans"]').first(),
     ).toBeAttached()
