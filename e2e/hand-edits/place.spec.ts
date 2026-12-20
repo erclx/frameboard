@@ -1751,7 +1751,10 @@ test.describe('placing text and shapes into a frame', () => {
   }) => {
     const card =
       '<div data-name="Card" style="position: absolute; left: 60px; top: 300px; width: 300px; height: 200px; background: rgb(0, 255, 0)"><div data-name="Inner" style="width: 80px; height: 60px; background: rgb(255, 0, 0)"></div></div>'
+    // Laid with no server watching, since a write it hears glows over the card.
+    await server.stop()
     writeFileSync(path(), read().replace('</body>', `${card}\n  </body>`))
+    server = await serveBoard(board.root)
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}/p/webapp/home`)
     const refused: string[] = []
