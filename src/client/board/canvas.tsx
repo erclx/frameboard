@@ -59,6 +59,7 @@ import {
 } from './element/text-in-place'
 import { readTree } from './element/tree'
 import { turnInPlace } from './element/turn'
+import { writeText } from './element/write-text'
 import { Frame, LabelRename } from './frame'
 import { useGeometryActions } from './geometry/actions'
 import { attachGestures } from './geometry/gestures'
@@ -68,7 +69,6 @@ import { followPending, withDrawn } from './geometry/write'
 import { GuideCard } from './guide/card'
 import { useShowsGuide } from './guide/state'
 import { trackHover } from './hover'
-import { writeElement, writeElements } from './inspector/element/write'
 import {
   foldRooms,
   labelRoom,
@@ -832,23 +832,15 @@ export function Canvas({
     toBoard,
   })
 
-  // A text with a break carries its white-space beside it, as one undo step.
-  const writeText: WriteText = ([change, ...rest], at) =>
-    !change
-      ? Promise.resolve(false)
-      : rest.length === 0
-        ? writeElement(page.ref, at, change)
-        : writeElements(
-            page.ref,
-            [change, ...rest].map((each) => ({ key: at, change: each })),
-          )
+  const commitText: WriteText = (changes, at) =>
+    writeText(page.ref, at, changes)
 
   /** Opens an element's text for typing, at the run `at` picks, answering false for one holding more than text. */
   const editText = (key: ElementKey, at?: FramePoint): Promise<boolean> => {
     editing.current?.edit.cancel()
     editing.current = null
     if (!layer) return Promise.resolve(false)
-    const edit = editTextInPlace(layer, key, writeText, { at })
+    const edit = editTextInPlace(layer, key, commitText, { at })
     editing.current = { key, edit }
     return edit.opened
   }
@@ -861,7 +853,7 @@ export function Canvas({
     const edit = editTextWhenShown(
       layer,
       key,
-      writeText,
+      commitText,
       selectionStore,
       (leaving, at) => {
         if (leaving) deleteOnLeave(at, unused)

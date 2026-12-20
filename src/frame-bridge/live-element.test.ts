@@ -159,6 +159,69 @@ describe('live-element', () => {
   })
 })
 
+describe('whether an element draws with its text gone', () => {
+  async function ownBoxOf(markup: string, index = 3) {
+    const frame = await frameOf(markup)
+    const { reply } = await ask(frame, 'live-element', {
+      hash: HASH,
+      indexes: [index],
+    })
+    if ('error' in reply) throw new Error(reply.error)
+    return reply.value?.[0]?.ownBox
+  }
+
+  it.each([
+    ['a plain paragraph', '<p>Doors</p>'],
+    ['a clear fill', '<p style="background:rgb(0 0 0 / 0)">Doors</p>'],
+    [
+      'a clear fill in another color space',
+      '<p style="background:oklch(0.5 0.1 200 / 0)">Doors</p>',
+    ],
+    [
+      'a gradient clipped to its words',
+      '<p style="background:linear-gradient(red,blue) text;color:transparent">Doors</p>',
+    ],
+  ])('answers no for %s', async (_what, markup) => {
+    expect(await ownBoxOf(markup)).toBe(false)
+  })
+
+  it.each([
+    ['a fill', '<p style="background:teal">Doors</p>'],
+    ['a gradient', '<p style="background:linear-gradient(red,blue)">Doors</p>'],
+    ['a border on one side', '<p style="border-bottom:1px solid">Doors</p>'],
+    ['a shadow', '<p style="box-shadow:0 1px 2px red">Doors</p>'],
+    ['an outline', '<p style="outline:1px solid">Doors</p>'],
+    [
+      'a button with no look of its own',
+      '<button style="all:unset">Buy</button>',
+    ],
+    ['a video holding fallback text', '<video>No video</video>'],
+  ])('answers yes for %s', async (_what, markup) => {
+    expect(await ownBoxOf(markup)).toBe(true)
+  })
+
+  it('answers yes for a box drawn ahead of its words', async () => {
+    // The style takes the index ahead of the paragraph.
+    expect(
+      await ownBoxOf(
+        '<style>p::before{content:"";width:8px;height:8px;background:red}</style><p>Live</p>',
+        4,
+      ),
+    ).toBe(true)
+  })
+
+  it('answers yes for a table cell', async () => {
+    // html 0, head 1, body 2, table 3, tbody 4, tr 5, td 6.
+    expect(
+      await ownBoxOf('<table><tbody><tr><td>12</td></tr></tbody></table>', 6),
+    ).toBe(true)
+  })
+
+  it('answers yes for a component copy', async () => {
+    expect(await ownBoxOf(`${COPY_TAGS}<fb-card>Save</fb-card>`)).toBe(true)
+  })
+})
+
 describe('live-element transform', () => {
   async function transformAt(body: string, index: number) {
     const frame = await frameOf(body)
@@ -427,4 +490,85 @@ describe('where Absolute holds an element in a flipped parent', () => {
       expect(after.top).toBeCloseTo(before.top, -0.5)
     },
   )
+})
+
+describe('where Absolute holds a hidden element', () => {
+  /** The second line of a card with 30 px of padding, read and left as the frame holds it after. */
+  async function secondLine(attributes: string, card = '', head = '') {
+    const frame = await bridgedFrame(
+      `<section style="padding:30px" ${card}><p style="margin:0;height:34px">One</p><p id="second" ${attributes}>Two</p></section>`,
+      {
+        hash: HASH,
+        head: `<style data-frameboard>body{margin:0}#second{margin:0}</style>${head}`,
+        style: 'display:block;width:400px;height:300px;border:0',
+      },
+    )
+    iframe = frame
+    const second = () => {
+      const { attributes } =
+        frame.contentDocument?.querySelector('#second') ?? {}
+      return Object.fromEntries(
+        [...(attributes ?? [])].map(({ name, value }) => [name, value]),
+      )
+    }
+    const before = second()
+    // The rules under test sit in a style of the frame's own, which takes an index.
+    const { reply } = await ask(frame, 'live-element', {
+      hash: HASH,
+      indexes: [head ? 6 : 5],
+    })
+    if ('error' in reply) throw new Error(reply.error)
+    return { live: reply.value?.[0], before, after: second() }
+  }
+
+  it.each([
+    ['its hidden attribute', 'hidden'],
+    ['the inline none a hide writes', 'hidden style="display: none"'],
+    [
+      'the inline none a hide writes over a display it keeps',
+      'hidden style="display: none !important" data-shown-display="block"',
+    ],
+  ])('answers where it would show past %s', async (_how, attributes) => {
+    const { live, before, after } = await secondLine(attributes)
+
+    expect(live?.placement).toMatchObject({
+      left: 30,
+      top: 64,
+      width: 340,
+      placeable: true,
+    })
+    expect(after).toEqual(before)
+  })
+
+  it('keeps the flow its class gives it', async () => {
+    const { live } = await secondLine(
+      'class="row" hidden style="display: none"',
+      '',
+      '<style>.row{display:flex}</style>',
+    )
+
+    expect(live?.layout.flow).toBe('horizontal')
+    expect(live?.placement).toMatchObject({ left: 30, top: 64 })
+  })
+
+  it('answers where it would show past a rule that hides it', async () => {
+    const { live, before, after } = await secondLine(
+      'class="off"',
+      '',
+      '<style>.off{display:none !important}</style>',
+    )
+
+    expect(live?.placement).toMatchObject({
+      left: 30,
+      top: 64,
+      placeable: true,
+    })
+    expect(after).toEqual(before)
+  })
+
+  it('answers no place under a parent that is hidden too', async () => {
+    const { live } = await secondLine('hidden', 'hidden')
+
+    expect(live?.placement.placeable).toBe(false)
+  })
 })

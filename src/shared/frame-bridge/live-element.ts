@@ -57,6 +57,8 @@ export interface Placement {
   lines: number | null
   /** The parent's CSS width and height while the element sits in its flow, each null where taking the element out leaves that axis alone. */
   parentHeld: { width: number | null; height: number | null }
+  /** False where something holding it is hidden, so it would show nowhere to read a place from, absent from a page whose bridge is older. */
+  placeable?: boolean
 }
 
 /**
@@ -128,6 +130,8 @@ export interface LiveElement {
   /** Whether it holds text and no element, so its text is edited as a whole. */
   textOnly: boolean
   text: string
+  /** Whether it still draws or holds a place with no text in it, as a filled button does, absent from a page whose bridge is older. */
+  ownBox?: boolean
   /** Whether its computed `white-space` shows a newline in its text as a line. */
   keepsBreaks: boolean
   rotation: Rotation
@@ -508,6 +512,7 @@ const liveElementSchema: z.ZodType<LiveElement> = z.object({
   holdsText: z.boolean(),
   textOnly: z.boolean(),
   text: z.string(),
+  ownBox: z.boolean().optional(),
   keepsBreaks: z.boolean(),
   rotation: z.object({
     degrees: finite.nullable(),
@@ -536,6 +541,7 @@ const liveElementSchema: z.ZodType<LiveElement> = z.object({
       width: finite.nullable(),
       height: finite.nullable(),
     }),
+    placeable: z.boolean().optional(),
   }),
   layout: liveLayoutSchema,
   inline: z.object({

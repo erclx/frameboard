@@ -11,11 +11,13 @@ import type { FrameRecord } from '@/shared/records/list'
 
 import { follow, subscribe } from '../bridge/channel'
 import { followFrame, shownHashOf } from '../bridge/shown'
+import { useIsCovered } from '../frame-still'
 import type { Box } from '../geometry/box'
 import { OUTLINE, screen, sizeLabel } from '../geometry/draw'
 import { CHIP, OVERLAY_Z } from '../geometry/overlay'
 import { usePendingBox } from '../geometry/write'
 import { hoverStore, useHovered } from '../hover'
+import { carriedFrom } from '../inspector/element/write'
 import { useMode } from '../mode'
 import { carriedStore } from '../place/tool'
 import { usePreview } from '../preview/store'
@@ -664,6 +666,37 @@ function GroupOutline({ elements, frames, container }: GroupOutlineProps) {
   )
 }
 
+/**
+ * The measure an element's outline draws, the last one standing from a write
+ * until the page showing it is measured with no still over it. It goes with
+ * the element, so a pick of another draws nothing of this one.
+ */
+function useDrawnMeasure(
+  container: HTMLElement | null,
+  element: ElementKey | null,
+): { measure: MemberMeasure | null; isCurrent: boolean } {
+  const [now = null] = useMeasures(container, element ? [element] : []) ?? []
+  const isCovered = useIsCovered(container, element?.frame)
+  const [last, setLast] = useState<{
+    key: ElementKey
+    measure: MemberMeasure
+  } | null>(null)
+  const isSame =
+    element !== null &&
+    last !== null &&
+    (sameKey(last.key, element) || sameKey(last.key, carriedFrom(element)))
+  const isCurrent = now !== null && !(isSame && isCovered)
+  const measure = isCurrent ? now : isSame ? last.measure : null
+  // Moved to each key in turn, so a second write before any measure still finds it.
+  if (
+    measure !== (last?.measure ?? null) ||
+    (last && measure && !sameKey(last.key, element))
+  ) {
+    setLast(element && measure ? { key: element, measure } : null)
+  }
+  return { measure, isCurrent }
+}
+
 interface ElementOutlineProps extends ElementOverlayProps {
   element: ElementKey | null
 }
@@ -672,7 +705,7 @@ interface ElementOutlineProps extends ElementOverlayProps {
 function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   const frame = frames.find((candidate) => candidate.ref === element?.frame)
   const pending = usePendingBox(frame?.ref ?? '')
-  const [measure] = useMeasures(container, element ? [element] : []) ?? []
+  const { measure, isCurrent } = useDrawnMeasure(container, element)
   const rect = measure && hasBox(measure) ? measure.box : null
   const held = useStore(heldStore, (state) => state.held)
   const isNew = useStore(newTextStore, (state) => isNewText(state, element))
@@ -694,15 +727,17 @@ function ElementOutline({ element, frames, container }: ElementOutlineProps) {
   const at = shown && pageBox(shown, frame?.device, frame?.turn)
   const holds = held !== null && held.key.frame === element?.frame
   // A box measured under another key ends the hold.
-  const settled = holds && rect !== null && !sameKey(held.key, element)
+  const settled =
+    holds && isCurrent && rect !== null && !sameKey(held.key, element)
   useEffect(() => {
     if (held && (!holds || settled)) holdOutline(null)
   }, [held, holds, settled])
-  // A measure wins, since each step of a drag answers one, and the hold spans the bytes a release left until they are measured.
-  const drawn = rect ?? (holds ? held.box : null)
+  // A current measure wins, since each step of a drag answers one, and the hold spans the bytes a release left until they are measured.
+  const isDropped = holds && !(isCurrent && rect)
+  const drawn = isDropped ? held.box : rect
   if (!at || !drawn) return null
   const box = { ...drawn, x: at.x + drawn.x, y: at.y + drawn.y }
-  const read = rect ? (measure?.read ?? null) : (held?.read ?? null)
+  const read = (isDropped ? held.read : measure?.read) ?? null
   // A placed Text draws nothing until its hint gives it a box to ring, which is kept for a press to read.
   const bare = isNew && !ringed
   // A text open for typing takes the edit ring, further off it, with no marks or chip.

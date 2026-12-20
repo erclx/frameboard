@@ -1,3 +1,4 @@
+import { SHOWN_DISPLAY_ATTRIBUTE } from '@/shared/element-marks'
 import {
   elementAt,
   elementIndex,
@@ -106,6 +107,52 @@ function drawnSize(
   return { width: Math.round(rect.width), height: Math.round(rect.height) }
 }
 
+function isUndrawn(element: Element): boolean {
+  return getComputedStyle(element).display === 'none'
+}
+
+/** Whether the element or anything holding it has no box to read a place from. */
+function sitsHidden(element: Element): boolean {
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (isUndrawn(node)) return true
+  }
+  return false
+}
+
+/**
+ * Reads an element that draws nothing as it would once shown, its own hiding
+ * taken off the way a show does and its marks put back as they were, so
+ * nothing paints between.
+ */
+function readShown(element: Element): LiveElement {
+  if (!isUndrawn(element)) return readLive(element)
+  const marks = ['hidden', 'style'].map(
+    (name) => [name, element.getAttribute(name)] as const,
+  )
+  takeHidingOff(element)
+  const live = readLive(element)
+  for (const [name, value] of marks) {
+    if (value === null) element.removeAttribute(name)
+    else element.setAttribute(name, value)
+  }
+  return live
+}
+
+/** Takes off `hidden`, then an inline none for the display a hide kept, then whatever rule still hides it. */
+function takeHidingOff(element: Element): void {
+  element.removeAttribute('hidden')
+  if (!isUndrawn(element)) return
+  if (!(element instanceof HTMLElement || element instanceof SVGElement)) return
+  const { style } = element
+  if (style.getPropertyValue('display') === 'none') {
+    const kept = element.getAttribute(SHOWN_DISPLAY_ATTRIBUTE) ?? ''
+    const value = kept.replace(/\s*!\s*important\s*$/i, '')
+    style.removeProperty('display')
+    style.setProperty('display', value, value === kept ? '' : 'important')
+  }
+  if (isUndrawn(element)) style.setProperty('display', 'revert', 'important')
+}
+
 /** The element as the page computes it, every value the inspector's sections read. */
 export function readLive(element: Element): LiveElement {
   const style = getComputedStyle(element)
@@ -145,6 +192,7 @@ export function readLive(element: Element): LiveElement {
       element.childElementCount === 0 &&
       (text.trim() !== '' || emptyParagraph(element, text)),
     text,
+    ownBox: ownBox(element, style),
     keepsBreaks: style.whiteSpace !== 'normal' && style.whiteSpace !== 'nowrap',
     rotation: {
       degrees: degreesOf(style.rotate),
@@ -153,12 +201,61 @@ export function readLive(element: Element): LiveElement {
       translated: translates(style.transform),
       transform: transformOf(element, style),
     },
-    placement: placementOf(element, style),
+    placement: {
+      ...placementOf(element, style),
+      placeable: !sitsHidden(element),
+    },
     layout: readLayout(element, style),
     inline: inlinePaints(element),
     step: stepAttributes((name) => element.getAttribute(name)),
     classes: statedClasses(element),
   }
+}
+
+/** The tags that draw or hold a place with no text in them, whatever their style, text inside media being its fallback. */
+const BOX_TAGS: ReadonlySet<string> = new Set([
+  'td',
+  'th',
+  'button',
+  'textarea',
+  'select',
+  'progress',
+  'meter',
+  'audio',
+  'video',
+  'canvas',
+  'iframe',
+  'object',
+])
+
+/** A computed color with no opacity, in the comma or the slash form. */
+const CLEAR = /^transparent$|^rgba\(.*,\s*0\)$|\/\s*0\)$/
+
+/** Whether `element` would still show with its text gone, by its tag, its fill, its border, its shadow, its outline, or a box it generates. */
+function ownBox(element: Element, style: CSSStyleDeclaration): boolean {
+  // A background clipped to the words goes with them.
+  const isFilled =
+    !style.backgroundClip.includes('text') &&
+    (style.backgroundImage !== 'none' || !CLEAR.test(style.backgroundColor))
+  const hasLine = [
+    style.borderTopWidth,
+    style.borderRightWidth,
+    style.borderBottomWidth,
+    style.borderLeftWidth,
+    style.outlineStyle === 'none' ? '0px' : style.outlineWidth,
+  ].some((width) => parseFloat(width) > 0)
+  const isGenerating = ['::before', '::after'].some(
+    (part) =>
+      !['none', 'normal'].includes(getComputedStyle(element, part).content),
+  )
+  return (
+    BOX_TAGS.has(element.localName) ||
+    isCopy(element) ||
+    isFilled ||
+    hasLine ||
+    isGenerating ||
+    style.boxShadow !== 'none'
+  )
 }
 
 /**
@@ -472,7 +569,7 @@ export const liveElementHandlers: Handlers = {
     if (renderedHash(document) !== hash) return null
     const found = indexes.flatMap((index) => {
       const element = elementAt(document, index)
-      return element ? [readLive(element)] : []
+      return element ? [readShown(element)] : []
     })
     return found.length === indexes.length ? found : null
   },

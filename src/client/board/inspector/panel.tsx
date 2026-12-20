@@ -29,6 +29,7 @@ import { useLiveMedia } from '../element/media'
 import { useLiveModel, type WriteStaged, writeStaged } from '../element/model'
 import { resizingStore } from '../element/resize'
 import { useShownTree } from '../element/tree'
+import { writeText } from '../element/write-text'
 import { usePendingFrames } from '../geometry/write'
 import { useMode } from '../mode'
 import { flowOffInPlace, type FreeSpot, placeFree } from '../place/write'
@@ -440,7 +441,10 @@ function ElementDesign({ page, element }: ElementProps) {
   const writeModel: WriteStaged = (changes) =>
     writeStaged(page, element, changes)
   const place = (spot: FreeSpot | null) =>
-    placeFree(page, element, spot, { inline: live.placement.inline })
+    placeFree(page, element, spot, {
+      inline: live.placement.inline,
+      placeable: live.placement.placeable,
+    })
   const own = styles?.element
   return (
     <>
@@ -551,7 +555,9 @@ function ElementDesign({ page, element }: ElementProps) {
           text={live.text}
           keepsBreaks={live.keepsBreaks}
           disabled={disabled}
-          write={write}
+          write={(change) =>
+            writeText(page, element, [change], { ownBox: live.ownBox })
+          }
           element={element}
         />
       ) : null}

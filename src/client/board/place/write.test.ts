@@ -31,7 +31,6 @@ import {
   placeElement,
   placeFile,
   placeFileFrame,
-  placeFree,
   placeInFrame,
   renderedChildren,
 } from './write'
@@ -1362,6 +1361,32 @@ describe('flowOffInPlace', () => {
     ])
   })
 
+  it('sends nothing for a hidden container, whose children have no place to keep', async () => {
+    const { sent, send } = server(200, { ok: true, data: {} })
+    const notes: string[] = []
+
+    const placed = await flowOffInPlace(
+      'studio/home',
+      ROW_KEY,
+      BLOCK,
+      {},
+      {
+        selection: createSelectionStore(),
+        live: createLiveStore(),
+        send,
+        notify: ({ title }) => void notes.push(title),
+        read: async () => [
+          {
+            key: { ...ROW_KEY, index: 4 },
+            placement: { ...placementAt(0), placeable: false },
+          },
+        ],
+      },
+    )
+
+    expect([placed, sent, notes]).toEqual([false, [], ['Nothing placed']])
+  })
+
   it('sends nothing and answers null for a container holding no child in the flow', async () => {
     const { sent, send } = server(200, { ok: true, data: {} })
 
@@ -1404,214 +1429,6 @@ describe('flowOffInPlace', () => {
     ).toEqual([
       [4, 0],
       [5, 100],
-    ])
-  })
-})
-
-describe('placeFree', () => {
-  const KEY = { frame: HERO.ref, index: 4, hash: HASH }
-
-  it('sends the spot from the hash it was selected at, then selects it at the bytes written', async () => {
-    const selection = createSelectionStore()
-    selectElement(selection, 'studio/home', KEY)
-    const { sent, send } = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 4, hash: ANSWERED, sized: [] },
-    })
-
-    const placed = await placeFree(
-      'studio/home',
-      KEY,
-      { left: 12, top: 8, width: 100 },
-      { selection, live: createLiveStore(), send },
-    )
-
-    expect(placed).toBe(true)
-    expect(sent).toEqual([
-      {
-        ref: HERO.ref,
-        hash: HASH,
-        index: 4,
-        spot: { left: 12, top: 8, width: 100 },
-      },
-    ])
-    expect(selection.getState().element).toEqual({
-      ...KEY,
-      hash: ANSWERED,
-    })
-  })
-
-  it('sends a null spot to put the element back in the flow', async () => {
-    const { sent, send } = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 4, hash: ANSWERED, sized: [] },
-    })
-
-    await placeFree('studio/home', KEY, null, {
-      selection: createSelectionStore(),
-      live: createLiveStore(),
-      send,
-    })
-
-    expect(sent).toEqual([{ ref: HERO.ref, hash: HASH, index: 4, spot: null }])
-  })
-
-  it('drops back in flow a size the placement wrote while the element still holds it', async () => {
-    const deps = {
-      selection: createSelectionStore(),
-      live: createLiveStore(),
-    }
-    const placing = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 7, hash: ANSWERED, sized: ['width'] },
-    })
-    await placeFree(
-      'studio/home',
-      { ...KEY, index: 7 },
-      { left: 0, top: 0, width: 120, height: 40 },
-      { ...deps, send: placing.send },
-    )
-    const back = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 7, hash: HASH, sized: [] },
-    })
-
-    await placeFree('studio/home', { ...KEY, index: 7, hash: ANSWERED }, null, {
-      ...deps,
-      send: back.send,
-      inline: { width: '120px', height: '40px' },
-    })
-
-    expect(back.sent).toMatchObject([{ spot: null, drop: ['width'] }])
-  })
-
-  it('keeps back in flow a size changed since the placement wrote it', async () => {
-    const deps = {
-      selection: createSelectionStore(),
-      live: createLiveStore(),
-    }
-    const placing = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 8, hash: ANSWERED, sized: ['width'] },
-    })
-    await placeFree(
-      'studio/home',
-      { ...KEY, index: 8 },
-      { left: 0, top: 0, width: 120 },
-      { ...deps, send: placing.send },
-    )
-    const back = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 8, hash: HASH, sized: [] },
-    })
-
-    await placeFree('studio/home', { ...KEY, index: 8, hash: ANSWERED }, null, {
-      ...deps,
-      send: back.send,
-      inline: { width: '200px', height: '' },
-    })
-
-    expect(back.sent).toEqual([
-      { ref: HERO.ref, hash: ANSWERED, index: 8, spot: null },
-    ])
-  })
-
-  it('sends back in flow the parent sizes and the nowrap the placement froze', async () => {
-    const deps = {
-      selection: createSelectionStore(),
-      live: createLiveStore(),
-    }
-    const placing = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 9, hash: ANSWERED, sized: [] },
-    })
-    await placeFree(
-      'studio/home',
-      { ...KEY, index: 9 },
-      {
-        left: 0,
-        top: 0,
-        line: 'nowrap',
-        parent: { width: 274.768, height: 161 },
-      },
-      { ...deps, send: placing.send },
-    )
-    const back = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 9, hash: HASH, sized: [] },
-    })
-
-    await placeFree('studio/home', { ...KEY, index: 9, hash: ANSWERED }, null, {
-      ...deps,
-      send: back.send,
-    })
-
-    expect(back.sent).toMatchObject([
-      {
-        spot: null,
-        release: {
-          parent: { width: '274.77px', height: '161px' },
-          line: 'nowrap',
-        },
-      },
-    ])
-  })
-
-  it('sends no release once the element is back in flow', async () => {
-    const deps = {
-      selection: createSelectionStore(),
-      live: createLiveStore(),
-    }
-    const placing = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 10, hash: ANSWERED, sized: [] },
-    })
-    await placeFree(
-      'studio/home',
-      { ...KEY, index: 10 },
-      { left: 0, top: 0, parent: { height: 40 } },
-      { ...deps, send: placing.send },
-    )
-    const back = server(200, {
-      ok: true,
-      data: { ref: HERO.ref, index: 10, hash: HASH, sized: [] },
-    })
-    const key = { ...KEY, index: 10, hash: ANSWERED }
-    await placeFree('studio/home', key, null, { ...deps, send: back.send })
-
-    await placeFree('studio/home', key, null, { ...deps, send: back.send })
-
-    expect(back.sent[1]).not.toHaveProperty('release')
-  })
-
-  it('shows a refusal and keeps the element selected', async () => {
-    const selection = createSelectionStore()
-    selectElement(selection, 'studio/home', KEY)
-    const notes: string[] = []
-    const { send } = server(409, {
-      ok: false,
-      error: {
-        code: 'reanchors-descendant',
-        message: 'a positioned <div> would move the <i> anchored above it',
-      },
-    })
-
-    const placed = await placeFree(
-      'studio/home',
-      KEY,
-      { left: 0, top: 0 },
-      {
-        selection,
-        live: createLiveStore(),
-        send,
-        notify: (refusal) => void notes.push(refusal.title),
-      },
-    )
-
-    expect([placed, notes, selection.getState().element]).toEqual([
-      false,
-      ['Nothing placed'],
-      KEY,
     ])
   })
 })

@@ -181,6 +181,33 @@ test.describe('selecting an element inside a frame', () => {
     await expect.poll(read).toContain('<h1 data-name="Headline">hero</h1>')
   })
 
+  test('a headline emptied in place leaves the file, and one undo brings it back with its word', async ({
+    page,
+  }) => {
+    const path = join(board.root, `${HERO}.html`)
+    const read = () => readFileSync(path, 'utf8')
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}/p/webapp/home`)
+    const headline = page
+      .frameLocator(`[data-frame="${HERO}"] ${LIVE_PAGE}`)
+      .locator('h1')
+
+    await cmdClick(page, 'h1')
+    await expect(page.locator('[data-element-selection]')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(headline).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Escape')
+
+    await expect.poll(read).not.toContain('data-name="Headline"')
+    expect(read()).toContain('data-name="Caption"')
+
+    await undo(page)
+
+    await expect.poll(read).toContain('<h1 data-name="Headline">hero</h1>')
+  })
+
   /** Headline and Caption in the order the hero's file holds them. */
   function order(): string[] {
     const html = readFileSync(join(board.root, `${HERO}.html`), 'utf8')
