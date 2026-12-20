@@ -57,6 +57,8 @@ export interface Placement {
   lines: number | null
   /** The parent's CSS width and height while the element sits in its flow, each null where taking the element out leaves that axis alone. */
   parentHeld: { width: number | null; height: number | null }
+  /** False where something holding it is hidden, so it would show nowhere to read a place from, absent from a page whose bridge is older. */
+  placeable?: boolean
 }
 
 /**
@@ -536,6 +538,7 @@ const liveElementSchema: z.ZodType<LiveElement> = z.object({
       width: finite.nullable(),
       height: finite.nullable(),
     }),
+    placeable: z.boolean().optional(),
   }),
   layout: liveLayoutSchema,
   inline: z.object({

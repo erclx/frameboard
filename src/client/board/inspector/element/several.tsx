@@ -266,6 +266,7 @@ function PositionPart({
       moving.map(({ key, live, styles }) => ({
         key,
         inline: live.placement.inline,
+        placeable: live.placement.placeable,
         spot: toFree
           ? freeSpot(
               live.placement,

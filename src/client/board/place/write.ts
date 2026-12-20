@@ -1517,6 +1517,25 @@ function nestGap(
   return siblings.at(-1)?.index === index ? null : { parent, before: null }
 }
 
+/** Tells why an element with something hidden over it takes no place, naming what to show first where the tree knows it. */
+function refuseHidden(
+  { frame, index, hash }: ElementKey,
+  notify: NonNullable<PlaceDeps['notify']>,
+): void {
+  const tree = treeOf(frame)
+  const rows = tree?.hash === hash ? tree.elements : []
+  const rowAt = (at: number | null | undefined) =>
+    rows.find((row) => row.index === at)
+  let holder = rowAt(rowAt(index)?.parent)
+  while (holder && !holder.hidden) holder = rowAt(holder.parent)
+  notify({
+    title: 'Nothing placed',
+    description: holder
+      ? `${holder.name} is hidden, so nothing inside it has a place yet. Show ${holder.name} first.`
+      : 'What holds this element is hidden, so it has no place yet. Show that first.',
+  })
+}
+
 /**
  * Places the element free, or back in the flow on null, writing its tag and
  * its static parent's as one step. Back in flow drops each size this tab's
@@ -1532,11 +1551,18 @@ export async function placeFree(
     send = fetch,
     notify = (refusal) => toast.add({ ...refusal, type: 'warning' }),
     inline,
+    placeable = true,
   }: Omit<PlaceDeps, 'mode' | 'size'> & {
     /** The element's own sizes as it renders, read back in flow. */
     inline?: InlineSize
+    /** Whether the page could read the spot, false under something hidden. */
+    placeable?: boolean
   } = {},
 ): Promise<boolean> {
+  if (spot && !placeable) {
+    refuseHidden(key, notify)
+    return false
+  }
   const ref = key.frame
   const title = spot ? 'Nothing placed' : 'Nothing moved'
   const written = sizesWritten.get(sizeSlot(key)) ?? {}
@@ -1708,6 +1734,8 @@ export interface FreePlace {
   key: ElementKey
   spot: FreeSpot | null
   inline?: InlineSize
+  /** Whether the page could read the spot, false under something hidden. */
+  placeable?: boolean
 }
 
 /**
@@ -1731,6 +1759,13 @@ export async function placeFreeAll(
 ): Promise<boolean> {
   const key = places[0]?.key
   if (!key) return false
+  const unplaced = places.find(
+    ({ spot, placeable }) => spot && placeable === false,
+  )
+  if (unplaced) {
+    refuseHidden(unplaced.key, notify)
+    return false
+  }
   const ref = key.frame
   const title = places.some(({ spot }) => spot)
     ? 'Nothing placed'

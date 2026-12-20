@@ -1603,6 +1603,73 @@ describe('placeFree', () => {
     expect(back.sent[1]).not.toHaveProperty('release')
   })
 
+  describe('for an element no page could read a place for', () => {
+    const treeRow = (
+      row: Partial<TreeElement> & { index: number },
+    ): TreeElement => ({
+      parent: null,
+      tag: 'div',
+      name: 'div',
+      textOnly: false,
+      layout: 'block',
+      round: false,
+      placed: false,
+      ...row,
+    })
+
+    async function refusedOver(elements: TreeElement[]) {
+      trees.store.setState({
+        byRef: {
+          [HERO.ref]: {
+            status: 'ready',
+            version: 0,
+            tree: { ref: HERO.ref, hash: HASH, elements },
+          } satisfies TreeEntry & { version: number },
+        },
+      })
+      const { sent, send } = server(200, {})
+      const notes: { title: string; description: string }[] = []
+      const placed = await placeFree(
+        'studio/home',
+        KEY,
+        { left: 0, top: 0 },
+        {
+          selection: createSelectionStore(),
+          live: createLiveStore(),
+          send,
+          notify: (refusal) => void notes.push(refusal),
+          placeable: false,
+        },
+      )
+      trees.store.setState({ byRef: {} })
+      return { placed, sent, notes }
+    }
+
+    it('sends nothing and names the hidden element holding it', async () => {
+      const refused = await refusedOver([
+        treeRow({ index: 3, name: 'Card', hidden: true }),
+        treeRow({ index: 4, parent: 3, name: 'Caption' }),
+      ])
+
+      expect(refused).toMatchObject({
+        placed: false,
+        sent: [],
+        notes: [
+          {
+            title: 'Nothing placed',
+            description: expect.stringContaining('Show Card first'),
+          },
+        ],
+      })
+    })
+
+    it('says what to show first where the tree marks nothing hidden', async () => {
+      const { notes } = await refusedOver([])
+
+      expect(notes[0]?.description).toContain('Show that first')
+    })
+  })
+
   it('shows a refusal and keeps the element selected', async () => {
     const selection = createSelectionStore()
     selectElement(selection, 'studio/home', KEY)
