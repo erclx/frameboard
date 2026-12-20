@@ -100,9 +100,8 @@ function entryPath(folder: string, address: AddressFile): string {
 
 /**
  * The servers that answer for their board, oldest first. An entry whose board
- * no longer answers with the same pid and url is removed, so a server killed before
- * its exit ran, or a pid reused by another process, never lists.
- * One Windows holds is left for a later list to remove.
+ * answers with another pid or url, or not at all, is removed, so a killed
+ * server never lists, and one Windows holds is left for a later list.
  */
 export async function listServers({
   env = process.env,
