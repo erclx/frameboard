@@ -231,7 +231,7 @@ const BOX_TAGS: ReadonlySet<string> = new Set([
 /** A computed color with no opacity, in the comma or the slash form. */
 const CLEAR = /^transparent$|^rgba\(.*,\s*0\)$|\/\s*0\)$/
 
-/** Whether `element` would still show with its text gone, by its tag, its fill, its border, its shadow, or its outline. */
+/** Whether `element` would still show with its text gone, by its tag, its fill, its border, its shadow, its outline, or a box it generates. */
 function ownBox(element: Element, style: CSSStyleDeclaration): boolean {
   // A background clipped to the words goes with them.
   const isFilled =
@@ -244,11 +244,16 @@ function ownBox(element: Element, style: CSSStyleDeclaration): boolean {
     style.borderLeftWidth,
     style.outlineStyle === 'none' ? '0px' : style.outlineWidth,
   ].some((width) => parseFloat(width) > 0)
+  const isGenerating = ['::before', '::after'].some(
+    (part) =>
+      !['none', 'normal'].includes(getComputedStyle(element, part).content),
+  )
   return (
     BOX_TAGS.has(element.localName) ||
     isCopy(element) ||
     isFilled ||
     hasLine ||
+    isGenerating ||
     style.boxShadow !== 'none'
   )
 }

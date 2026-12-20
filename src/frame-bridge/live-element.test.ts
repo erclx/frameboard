@@ -200,6 +200,16 @@ describe('whether an element draws with its text gone', () => {
     expect(await ownBoxOf(markup)).toBe(true)
   })
 
+  it('answers yes for a box drawn ahead of its words', async () => {
+    // The style takes the index ahead of the paragraph.
+    expect(
+      await ownBoxOf(
+        '<style>p::before{content:"";width:8px;height:8px;background:red}</style><p>Live</p>',
+        4,
+      ),
+    ).toBe(true)
+  })
+
   it('answers yes for a table cell', async () => {
     // html 0, head 1, body 2, table 3, tbody 4, tr 5, td 6.
     expect(
