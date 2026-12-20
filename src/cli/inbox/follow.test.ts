@@ -43,7 +43,7 @@ function queued(id: string): Note {
   }
 }
 
-describe('follow', { timeout: 15_000 }, () => {
+describe('follow', () => {
   let board: FixtureBoard
   let clientDir: string
   let server: RunningServer | undefined

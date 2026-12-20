@@ -18,7 +18,7 @@ interface OpenData {
   opened: boolean
 }
 
-describe('open', { timeout: 15_000 }, () => {
+describe('open', () => {
   let board: FixtureBoard
   let stop: AbortController
 

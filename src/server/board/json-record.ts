@@ -94,14 +94,24 @@ export interface RenameOverOptions<Rename> {
 // Windows refuses a rename over a file another process briefly holds, most
 // often antivirus scanning a file just written. POSIX never does.
 const HELD_CODES = new Set(['EPERM', 'EACCES', 'EBUSY'])
+
+/** Whether a rename or a removal was refused, as Windows does a held file. */
+export function isHeld(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | null)?.code
+  return code !== undefined && HELD_CODES.has(code)
+}
+
 const RETRY_BUDGET_MS = 1000
 const RETRY_STEP_MS = 10
 const RETRY_MAX_DELAY_MS = 100
+// A stalled machine can spend the budget inside one attempt, so a held target
+// still gets this many. Their waits add up to 100 ms.
+const RETRY_LEAST_ATTEMPTS = 5
 
 /**
  * The wait before the next attempt, or null once the refusal is final:
  * a code other than a held target's, a platform other than Windows, or a
- * budget the wait would overrun.
+ * budget the wait would overrun once the least attempts are spent.
  */
 function nextDelay(
   error: unknown,
@@ -109,10 +119,9 @@ function nextDelay(
   started: number,
   attempt: number,
 ): number | null {
-  if (platform !== 'win32') return null
-  const code = (error as NodeJS.ErrnoException | null)?.code
-  if (code === undefined || !HELD_CODES.has(code)) return null
+  if (platform !== 'win32' || !isHeld(error)) return null
   const delay = Math.min(RETRY_STEP_MS * attempt, RETRY_MAX_DELAY_MS)
+  if (attempt < RETRY_LEAST_ATTEMPTS) return delay
   return Date.now() - started + delay > RETRY_BUDGET_MS ? null : delay
 }
 

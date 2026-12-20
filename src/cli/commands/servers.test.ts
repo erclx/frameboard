@@ -1,16 +1,12 @@
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { cli } from '../../../test/support/cli'
+import { REMOVAL } from '../../../test/support/temp-board'
 
 interface Listed {
   url: string
@@ -21,7 +17,7 @@ interface Listed {
   self: boolean
 }
 
-describe('servers', { timeout: 15_000 }, () => {
+describe('servers', () => {
   let base: string
   let env: NodeJS.ProcessEnv
   let stops: AbortController[]
@@ -41,7 +37,8 @@ describe('servers', { timeout: 15_000 }, () => {
   afterEach(async () => {
     for (const stop of stops) stop.abort()
     await new Promise((resolve) => setImmediate(resolve))
-    rmSync(base, { recursive: true, force: true })
+    // Awaited, so a server still closing lets go of the folder meanwhile.
+    await rm(base, REMOVAL)
   })
 
   /** Serves a board started in `<base>/<folder>`, answering its root and url. */

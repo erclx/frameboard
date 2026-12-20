@@ -9,7 +9,7 @@ import {
 } from '../../../test/support/fixture-board'
 import { terminalCode } from './preview'
 
-describe('preview', { timeout: 15_000 }, () => {
+describe('preview', () => {
   let board: FixtureBoard
   let stop: AbortController
 

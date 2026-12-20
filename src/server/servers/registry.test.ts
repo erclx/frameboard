@@ -1,4 +1,6 @@
 import {
+  chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -22,6 +24,10 @@ import {
   writeServerEntry,
 } from './registry'
 
+// A read-only folder refuses an unlink as Windows refuses a locked file, and
+// Windows itself ignores the mode.
+const WINDOWS = process.platform === 'win32'
+
 describe('server registry', () => {
   let state: string
   let env: NodeJS.ProcessEnv
@@ -35,6 +41,8 @@ describe('server registry', () => {
   })
 
   afterEach(() => {
+    const folder = join(state, 'frameboard/servers')
+    if (existsSync(folder)) chmodSync(folder, 0o700)
     rmSync(state, { recursive: true, force: true })
   })
 
@@ -56,6 +64,10 @@ describe('server registry', () => {
   function liveOnly(...addresses: AddressFile[]) {
     return async (root: string) =>
       addresses.find((address) => address.root === root) ?? null
+  }
+
+  function refuseUnlinks(): void {
+    chmodSync(join(state, 'frameboard/servers'), 0o500)
   }
 
   describe('serversDir', () => {
@@ -128,6 +140,18 @@ describe('server registry', () => {
 
       expect(readdirSync(join(state, 'frameboard/servers'))).toEqual([])
     })
+
+    it.skipIf(WINDOWS)('leaves an entry it cannot unlink', async () => {
+      const address = addressFor('/boards/a', 101, '2026-11-30T10:00:00.000Z')
+      await writeServerEntry(address, env)
+      refuseUnlinks()
+
+      await removeServerEntry(address, env)
+
+      expect(readdirSync(join(state, 'frameboard/servers'))).toEqual([
+        '101-4101.json',
+      ])
+    })
   })
 
   describe('listServers', () => {
@@ -158,6 +182,24 @@ describe('server registry', () => {
         '101-4101.json',
       ])
     })
+
+    it.skipIf(WINDOWS)(
+      'lists the rest past a stale entry it cannot unlink',
+      async () => {
+        const live = addressFor('/boards/a', 101, '2026-11-30T10:00:00.000Z')
+        const dead = addressFor('/boards/b', 202, '2026-11-30T11:00:00.000Z')
+        await writeServerEntry(live, env)
+        await writeServerEntry(dead, env)
+        refuseUnlinks()
+
+        const listed = await listServers({ env, find: liveOnly(live) })
+
+        expect(listed.map((entry) => entry.pid)).toEqual([101])
+        expect(readdirSync(join(state, 'frameboard/servers'))).toContain(
+          '202-4202.json',
+        )
+      },
+    )
 
     it('prunes an entry whose board answers with another pid', async () => {
       const stale = addressFor('/boards/a', 101, '2026-11-30T10:00:00.000Z')

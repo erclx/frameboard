@@ -138,6 +138,8 @@ describe('createDispatcher', () => {
       cwd: board.root,
       root: board.root,
       env: { PATH: process.env.PATH },
+      // The app's own window, which a cold Windows shell can outlast.
+      windowMs: WINDOWS ? WINDOW_MS : undefined,
     })
 
     await expect(dispatch(NOTE)).rejects.toMatchObject({

@@ -8,6 +8,13 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+/**
+ * How a test removes its temp folder. Windows holds one for a moment after
+ * the process using it ends, so the removal retries for up to 3.6 s, which
+ * stays inside Vitest's 10 s hook limit.
+ */
+export const REMOVAL = { recursive: true, force: true, maxRetries: 8 } as const
+
 export interface TempBoard {
   /** The realpath of the board folder. */
   root: string
@@ -32,6 +39,6 @@ export function writeBoard(files: Record<string, string>): TempBoard {
   }
   return {
     root,
-    cleanup: () => rmSync(parent, { recursive: true, force: true }),
+    cleanup: () => rmSync(parent, REMOVAL),
   }
 }

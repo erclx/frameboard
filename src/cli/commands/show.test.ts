@@ -9,7 +9,7 @@ import {
   type FixtureBoard,
 } from '../../../test/support/fixture-board'
 
-describe('show', { timeout: 15_000 }, () => {
+describe('show', () => {
   let board: FixtureBoard
   let stop: AbortController
   let sockets: WebSocket[]

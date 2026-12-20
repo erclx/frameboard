@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { REMOVAL } from './temp-board'
+
 export type FixtureBoardName =
   | 'basic'
   | 'hand-made'
@@ -33,6 +35,6 @@ export function copyFixtureBoard(name: FixtureBoardName): FixtureBoard {
   })
   return {
     root,
-    cleanup: () => rmSync(parent, { recursive: true, force: true }),
+    cleanup: () => rmSync(parent, REMOVAL),
   }
 }
