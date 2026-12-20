@@ -1720,7 +1720,12 @@ export async function flowOffInPlace(
     children.map(({ key: child, placement }) => {
       // The container's own sizes hold it, so no child freezes it again.
       const { parent: _held, ...spot } = freeSpot(placement, false)
-      return { key: child, spot, inline: placement.inline }
+      return {
+        key: child,
+        spot,
+        inline: placement.inline,
+        placeable: placement.placeable,
+      }
     }),
     {
       ...deps,

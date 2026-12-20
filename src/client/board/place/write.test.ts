@@ -1361,6 +1361,32 @@ describe('flowOffInPlace', () => {
     ])
   })
 
+  it('sends nothing for a hidden container, whose children have no place to keep', async () => {
+    const { sent, send } = server(200, { ok: true, data: {} })
+    const notes: string[] = []
+
+    const placed = await flowOffInPlace(
+      'studio/home',
+      ROW_KEY,
+      BLOCK,
+      {},
+      {
+        selection: createSelectionStore(),
+        live: createLiveStore(),
+        send,
+        notify: ({ title }) => void notes.push(title),
+        read: async () => [
+          {
+            key: { ...ROW_KEY, index: 4 },
+            placement: { ...placementAt(0), placeable: false },
+          },
+        ],
+      },
+    )
+
+    expect([placed, sent, notes]).toEqual([false, [], ['Nothing placed']])
+  })
+
   it('sends nothing and answers null for a container holding no child in the flow', async () => {
     const { sent, send } = server(200, { ok: true, data: {} })
 
