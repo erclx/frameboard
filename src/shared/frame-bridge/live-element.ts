@@ -130,6 +130,8 @@ export interface LiveElement {
   /** Whether it holds text and no element, so its text is edited as a whole. */
   textOnly: boolean
   text: string
+  /** Whether it still draws or holds a place with no text in it, as a filled button does, absent from a page whose bridge is older. */
+  ownBox?: boolean
   /** Whether its computed `white-space` shows a newline in its text as a line. */
   keepsBreaks: boolean
   rotation: Rotation
@@ -510,6 +512,7 @@ const liveElementSchema: z.ZodType<LiveElement> = z.object({
   holdsText: z.boolean(),
   textOnly: z.boolean(),
   text: z.string(),
+  ownBox: z.boolean().optional(),
   keepsBreaks: z.boolean(),
   rotation: z.object({
     degrees: finite.nullable(),

@@ -159,6 +159,59 @@ describe('live-element', () => {
   })
 })
 
+describe('whether an element draws with its text gone', () => {
+  async function ownBoxOf(markup: string, index = 3) {
+    const frame = await frameOf(markup)
+    const { reply } = await ask(frame, 'live-element', {
+      hash: HASH,
+      indexes: [index],
+    })
+    if ('error' in reply) throw new Error(reply.error)
+    return reply.value?.[0]?.ownBox
+  }
+
+  it.each([
+    ['a plain paragraph', '<p>Doors</p>'],
+    ['a clear fill', '<p style="background:rgb(0 0 0 / 0)">Doors</p>'],
+    [
+      'a clear fill in another color space',
+      '<p style="background:oklch(0.5 0.1 200 / 0)">Doors</p>',
+    ],
+    [
+      'a gradient clipped to its words',
+      '<p style="background:linear-gradient(red,blue) text;color:transparent">Doors</p>',
+    ],
+  ])('answers no for %s', async (_what, markup) => {
+    expect(await ownBoxOf(markup)).toBe(false)
+  })
+
+  it.each([
+    ['a fill', '<p style="background:teal">Doors</p>'],
+    ['a gradient', '<p style="background:linear-gradient(red,blue)">Doors</p>'],
+    ['a border on one side', '<p style="border-bottom:1px solid">Doors</p>'],
+    ['a shadow', '<p style="box-shadow:0 1px 2px red">Doors</p>'],
+    ['an outline', '<p style="outline:1px solid">Doors</p>'],
+    [
+      'a button with no look of its own',
+      '<button style="all:unset">Buy</button>',
+    ],
+    ['a video holding fallback text', '<video>No video</video>'],
+  ])('answers yes for %s', async (_what, markup) => {
+    expect(await ownBoxOf(markup)).toBe(true)
+  })
+
+  it('answers yes for a table cell', async () => {
+    // html 0, head 1, body 2, table 3, tbody 4, tr 5, td 6.
+    expect(
+      await ownBoxOf('<table><tbody><tr><td>12</td></tr></tbody></table>', 6),
+    ).toBe(true)
+  })
+
+  it('answers yes for a component copy', async () => {
+    expect(await ownBoxOf(`${COPY_TAGS}<fb-card>Save</fb-card>`)).toBe(true)
+  })
+})
+
 describe('live-element transform', () => {
   async function transformAt(body: string, index: number) {
     const frame = await frameOf(body)

@@ -1253,7 +1253,7 @@ async function writeShifting<T extends { hash: string }>(
   return landed
 }
 
-type DeleteDeps = Omit<PlaceDeps, 'mode'> & {
+export type DeleteDeps = Omit<PlaceDeps, 'mode'> & {
   /** What the insert of the one Text deleted answered, set when it was never used. */
   unused?: Unused
 }
