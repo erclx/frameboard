@@ -212,9 +212,10 @@ export function InspectorPanel({
               </>
             ) : (
               <div className="px-3 pt-2.5 pb-3 text-muted-foreground">
-                <p>Select a frame to see its details.</p>
+                <p>Select a frame or an element to see its details.</p>
                 <p className="mt-4">
-                  Click a frame, or drag on the canvas to select several.
+                  Click an element, or a frame's name. Drag on the canvas to
+                  select several.
                 </p>
               </div>
             )
