@@ -104,11 +104,14 @@ export function isHeld(error: unknown): boolean {
 const RETRY_BUDGET_MS = 1000
 const RETRY_STEP_MS = 10
 const RETRY_MAX_DELAY_MS = 100
+// A stalled machine can spend the budget inside one attempt, so a held target
+// still gets this many. Their waits add up to 100 ms.
+const RETRY_LEAST_ATTEMPTS = 5
 
 /**
  * The wait before the next attempt, or null once the refusal is final:
  * a code other than a held target's, a platform other than Windows, or a
- * budget the wait would overrun.
+ * budget the wait would overrun once the least attempts are spent.
  */
 function nextDelay(
   error: unknown,
@@ -118,6 +121,7 @@ function nextDelay(
 ): number | null {
   if (platform !== 'win32' || !isHeld(error)) return null
   const delay = Math.min(RETRY_STEP_MS * attempt, RETRY_MAX_DELAY_MS)
+  if (attempt < RETRY_LEAST_ATTEMPTS) return delay
   return Date.now() - started + delay > RETRY_BUDGET_MS ? null : delay
 }
 

@@ -374,6 +374,26 @@ describe('json-record', () => {
       }
     }
 
+    // `heldFor` on a machine where every attempt takes longer than the budget.
+    function stalledFor(times: number) {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      const held = heldFor(times)
+      return {
+        rename: (from: string, to: string) => {
+          vi.setSystemTime(Date.now() + 1500)
+          return held.rename(from, to)
+        },
+        renameSync: (from: string, to: string) => {
+          vi.setSystemTime(Date.now() + 1500)
+          held.renameSync(from, to)
+        },
+      }
+    }
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
     beforeEach(() => {
       writeFileSync(path, 'old')
       writeFileSync(`${path}.tmp`, 'new')
@@ -391,6 +411,28 @@ describe('json-record', () => {
       expect(held.calls).toHaveLength(3)
       expect(readFileSync(path, 'utf8')).toBe('new')
       expect(readdirSync(dir)).toEqual(['layout.json'])
+    })
+
+    it('lands a write once two refusals clear inside a stall longer than the budget', async () => {
+      const held = stalledFor(2)
+
+      await renameOver(`${path}.tmp`, path, {
+        platform: 'win32',
+        rename: held.rename,
+      })
+
+      expect(readFileSync(path, 'utf8')).toBe('new')
+    })
+
+    it('lands a write out of the same stall in its sync form', () => {
+      const held = stalledFor(2)
+
+      renameOverSync(`${path}.tmp`, path, {
+        platform: 'win32',
+        rename: held.renameSync,
+      })
+
+      expect(readFileSync(path, 'utf8')).toBe('new')
     })
 
     it.each(['EACCES', 'EBUSY'])('retries %s on win32', async (code) => {
