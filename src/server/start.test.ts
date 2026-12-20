@@ -291,7 +291,7 @@ describe('startServer access', () => {
   })
 })
 
-describe('startServer live socket', { timeout: 15_000 }, () => {
+describe('startServer live socket', () => {
   let clientDir: string
   let board: FixtureBoard
   let server: RunningServer

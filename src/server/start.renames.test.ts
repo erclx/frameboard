@@ -26,7 +26,7 @@ async function noBrowser(): Promise<never> {
 
 const FRAMES = ['home/hero', 'home/mobile', 'pricing/plans']
 
-describe('startServer, a project renamed', { timeout: 15_000 }, () => {
+describe('startServer, a project renamed', () => {
   let clientDir: string
   let board: FixtureBoard
   let server: RunningServer

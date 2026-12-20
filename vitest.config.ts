@@ -31,6 +31,9 @@ export default mergeConfig(
             ],
             // Read off a live document, so they run in the browser below.
             exclude: ['src/shared/frame-bridge/elements.test.ts'],
+            // Only catches a hang, so it sits past the 20 s `serve.test.ts`
+            // gives the child process it starts, the slowest start here.
+            testTimeout: 30_000,
           },
         },
         {

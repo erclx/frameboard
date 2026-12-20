@@ -8,11 +8,10 @@ import type { Browser } from 'playwright-core'
 export const SHELL_HOOK_TIMEOUT_MS = 30_000
 
 /**
- * The budget for each test that renders in the shell. One takes 250 to 540 ms
- * alone, and a machine running several test processes stretches that past
- * vitest's 5 s default.
+ * The budget for each test that renders in the shell, the node project's own
+ * limit in `vitest.config.ts`, which likewise only catches a hang.
  */
-export const SHELL_TEST_TIMEOUT_MS = 15_000
+export const SHELL_TEST_TIMEOUT_MS = 30_000
 
 /**
  * Playwright's headless shell, or null where it is not installed, as on the

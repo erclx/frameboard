@@ -296,7 +296,7 @@ describe('ownReloadRefs', () => {
   })
 })
 
-describe('watchBoard', { timeout: SEEN_MS + 2000 }, () => {
+describe('watchBoard', () => {
   let board: FixtureBoard
   let watcher: BoardWatcher
   let batches: string[][]

@@ -157,7 +157,8 @@ describe('the time limit', { timeout: CASE_TIMEOUT_MS }, () => {
       stub('orphaner', marker(), orphan),
     )
 
-    expect(run.code).toBe(124)
+    // Compared whole, so a wrong exit prints what the wrapper said.
+    expect(run).toMatchObject({ code: 124, stderr: expect.any(String) })
     expect(running(orphan)).toBe(false)
   })
 

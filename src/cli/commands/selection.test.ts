@@ -14,7 +14,7 @@ import {
 
 const HERO = 'studio/home/hero'
 
-describe('selection', { timeout: 15_000 }, () => {
+describe('selection', () => {
   let board: FixtureBoard
   let stop: AbortController
 
