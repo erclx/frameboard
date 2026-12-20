@@ -7,7 +7,7 @@ import { z } from 'zod'
 import type { AddressFile } from '@/shared/records/address'
 
 import { findLiveServer } from '../address'
-import { isCode, readRecord, writeRecord } from '../board/json-record'
+import { isCode, isHeld, readRecord, writeRecord } from '../board/json-record'
 
 /**
  * One running server as the machine-wide folder records it. It never carries
@@ -75,12 +75,23 @@ export async function writeServerEntry(
   await writeRecord(entryPath(folder, address), entryOf(address))
 }
 
-/** Removes a server's entry, quietly when it is already gone. */
+/**
+ * Removes a server's entry, quietly when it is already gone. One Windows
+ * holds stays on disk, where the next list removes it.
+ */
 export async function removeServerEntry(
   address: AddressFile,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
-  await rm(entryPath(serversDir(env), address), { force: true })
+  await removeUnlessHeld(entryPath(serversDir(env), address))
+}
+
+async function removeUnlessHeld(path: string): Promise<void> {
+  try {
+    await rm(path, { force: true })
+  } catch (error) {
+    if (!isHeld(error)) throw error
+  }
 }
 
 function entryPath(folder: string, address: AddressFile): string {
@@ -91,6 +102,7 @@ function entryPath(folder: string, address: AddressFile): string {
  * The servers that answer for their board, oldest first. An entry whose board
  * no longer answers with the same pid and url is removed, so a server killed before
  * its exit ran, or a pid reused by another process, never lists.
+ * One Windows holds is left for a later list to remove.
  */
 export async function listServers({
   env = process.env,
@@ -114,7 +126,7 @@ export async function listServers({
         if (entry && live?.pid === entry.pid && live.url === entry.url) {
           return entry
         }
-        await rm(path, { force: true })
+        await removeUnlessHeld(path)
         return null
       }),
   )

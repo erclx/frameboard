@@ -94,6 +94,13 @@ export interface RenameOverOptions<Rename> {
 // Windows refuses a rename over a file another process briefly holds, most
 // often antivirus scanning a file just written. POSIX never does.
 const HELD_CODES = new Set(['EPERM', 'EACCES', 'EBUSY'])
+
+/** Whether a rename or a removal was refused, as Windows does a held file. */
+export function isHeld(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | null)?.code
+  return code !== undefined && HELD_CODES.has(code)
+}
+
 const RETRY_BUDGET_MS = 1000
 const RETRY_STEP_MS = 10
 const RETRY_MAX_DELAY_MS = 100
@@ -109,9 +116,7 @@ function nextDelay(
   started: number,
   attempt: number,
 ): number | null {
-  if (platform !== 'win32') return null
-  const code = (error as NodeJS.ErrnoException | null)?.code
-  if (code === undefined || !HELD_CODES.has(code)) return null
+  if (platform !== 'win32' || !isHeld(error)) return null
   const delay = Math.min(RETRY_STEP_MS * attempt, RETRY_MAX_DELAY_MS)
   return Date.now() - started + delay > RETRY_BUDGET_MS ? null : delay
 }
