@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.76.1](https://github.com/erclx/frameboard/compare/v0.76.0...v0.76.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **canvas:** keep the outline on a fast reorder drag ([#635](https://github.com/erclx/frameboard/issues/635)) ([60805e9](https://github.com/erclx/frameboard/commit/60805e9043cbe171a96c9177643e28c8dff6afe3))
+* **home:** keep hovered rows readable and the header still ([#632](https://github.com/erclx/frameboard/issues/632)) ([95ef56d](https://github.com/erclx/frameboard/commit/95ef56d20af699461b55bae7f439eb229d5fbf45))
+* **inspector:** say what a click selects in the empty hint ([#634](https://github.com/erclx/frameboard/issues/634)) ([5b84af1](https://github.com/erclx/frameboard/commit/5b84af174b0fc43d577016ebdd31c5767435a4bd))
+
 ## [0.76.0](https://github.com/erclx/frameboard/compare/v0.75.0...v0.76.0) (2026-12-20)
 
 
