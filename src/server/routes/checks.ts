@@ -14,6 +14,8 @@ export interface BrowserChecks {
   refresh: (refs: string[]) => Promise<void>
   /** Resolves once no check of `refs` is pending and no write to one waits out its grace. */
   settle: (refs: string[]) => Promise<void>
+  /** Hears that the caller left before its answer on `refs`, as one past its own time limit does. */
+  unheard: (refs: string[]) => void
   /** The browser findings held for each of `refs`. */
   rendered: (refs: string[]) => Record<string, Finding[]>
   /** The findings each of `refs` holds from its last agent write, which need no browser. */
@@ -49,6 +51,8 @@ export function checkRoutes(access: Access, checks: BrowserChecks): Hono {
       )
     }
     const { refs } = body.data
+    const { signal } = c.req.raw
+    signal.addEventListener('abort', () => checks.unheard(refs), { once: true })
     await checks.refresh(refs)
     await checks.settle(refs)
     const reason = checks.unavailable()

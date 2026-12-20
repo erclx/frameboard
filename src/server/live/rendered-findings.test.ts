@@ -76,6 +76,15 @@ function clipped(ref: string, message = 'cut off'): Finding {
   }
 }
 
+function unchecked(ref: string) {
+  return expect.objectContaining({
+    rule: 'not-checked',
+    severity: 'error',
+    frame: ref,
+    path: `${ref}.html`,
+  })
+}
+
 /** A check whose every call waits until the test releases it. */
 function heldCheck() {
   const calls: {
@@ -195,7 +204,7 @@ describe('createRenderedFindings', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('lands an empty list for a frame whose recheck failed', async () => {
+  it('lands one board-relative not-checked error for a frame whose recheck failed', async () => {
     const { calls, check } = heldCheck()
     const landed: [string, Finding[]][] = []
     const rendered = createRenderedFindings({
@@ -205,10 +214,44 @@ describe('createRenderedFindings', () => {
     rendered.queue(boardOf({ hero: BOX }), [])
     await tick()
 
-    calls[0]?.fail(new Error('Timeout 10000ms exceeded.'))
+    calls[0]?.fail(new Error('Page crashed.\nCall log: none'))
     await rendered.settle(['site/home/hero'])
 
-    expect(landed).toEqual([['site/home/hero', []]])
+    expect(landed).toEqual([['site/home/hero', [unchecked('site/home/hero')]]])
+  })
+
+  it('lands nothing for a failed recheck of a frame written since', async () => {
+    const { calls, check } = heldCheck()
+    const landed: string[] = []
+    const rendered = createRenderedFindings({
+      check,
+      onResult: (ref) => landed.push(ref),
+    })
+    const board = boardOf({ hero: BOX })
+    rendered.queue(board, [])
+    await tick()
+
+    rendered.queue(board, ['site/home/hero'])
+    calls[0]?.fail(new Error('Page crashed.'))
+    await tick()
+
+    expect(landed).toEqual([])
+  })
+
+  it('lands nothing for a frame no browser launched for', async () => {
+    const { calls, check } = heldCheck()
+    const landed: string[] = []
+    const rendered = createRenderedFindings({
+      check,
+      onResult: (ref) => landed.push(ref),
+    })
+    rendered.queue(boardOf({ hero: BOX }), [])
+    await tick()
+
+    calls[0]?.fail(new FrameboardError('browser-not-found', 'No shell.'))
+    await rendered.settle(['site/home/hero'])
+
+    expect(landed).toEqual([])
   })
 
   it('queues every frame again once a browser launches after one did not', async () => {
@@ -385,8 +428,56 @@ describe('createRenderedFindings', () => {
   })
 })
 
+describe('createRenderedFindings retries', () => {
+  /** Holds hero's failed check, landed, with one more frame still running. */
+  async function failedHero() {
+    const { calls, check } = heldCheck()
+    const rendered = createRenderedFindings({ check, onResult: () => {} })
+    const board = boardOf({ hero: BOX, about: BOX })
+    rendered.queue(board, [])
+    await tick()
+    calls[0]?.fail(new Error('Page crashed.'))
+    await tick()
+    return { calls, rendered, board }
+  }
+  const BOTH = ['site/home/hero', 'site/home/about']
+
+  it('names an asked frame whose check failed, and none still running', async () => {
+    const { rendered } = await failedHero()
+
+    expect(rendered.retries(BOTH)).toEqual(['site/home/hero'])
+    expect(rendered.retries(['site/home/about'])).toEqual([])
+  })
+
+  it('names no frame once a later check of it lands', async () => {
+    const { calls, rendered, board } = await failedHero()
+    calls[1]?.land([])
+    await tick()
+
+    rendered.queue(board, rendered.retries(BOTH))
+    await tick()
+    calls[2]?.land([])
+    await tick()
+
+    expect(rendered.retries(BOTH)).toEqual([])
+  })
+
+  it('names a failure no caller heard only from the second ask on', async () => {
+    const { rendered } = await failedHero()
+    rendered.unheard(BOTH)
+
+    const first = rendered.retries(BOTH)
+    const second = rendered.retries(BOTH)
+
+    expect(first).toEqual([])
+    expect(second).toEqual(['site/home/hero'])
+  })
+})
+
 describe('acrossWidths', () => {
   const frame = {
+    ref: 'site/home/hero',
+    path: 'site/home/hero.html',
     box: { x: 0, y: 0, width: 1440, height: 900 },
     widths: [
       { width: 834, height: 1194 },
@@ -433,5 +524,29 @@ describe('acrossWidths', () => {
     )
 
     expect(findings).toBeNull()
+  })
+
+  it('keeps what the own box found beside the one width whose check failed, reading no width after it', async () => {
+    const boxes: number[] = []
+
+    const findings = await acrossWidths(frame, async ({ width }) => {
+      boxes.push(width)
+      if (width === 834) throw new Error('Page crashed.')
+      return [clipped('site/home/hero')]
+    })
+
+    expect(findings).toEqual([
+      clipped('site/home/hero'),
+      expect.objectContaining({ rule: 'not-checked', width: 834 }),
+    ])
+    expect(boxes).toEqual([1440, 834])
+  })
+
+  it('rejects when no browser launches, which is no fault of the frame', async () => {
+    const missing = new FrameboardError('browser-not-found', 'No shell.')
+
+    await expect(
+      acrossWidths(frame, () => Promise.reject(missing)),
+    ).rejects.toBe(missing)
   })
 })

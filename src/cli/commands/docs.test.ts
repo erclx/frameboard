@@ -374,6 +374,7 @@ describe('docs', () => {
       'min-contrast',
       'dropped-declaration',
       'scroll-effect',
+      'not-checked',
     ])
   })
 

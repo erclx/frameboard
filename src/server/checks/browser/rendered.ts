@@ -13,6 +13,7 @@ import { checkContrast, CONTRAST_RULES } from './contrast'
 import { checkDeclarations, DECLARATION_RULES } from './declarations'
 import { checkFontSize, FONT_SIZE_RULES } from './font-size'
 import { checkLayout, LAYOUT_RULES, type RenderedTarget } from './layout'
+import { NOT_CHECKED_RULES } from './not-checked'
 import { checkScrollEffect, SCROLL_EFFECT_RULES } from './scroll-effect'
 
 /** Every browser rule, in the order `docs` lists them. */
@@ -22,6 +23,7 @@ export const BROWSER_RULES = [
   ...CONTRAST_RULES,
   ...DECLARATION_RULES,
   ...SCROLL_EFFECT_RULES,
+  ...NOT_CHECKED_RULES,
 ]
 
 /** The rules that read one theme's page and land one finding at most. */
@@ -35,6 +37,8 @@ export interface CheckRenderedOptions {
   /** The frame at the box it shows, with the device its page draws under at that width. */
   frame: RenderedTarget & { device?: Device | null; turn?: Turn }
   config: ProjectChecks
+  /** How long each theme's page may stay open, as `openFrame` takes it. */
+  lifeMs?: number
 }
 
 /**
@@ -43,7 +47,7 @@ export interface CheckRenderedOptions {
  */
 export async function checkRendered(
   browser: Browser,
-  { baseUrl, root, frame: shown, config }: CheckRenderedOptions,
+  { baseUrl, root, frame: shown, config, lifeMs }: CheckRenderedOptions,
 ): Promise<Finding[]> {
   // A phone's page starts under its status bar, so the rules read that page.
   const { device, turn, ...target } = shown
@@ -59,6 +63,7 @@ export async function checkRendered(
       box: frame.box,
       theme,
       fonts: 'wait',
+      lifeMs,
     })
     try {
       // Finished, since a `wait` open can leave an entrance mid-slide.
