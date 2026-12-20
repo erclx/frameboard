@@ -100,13 +100,27 @@ function paintAt(at: number): Promise<void> {
   })
 }
 
-/** Holds a drag step's measure from the paint its frame shows the step in. */
+/** How many drag steps the frames have answered. */
+let answered = 0
+
+/** The newest of those steps held on each element, by its frame and index. */
+const newestHeld = new Map<string, number>()
+
+/**
+ * Holds a drag step's measure from the paint its frame shows the step in. A
+ * reorder names no paint and holds at once, so an older step still waiting is
+ * dropped rather than drawn over it.
+ */
 export async function holdAtPaint(
   frame: string,
   iframe: HTMLIFrameElement,
   shown: ShownMeasure,
 ): Promise<void> {
+  const step = ++answered
+  const element = `${frame}:${shown.measure.index}`
   if (shown.at !== undefined) await paintAt(onBoardClock(iframe, shown.at))
+  if (step < (newestHeld.get(element) ?? 0)) return
+  newestHeld.set(element, step)
   holdMeasure(frame, shown)
 }
 
