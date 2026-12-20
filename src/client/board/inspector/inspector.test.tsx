@@ -206,7 +206,7 @@ describe('InspectorPanel', () => {
     renderPanel()
 
     expect(
-      screen.getByText('Select a frame to see its details.'),
+      screen.getByText('Select a frame or an element to see its details.'),
     ).toBeInTheDocument()
   })
 
