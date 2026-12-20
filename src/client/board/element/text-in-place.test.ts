@@ -358,6 +358,23 @@ describe('editTextInPlace', () => {
     expect(document.activeElement).toBe(board)
   })
 
+  it('hands focus back when a reload moves it to the new page while the edit is opening', async () => {
+    const { container, iframe } = await mount()
+    const board = document.createElement('button')
+    container.append(board)
+    board.focus()
+    const edit = editTextInPlace(container, KEY, recorder().write)
+
+    const next = document.createElement('iframe')
+    iframe.before(next)
+    releaseShown(iframe)
+    next.focus()
+    const opened = await edit.opened
+
+    expect(opened).toBe(false)
+    expect(document.activeElement).toBe(board)
+  })
+
   it('reads closed once the frame leaves the page', async () => {
     const { container, iframe } = await mount()
     const edit = editTextInPlace(container, KEY, recorder().write)
