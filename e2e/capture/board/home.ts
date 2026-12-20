@@ -1074,6 +1074,21 @@ export function homeCases(): CaptureCase[] {
         ),
       },
       {
+        section: 'home-rail-missing-hover',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          hoverOnLoad(
+            'nav[aria-label="Boards"] li > button[aria-label^="sketches,"]',
+          ),
+          readyWhen('[data-slot="tooltip-content"]'),
+        ),
+      },
+      {
         section: 'home-rail-missing-menu',
         theme,
         route: '/',
@@ -1149,6 +1164,20 @@ export function homeCases(): CaptureCase[] {
           asWriter,
           tickWebapp,
           readyWhen('main [data-selected]', CARD_UNCAPTURED),
+        ),
+      },
+      {
+        section: 'home-list-hover',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          homeStored('frameboard.home.layout', 'list'),
+          hoverOnLoad('main a[data-project="webapp"]'),
+          readyWhen('main a[data-project="webapp"]:hover'),
         ),
       },
       {
@@ -1234,6 +1263,21 @@ export function homeCases(): CaptureCase[] {
           filedBoard(),
           openClientFolder,
           readyWhen('ul[aria-label="Client A"] li a'),
+        ),
+      },
+      {
+        section: 'home-folder-list-hover',
+        theme,
+        route: '/',
+        evidence: true,
+        excludeViewports: STATE_ONLY,
+        setup: both(
+          chosenTheme(theme),
+          asWriter,
+          homeStored('frameboard.home.layout', 'list'),
+          filedBoard(),
+          hoverOnLoad('main button[data-folder]'),
+          readyWhen('main button[data-folder]:hover'),
         ),
       },
       {
