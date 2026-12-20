@@ -129,3 +129,26 @@ export function useFrameStill(src: string | null, keeps = true): FramePages {
   useStillUntilPainted(pages)
   return pages
 }
+
+/** Whether a still covers the live page of the frame `ref` names, so what shows is older than what a reader hears. */
+export function useIsCovered(
+  container: HTMLElement | null,
+  ref: string | undefined,
+): boolean {
+  const subscribe = useCallback(
+    (changed: () => void) => {
+      if (!container) return () => {}
+      const stills = new MutationObserver(changed)
+      stills.observe(container, { childList: true, subtree: true })
+      return () => stills.disconnect()
+    },
+    [container],
+  )
+  return useSyncExternalStore(subscribe, () => {
+    if (!container || ref === undefined) return false
+    const live = container.querySelector(
+      `[data-frame="${CSS.escape(ref)}"] iframe`,
+    )
+    return live?.nextElementSibling?.matches('[data-still]') ?? false
+  })
+}

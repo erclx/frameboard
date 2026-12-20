@@ -14,6 +14,7 @@ import CLIP from '../../../../test/fixtures/boards/basic/marketing/assets/clip.w
 import { onBoardClock, request } from '../bridge/channel'
 import { dropPending, holdBoxes } from '../geometry/write'
 import { holdHover, hoverElement } from '../hover'
+import { carryKey } from '../inspector/element/write'
 import { modeStore } from '../mode'
 import { carriedStore } from '../place/tool'
 import { endPreview, setPreview } from '../preview/store'
@@ -1176,6 +1177,98 @@ describe('ElementOverlay', () => {
       act(() => clear(selectionStore))
 
       await expect.poll(() => heldOutline()).toBeNull()
+    })
+  })
+
+  describe('through a write that reloads the frame', () => {
+    const HEADING = { frame: HERO.ref, index: 3, hash: HASH }
+    const WRITTEN = { ...HEADING, hash: 'd'.repeat(64) }
+
+    /** The heading selected with its outline drawn at 130 px. */
+    async function outlined() {
+      const layer = await mountFrame()
+      act(() => selectElement(selectionStore, 'studio/home', HEADING))
+      const { container: drawn } = render(
+        <ElementOverlay frames={[HERO]} container={layer} />,
+      )
+      await expect.poll(() => outline(drawn)?.style.left).toBe('130px')
+      return { layer, drawn }
+    }
+
+    /** Lands a write of the heading, so the selection names bytes no page shows yet. */
+    function land(from = HEADING, to = WRITTEN) {
+      carryKey(from, to)
+      act(() => selectElement(selectionStore, 'studio/home', to))
+    }
+
+    /** Reloads the frame at the written bytes with the heading at 200 px. */
+    async function reload(layer: HTMLDivElement) {
+      const iframe = layer.querySelector('iframe')
+      if (!iframe) throw new Error('No frame mounted')
+      const loaded = new Promise((resolve) =>
+        iframe.addEventListener('load', resolve, { once: true }),
+      )
+      iframe.srcdoc = SOURCE.replace(HASH, WRITTEN.hash)
+        .replace('0 0 30px', '0 0 100px')
+        .replace('</head>', `${BRIDGE}</head>`)
+      await act(() => loaded)
+      // The page answers in order, so this reply means the outline's read has landed.
+      await act(() => request(iframe, 'element-box', { index: 0, hash: '' }))
+    }
+
+    it('keeps the outline where it was until the written bytes are measured', async () => {
+      const { layer, drawn } = await outlined()
+
+      land()
+      const waiting = outline(drawn)?.style.left
+      await reload(layer)
+
+      expect(waiting).toBe('130px')
+      await expect.poll(() => outline(drawn)?.style.left).toBe('200px')
+    })
+
+    it('keeps it through a second write that lands before the first is measured', async () => {
+      const { drawn } = await outlined()
+
+      land()
+      land(WRITTEN, { ...HEADING, hash: 'e'.repeat(64) })
+
+      expect(outline(drawn)?.style.left).toBe('130px')
+    })
+
+    it('moves it only once the still over the new page is gone', async () => {
+      const { layer, drawn } = await outlined()
+      const still = document.createElement('iframe')
+      still.dataset.still = 'true'
+      layer.querySelector('iframe')?.after(still)
+
+      land()
+      await reload(layer)
+      const covered = outline(drawn)?.style.left
+      still.remove()
+
+      expect(covered).toBe('130px')
+      await expect.poll(() => outline(drawn)?.style.left).toBe('200px')
+    })
+
+    it('lets it go at once for another element picked meanwhile', async () => {
+      const { drawn } = await outlined()
+
+      land()
+      act(() =>
+        selectElement(selectionStore, 'studio/home', { ...WRITTEN, index: 2 }),
+      )
+
+      expect(outline(drawn)).toBeNull()
+    })
+
+    it('lets it go as the selection drops to the frame', async () => {
+      const { drawn } = await outlined()
+
+      land()
+      act(() => select(selectionStore, 'studio/home', [HERO.ref]))
+
+      expect(outline(drawn)).toBeNull()
     })
   })
 

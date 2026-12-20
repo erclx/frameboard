@@ -8,7 +8,7 @@ import { boardOf, frameOf, pageOf } from '@/test/board'
 import { COPY_TAGS } from '@/test/frame-bridge'
 
 import { type TreeEntry, trees } from '../element/tree'
-import { writeElement } from '../inspector/element/write'
+import { carriedFrom, writeElement } from '../inspector/element/write'
 import { createModeStore } from '../mode'
 import {
   clear,
@@ -1439,6 +1439,25 @@ describe('placeFree', () => {
       ...KEY,
       hash: ANSWERED,
     })
+  })
+
+  it('records which element it landed, so its outline and name hold', async () => {
+    const selection = createSelectionStore()
+    selectElement(selection, 'studio/home', KEY)
+    const landed = { ...KEY, hash: 'f'.repeat(64) }
+    const { send } = server(200, {
+      ok: true,
+      data: { ref: HERO.ref, index: 4, hash: landed.hash, sized: [] },
+    })
+
+    await placeFree(
+      'studio/home',
+      KEY,
+      { left: 0, top: 0 },
+      { selection, live: createLiveStore(), send },
+    )
+
+    expect(carriedFrom(landed)).toEqual(KEY)
   })
 
   it('sends a null spot to put the element back in the flow', async () => {

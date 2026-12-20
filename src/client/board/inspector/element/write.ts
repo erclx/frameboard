@@ -83,7 +83,12 @@ function carriedKey({ frame, index, hash }: ElementKey): string {
   return `${frame}\n${index}\n${hash}`
 }
 
-/** The key the element had before a write landed it at this one, null where no inspector write did. */
+/** Records that a write landed the element held at `from` at `to`, so what was drawn and named for it holds. */
+export function carryKey(from: ElementKey, to: ElementKey): void {
+  carried.set(carriedKey(to), from)
+}
+
+/** The key the element had before a write landed it at this one, null where no write recorded one. */
 export function carriedFrom(key: ElementKey): ElementKey | null {
   return carried.get(carriedKey(key)) ?? null
 }
@@ -444,7 +449,7 @@ async function editInTurn(
         index: answer.index,
         hash: answer.hash,
       }
-      if (held) carried.set(carriedKey(landed), held)
+      if (held) carryKey(held, landed)
       selectElement(selection, page, landed)
     }
     done()

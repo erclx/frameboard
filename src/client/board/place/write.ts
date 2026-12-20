@@ -30,7 +30,12 @@ import { afterGap, gapAfter, partOfCopy, siblingGap } from '../element/walk'
 import { liveIframe } from '../frame-dom'
 import type { Box } from '../geometry/box'
 import { freeSpot } from '../inspector/element/styles'
-import { inFrameTurn, type Landed, sentence } from '../inspector/element/write'
+import {
+  carryKey,
+  inFrameTurn,
+  type Landed,
+  sentence,
+} from '../inspector/element/write'
 import { reportRefusal } from '../left-panel/page-actions'
 import { elementRowKey, openRows } from '../left-panel/tab-store'
 import { type ModeStore, modeStore } from '../mode'
@@ -1575,12 +1580,15 @@ export async function placeFree(
       )
       rememberHash(ref, answer.hash)
       void catchUpTree(ref, answer.hash)
-      selectElement(selection, page, {
-        frame: ref,
-        index: answer.index,
-        hash: answer.hash,
-      })
-      const slot = sizeSlot({ frame: ref, index: answer.index })
+      const placed = { frame: ref, index: answer.index, hash: answer.hash }
+      // An edit ahead moved the selection past the key pressed, while a pick of another element left it.
+      const held = selection.getState().element
+      const isPressed =
+        held?.frame === ref &&
+        (held.index === key.index || held.index === index)
+      carryKey(isPressed ? held : key, placed)
+      selectElement(selection, page, placed)
+      const slot = sizeSlot(placed)
       rememberRelease(slot, spot)
       if (spot) {
         sizesWritten.set(
