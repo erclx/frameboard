@@ -26,6 +26,7 @@ import {
 import type { ProjectRecord } from '@/shared/records/list'
 import { BOARDS_PARAM, CARRIED_CHOICES } from '@/shared/switch-carry'
 import { contrastOnPage } from '@/test/contrast'
+import { contrastHovered } from '@/test/hover-contrast'
 
 import { Home } from '../home'
 import { RAIL_KEY, railStore } from './collapse'
@@ -183,6 +184,11 @@ function renderHome(
   renaming?: () => Promise<Response>,
 ) {
   const server = boardServer({ boards, folders, listing, renaming })
+  renderHomeOn(server.calls)
+  return server
+}
+
+function renderHomeOn(calls: ReturnType<typeof createServers>) {
   const projects = [project('drawings')]
   liveStore.setState({ canWrite: true, board: { root: SELF.root, projects } })
   render(
@@ -193,12 +199,11 @@ function renderHome(
           calls={createStructure(async () =>
             Response.json({ ok: true, data: [] }),
           )}
-          boards={server.calls}
+          boards={calls}
         />
       </Router>
     </TooltipProvider>,
   )
-  return server
 }
 
 function rail() {
@@ -330,6 +335,23 @@ describe('board rail', () => {
       path: '/api/boards/start',
       body: { root: PORTFOLIO.root },
     })
+  })
+
+  it('reads a starting board by its state before its folder', async () => {
+    const server = boardServer({ boards: [SELF, PORTFOLIO] })
+    renderHomeOn({
+      ...server.calls,
+      // Never answered, so the row stays on Starting.
+      start: () => new Promise(() => {}),
+    })
+
+    await userEvent.click(
+      await within(rail()).findByRole('button', { name: /^Portfolio,/ }),
+    )
+
+    expect(
+      within(rail()).getByRole('button', { name: /^Portfolio,/ }),
+    ).toHaveAccessibleName('Portfolio, starting, ~/Dropbox/Portfolio')
   })
 
   it('opens a board in a new tab on Ctrl and a press', async () => {
@@ -464,7 +486,7 @@ describe('a board whose folder is gone', () => {
   it('reads as Folder not found and starts nothing on a press', async () => {
     const { sent, went } = renderHome([SELF, SKETCHES])
     const row = await within(rail()).findByRole('button', {
-      name: 'sketches, ~/Desktop/sketches, folder not found',
+      name: 'sketches, folder not found, ~/Desktop/sketches',
     })
 
     expect(within(row).getByText('Folder not found')).toBeVisible()
@@ -472,6 +494,17 @@ describe('a board whose folder is gone', () => {
 
     expect(sent.map((call) => call.path)).not.toContain('/api/boards/start')
     expect(went).toEqual([])
+  })
+
+  // axe reads the shown text whole, so two lines with no space between them read as one word.
+  it('parts its name from its state with a space', async () => {
+    renderHome([SELF, SKETCHES])
+
+    const row = await within(rail()).findByRole('button', {
+      name: /^sketches,/,
+    })
+
+    expect(row).toHaveTextContent('sketches Folder not found')
   })
 
   it('offers Remove from list alone in its menu', async () => {
@@ -974,7 +1007,9 @@ describe('selecting several boards', () => {
     await shiftClick(user, 'Portfolio')
     await shiftClick(user, 'sketches')
 
-    expect(await row('sketches')).toHaveAccessibleName(/, selected$/)
+    expect(await row('sketches')).toHaveAccessibleName(
+      'sketches, folder not found, ~/Desktop/sketches, selected',
+    )
   })
 
   it('removes the selection together from the menu', async () => {
@@ -1092,6 +1127,22 @@ describe('selecting several boards', () => {
       const folder = await within(rail()).findByText('~/Dropbox/Portfolio')
 
       expect(contrastOnPage(folder)).toBeGreaterThanOrEqual(4.5)
+      document.documentElement.classList.remove('dark')
+    },
+  )
+
+  it.each(['light', 'dark'])(
+    "reads a selected missing board's name at 4.5:1 or better in %s",
+    async (theme) => {
+      const user = userEvent.setup()
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      renderHome([SELF, CLIENT, SKETCHES])
+      await shiftClick(user, 'client-site')
+      await shiftClick(user, 'sketches')
+
+      const name = await within(rail()).findByText('sketches')
+
+      expect(contrastOnPage(name)).toBeGreaterThanOrEqual(4.5)
       document.documentElement.classList.remove('dark')
     },
   )
@@ -1247,6 +1298,36 @@ describe('rail contrast', () => {
       const name = await within(rail()).findByText('sketches')
 
       expect(contrastOnPage(name)).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+
+  it.each(['light', 'dark'])(
+    "reads a hovered missing board's name at 4.5:1 or better in %s",
+    async (theme) => {
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      renderHome([SELF, SKETCHES])
+
+      const name = await within(rail()).findByText('sketches')
+
+      expect(await contrastHovered(name)).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+
+  it.each(['light', 'dark'])(
+    "reads a focused missing board's name at 4.5:1 or better in %s",
+    async (theme) => {
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      renderHome([SELF, SKETCHES])
+      const row = await within(rail()).findByRole('button', {
+        name: /^sketches,/,
+      })
+
+      row.focus({ focusVisible: true } as FocusOptions)
+
+      expect(row).toHaveFocus()
+      expect(
+        contrastOnPage(within(row).getByText('sketches')),
+      ).toBeGreaterThanOrEqual(4.5)
     },
   )
 

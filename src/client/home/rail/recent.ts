@@ -186,12 +186,8 @@ export function renameOnKey(event: KeyboardEvent, board: RecentBoard): void {
 }
 
 /** What a board's state reads as to assistive tech, beside the dot that draws it. */
-export function statusOf(
-  board: RecentBoard,
-  starting: boolean,
-  selected = false,
-): string {
-  const state = starting
+export function statusOf(board: RecentBoard, starting: boolean): string {
+  return starting
     ? 'starting'
     : board.self
       ? 'open here'
@@ -200,5 +196,4 @@ export function statusOf(
         : board.running
           ? 'running'
           : 'stopped'
-  return selected ? `${state}, selected` : state
 }

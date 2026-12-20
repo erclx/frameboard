@@ -254,6 +254,18 @@ function BoardRow({ board, picks, acts, calls, group }: BoardRowProps) {
       </li>
     )
   }
+  const status = statusOf(board, starting)
+  // A starting or missing row shows its state in place of its folder, so it reads aloud in that order too.
+  const spoken =
+    starting || board.missing
+      ? [board.name, status, board.folder]
+      : [board.name, board.folder, status]
+  if (selected) spoken.push('selected')
+  // The muted ink falls under 4.5:1 on the accent and selected fills, so a marked or hovered row deepens it.
+  const ink = cn(
+    'text-muted-foreground group-hover/row:text-foreground/70 group-has-[button:focus-visible]/row:text-foreground/70',
+    (board.self || selected) && 'text-foreground/70',
+  )
   const row = (
     <li
       className={cn(
@@ -271,7 +283,7 @@ function BoardRow({ board, picks, acts, calls, group }: BoardRowProps) {
               type="button"
               aria-current={board.self ? 'true' : undefined}
               aria-busy={starting || undefined}
-              aria-label={`${board.name}, ${board.folder}, ${statusOf(board, starting, selected)}`}
+              aria-label={spoken.join(', ')}
               onClick={(event) => {
                 if (event.shiftKey) {
                   extendRailSelection(board)
@@ -305,18 +317,12 @@ function BoardRow({ board, picks, acts, calls, group }: BoardRowProps) {
             <span
               className={cn(
                 'truncate font-medium',
-                board.missing && 'font-normal text-muted-foreground',
+                board.missing && ['font-normal', ink],
               )}
             >
               {board.name}
-            </span>
-            {/* The muted ink falls under 4.5:1 on the selected fill, so a marked or hovered row deepens it. */}
-            <span
-              className={cn(
-                'truncate text-label font-normal text-muted-foreground group-hover/row:text-foreground/70 group-has-[button:focus-visible]/row:text-foreground/70',
-                (board.self || selected) && 'text-foreground/70',
-              )}
-            >
+            </span>{' '}
+            <span className={cn('truncate text-label font-normal', ink)}>
               {starting
                 ? 'Starting…'
                 : board.missing

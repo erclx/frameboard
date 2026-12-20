@@ -121,9 +121,9 @@ export function FolderRow({
   return (
     <>
       {renaming ? (
-        <div className={className}>{cells}</div>
+        <div className={cn('group/row', className)}>{cells}</div>
       ) : (
-        <div className="group/folder relative">
+        <div className="group/folder group/row relative">
           <FolderMenu
             folder={folder}
             calls={calls}
