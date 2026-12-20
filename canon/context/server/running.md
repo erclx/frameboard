@@ -17,7 +17,7 @@ Owns the machine-wide folder under `$XDG_STATE_HOME/frameboard/servers/`, else `
 
 - An entry holds url, root, pid, start time, and version, and never the token, which a server reads only from the target board's own address file
 - An entry is named `<pid>-<port>.json`, since several servers in one process, as the CLI tests run, share a pid
-- A list drops every entry whose board does not answer its health check with the same pid and url, so a killed server or a reused pid never lists
+- A list drops every entry whose board does not answer its health check with the same pid and url, so a killed server or a reused pid never lists, and leaves one Windows holds for a later list
 - `routes/servers.ts` mounts the browser routes behind `requireWriter`, and `POST /api/shutdown` for the bearer alone, which runs the same stop as `serve`'s abort
 - `routes/boards.ts` serves the rail behind `requireWriter`, starting and renaming no stopped root that lost its `board.json`, and reads through `fs/promises` so no macOS privacy prompt holds it
 
