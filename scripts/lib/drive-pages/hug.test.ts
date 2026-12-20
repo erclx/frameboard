@@ -42,6 +42,13 @@ describe('the width-hugging frame page', () => {
     })
   })
 
+  it('lays a page whose size takes nothing from the viewport', async () => {
+    await seedDrive(root, new Date())
+
+    const html = readFileSync(join(root, 'webapp/hug/badge.html'), 'utf8')
+    expect(html).not.toMatch(/\d[sld]?v(h|w|min|max|b|i)\b/)
+  })
+
   it('leaves the page alone on a second seed', async () => {
     await seedDrive(root, new Date())
 
