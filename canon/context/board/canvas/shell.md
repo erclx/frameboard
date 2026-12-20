@@ -54,8 +54,8 @@ Owns the app shell and the controls around the canvas.
 - The inspector header shows the zoom level and zoom menu, beside an avatar with the initials of the name that signs notes, which a writing tab edits in place from the avatar menu's name row
 - Both side panels resize by dragging from 200 to 400px, default 240, remember their width, and reset on a double-click
 - Hide UI, by Cmd+\ or a button, hides both panels with frames held still, keeping two pills and the toolbar, and under 1024 px one panel opens at a time over an inert canvas as `chrome/panel-sheet.tsx`
-- `focus/pointer-mark.ts` marks a control focused after a pointer press with `data-pointer-focus`, cleared on blur, and a field that takes typing is never marked
-- `styles.css` redefines the `focus-visible` variant to skip a marked control, so a ring shows for keyboard focus alone
+- `focus/pointer-mark.ts` marks a control focused after a pointer press, cleared on blur and never set on a field that takes typing, and `styles.css` skips a marked one in its `focus-visible` variant
+- `Geist Fallback` in `styles.css` is Arial sized per weight to Geist's widths on the chrome's own words, holding the first paint's layout until Geist lands, so a face swap means measuring them again
 
 ### `src/client/lib/`
 

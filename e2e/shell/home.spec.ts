@@ -20,6 +20,13 @@ import { openSheetAtDesktop } from '../support/shortcuts-sheet'
 
 type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>
 
+/** The box of a shown element, raising rather than letting an overlap read false on nothing. */
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error(`No box for ${locator}`)
+  return box
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -227,13 +234,6 @@ test.describe('projects by hand from the home view', () => {
       at(`${name}/project.json`),
       JSON.stringify({ version: 1, pages: ['home'] }),
     )
-  }
-
-  /** The box of a shown element, raising rather than letting an overlap read false on nothing. */
-  async function boxOf(locator: Locator): Promise<Box> {
-    const box = await locator.boundingBox()
-    if (!box) throw new Error(`No box for ${locator}`)
-    return box
   }
 
   function overlaps(a: Box, b: Box): boolean {
@@ -540,6 +540,17 @@ test.describe('a board switch landing', () => {
   })
 })
 
+/** The most any box's edge or size changed between two reads, in pixels. */
+function farthestMove(before: Box[], after: Box[]): number {
+  return Math.max(
+    ...before.flatMap((box, index) =>
+      (['x', 'y', 'width', 'height'] as const).map((side) =>
+        Math.abs(box[side] - (after[index]?.[side] ?? Infinity)),
+      ),
+    ),
+  )
+}
+
 test.describe('the static home shell', () => {
   let board: FixtureBoard
   let server: BoardServer
@@ -656,4 +667,44 @@ test.describe('the static home shell', () => {
       expect(differingPixels(shell, react)).toBe(0)
     })
   }
+
+  test("holds home's header still when Geist lands over its fallback", async ({
+    page,
+  }) => {
+    let land = () => {}
+    const held = new Promise<void>((release) => {
+      land = release
+    })
+    await page.route('**/*geist*.woff2', async (route) => {
+      await held
+      await route.continue()
+    })
+    // The shell alone, so nothing but the font can move a control.
+    await page.route('**/assets/*.js', (route) => route.abort())
+    await page.goto(await landingLink({ landing: 'home', boards }), {
+      waitUntil: 'commit',
+    })
+    const controls = [
+      page.getByRole('searchbox'),
+      page.getByRole('group', { name: 'Layout' }),
+      page.getByRole('button', { name: 'New project' }),
+    ]
+    const geistLanded = () =>
+      page.evaluate(() =>
+        [...document.fonts].some(
+          (face) =>
+            face.family.includes('Geist Variable') && face.status === 'loaded',
+        ),
+      )
+    const read = () => Promise.all(controls.map(boxOf))
+    for (const control of controls) await expect(control).toBeVisible()
+    const before = await read()
+    expect(await geistLanded()).toBe(false)
+
+    land()
+
+    await expect.poll(geistLanded).toBe(true)
+    const after = await read()
+    expect(farthestMove(before, after)).toBeLessThanOrEqual(2.5)
+  })
 })
