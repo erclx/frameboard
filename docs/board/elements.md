@@ -33,6 +33,7 @@ A new Text shows "Type something" until your first letter. It starts at 32 px, t
 - Set its size, font, or color before you type, then press Enter in a field or click the Text to type in it
 - A Text you leave empty is taken out, with nothing left to undo
   - Once you type, one undo takes the whole Text out, with any size, font, or color you set first, and one redo brings it back
+  - Deleting every letter of an older text takes it out too, and one undo brings it back with its words. A button or a colored card stays as an empty box.
 - A click with the Text tool on a text opens it rather than adding another
 - A second Text in a shape lands where you click, and the first stays centered, while a row or column you laid out takes every Text into its flow
 - Text placed in or moved to a flipped shape reads the right way round, and flipping a shape mirrors the text already in it
@@ -44,6 +45,7 @@ Past a frame's edge, an Absolute element shows as a dashed ghost a press drags b
 - A new element lands where you drew it, on top of what it overlaps, unless its parent lays out as flex or grid, where it joins the flow, and a divider always joins the flow
 - A Text placed on an empty shape goes inside it, centered, as does an element dragged out of a row, column, or grid onto its middle, while a shape drawn or dropped on a shape lands beside it. A Text left empty there leaves the shape as it was.
 - Position's In flow and Absolute move it either way afterward, and a container that hugs its content keeps hugging what stays in its flow
+  - A hidden element keeps the place it would show at, and Absolute asks you to show what holds it first when that is hidden too
 - An element dragged within its row or column slides its siblings as it goes, and Esc slides them back
 - An element dragged out of its container lands where you let go, in front of what is there, and one let go over another row, column, or grid joins it at the blue line
 

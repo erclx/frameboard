@@ -33,6 +33,10 @@ Its `editTextWhenShown` owns a placed Text from its insert to its first words, a
 - `tool.ts` holds the size it starts at, 32 px, then the last `font-size` a hand edit landed in this tab, unless that is a token the project lacks
 - A break is a newline, never a `<br>`, with `white-space: pre-line`
 
+### `src/client/board/element/write-text.ts`
+
+Owns what a text edit leaves in the file, from the caret and the Text field alike. An element left with no text is deleted, unless its live reading's `ownBox` says its tag, fill, or edge still draws, and an emptied run beside a child writes as it is.
+
 ### `src/server/history/stack.ts`
 
 Owns how a placed Text's steps fold together, so an undo takes it out whole rather than emptying it. The undo stack itself is in `canon/context/board/commands.md`.
@@ -78,4 +82,5 @@ Owns the live reorder, moving a carried element among its siblings in the frame'
 Owns what each landing writes. `placeInFrame` lands a file at the center of one named frame's part in view, whatever is stacked above it, and answers null for a frame with no live page.
 
 - `moveElement` sends one request, being `placeFree` in the plain parent the element keeps, the move route with a `spot` in one it enters, and the gap alone in flex or grid
+- A hidden element is read with its own hiding off and put back in one task, so Absolute takes the place it shows at. Under a hidden parent `placeable` is false, and the press is refused.
 - Remove container on a placed one sends where `unwrap-places` read each child, unturned, so they land free in the same write. In the flow, or under flex or grid, they join it.

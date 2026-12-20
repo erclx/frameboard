@@ -28,6 +28,7 @@ Owns picking, walking, and outlining elements, with the board's `selection.ts`. 
 Draws the selection, the hover line, ghosts, the media bar, and a dotted line on the container holding the selection, at the selection's own offset so its solid line covers an edge they share.
 
 - `useHolder` in `tree.ts` names that container, null for the frame, whose dashed line in `geometry/overlay.tsx` draws only then
+- `useDrawnMeasure` holds the last outline through a write `carryKey` records, until the new page is measured with no still over it. A batch or an undo records none, so its outline blanks.
 - The dotted line stands aside while a drag runs and while a hover outlines or dots that container itself
 
 ### `src/client/board/selection.ts`
