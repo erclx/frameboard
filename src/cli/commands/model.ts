@@ -5,8 +5,8 @@ import { readWorkflow } from '@/server/sourcing/comfyui/workflow'
 import {
   generateModel,
   planModelGeneration,
-  readPicture,
 } from '@/server/sourcing/generate-model'
+import { readPicture } from '@/server/sourcing/picture'
 import {
   DEFAULT_MODEL_SIZE,
   fetchModel,
