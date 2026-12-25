@@ -7,6 +7,7 @@ import type { Tickets } from './access/tickets'
 import type { AssetUsage } from './board/asset-usage'
 import type { RenderFilmstrip } from './capture/images'
 import type { RenderFrame } from './capture/render'
+import type { RenderSection } from './capture/section-image'
 import type { ThumbnailStore } from './capture/thumbnails'
 import type { ClipboardFiles } from './clipboard/files'
 import type { LiftRules } from './components/lift'
@@ -32,7 +33,7 @@ import { historyRoutes } from './routes/history'
 import { kitRoutes } from './routes/kits'
 import { servedFrames } from './routes/look'
 import { notesRoutes } from './routes/notes'
-import { pngRoutes } from './routes/png'
+import { pngRoutes, sectionPngRoutes } from './routes/png'
 import { previewRoutes } from './routes/preview'
 import { serversRoutes } from './routes/servers'
 import { sourcingRoutes } from './routes/sourcing'
@@ -89,6 +90,8 @@ export interface AppOptions {
   renderFrame: RenderFrame
   /** Renders a frame's filmstrip for `GET /api/frames/png?filmstrip=<n>`. */
   renderFilmstrip: RenderFilmstrip
+  /** Renders a section as one image for `GET /api/sections/png`. */
+  renderSection: RenderSection
   /** Puts copied frames on the OS clipboard, null or absent where this system has no backend. */
   clipboard?: ClipboardFiles | null
   /** The folder holding the faces every frame imports. */
@@ -138,6 +141,7 @@ export function createApp({
   editButton,
   renderFrame,
   renderFilmstrip,
+  renderSection,
   clipboard = null,
   facesDir,
   tokens,
@@ -221,6 +225,7 @@ export function createApp({
     ),
   )
   app.route('/', pngRoutes(root, renderFrame, renderFilmstrip))
+  app.route('/', sectionPngRoutes(root, renderSection))
   app.route('/', clipboardRoutes(root, actions.access, renderFrame, clipboard))
   if (checks) app.route('/', checkRoutes(actions.access, checks))
   if (thumbnails) app.route('/', thumbnailRoutes(root, thumbnails))

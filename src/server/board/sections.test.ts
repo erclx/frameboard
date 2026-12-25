@@ -8,10 +8,11 @@ import {
   type FixtureBoard,
 } from '../../../test/support/fixture-board'
 import { recordingJournal } from '../../../test/support/recording-journal'
-import { moveFrame, setBoxes } from './frames'
+import { moveFrame, setBoxes, setFrameFlag } from './frames'
 import {
   addSection,
   deleteSection,
+  readSection,
   renameSection,
   setSectionTone,
 } from './sections'
@@ -36,6 +37,47 @@ describe('sections', () => {
       readFileSync(join(board.root, 'webapp/home/layout.json'), 'utf8'),
     )
   }
+
+  describe('readSection', () => {
+    it('answers the section with the frames it holds, a hidden one left out', async () => {
+      await addSection(board.root, 'webapp/home', {
+        cwd,
+        name: 'flow',
+        box: BOX,
+      })
+      await setFrameFlag(board.root, 'webapp/home/about', 'hidden', {
+        cwd,
+        on: true,
+      })
+
+      const { page, section, frames } = await readSection(
+        board.root,
+        'webapp/home',
+        'flow',
+        { cwd },
+      )
+
+      expect([
+        page.ref,
+        section.frames,
+        frames.map(({ name }) => name),
+      ]).toEqual(['webapp/home', ['hero', 'about'], ['hero']])
+    })
+
+    it('refuses section-not-found for a name the page lacks', async () => {
+      await expect(
+        readSection(board.root, 'webapp/home', 'gone', { cwd }),
+      ).rejects.toMatchObject({ code: 'section-not-found' })
+    })
+
+    it('refuses layout-invalid for a layout that does not parse', async () => {
+      writeFileSync(join(board.root, 'webapp/home/layout.json'), '{')
+
+      await expect(
+        readSection(board.root, 'webapp/home', 'flow', { cwd }),
+      ).rejects.toMatchObject({ code: 'layout-invalid' })
+    })
+  })
 
   describe('addSection', () => {
     it('writes a box on top of the page and answers its members', async () => {

@@ -31,6 +31,7 @@ import {
   MEASURE_LIFE_MS,
   PAGE_LIFE_MS,
 } from './capture/render'
+import { createWarmSectionRenderer } from './capture/section-image'
 import { createThumbnailStore, type ThumbnailStore } from './capture/thumbnails'
 import { createWarmBrowser } from './capture/warm-browser'
 import { type ChangeTracker, createChangeTracker } from './changes/tracker'
@@ -454,6 +455,7 @@ async function listen({
     browser,
     lifeMs,
   })
+  const renderSection = createWarmSectionRenderer({ baseUrl, browser, lifeMs })
   const thumbnails = createThumbnailStore({
     root,
     run: randomUUID().slice(0, 8),
@@ -562,6 +564,7 @@ async function listen({
     selection,
     renderFrame,
     renderFilmstrip,
+    renderSection,
     clipboard: clipboardFiles(),
     preview,
     thumbnails,
