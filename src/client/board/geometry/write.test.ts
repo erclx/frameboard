@@ -409,6 +409,65 @@ describe('writeBoxes', () => {
       ])
     })
 
+    it('takes a waiting section move into a resize of that section, which names no frame', async () => {
+      const flow = { x: -40, y: -200, width: 900, height: 1200 }
+      const flowMoved = { ...flow, x: 0 }
+      const older = writeBoxes(
+        'studio/home',
+        { [HERO.ref]: MOVED },
+        { [HERO.ref]: HERO.box },
+        send,
+        { boxes: { flow: flowMoved }, expected: { flow } },
+      )
+      // The corner drag starts from the moved box the board draws.
+      const newer = writeBoxes('studio/home', {}, {}, send, {
+        boxes: { flow: { ...flowMoved, width: 1000 } },
+        expected: { flow: flowMoved },
+      })
+      const waited = bodies.length
+
+      receiveClaims(liveStore, [])
+
+      expect([waited, await older, await newer]).toEqual([0, false, true])
+      expect(bodies).toEqual([
+        {
+          page: 'studio/home',
+          boxes: { hero: MOVED },
+          expected: { hero: HERO.box },
+          sections: { flow: { ...flowMoved, width: 1000 } },
+          expectedSections: { flow },
+        },
+      ])
+    })
+
+    it('leaves a waiting move of the same-named section on another page alone', async () => {
+      const flow = { x: -40, y: -200, width: 900, height: 1200 }
+      const waiting = writeBoxes(
+        'studio/home',
+        { [HERO.ref]: MOVED },
+        { [HERO.ref]: HERO.box },
+        send,
+        { boxes: { flow: { ...flow, x: 0 } }, expected: { flow } },
+      )
+
+      await writeBoxes('studio/docs', {}, {}, send, {
+        boxes: { flow: { ...flow, width: 1000 } },
+        expected: { flow },
+      })
+
+      expect(bodies).toEqual([
+        {
+          page: 'studio/docs',
+          boxes: {},
+          expected: {},
+          sections: { flow: { ...flow, width: 1000 } },
+          expectedSections: { flow },
+        },
+      ])
+      dropWaiting()
+      await waiting
+    })
+
     it('drops the new box and sends nothing when the wait is cancelled', async () => {
       const written = writeBoxes(
         'studio/home',

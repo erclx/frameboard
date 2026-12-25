@@ -375,6 +375,8 @@ describe('sectionGestures', () => {
       canvas.pointer.up(95, 68)
       await Promise.resolve()
 
+      // The box the drag began at, so the server sees the agent's move and refuses.
+      expect(canvas.writes[0]?.sections?.expected.signup).toEqual(SIGNUP.box)
       expect([
         left(canvas, '[data-section="flow"]'),
         left(canvas, '[data-section="signup"]'),

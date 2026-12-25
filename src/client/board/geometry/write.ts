@@ -148,6 +148,7 @@ export function holdBoxes(
 
 /** A waiting box edit, being every box it will send. */
 interface WaitingBoxes {
+  page: string
   boxes: Readonly<Record<string, Box>>
   sections?: SectionBoxes
 }
@@ -183,18 +184,14 @@ export async function writeBoxes(
   const started: Record<string, Box> = { ...expected }
   const sectionBoxes: Record<string, Box> = { ...sections?.boxes }
   const sectionsFrom: Record<string, Box> = { ...sections?.expected }
-  for (const ref of Object.keys(asked)) {
-    const waiting = waitingFrom.get(ref)
-    if (!waiting) continue
+  for (const owner of waitingOn(page, asked, sectionBoxes)) {
     // The waiting edit's section box travels with the frames it carried.
-    for (const [name, box] of Object.entries(
-      waiting.owner.sections?.boxes ?? {},
-    )) {
-      const from = waiting.owner.sections?.expected[name]
+    for (const [name, box] of Object.entries(owner.sections?.boxes ?? {})) {
+      const from = owner.sections?.expected[name]
       if (from) sectionsFrom[name] = from
       if (!(name in sectionBoxes)) sectionBoxes[name] = box
     }
-    for (const [other, box] of Object.entries(waiting.owner.boxes)) {
+    for (const [other, box] of Object.entries(owner.boxes)) {
       if (other in boxes) continue
       boxes[other] = box
       const from = waitingFrom.get(other)?.box
@@ -225,7 +222,7 @@ export async function writeBoxes(
     Object.keys(sectionBoxes).length > 0
       ? { boxes: sectionBoxes, expected: sectionsFrom }
       : undefined
-  const owner: WaitingBoxes = { boxes, sections: carried }
+  const owner: WaitingBoxes = { page, boxes, sections: carried }
   const hold = () => {
     for (const ref of refs) {
       const box = started[ref]
@@ -272,6 +269,23 @@ export async function writeBoxes(
   }
   setTimeout(drop, LANDED_MS)
   return true
+}
+
+/** The waiting edits a newer one replaces, sharing a frame, or a section, which a resize names with no frame. */
+function waitingOn(
+  page: string,
+  frames: Readonly<Record<string, Box>>,
+  sections: Readonly<Record<string, Box>>,
+): Set<WaitingBoxes> {
+  const waiting = [...waitingFrom].filter(
+    ([ref, { owner }]) =>
+      ref in frames ||
+      (owner.page === page &&
+        Object.keys(owner.sections?.boxes ?? {}).some(
+          (name) => name in sections,
+        )),
+  )
+  return new Set(waiting.map(([, { owner }]) => owner))
 }
 
 /** A box edit reads as a move unless a frame's size changed. */
