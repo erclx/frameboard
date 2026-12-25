@@ -1105,7 +1105,7 @@ export function sectionOnHome(page: Page): Promise<void> {
 
 /**
  * Draws marketing/states with a picked, a muted, and a current section, one
- * around each of its three frames, so each tone's ribbon sits beside the next.
+ * around each of its three frames, so each tone's strip sits beside the next.
  */
 const tonedSections = sectionsOn(
   'marketing/states',
@@ -1122,6 +1122,50 @@ const tonedSections = sectionsOn(
     tone,
     frames: [frame],
   })),
+)
+
+/**
+ * Draws marketing/states as a column of three sections 80 px apart, the first
+ * folding two frames, the middle one picked, and the last empty, beside one a
+ * phone wide, so zoomed out each strip crosses the frame above it.
+ */
+const stackedSections = sectionsOn(
+  'marketing/states',
+  [
+    {
+      name: 'question',
+      box: { x: -40, y: -200, width: 3000, height: 1320 },
+      order: 0,
+      tone: null,
+      frames: ['free', 'colors'],
+    },
+    {
+      name: 'answer',
+      box: { x: -40, y: 1200, width: 3000, height: 1320 },
+      order: 1,
+      tone: 'picked',
+      frames: ['sized'],
+    },
+    {
+      name: 'next-round',
+      box: { x: -40, y: 2600, width: 3000, height: 1000 },
+      order: 2,
+      tone: null,
+      frames: [],
+    },
+    {
+      name: 'phone-only',
+      box: { x: 3040, y: -200, width: 470, height: 1084 },
+      order: 3,
+      tone: null,
+      frames: [],
+    },
+  ],
+  {
+    free: { x: 0, y: 0, width: 1920, height: 1080 },
+    colors: { x: 2000, y: 0, width: 920, height: 1080 },
+    sized: { x: 0, y: 1400, width: 1920, height: 1080 },
+  },
 )
 
 /**
@@ -1174,12 +1218,13 @@ function zoomedOutOnLoad(
 }
 
 /**
- * Adds `sections` to the page `ref` on every board the server sends, so the
- * tracked fixture holds no section.
+ * Adds `sections` to the page `ref` on every board the server sends, moving
+ * each frame `boxes` names, so the tracked fixture holds no section.
  */
 function sectionsOn(
   ref: string,
   sections: readonly SectionRecord[],
+  boxes: Readonly<Record<string, SectionRecord['box']>> = {},
 ): (page: Page) => Promise<void> {
   return (page) =>
     page.routeWebSocket('**/api/live', (socket) => {
@@ -1193,7 +1238,16 @@ function sectionsOn(
         const projects = parsed.data.projects.map((project) => ({
           ...project,
           pages: project.pages.map((shown) =>
-            shown.ref === ref ? { ...shown, sections: [...sections] } : shown,
+            shown.ref === ref
+              ? {
+                  ...shown,
+                  sections: [...sections],
+                  frames: shown.frames.map((frame) => ({
+                    ...frame,
+                    box: boxes[frame.name] ?? frame.box,
+                  })),
+                }
+              : shown,
           ),
         }))
         socket.send(
@@ -1468,7 +1522,8 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
           onCanvas({
             select: ['webapp/home/hero'],
             awaitWrite: true,
-            hold: { from: [-30, -190], to: [90, -110] },
+            // The strip sits above the section's edge.
+            hold: { from: [-30, -210], to: [90, -130] },
             cancel: true,
           }),
           readyWhen('[data-section="onboarding"]'),
@@ -1476,7 +1531,7 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
       ),
     },
     {
-      // A picked, a muted, and a current section, each ribbon carrying its tone and name.
+      // A picked, a muted, and a current section, each strip carrying its tone and name.
       section: 'section-tones',
       theme,
       route: '/p/marketing/states',
@@ -1488,7 +1543,7 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
       ),
     },
     {
-      // Zoomed out past the 200 px pad, each frame label folds into its ribbon.
+      // Zoomed out past the 200 px pad, each frame label folds into its strip.
       section: 'section-ribbon-fold',
       theme,
       route: '/p/marketing/states',
@@ -1500,6 +1555,47 @@ export function editingCases(theme: 'light' | 'dark'): CaptureCase[] {
           tonedSections,
           zoomedOutOnLoad('[data-section-tone="current"]', 10),
           readyWhen('[data-frame][data-label-folded]'),
+        ),
+      ),
+    },
+    ...(
+      [
+        // Near 6% each strip crosses the frame above it, one counting two frames and their finding.
+        ['section-strip-low-zoom', 7],
+        // Near 11% the frame names keep their place under the strips.
+        ['section-strip-mid-zoom', 4],
+      ] as const
+    ).map(([section, notches]) => ({
+      section,
+      theme,
+      route: '/p/marketing/states',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          stackedSections,
+          zoomedOutOnLoad('[data-section="phone-only"]', notches),
+          readyWhen('[data-section="phone-only"]'),
+        ),
+      ),
+    })),
+    {
+      // A frame folded beside another shows its own label under the strip while hovered.
+      section: 'section-strip-hover',
+      theme,
+      route: '/p/marketing/states',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          stackedSections,
+          zoomedOutOnLoad('[data-section="phone-only"]', 7),
+          hoverOnLoad(
+            '[data-frame="marketing/states/free"][data-label-folded]',
+          ),
+          readyWhen('[data-label-hover][data-label-folded="shared"]'),
         ),
       ),
     },
