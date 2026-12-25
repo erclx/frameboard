@@ -18,8 +18,8 @@ const [day, night] = await Promise.all(
 )
 ---
 
-{/* One source per theme rather than two images one of which CSS hides, since a
-hidden image still downloads. nav.ts points the source at a stored theme. */}
+{/* One source per theme, since an image CSS hides still downloads. A stored
+theme unlike the system's still costs both, as nav.ts moves the source late. */}
 <picture>
   <source
     media="(prefers-color-scheme: dark)"
