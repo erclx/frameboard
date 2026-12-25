@@ -8,7 +8,12 @@ import type { SectionRecord } from '@/shared/records/list'
 import { SECTION_TINT } from '@/shared/sections'
 
 import { OVERLAY_Z } from '../geometry/overlay'
-import { clear, selectionStore, selectSection } from '../selection'
+import {
+  clear,
+  selectionStore,
+  selectSection,
+  selectSections,
+} from '../selection'
 import { SectionBoxes } from './box'
 import { publishFolds } from './folds'
 
@@ -352,5 +357,49 @@ describe('SectionBoxes', () => {
       'hero',
       getComputedStyle(probe).backgroundColor,
     ])
+  })
+
+  describe('with several selected', () => {
+    const next = {
+      ...picked,
+      name: 'signup',
+      box: { x: 1200, y: 300, width: 800, height: 700 },
+    }
+
+    function renderSeveral() {
+      selectSections(selectionStore, 'studio/home', ['onboarding', 'signup'])
+      return renderAt(0.5, [picked, next]).container
+    }
+
+    it('counts them on one line around them all', () => {
+      const group = renderSeveral().querySelector('[data-section-group]')
+
+      expect(group).toHaveTextContent('2 sections')
+      expect(group).toHaveStyle({
+        left: '0px',
+        top: '200px',
+        width: '2000px',
+        height: '800px',
+        outlineStyle: 'dotted',
+      })
+    })
+
+    it('outlines each and leaves the corners to that line', () => {
+      const container = renderSeveral()
+
+      expect([
+        container.querySelectorAll('[data-section-marks]').length,
+        container.querySelectorAll('[data-section-corner]').length,
+        container.querySelectorAll('[data-section-group] [data-section-corner]')
+          .length,
+      ]).toEqual([2, 4, 4])
+    })
+
+    it('draws no line around one', () => {
+      selectSection(selectionStore, 'studio/home', 'onboarding')
+      const { container } = renderAt(0.5, [picked, next])
+
+      expect(container.querySelector('[data-section-group]')).toBeNull()
+    })
   })
 })

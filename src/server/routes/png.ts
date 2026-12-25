@@ -4,7 +4,7 @@ import { type Context, Hono } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 
 import { readFrame } from '@/server/board/frames'
-import { readSection } from '@/server/board/sections'
+import { readDrawnSection } from '@/server/board/sections'
 import type { RenderFilmstrip } from '@/server/capture/images'
 import type { RenderFrame } from '@/server/capture/render'
 import type { RenderSection } from '@/server/capture/section-image'
@@ -121,14 +121,7 @@ export function sectionPngRoutes(root: string, render: RenderSection): Hono {
           { page, section: name, theme },
         )
       }
-      const shown = await readSection(root, page, name, { cwd: root })
-      if (shown.frames.length === 0) {
-        throw new FrameboardError(
-          'frame-not-found',
-          `${name} on ${shown.page.ref} holds no visible frame, so there is nothing to draw.`,
-          { page: shown.page.ref, section: name },
-        )
-      }
+      const shown = await readDrawnSection(root, page, name, { cwd: root })
       const flipped = new Set(c.req.queries('flipped') ?? [])
       return answerPng(await render(shown, theme, flipped), c)
     } catch (error) {

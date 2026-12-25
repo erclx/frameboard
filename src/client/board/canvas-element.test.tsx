@@ -186,7 +186,7 @@ describe('double-clicking an element in a frame', () => {
       clicked && (await pickBelow(layer, [CARD], point, clicked, readTree))
     expect(below?.index).toBe(4)
     expect(selectionStore.getState()).toMatchObject({
-      section: 'flow',
+      sections: ['flow'],
       frames: [],
     })
   })

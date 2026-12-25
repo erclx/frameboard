@@ -74,7 +74,6 @@ import {
   selectElements,
   type SelectionStore,
   selectionStore,
-  selectSection,
   toggle,
   toggleElement,
 } from '../selection'
@@ -101,11 +100,13 @@ import {
   onOutline,
   ROTATE_CURSOR,
   rotateAt,
+  sectionStripAt,
   selectedElementBox,
   selectedElementBoxes,
   selectedGroupBox,
 } from './hit'
-import { type Corner, resizeBox, scaleBoxes } from './resize'
+import { resizeBox, scaleBoxes } from './resize'
+import { sectionGestures } from './section-gestures'
 import { lockAxis, SNAP_DISTANCE, snapMove, snapResize } from './snap'
 import { withDrawn, withPending, writeBoxes } from './write'
 
@@ -465,22 +466,7 @@ export function attachGestures(
     const under = frameUnder(withDrawn(target.frames()), point)
     return under !== null && under.ref !== ref
   }
-  const sectionNamed = (name: string | undefined) =>
-    target.sections?.().find((section) => section.name === name)
-  const sectionElement = (name: string) =>
-    target.layer.querySelector<HTMLElement>(
-      `[data-section="${CSS.escape(name)}"]`,
-    )
-  const placeSection = (name: string, box: Box) => {
-    const element = sectionElement(name)
-    if (!element) return
-    Object.assign(element.style, {
-      left: `${box.x}px`,
-      top: `${box.y}px`,
-      width: `${box.width}px`,
-      height: `${box.height}px`,
-    })
-  }
+  const sections = sectionGestures(target, stores)
 
   /** The press a label control, a split divider, or a findings badge takes ahead of any mark, unless a strip covers its frame there. */
   const chromeAt = (event: MouseEvent): Gesture | null => {
@@ -543,22 +529,8 @@ export function attachGestures(
         return { kind: 'rotate', key: element, corner: turn, box: outline }
       }
     }
-    // The selected section's corners sit over its frames, as a frame's handles do.
-    const held = sectionNamed(
-      selection.getState().page === target.page
-        ? selection.getState().section
-        : undefined,
-    )
-    const sectionCorner = held
-      ? drawnAt(target.layer, '[data-section-corner]', event)
-      : null
-    if (held && sectionCorner) {
-      return {
-        kind: 'section',
-        section: held,
-        corner: sectionCorner.dataset.sectionCorner as Corner,
-      }
-    }
+    const sectionCorner = sections.cornerAt(event)
+    if (sectionCorner) return sectionCorner
     const shown = boundsOf(selected(drawn).map((frame) => frame.box))
     const corner = shown && !element ? cornerAt(shown, point, zoom()) : null
     return corner ? { kind: 'frame', corner } : null
@@ -629,16 +601,13 @@ export function attachGestures(
       return
     }
     if (mark?.kind === 'section') {
-      gesture = { ...mark, kind: 'section-resize', moved: false }
+      gesture = { ...mark, kind: 'section-resize', drawn: {} }
       return
     }
     // Drawn over every frame, so it takes the press first, where the plate leaves one to a marquee.
-    const section = mark
-      ? undefined
-      : sectionNamed(sectionStripAt(target.layer, event))
-    if (section) {
-      selectSection(selection, target.page, section.name)
-      gesture = { kind: 'section', section }
+    const named = mark ? null : sections.press(event)
+    if (named) {
+      gesture = named
       return
     }
     const state = selection.getState()
@@ -952,16 +921,8 @@ export function attachGestures(
       return
     }
     if (gesture.kind === 'section') {
-      const { section } = gesture
-      const members = withPending(
-        target.pageFrames?.() ?? target.frames(),
-      ).filter((frame) => section.frames.includes(frame.name))
-      gesture =
-        stores.canWrite() && members.every(({ locked }) => !locked)
-          ? { kind: 'section-move', section, boxes: boxesOf(members) }
-          : { kind: 'none' }
+      gesture = sections.begin(gesture)
       if (gesture.kind === 'section-move') {
-        selectSection(selection, target.page, section.name)
         endPreview(Object.keys(gesture.boxes))
         elements = framesElements(Object.keys(gesture.boxes))
       }
@@ -1026,6 +987,19 @@ export function attachGestures(
       }),
     )
 
+  const shiftFrames = (
+    boxes: Readonly<Record<string, Box>>,
+    ox: number,
+    oy: number,
+  ) => {
+    for (const [ref, box] of Object.entries(boxes)) {
+      const element = elements.get(ref)
+      if (!element) continue
+      element.style.left = `${box.x + ox}px`
+      element.style.top = `${box.y + oy}px`
+    }
+  }
+
   const update = (event: MouseEvent) => {
     const root = overlay()
     if (!root) return
@@ -1053,12 +1027,7 @@ export function attachGestures(
         )
         const ox = snap.box.x - bounds.x
         const oy = snap.box.y - bounds.y
-        for (const [ref, box] of Object.entries(boxes)) {
-          const element = elements.get(ref)
-          if (!element) continue
-          element.style.left = `${box.x + ox}px`
-          element.style.top = `${box.y + oy}px`
-        }
+        shiftFrames(boxes, ox, oy)
         drawMove(root, ox, oy, snap.box)
         shiftElementOutline(ox, oy)
         shiftPins(Object.keys(boxes), ox, oy)
@@ -1095,32 +1064,21 @@ export function attachGestures(
         return
       }
       case 'section-move': {
-        const { section, boxes } = gesture
-        const shifted = {
-          ...section.box,
-          x: Math.round(section.box.x + dx),
-          y: Math.round(section.box.y + dy),
-        }
-        const snap = snapMove(shifted, others(), threshold)
-        const ox = snap.box.x - section.box.x
-        const oy = snap.box.y - section.box.y
-        placeSection(section.name, snap.box)
-        for (const [ref, box] of Object.entries(boxes)) {
-          const element = elements.get(ref)
-          if (!element) continue
-          element.style.left = `${box.x + ox}px`
-          element.style.top = `${box.y + oy}px`
-        }
+        const { boxes } = gesture
+        const { ox, oy, guides, gaps } = sections.move(
+          gesture,
+          dx,
+          dy,
+          others(),
+          threshold,
+        )
+        shiftFrames(boxes, ox, oy)
         shiftPins(Object.keys(boxes), ox, oy)
-        drawGuides(root, snap.guides, snap.gaps)
+        drawGuides(root, guides, gaps)
         return
       }
       case 'section-resize': {
-        gesture.moved = true
-        placeSection(
-          gesture.section.name,
-          roundBox(resizeBox(gesture.section.box, gesture.corner, dx, dy)),
-        )
+        sections.resize(gesture, dx, dy)
         return
       }
       case 'placed': {
@@ -1485,7 +1443,7 @@ export function attachGestures(
           void landOnBody(bodyUnder(event), gesture.frame, false, true)
         }
       } else if (gesture.kind === 'section') {
-        selectSection(selection, target.page, gesture.section.name)
+        sections.click(gesture)
       } else if (gesture.kind === 'marquee' && !gesture.shift && !leaving) {
         clear(selection)
       }
@@ -1638,10 +1596,11 @@ export function attachGestures(
           ),
         )
       }
-    } else if (gesture.kind === 'section-move') {
-      writeSection(gesture.section, gesture.boxes)
-    } else if (gesture.kind === 'section-resize' && gesture.moved) {
-      writeSection(gesture.section, {})
+    } else if (
+      gesture.kind === 'section-move' ||
+      gesture.kind === 'section-resize'
+    ) {
+      sections.release(gesture)
     } else if (gesture.kind === 'move' && event.altKey) {
       dropCopies(gesture.boxes)
     } else if (gesture.kind === 'move' || gesture.kind === 'resize') {
@@ -1674,38 +1633,6 @@ export function attachGestures(
     elements = new Map()
   }
 
-  // A refusal restores the box itself, since no newer board redraws it.
-  const writeSection = (
-    section: SectionRecord,
-    members: Readonly<Record<string, Box>>,
-  ) => {
-    const element = sectionElement(section.name)
-    if (!element) return
-    const box = {
-      x: parseFloat(element.style.left),
-      y: parseFloat(element.style.top),
-      width: parseFloat(element.style.width),
-      height: parseFloat(element.style.height),
-    }
-    if (sameBox(box, section.box)) return
-    const next: Record<string, Box> = {}
-    const expected: Record<string, Box> = {}
-    const dx = box.x - section.box.x
-    const dy = box.y - section.box.y
-    for (const [ref, from] of Object.entries(members)) {
-      next[ref] = { ...from, x: from.x + dx, y: from.y + dy }
-      expected[ref] = from
-    }
-    void stores
-      .write(target.page, next, expected, undefined, {
-        boxes: { [section.name]: box },
-        expected: { [section.name]: section.box },
-      })
-      .then((landed) => {
-        if (!landed) placeSection(section.name, section.box)
-      })
-  }
-
   // Captures Esc ahead of the registry's earlier listener, which would also clear.
   const onEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return
@@ -1725,7 +1652,7 @@ export function attachGestures(
       gesture.edit.cancel()
       shiftPins([], 0, 0)
     } else if (gesture.kind === 'section-resize') {
-      placeSection(gesture.section.name, gesture.section.box)
+      sections.putBack(gesture)
     } else if (gesture.kind === 'carry') {
       carriedStore.setState({ carried: null })
       void drawCarried(gesture.key, null)
@@ -1737,9 +1664,7 @@ export function attachGestures(
       gesture.kind === 'resize' ||
       gesture.kind === 'section-move'
     ) {
-      if (gesture.kind === 'section-move') {
-        placeSection(gesture.section.name, gesture.section.box)
-      }
+      if (gesture.kind === 'section-move') sections.putBack(gesture)
       putFramesBack(gesture.boxes)
       if (root) {
         // No write lands, so React has no changed prop to redraw a resize from.
@@ -1888,36 +1813,8 @@ function inBox(box: Box, point: Point): boolean {
   )
 }
 
-/** The section whose name strip draws topmost under a screen point, the last on the page where two overlap. */
-export function sectionStripAt(
-  layer: ParentNode,
-  point: { clientX: number; clientY: number },
-): string | undefined {
-  const strips = [
-    ...layer.querySelectorAll<HTMLElement>('[data-section-label]'),
-  ]
-  return strips.findLast((strip) => {
-    const { left, right, top, bottom } = strip.getBoundingClientRect()
-    return (
-      point.clientX >= left &&
-      point.clientX <= right &&
-      point.clientY >= top &&
-      point.clientY <= bottom
-    )
-  })?.dataset.sectionLabel
-}
-
 function shiftBox(box: Box, dx: number, dy: number): Box {
   return { ...box, x: box.x + dx, y: box.y + dy }
-}
-
-function roundBox(box: Box): Box {
-  return {
-    x: Math.round(box.x),
-    y: Math.round(box.y),
-    width: Math.max(1, Math.round(box.width)),
-    height: Math.max(1, Math.round(box.height)),
-  }
 }
 
 function rectFrom(a: Point, b: Point): Box {

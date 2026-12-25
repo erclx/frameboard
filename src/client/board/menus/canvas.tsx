@@ -19,13 +19,12 @@ import { CREATE_ACTION } from '../components/actions'
 import { UNWRAP_ACTION } from '../element/actions'
 import { treeOf } from '../element/tree'
 import { up } from '../element/walk'
-import { sectionStripAt } from '../geometry/gestures'
-import { selectedElementBoxAt } from '../geometry/hit'
+import { sectionStripAt, selectedElementBoxAt } from '../geometry/hit'
 import {
+  keepOrSelectSection,
   select,
   selectedElements,
   selectionStore,
-  selectSection,
   useSelection,
 } from '../selection'
 import { holdPlace } from './actions'
@@ -112,7 +111,7 @@ export function CanvasMenu({
             }
           }
           if (landed.kind === 'section') {
-            selectSection(selectionStore, page, landed.section)
+            keepOrSelectSection(selectionStore, page, landed.section)
           }
           forgetPlace.current = holdPlace({
             at: landed.at,
@@ -257,16 +256,22 @@ const SECTION_IDS = [
 /** The Section menu's items, the same from a section's name on the canvas and its layers row. */
 export function SectionItems() {
   const [zoom, copyPng, rename, remove] = useActions(SECTION_IDS)
+  const count = useSelection((state) => state.sections?.length ?? 0)
+  const several = count > 1
   return (
     <>
       <ContextMenuGroup>
-        <MenuTitle>Section</MenuTitle>
-        <MenuRow action={zoom}>Zoom to section</MenuRow>
+        <MenuTitle>{several ? `${count} sections` : 'Section'}</MenuTitle>
+        <MenuRow action={zoom}>
+          {several ? 'Zoom to sections' : 'Zoom to section'}
+        </MenuRow>
         <MenuRow action={copyPng}>Copy as PNG</MenuRow>
         <MenuRow action={rename}>Rename</MenuRow>
       </ContextMenuGroup>
       <ContextMenuSeparator />
-      <DeleteRow action={remove}>Delete section</DeleteRow>
+      <DeleteRow action={remove}>
+        {several ? 'Delete sections' : 'Delete section'}
+      </DeleteRow>
     </>
   )
 }

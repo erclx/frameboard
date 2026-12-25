@@ -5,7 +5,7 @@ import type { ListResult } from '@/shared/records/list'
 import { wholeBoards } from '../../support/whole-boards'
 import type { CaptureCase } from '../types'
 import { elementsInFrame } from './editing'
-import { sectionOnHome } from './sections'
+import { homeSectionsSelected, sectionOnHome } from './sections'
 import {
   asWriter,
   AVATAR,
@@ -406,6 +406,23 @@ export function menusCases(theme: 'light' | 'dark'): CaptureCase[] {
           asWriter,
           sectionOnHome,
           menuOn({ section: 'onboarding' }),
+          readyWhen('[data-slot="context-menu-content"]'),
+        ),
+      ),
+    },
+    {
+      // The Section menu over two selected sections, titled by their count with Rename greyed.
+      section: 'menu-sections',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          asWriter,
+          homeSectionsSelected,
+          menuOn({ section: 'desktop', several: true }),
           readyWhen('[data-slot="context-menu-content"]'),
         ),
       ),

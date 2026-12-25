@@ -33,7 +33,7 @@ Owns a page's sections on the canvas, apart from `left-panel/section.tsx`, the p
 
 - `box.tsx` draws each section under every frame as a faint plate, its name on a strip above the edge that covers any frame it crosses, and Edit dims a muted one's frames
 - The strip is the box's one handle, taking a press, hover, or double-click ahead of what it covers, and the rest of the plate is bare canvas to a press, so a marquee across a section stays free
-- `actions.ts` registers Wrap in section on `$mod+Alt+KeyG`, rename on F2, delete on Delete, the arrow nudges, and the Section tool
+- `actions.ts` registers the section actions, all but Rename taking every selected section, and a selection holds sections or frames, never both
 - A wrap pads each selected frame's drawn extent, device body and linked widths included, by 40, with 200 on top. Delete keeps every frame.
 - The Section tool, Shift+S, draws a section at a dragged box or at 800 by 600 on a click, then selects it and returns to Move
 

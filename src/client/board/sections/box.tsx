@@ -2,7 +2,7 @@ import { ExternalLink, Moon, Sun } from 'lucide-react'
 
 import { severityOf } from '@/client/board/findings/level'
 import { FindingsCount } from '@/client/board/findings/mark'
-import { useSelection } from '@/client/board/selection'
+import { sectionsOn, useSelection } from '@/client/board/selection'
 import { cn } from '@/client/lib/cn'
 import { frameAloneUrl, useFrameOrigin } from '@/client/live/frame-url'
 import { flipFrame, useFrameTheme } from '@/client/theme/store'
@@ -11,7 +11,10 @@ import type { Finding } from '@/shared/records/check'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 import { TONE_WORD } from '@/shared/sections'
 
-import { SECTION_MARKS_Z, SECTION_STRIP_Z } from '../geometry/overlay'
+import { boundsOf } from '../geometry/box'
+import { place } from '../geometry/draw'
+import { CHIP, SECTION_MARKS_Z, SECTION_STRIP_Z } from '../geometry/overlay'
+import { usePendingSections } from '../geometry/write'
 import { SECTION_CORNERS, type SectionCorner } from './corners'
 import { useFolded } from './folds'
 
@@ -41,7 +44,7 @@ const STRIP: Record<SectionTone | 'none', string> = {
  */
 export function SectionBoxes({
   page,
-  sections,
+  sections: stored,
   frames,
   findings,
 }: {
@@ -51,16 +54,63 @@ export function SectionBoxes({
   frames: readonly Pick<FrameRecord, 'ref' | 'name'>[]
   findings?: Readonly<Record<string, readonly Finding[]>>
 }) {
-  const selected = useSelection((state) =>
-    state.page === page ? state.section : undefined,
+  const sections = usePendingSections(page, stored)
+  const selected = useSelection((state) => sectionsOn(state, page))
+  const chosen = sections.filter(({ name }) => selected.includes(name))
+  return (
+    <>
+      {sections.map((section) => (
+        <SectionBox
+          key={section.name}
+          section={section}
+          selected={
+            !chosen.includes(section)
+              ? null
+              : chosen.length > 1
+                ? 'among several'
+                : 'alone'
+          }
+          frames={frames}
+          findings={findings}
+        />
+      ))}
+      <SectionGroup sections={chosen} />
+    </>
   )
-  return sections.map((section) => (
-    <SectionBox
-      key={section.name}
-      section={section}
-      selected={section.name === selected}
-      frames={frames}
-      findings={findings}
+}
+
+/**
+ * The line around several selected sections with their corners and count, as
+ * several frames draw. A drag places it by `data-section-group`.
+ */
+function SectionGroup({ sections }: { sections: readonly SectionRecord[] }) {
+  const bounds = boundsOf(sections.map(({ box }) => box))
+  if (!bounds || sections.length < 2) return null
+  return (
+    <div
+      data-section-group
+      // Under 2 px the dots blur into a faint line once zoomed out, and the inset keeps them on the plates' own outlines.
+      className="pointer-events-none absolute outline-dotted outline-primary [outline-offset:calc(-0.5px/var(--zoom,1))] [outline-width:calc(2px/var(--zoom,1))]"
+      style={{ ...place(bounds), zIndex: SECTION_MARKS_Z }}
+    >
+      <Corners />
+      <span className={CHIP}>{sections.length} sections</span>
+    </div>
+  )
+}
+
+/** The corner marks a press resizes from, by `data-section-corner`. */
+function Corners() {
+  return SECTION_CORNERS.map((corner) => (
+    <div
+      key={corner}
+      data-section-corner={corner}
+      className={cn(
+        'absolute size-[7px] border-[1.5px] border-primary bg-background [transform:translate(var(--hx),var(--hy))_scale(calc(1/var(--zoom,1)))]',
+        CORNER_PLACE[corner],
+        corner.startsWith('n') ? '[--hy:-50%]' : '[--hy:50%]',
+        corner.endsWith('w') ? '[--hx:-50%]' : '[--hx:50%]',
+      )}
     />
   ))
 }
@@ -79,7 +129,8 @@ function SectionBox({
   findings,
 }: {
   section: SectionRecord
-  selected: boolean
+  /** Several leave their corners to the line around them all. */
+  selected: 'alone' | 'among several' | null
   frames: readonly Pick<FrameRecord, 'ref' | 'name'>[]
   findings?: Readonly<Record<string, readonly Finding[]>>
 }) {
@@ -94,7 +145,7 @@ function SectionBox({
   return (
     <div
       data-section={section.name}
-      data-selected={selected || undefined}
+      data-selected={selected ? '' : undefined}
       // Its square top edge meets the strip's square foot.
       className="pointer-events-none absolute rounded-b-[calc(10px/var(--zoom,1))] bg-foreground/5"
       style={{ left: x, top: y, width, height }}
@@ -112,18 +163,7 @@ function SectionBox({
           className="absolute inset-0 rounded-b-[inherit] outline-solid outline-primary [outline-width:calc(1.5px/var(--zoom,1))]"
           style={{ zIndex: SECTION_MARKS_Z }}
         >
-          {SECTION_CORNERS.map((corner) => (
-            <div
-              key={corner}
-              data-section-corner={corner}
-              className={cn(
-                'absolute size-[7px] border-[1.5px] border-primary bg-background [transform:translate(var(--hx),var(--hy))_scale(calc(1/var(--zoom,1)))]',
-                CORNER_PLACE[corner],
-                corner.startsWith('n') ? '[--hy:-50%]' : '[--hy:50%]',
-                corner.endsWith('w') ? '[--hx:-50%]' : '[--hx:50%]',
-              )}
-            />
-          ))}
+          {selected === 'alone' ? <Corners /> : null}
         </div>
       ) : null}
     </div>

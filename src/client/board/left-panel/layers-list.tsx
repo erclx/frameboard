@@ -106,7 +106,7 @@ export function LayersList({
   const expanded = useOpenRows(openPage)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const page = useSelection((state) => state.page)
-  const selectedSection = useSelection((state) => state.section)
+  const selectedSections = useSelection((state) => state.sections)
   const selectedFrames = useSelection((state) => state.frames)
   const element = useSelection((state) => state.element ?? null)
   const members = useSelection((state) => state.elements)
@@ -173,6 +173,9 @@ export function LayersList({
     .flatMap((group) => group.rows)
     .filter((frame) => !frame.hidden)
     .map((frame) => frame.ref)
+  const shownSections = groups.flatMap(({ section }) =>
+    section ? [section.name] : [],
+  )
   // Read at the click, since a click just before may not have rendered yet.
   const spanFrom = (frame: FrameRecord) => {
     const { page: current, frames: held } = selectionStore.getState()
@@ -333,6 +336,7 @@ export function LayersList({
                 key={`${SECTION_LIST}${section.name}`}
                 section={section}
                 page={pageOfFrames(frames)}
+                listed={shownSections}
                 open={sectionOpen(group)}
                 onToggle={() =>
                   setCollapsed((shut) => {
@@ -341,7 +345,7 @@ export function LayersList({
                     return next
                   })
                 }
-                selected={selectedSection === section.name}
+                selected={selectedSections?.includes(section.name) ?? false}
                 canWrite={canWrite}
                 calls={calls}
               >

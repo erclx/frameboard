@@ -219,6 +219,8 @@ export function openOverlayOnLoad(
 interface CanvasGesture {
   /** Frames clicked in turn before the gesture, Shift held from the second on. */
   select?: readonly string[]
+  /** Sections clicked on their names in turn, Shift held from the second on. */
+  sections?: readonly string[]
   /** Waits for the inspector's fields to enable, which they do once the server grants writes, before pressing. */
   awaitWrite?: boolean
   /** A press at `from` dragged to `to` and held there, never released. */
@@ -314,6 +316,18 @@ export function onCanvas(
           }
           for (const [index, ref] of (gesture.select ?? []).entries()) {
             const at = labelOf(ref)
+            send('mousedown', at, index > 0)
+            send('mouseup', at, index > 0)
+          }
+          for (const [index, name] of (gesture.sections ?? []).entries()) {
+            const strip = document
+              .querySelector(`[data-section-label="${name}"]`)
+              ?.getBoundingClientRect()
+            if (!strip) {
+              console.error(`No section ${name} to click`)
+              continue
+            }
+            const at = { x: strip.left + 6, y: strip.top + strip.height / 2 }
             send('mousedown', at, index > 0)
             send('mouseup', at, index > 0)
           }
@@ -940,7 +954,7 @@ export const WRITES_GRANTED = 'button[aria-label="Lock about"]:not([disabled])'
 /** Where `menuOn` right-clicks: a frame's center, a section's name, empty canvas, the selected element, a panel row, or a panel list's empty space. */
 type MenuSpot =
   | { frame: string }
-  | { section: string }
+  | { section: string; several?: true }
   | { reserved: string }
   | { empty: true }
   | { element: true; several?: true }
@@ -975,6 +989,12 @@ export function menuOn(
             return at(document.querySelector(`[data-frame="${spot.frame}"]`))
           }
           if ('section' in spot) {
+            if (
+              spot.several &&
+              !document.querySelector('[data-section-group]')
+            ) {
+              return null
+            }
             return at(
               document.querySelector(`[data-section-label="${spot.section}"]`),
             )

@@ -39,6 +39,7 @@ import {
   selectElement,
   selectionStore,
   selectSection,
+  selectSections,
 } from './selection'
 import { attachCanvas } from './view'
 
@@ -209,6 +210,18 @@ describe('useBoardActions', () => {
     expect(board.pans).toEqual([[200, 0]])
   })
 
+  it('leaves the arrows to the nudge while a section is selected', () => {
+    const board = setup()
+    done = board.done
+
+    selectSection(selectionStore, 'studio/home', 'flow')
+
+    expect([
+      isEnabled(board.action('view.pan.left')),
+      isEnabled(board.action('view.pan.rightFar')),
+    ]).toEqual([false, false])
+  })
+
   it('leaves the arrows to the nudge while a frame is selected', () => {
     const board = setup()
     done = board.done
@@ -254,6 +267,24 @@ describe('useBoardActions', () => {
       board.action('view.zoomToSelection').run()
 
       expect(board.fits).toEqual([[FLOW.box]])
+    })
+
+    it('zooms to every selected section', () => {
+      const board = setup()
+      done = board.done
+      const next = { ...FLOW, name: 'next', box: { ...FLOW.box, x: 2000 } }
+      receiveBoard(
+        liveStore,
+        boardOf({
+          ...pageOf([HERO]),
+          sections: [FLOW, { ...FLOW, name: 'other' }, next],
+        }),
+      )
+      selectSections(selectionStore, 'studio/home', ['next', 'flow'])
+
+      board.action('view.zoomToSelection').run()
+
+      expect(board.fits).toEqual([[FLOW.box, next.box]])
     })
 
     it('zooms to no section whose every frame is hidden', () => {

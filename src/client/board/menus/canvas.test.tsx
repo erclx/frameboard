@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { IS_MAC } from '@/client/actions/keys'
 import { registerActions } from '@/client/actions/registry'
@@ -34,6 +34,7 @@ import {
   selectElement,
   selectElements,
   selectionStore,
+  selectSections,
 } from '../selection'
 import { clipboardStore, useStructureActions } from '../structure/actions'
 import { useFrameTool } from '../structure/tool'
@@ -244,11 +245,18 @@ describe('CanvasMenu', () => {
     const D = frameOf('d', { box: { x: 600, y: 450, width: 100, height: 100 } })
     const SECTIONED = { ...pageOf([A, B, D]), sections: [FLOW] }
 
-    /** Opens the menu on the name, with frame `a` selected before it. */
-    async function openOnName(page: PageRecord = SECTIONED) {
+    /** Opens the menu on the name, with frame `a` or the sections named selected before it. */
+    async function openOnName(
+      page: PageRecord = SECTIONED,
+      sections: readonly string[] = [],
+    ) {
       receiveBoard(liveStore, boardOf(page))
       render(<Board page={page} />)
-      act(() => select(selectionStore, page.ref, [A.ref]))
+      act(() =>
+        sections.length > 0
+          ? selectSections(selectionStore, page.ref, sections)
+          : select(selectionStore, page.ref, [A.ref]),
+      )
       const name = document.querySelector('[data-section-label="flow"]')
       if (!name) throw new Error('no section name')
       const box = name.getBoundingClientRect()
@@ -270,7 +278,76 @@ describe('CanvasMenu', () => {
       ])
       expect(selectionStore.getState()).toMatchObject({
         frames: [],
-        section: 'flow',
+        sections: ['flow'],
+      })
+    })
+
+    describe('with several selected', () => {
+      const FIRST = {
+        ...FLOW,
+        name: 'first',
+        box: { x: 0, y: 1500, width: 700, height: 300 },
+        frames: ['a'],
+      }
+      const SEVERAL = { ...SECTIONED, sections: [FIRST, FLOW] }
+
+      it('keeps them, counts them, and greys Rename', async () => {
+        const menu = await openOnName(SEVERAL, ['first', 'flow'])
+
+        expect(menu.getAllByRole('group')[0]).toHaveAccessibleName('2 sections')
+        expect([
+          menu.getByRole('menuitem', { name: /^Zoom to sections/ }),
+          menu.getByRole('menuitem', { name: /^Delete sections/ }),
+        ]).toHaveLength(2)
+        expect(menu.getByRole('menuitem', { name: /^Rename/ })).toHaveAttribute(
+          'aria-disabled',
+          'true',
+        )
+        expect(selectionStore.getState().sections).toEqual(['first', 'flow'])
+      })
+
+      it('selects one outside them alone', async () => {
+        await openOnName(
+          {
+            ...SEVERAL,
+            sections: [FIRST, { ...FIRST, name: 'other' }, FLOW],
+          },
+          ['first', 'other'],
+        )
+
+        expect(selectionStore.getState().sections).toEqual(['flow'])
+      })
+
+      // No server answers here, so the board knows no clipboard taking files.
+      it('says on hover why Copy as PNG is greyed', async () => {
+        const menu = await openOnName(SEVERAL, ['first', 'flow'])
+        const copy = menu.getByRole('menuitem', { name: /^Copy as PNG/ })
+
+        await userEvent.hover(copy)
+
+        expect(copy).toHaveAttribute('aria-disabled', 'true')
+        const reason = await screen.findByText(
+          'This system copies one section at a time',
+        )
+        await vi.waitFor(() => expect(reason).toBeVisible())
+      })
+
+      it('keeps that reason once the pointer moves onto it', async () => {
+        const menu = await openOnName(SEVERAL, ['first', 'flow'])
+        const tip = () =>
+          document.querySelector('[data-slot="tooltip-content"]')
+        await userEvent.hover(
+          menu.getByRole('menuitem', { name: /^Copy as PNG/ }),
+        )
+        await vi.waitFor(() => expect(tip()).toBeVisible())
+
+        await userEvent.hover(tip() as Element)
+        // The menu takes the row's focus itself as a real pointer leaves it.
+        act(() => screen.getByRole('menu').focus())
+        // Longer than the close a pointer leaving the row starts.
+        await new Promise((resolve) => setTimeout(resolve, 400))
+
+        expect(tip()).not.toBeNull()
       })
     })
 

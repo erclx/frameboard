@@ -55,6 +55,7 @@ import { listProjects, readPageOrder } from '@/server/board/scan'
 import {
   addSection,
   deleteSection,
+  deleteSections,
   renameSection,
 } from '@/server/board/sections'
 import { frameFrom } from '@/server/checks/frame-source'
@@ -247,7 +248,11 @@ const sectionAddSchema = z.object({
   box: sectionBox,
 })
 const sectionRenameSchema = z.object({ page: ref, section: name, name })
-const sectionSchema = z.object({ page: ref, section: name })
+/** One section as `section`, or several deleted as one undo step as `sections`, no more than any page holds. */
+const sectionDeleteSchema = z.union([
+  z.object({ page: ref, section: name }),
+  z.object({ page: ref, sections: z.array(name).min(1).max(1000) }),
+])
 const projectAddSchema = z.object({
   name: name.optional(),
   /** The home folder the project starts filed in. */
@@ -1025,10 +1030,12 @@ export function structureRoutes(
   })
 
   app.post('/api/section/delete', async (c) => {
-    const body = await parseBody(c.req.raw, sectionSchema)
-    const result = await recorded(
+    const body = await parseBody(c.req.raw, sectionDeleteSchema)
+    const result = await recorded<{ deleted: string | string[] }>(
       (journal) =>
-        deleteSection(root, body.page, body.section, { cwd, journal }),
+        'section' in body
+          ? deleteSection(root, body.page, body.section, { cwd, journal })
+          : deleteSections(root, body.page, body.sections, { cwd, journal }),
       () => onFrames([]),
     )
     return c.json({ ok: true, data: result })

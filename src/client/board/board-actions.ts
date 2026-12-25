@@ -102,7 +102,7 @@ const STEPS = [
 export function useBoardActions(): void {
   useEffect(() => {
     // Asked ahead, since a several-frame copy picks its path inside the key press.
-    void readClipboardBackend()
+    void readClipboardBackend().then(refreshActions)
     const unregister = registerActions(boardActions())
     const unsubscribeMode = modeStore.subscribe(refreshActions)
     const unsubscribeSelection = selectionStore.subscribe(refreshActions)
@@ -134,18 +134,22 @@ function selectedFrames(): FrameRecord[] {
   return withPending(shown ?? [])
 }
 
-/** The selected section on the board the server last sent, undefined with none or no visible frame in it. */
-function selectedSection(): SectionRecord | undefined {
-  const { page, section } = selectionStore.getState()
-  if (section === undefined) return undefined
+/** The selected sections on the board the server last sent, none where no visible frame is in any. */
+function selectedSections(): readonly SectionRecord[] {
+  const { page, sections } = selectionStore.getState()
+  if (!sections) return []
   const shown = liveStore
     .getState()
     .board?.projects.flatMap((project) => project.pages)
     .find((candidate) => candidate.ref === page)
-  const held = shown?.sections.find((candidate) => candidate.name === section)
-  return held && shownMembers(held, shown?.frames ?? []).length > 0
+  const held = (shown?.sections ?? []).filter(({ name }) =>
+    sections.includes(name),
+  )
+  return held.some(
+    (section) => shownMembers(section, shown?.frames ?? []).length > 0,
+  )
     ? held
-    : undefined
+    : []
 }
 
 /**
@@ -276,6 +280,8 @@ function boardActions(): Action[] {
     canvasView.attached() &&
     read().mode === 'edit' &&
     selected(selectionStore.getState().frames.length)
+  const nothingSelected = (count: number) =>
+    count === 0 && !selectionStore.getState().sections
   return [
     ...presentActions(),
     {
@@ -415,14 +421,11 @@ function boardActions(): Action[] {
       group: 'view',
       command: { label: 'Zoom to selection', icon: ScanSearch },
       keys: ['Shift+Digit2'],
-      enabled: onCanvas(
-        (count) => count > 0 || selectedSection() !== undefined,
-      ),
+      enabled: onCanvas((count) => count > 0 || selectedSections().length > 0),
       run: () => {
-        const section = selectedSection()
-        canvasView.fitTo(
-          section ? [section.box] : selectedFrames().map((frame) => frame.box),
-        )
+        const sections = selectedSections()
+        const chosen = sections.length > 0 ? sections : selectedFrames()
+        canvasView.fitTo(chosen.map(({ box }) => box))
       },
     },
     // Only for one frame with board focus, since Tab otherwise walks elements or focus.
@@ -456,7 +459,7 @@ function boardActions(): Action[] {
         keys: [key],
         repeat: true,
         // An arrow nudges the selection instead, so it pans with nothing selected.
-        enabled: onCanvas((count) => count === 0),
+        enabled: onCanvas(nothingSelected),
         run: () => canvasView.panBy(dx * PAN_STEP, dy * PAN_STEP),
       },
       {
@@ -466,7 +469,7 @@ function boardActions(): Action[] {
         palette: false,
         keys: [`Shift+${key}`],
         repeat: true,
-        enabled: onCanvas((count) => count === 0),
+        enabled: onCanvas(nothingSelected),
         run: () => canvasView.panBy(dx * PAN_STEP_FAR, dy * PAN_STEP_FAR),
       },
     ]),

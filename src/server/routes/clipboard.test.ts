@@ -19,6 +19,18 @@ describe('POST /api/frames/clipboard', () => {
     board = writeBoard({
       'studio/home/hero.html': '<p>Hello</p>',
       'studio/home/about.html': '<p>About</p>',
+      'studio/home/layout.json': JSON.stringify({
+        version: 1,
+        frames: {
+          hero: { x: 0, y: 0, width: 400, height: 300, order: 0 },
+          about: { x: 900, y: 0, width: 400, height: 300, order: 1 },
+        },
+        sections: {
+          flow: { x: -40, y: -40, width: 500, height: 400, order: 0 },
+          signup: { x: 860, y: -40, width: 500, height: 400, order: 1 },
+          empty: { x: 3000, y: 0, width: 500, height: 400, order: 2 },
+        },
+      }),
     })
     const renders: string[] = []
     const render: RenderFrame = async (frame, theme, scale) => {
@@ -34,6 +46,10 @@ describe('POST /api/frames/clipboard', () => {
         isOwnOrigin: () => false,
       },
       render,
+      async ({ section, frames }, theme, flipped) => {
+        renders.push(`${section.name} ${theme} ${[...flipped]}`)
+        return Buffer.from(frames.map((frame) => frame.ref).join())
+      },
       clipboard,
     )
     const post = (body: unknown, token: string | null = TOKEN) =>
@@ -99,6 +115,55 @@ describe('POST /api/frames/clipboard', () => {
     ])
   })
 
+  it('puts one image of each section on the clipboard as one list', async () => {
+    const { clipboard, written } = recordingClipboard()
+    const { post, renders } = setup(clipboard)
+
+    const response = await post({
+      page: 'studio/home',
+      sections: ['flow', 'signup'],
+      theme: 'dark',
+      themes: { 'studio/home/about': 'light' },
+    })
+
+    expect(await response.json()).toEqual({
+      ok: true,
+      data: { copied: 2, backend: 'wsl' },
+    })
+    expect(renders).toEqual([
+      'flow dark studio/home/about',
+      'signup dark studio/home/about',
+    ])
+    expect(
+      written.map((files) =>
+        files.map(({ name, bytes }) => [name, String(bytes)]),
+      ),
+    ).toEqual([
+      [
+        ['flow', 'studio/home/hero'],
+        ['signup', 'studio/home/about'],
+      ],
+    ])
+  })
+
+  it.each([
+    ['an unknown section', 'gone', 'section-not-found'],
+    ['a section holding no visible frame', 'empty', 'frame-not-found'],
+  ])('answers 404 for %s, writing nothing', async (_case, name, code) => {
+    const { clipboard, written } = recordingClipboard()
+    const { post } = setup(clipboard)
+
+    const response = await post({
+      page: 'studio/home',
+      sections: ['flow', name],
+      theme: 'light',
+    })
+
+    expect(response.status).toBe(404)
+    expect(await response.json()).toMatchObject({ error: { code } })
+    expect(written).toEqual([])
+  })
+
   it('refuses a request without the board key before rendering', async () => {
     const { clipboard, written } = recordingClipboard()
     const { post, renders } = setup(clipboard)
@@ -111,6 +176,8 @@ describe('POST /api/frames/clipboard', () => {
 
   it.each([
     ['no refs', { refs: [], theme: 'light' }],
+    ['no sections', { page: 'home', sections: [], theme: 'light' }],
+    ['sections of no page', { sections: ['flow'], theme: 'light' }],
     [
       'a theme other than light or dark',
       { refs: ['home/hero'], theme: 'both' },

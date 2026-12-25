@@ -45,6 +45,8 @@ interface ActionBase {
   run: (trigger?: { repeat: boolean }) => void
   /** Gates its button and its key alike, absent meaning always. */
   enabled?: () => boolean
+  /** Why it is disabled, for a menu row to say on hover, where the selection alone does not show it. */
+  disabledReason?: () => string | null
   /** Marks a toggle or a radio row on, absent meaning it is neither. */
   checked?: () => boolean
   /**

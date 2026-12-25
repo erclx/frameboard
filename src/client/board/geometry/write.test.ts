@@ -12,10 +12,12 @@ import { dropWaiting } from '../claims/waiting'
 import { endPreview, previewOf, setPreview } from '../preview/store'
 import {
   dropPending,
+  dropPendingSections,
   followPending,
   holdBoxes,
   withDrawn,
   withPending,
+  withPendingSections,
   writeBoxes,
 } from './write'
 
@@ -160,6 +162,68 @@ describe('writeBoxes', () => {
 
     expect(landed).toBe(false)
     expect(drawnBox()).toEqual(HERO.box)
+  })
+
+  describe("a section's box", () => {
+    const FLOW = {
+      name: 'flow',
+      box: { x: 0, y: 0, width: 800, height: 900 },
+      order: 0,
+      tone: null,
+      frames: [],
+    }
+    const to = { ...FLOW.box, x: 40 }
+    const drawnSection = (page = 'studio/home') =>
+      withPendingSections(page, [FLOW])[0]?.box
+    const moving = (send: typeof fetch) =>
+      writeBoxes('studio/home', {}, {}, send, {
+        boxes: { flow: to },
+        expected: { flow: FLOW.box },
+      })
+
+    afterEach(() => {
+      dropPendingSections()
+    })
+
+    it('holds after the write lands, until a board carries it', async () => {
+      const live = createLiveStore()
+      stop = followPending(live)
+      await moving(answering(200, { ok: true, data: { frames: [] } }))
+      const held = drawnSection()
+
+      receiveBoard(
+        live,
+        boardOf({ ...pageOf([]), sections: [{ ...FLOW, box: to }] }),
+      )
+
+      expect([held, drawnSection()]).toEqual([to, FLOW.box])
+    })
+
+    it('holds on its own page alone', async () => {
+      await moving(answering(200, { ok: true, data: { frames: [] } }))
+
+      expect(drawnSection('studio/docs')).toEqual(FLOW.box)
+    })
+
+    it('goes back when the server refuses it', async () => {
+      await moving(
+        answering(409, {
+          ok: false,
+          error: { code: 'stale-layout', message: 'Moved since.' },
+        }),
+      )
+
+      expect(drawnSection()).toEqual(FLOW.box)
+    })
+
+    it('goes back when an undo rewrites it', () => {
+      holdBoxes({}, { page: 'studio/home', boxes: { flow: to } })
+      const held = drawnSection()
+
+      dropPendingSections()
+
+      expect([held, drawnSection()]).toEqual([to, FLOW.box])
+    })
   })
 
   describe('on a frame another session holds', () => {
@@ -312,6 +376,96 @@ describe('writeBoxes', () => {
           expectedSections: { flow },
         },
       ])
+    })
+
+    it('sends a newer move of a waiting section with the box the first started from', async () => {
+      const flow = { x: -40, y: -200, width: 900, height: 1200 }
+      const older = writeBoxes(
+        'studio/home',
+        { [HERO.ref]: MOVED },
+        { [HERO.ref]: HERO.box },
+        send,
+        { boxes: { flow: { ...flow, x: 0 } }, expected: { flow } },
+      )
+      // The nudge starts from the moved boxes the board draws for both.
+      const newer = writeBoxes(
+        'studio/home',
+        { [HERO.ref]: { ...MOVED, x: 50 } },
+        { [HERO.ref]: MOVED },
+        send,
+        {
+          boxes: { flow: { ...flow, x: 10 } },
+          expected: { flow: { ...flow, x: 0 } },
+        },
+      )
+
+      receiveClaims(liveStore, [])
+      expect([await older, await newer]).toEqual([false, true])
+      expect(bodies).toMatchObject([
+        {
+          sections: { flow: { ...flow, x: 10 } },
+          expectedSections: { flow },
+        },
+      ])
+    })
+
+    it('takes a waiting section move into a resize of that section, which names no frame', async () => {
+      const flow = { x: -40, y: -200, width: 900, height: 1200 }
+      const flowMoved = { ...flow, x: 0 }
+      const older = writeBoxes(
+        'studio/home',
+        { [HERO.ref]: MOVED },
+        { [HERO.ref]: HERO.box },
+        send,
+        { boxes: { flow: flowMoved }, expected: { flow } },
+      )
+      // The corner drag starts from the moved box the board draws.
+      const newer = writeBoxes('studio/home', {}, {}, send, {
+        boxes: { flow: { ...flowMoved, width: 1000 } },
+        expected: { flow: flowMoved },
+      })
+      const waited = bodies.length
+
+      receiveClaims(liveStore, [])
+
+      expect([waited, await older, await newer]).toEqual([0, false, true])
+      expect(bodies).toEqual([
+        {
+          page: 'studio/home',
+          boxes: { hero: MOVED },
+          expected: { hero: HERO.box },
+          sections: { flow: { ...flowMoved, width: 1000 } },
+          expectedSections: { flow },
+        },
+      ])
+    })
+
+    it('leaves a waiting move of the same-named section on another page alone', async () => {
+      const flow = { x: -40, y: -200, width: 900, height: 1200 }
+      const waiting = writeBoxes(
+        'studio/home',
+        { [HERO.ref]: MOVED },
+        { [HERO.ref]: HERO.box },
+        send,
+        { boxes: { flow: { ...flow, x: 0 } }, expected: { flow } },
+      )
+
+      await writeBoxes('studio/docs', {}, {}, send, {
+        boxes: { flow: { ...flow, width: 1000 } },
+        expected: { flow },
+      })
+
+      expect(bodies).toEqual([
+        {
+          page: 'studio/docs',
+          boxes: {},
+          expected: {},
+          sections: { flow: { ...flow, width: 1000 } },
+          expectedSections: { flow },
+        },
+      ])
+      dropWaiting()
+      await waiting
     })
 
     it('drops the new box and sends nothing when the wait is cancelled', async () => {

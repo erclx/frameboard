@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { type Action, registerActions } from '@/client/actions/registry'
 import { createLiveStore } from '@/client/live/store'
@@ -12,12 +12,14 @@ import { createThemeStore, flipFrame } from '@/client/theme/store'
 import type { SectionRecord } from '@/shared/records/list'
 import { frameOf } from '@/test/board'
 
+import { NUDGE_REST_MS } from '../geometry/actions'
 import { createModeStore } from '../mode'
 import {
   createSelectionStore,
   select,
   selectElement,
   selectSection,
+  selectSections,
 } from '../selection'
 import {
   boxToolStore,
@@ -48,28 +50,38 @@ function fakeCalls() {
     }
   const calls = {
     addSection: answer('addSection', FLOW),
-    deleteSection: answer('deleteSection', { deleted: 'flow' }),
+    deleteSections: answer('deleteSections', { deleted: ['flow'] }),
   } as unknown as Structure
   return { sent, calls }
 }
 
-function setup(frames = [A, B]) {
+function setup(
+  frames = [A, B],
+  {
+    sections = [FLOW],
+    backend = 'wsl',
+  }: { sections?: SectionRecord[]; backend?: string | null } = {},
+) {
   const selection = createSelectionStore()
   const mode = createModeStore(1280)
   const live = createLiveStore()
   live.setState({ canWrite: true })
   const { sent, calls } = fakeCalls()
   const writes: unknown[][] = []
+  const held: unknown[][] = []
   const copies: unknown[][] = []
   const theme = createThemeStore()
   const actions = sectionActions({
     page: () => PAGE,
     frames: () => frames,
-    sections: () => [FLOW],
+    sections: () => sections,
     selection,
     mode,
     live,
     calls,
+    hold: (...args) => {
+      held.push(args)
+    },
     write: async (...args) => {
       writes.push(args)
       return true
@@ -78,6 +90,11 @@ function setup(frames = [A, B]) {
     copyImage: async (...args) => {
       copies.push(args)
     },
+    copyImages: async (...args) => {
+      copies.push(args)
+      return { copied: args[1].length, backend: 'wsl' }
+    },
+    clipboardBackend: () => backend,
   })
   const action = (id: string): Action => {
     const found = actions.find((candidate) => candidate.id === id)
@@ -91,6 +108,7 @@ function setup(frames = [A, B]) {
     live,
     sent,
     writes,
+    held,
     copies,
     theme,
     calls,
@@ -104,6 +122,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('sectionActions', () => {
   afterEach(() => {
+    vi.useRealTimers()
     stopSectionRename()
     boxToolStore.setState({ tool: 'frame' })
   })
@@ -118,7 +137,10 @@ describe('sectionActions', () => {
     expect(sent).toEqual([
       ['addSection', PAGE, { x: -40, y: -200, width: 780, height: 740 }],
     ])
-    expect(selection.getState()).toMatchObject({ frames: [], section: 'flow' })
+    expect(selection.getState()).toMatchObject({
+      frames: [],
+      sections: ['flow'],
+    })
   })
 
   it('wraps nothing with no frame selected', () => {
@@ -134,7 +156,7 @@ describe('sectionActions', () => {
     action('section.delete').run()
     await settle()
 
-    expect(sent).toEqual([['deleteSection', PAGE, 'flow']])
+    expect(sent).toEqual([['deleteSections', PAGE, ['flow']]])
     expect(selection.getState().page).toBeNull()
   })
 
@@ -220,27 +242,171 @@ describe('sectionActions', () => {
     expect(enabled('section.copyPng')).toBe(false)
   })
 
-  it('nudges the selected section 10 px with its frames in one write', () => {
+  it('nudges the selected section with its frames in one write once the keys rest', () => {
+    vi.useFakeTimers()
     const { selection, writes, action } = setup()
     selectSection(selection, PAGE, 'flow')
 
     action('section.nudgeRightFar').run()
+    action('section.nudgeRight').run()
+    const before = writes.length
+    vi.advanceTimersByTime(NUDGE_REST_MS)
 
+    expect(before).toBe(0)
     expect(writes).toEqual([
       [
         PAGE,
         {
-          [A.ref]: { ...A.box, x: 10 },
-          [B.ref]: { ...B.box, x: 510 },
+          [A.ref]: { ...A.box, x: 11 },
+          [B.ref]: { ...B.box, x: 511 },
         },
         { [A.ref]: A.box, [B.ref]: B.box },
         undefined,
         {
-          boxes: { flow: { ...FLOW.box, x: -30 } },
+          boxes: { flow: { ...FLOW.box, x: -29 } },
           expected: { flow: FLOW.box },
         },
       ],
     ])
+  })
+
+  it('draws each press of a nudge before the run is sent', () => {
+    vi.useFakeTimers()
+    const { selection, held, action } = setup([A])
+    selectSection(selection, PAGE, 'flow')
+
+    action('section.nudgeUp').run()
+
+    expect(held).toEqual([
+      [
+        { [A.ref]: { ...A.box, y: -1 } },
+        { page: PAGE, boxes: { flow: { ...FLOW.box, y: -81 } } },
+      ],
+    ])
+  })
+
+  describe('with several selected', () => {
+    const LEFT = { ...FLOW, name: 'left', frames: ['a'] }
+    const RIGHT = {
+      ...FLOW,
+      name: 'right',
+      box: { ...FLOW.box, x: 900 },
+      frames: ['b'],
+    }
+    const EMPTY = { ...FLOW, name: 'empty', frames: [] }
+
+    function selecting(names: string[], options: { backend?: null } = {}) {
+      const board = setup([A, B], {
+        sections: [LEFT, RIGHT, EMPTY],
+        ...options,
+      })
+      selectSections(board.selection, PAGE, names)
+      return board
+    }
+
+    it('deletes them all in one call and selects nothing', async () => {
+      const { selection, sent, action } = selecting(['right', 'left'])
+
+      action('section.delete').run()
+      await settle()
+
+      expect(sent).toEqual([['deleteSections', PAGE, ['left', 'right']]])
+      expect(selection.getState().page).toBeNull()
+    })
+
+    it('renames none', () => {
+      const { enabled } = selecting(['left', 'right'])
+
+      expect(enabled('section.rename')).toBe(false)
+    })
+
+    it('nudges them all with their frames in one write', () => {
+      vi.useFakeTimers()
+      const { writes, action } = selecting(['left', 'right'])
+
+      action('section.nudgeDown').run()
+      vi.advanceTimersByTime(NUDGE_REST_MS)
+
+      expect(writes).toEqual([
+        [
+          PAGE,
+          { [A.ref]: { ...A.box, y: 1 }, [B.ref]: { ...B.box, y: 101 } },
+          { [A.ref]: A.box, [B.ref]: B.box },
+          undefined,
+          {
+            boxes: {
+              left: { ...LEFT.box, y: -79 },
+              right: { ...RIGHT.box, y: -79 },
+            },
+            expected: { left: LEFT.box, right: RIGHT.box },
+          },
+        ],
+      ])
+    })
+
+    it('writes the open run before one added to them nudges', () => {
+      vi.useFakeTimers()
+      const { selection, writes, action } = selecting(['left'])
+      const moved = () =>
+        writes.map((args) => (args[4] as { boxes: object }).boxes)
+
+      action('section.nudgeDown').run()
+      selectSections(selection, PAGE, ['left', 'right'])
+      action('section.nudgeDown').run()
+
+      expect(moved().map((boxes) => Object.keys(boxes))).toEqual([['left']])
+    })
+
+    it('nudges none while one of them holds a locked frame', () => {
+      const { selection, enabled } = setup([A, { ...B, locked: true }], {
+        sections: [LEFT, RIGHT],
+      })
+      selectSections(selection, PAGE, ['left', 'right'])
+
+      expect(enabled('section.nudgeLeft')).toBe(false)
+    })
+
+    it('copies one image of each, naming the frames shown in another theme', () => {
+      const { theme, copies, action } = selecting(['left', 'right'])
+      flipFrame(B.ref, theme)
+
+      action('section.copyPng').run()
+
+      expect(copies).toEqual([
+        [PAGE, ['left', 'right'], 'light', { [B.ref]: 'dark' }],
+      ])
+    })
+
+    it('copies the one that holds a visible frame as a single image', () => {
+      const { copies, action } = selecting(['left', 'empty'], { backend: null })
+
+      action('section.copyPng').run()
+
+      expect(copies).toEqual([
+        [{ page: PAGE, name: 'left', flipped: [] }, 'light'],
+      ])
+    })
+
+    it('says why none are copied where the clipboard takes one image', () => {
+      const { enabled, action } = selecting(['left', 'right'], {
+        backend: null,
+      })
+
+      expect([
+        enabled('section.copyPng'),
+        action('section.copyPng').disabledReason?.(),
+      ]).toEqual([false, 'This system copies one section at a time'])
+    })
+
+    it('says why none are copied from a read-only tab', () => {
+      const { live, enabled, action } = selecting(['left', 'right'])
+      live.setState({ canWrite: false })
+
+      expect([
+        enabled('section.copyPng'),
+        action('section.copyPng').disabledReason?.(),
+      ]).toEqual([false, 'A read-only tab copies one section at a time'])
+    })
   })
 
   it('leaves the arrows to the frames while frames are selected', () => {
@@ -272,10 +438,12 @@ describe('placeSection', () => {
 
     await placeSection(PAGE, { x: 10.4, y: 20.6 }, { calls, selection, mode })
 
-    expect([sent, mode.getState().tool, selection.getState().section]).toEqual([
-      [['addSection', PAGE, { x: 10, y: 21, width: 800, height: 600 }]],
-      'move',
-      'flow',
-    ])
+    expect([sent, mode.getState().tool, selection.getState().sections]).toEqual(
+      [
+        [['addSection', PAGE, { x: 10, y: 21, width: 800, height: 600 }]],
+        'move',
+        ['flow'],
+      ],
+    )
   })
 })

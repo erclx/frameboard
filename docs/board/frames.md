@@ -15,6 +15,7 @@ In the board you move and resize frames, and you add, rename, reorder, delete, a
 - Esc mid-drag cancels a move, a resize, a section drag, a carried element, or a marquee
 - Alt-drag a frame to drop a copy, Shift-drag it along one axis or at 45 degrees, and hold Space to pan with any tool
 - Sections group frames. Shift+S draws one, Cmd+Alt+G wraps the selection, and dragging the name above its edge moves it with its frames. Zoomed out, that strip carries the frames' names too.
+- Shift-click more section names to move, resize, or delete several as one undo step. A selection holds sections or frames, never both.
 
 The Frame tool places a phone, tablet, desktop, slide, social card, or video size picked from its list with a click, or draws a frame at any size with a drag. A selected frame's `Frame` heading opens the same list to resize it. The inspector's Preview row redraws a frame at another width without writing, and a 393 px frame reads as a phone there.
 
@@ -54,7 +55,7 @@ These reach a frame or an element from outside the canvas.
   - The magnifier over Layers filters this page's frames and sections in place, showing the path down to each matching element
 - Right-click a frame, element, section's name, empty canvas, page, or layers row for its actions, such as Zoom to section, Resize to fit, or Flip to light, which flips that frame alone until reload
 - Right-click the empty space below the pages for New page, or below the layers for New frame and Paste
-- Copy as PNG makes one image of a section, its frames under its name. Several frames each copy as a file on Windows or under WSL, and elsewhere as one image laid out as on the canvas.
+- Copy as PNG makes one image of a section, its frames under its name. On Windows or under WSL, several each copy as a file. Elsewhere frames copy as one image and sections one at a time.
 
 ## Create component
 

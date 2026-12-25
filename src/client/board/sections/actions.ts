@@ -19,14 +19,26 @@ import {
 } from '@/client/theme/store'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 import { wrapBox } from '@/shared/sections'
+import type { Theme } from '@/shared/theme'
 
-import { copySectionImage } from '../copy-image'
+import {
+  clipboardBackend,
+  copySectionImage,
+  copySectionsToClipboard,
+} from '../copy-image'
+import { NUDGE_REST_MS } from '../geometry/actions'
 import type { Box } from '../geometry/box'
-import { withPending, writeBoxes } from '../geometry/write'
+import {
+  holdBoxes,
+  withPending,
+  withPendingSections,
+  writeBoxes,
+} from '../geometry/write'
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import {
   clear,
+  sectionsOn,
   type SelectionStore,
   selectionStore,
   selectSection,
@@ -71,6 +83,19 @@ export function shownMembers(
   )
 }
 
+/** What a toast calls the sections acted on, one by its name and several by their count. */
+function nameOf(sections: readonly SectionRecord[]): string {
+  const [only, ...more] = sections
+  return only && more.length === 0 ? only.name : `${sections.length} sections`
+}
+
+function sameNames(
+  a: readonly SectionRecord[],
+  b: readonly SectionRecord[],
+): boolean {
+  return a.length === b.length && a.every(({ name }, i) => name === b[i]?.name)
+}
+
 const NUDGES = [
   { name: 'Left', key: 'ArrowLeft', dx: -1, dy: 0 },
   { name: 'Right', key: 'ArrowRight', dx: 1, dy: 0 },
@@ -88,15 +113,21 @@ export interface SectionContext {
   mode: ModeStore
   live: LiveStore
   calls: Structure
+  /** Draws the boxes a run of nudges has not sent yet. */
+  hold?: typeof holdBoxes
   /** Sends a section move with its frames, as a drag of it does. */
   write?: typeof writeBoxes
   theme?: ThemeStore
   copyImage?: typeof copySectionImage
+  /** Puts several sections on the OS clipboard, one image each. */
+  copyImages?: typeof copySectionsToClipboard
+  clipboardBackend?: typeof clipboardBackend
 }
 
 /**
- * The section actions. Rename and Delete share keys with the frame's, and the
- * selection holds frames or a section, so one of each pair is enabled.
+ * The section actions, each taking every selected section but Rename. Rename
+ * and Delete share keys with the frame's, and the selection holds frames or
+ * sections, so one of each pair is enabled.
  */
 export function sectionActions(context: SectionContext): Action[] {
   const { selection, mode, live, calls } = context
@@ -109,73 +140,143 @@ export function sectionActions(context: SectionContext): Action[] {
     if (page !== context.page()) return []
     return context.frames().filter((frame) => frames.includes(frame.ref))
   }
-  const chosenSection = () => {
-    const { page, section } = selection.getState()
-    if (page !== context.page() || section === undefined) return undefined
-    return context.sections().find((held) => held.name === section)
+  const chosenSections = () => {
+    const page = context.page()
+    const names = sectionsOn(selection.getState(), page)
+    return withPendingSections(page, context.sections()).filter(({ name }) =>
+      names.includes(name),
+    )
   }
-  const onSection = () => writable() && chosenSection() !== undefined
-  const membersOf = (section: SectionRecord) =>
+  /** The one selected section, for an action that takes no more than one. */
+  const chosenSection = () => {
+    const [section, ...more] = chosenSections()
+    return more.length === 0 ? section : undefined
+  }
+  const membersOf = (sections: readonly SectionRecord[]) =>
     withPending(context.frames()).filter((frame) =>
-      section.frames.includes(frame.name),
+      sections.some((section) => section.frames.includes(frame.name)),
     )
   const movable = () => {
-    const section = chosenSection()
+    const sections = chosenSections()
     return (
       writable() &&
-      section !== undefined &&
-      membersOf(section).every((frame) => !frame.locked)
+      sections.length > 0 &&
+      membersOf(sections).every((frame) => !frame.locked)
     )
   }
-  const copySection = (section: SectionRecord) => {
-    const { name } = section
+  /** The selected sections an image can draw, one with no visible frame having none. */
+  const drawable = () =>
+    chosenSections().filter(
+      (section) => shownMembers(section, context.frames()).length > 0,
+    )
+  const backend = context.clipboardBackend ?? clipboardBackend
+  /** Why several sections cannot go on the clipboard here, since a browser writes it one image alone. */
+  const severalRefused = () => {
+    if (drawable().length < 2) return null
+    if (backend() === null) return 'This system copies one section at a time'
+    return live.getState().canWrite
+      ? null
+      : 'A read-only tab copies one section at a time'
+  }
+  const copySections = (sections: readonly SectionRecord[]) => {
+    const [first, ...more] = sections
+    if (!first) return
     const store = context.theme ?? themeStore
     const theme = shownTheme(store.getState())
-    const flipped = shownMembers(section, context.frames())
-      .map((frame) => frame.ref)
-      .filter((ref) => frameTheme(ref, store) !== theme)
-    const copied = (context.copyImage ?? copySectionImage)(
-      { page: context.page(), name, flipped },
-      theme,
-    )
+    const flips: Record<string, Theme> = {}
+    for (const section of sections) {
+      for (const { ref } of shownMembers(section, context.frames())) {
+        const own = frameTheme(ref, store)
+        if (own !== theme) flips[ref] = own
+      }
+    }
+    const mixed = Object.keys(flips).length > 0
+    const page = context.page()
+    const several = more.length > 0
+    const named = nameOf(sections)
+    const copied = several
+      ? (context.copyImages ?? copySectionsToClipboard)(
+          page,
+          sections.map(({ name }) => name),
+          theme,
+          flips,
+        )
+      : (context.copyImage ?? copySectionImage)(
+          { page, name: first.name, flipped: Object.keys(flips) },
+          theme,
+        )
+    const files = several
+      ? `${sections.length} PNG files on the clipboard`
+      : 'One PNG on the clipboard'
     // Several frames take seconds to draw, so the wait toasts too.
-    toast.promise(copied, {
-      loading: { title: `Copying ${name}`, type: 'loading' },
+    toast.promise<unknown>(copied, {
+      loading: { title: `Copying ${named}`, type: 'loading' },
       success: {
-        title: `Copied ${name}`,
-        description:
-          flipped.length > 0
-            ? 'One PNG on the clipboard, each frame in the theme it shows.'
-            : `One PNG on the clipboard, in the ${theme} theme.`,
+        title: `Copied ${named}`,
+        description: mixed
+          ? `${files}, each frame in the theme it shows.`
+          : `${files}, in the ${theme} theme.`,
         type: 'success',
       },
       error: (error: unknown) => ({
-        title: `Couldn't copy ${name}`,
+        title: `Couldn't copy ${named}`,
         description: error instanceof Error ? error.message : String(error),
         type: 'error',
       }),
     })
   }
-  // One nudge at a time, since the next starts from the box the board carries back.
-  let nudging = false
-  const nudge = (dx: number, dy: number) => {
-    const section = chosenSection()
-    if (!section || nudging) return
-    const members = membersOf(section)
+  // A run keeps where it started, so its one write and one undo step cover every press.
+  let run: {
+    page: string
+    sections: readonly SectionRecord[]
+    members: readonly FrameRecord[]
+    dx: number
+    dy: number
+  } | null = null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const moved = ({ sections, members, dx, dy }: NonNullable<typeof run>) => {
     const shift = (box: Box) => ({ ...box, x: box.x + dx, y: box.y + dy })
-    nudging = true
+    return {
+      frames: Object.fromEntries(
+        members.map(({ ref, box }) => [ref, shift(box)]),
+      ),
+      sections: Object.fromEntries(
+        sections.map(({ name, box }) => [name, shift(box)]),
+      ),
+    }
+  }
+  const flush = () => {
+    clearTimeout(timer)
+    const done = run
+    run = null
+    if (!done) return
+    const to = moved(done)
     void (context.write ?? writeBoxes)(
-      context.page(),
-      Object.fromEntries(members.map((frame) => [frame.ref, shift(frame.box)])),
-      Object.fromEntries(members.map((frame) => [frame.ref, frame.box])),
+      done.page,
+      to.frames,
+      Object.fromEntries(done.members.map(({ ref, box }) => [ref, box])),
       undefined,
       {
-        boxes: { [section.name]: shift(section.box) },
-        expected: { [section.name]: section.box },
+        boxes: to.sections,
+        expected: Object.fromEntries(
+          done.sections.map(({ name, box }) => [name, box]),
+        ),
       },
-    ).finally(() => {
-      nudging = false
-    })
+    )
+  }
+  const nudge = (dx: number, dy: number) => {
+    const page = context.page()
+    const sections = chosenSections()
+    if (run && (run.page !== page || !sameNames(run.sections, sections))) {
+      flush()
+    }
+    run ??= { page, sections, members: membersOf(sections), dx: 0, dy: 0 }
+    run.dx += dx
+    run.dy += dy
+    const to = moved(run)
+    ;(context.hold ?? holdBoxes)(to.frames, { page, boxes: to.sections })
+    clearTimeout(timer)
+    timer = setTimeout(flush, NUDGE_REST_MS)
   }
 
   return [
@@ -206,7 +307,7 @@ export function sectionActions(context: SectionContext): Action[] {
       group: 'section',
       command: { label: 'Rename section', icon: PencilLine },
       keys: ['F2'],
-      enabled: onSection,
+      enabled: () => writable() && chosenSection() !== undefined,
       run: () => {
         const section = chosenSection()
         if (section) startSectionRename(section.name)
@@ -218,14 +319,17 @@ export function sectionActions(context: SectionContext): Action[] {
       group: 'section',
       command: { label: 'Delete section, keeping its frames', icon: Trash2 },
       keys: ['Backspace', 'Delete'],
-      enabled: onSection,
+      enabled: () => writable() && chosenSections().length > 0,
       run: () => {
-        const section = chosenSection()
-        if (!section) return
+        const sections = chosenSections()
+        if (sections.length === 0) return
         calls
-          .deleteSection(context.page(), section.name)
+          .deleteSections(
+            context.page(),
+            sections.map(({ name }) => name),
+          )
           .then(() => clear(selection))
-          .catch(reportRefusal(`Couldn't delete ${section.name}`))
+          .catch(reportRefusal(`Couldn't delete ${nameOf(sections)}`))
       },
     },
     {
@@ -235,18 +339,12 @@ export function sectionActions(context: SectionContext): Action[] {
       command: { label: 'Copy section as PNG', icon: Copy },
       // The frame's key, which stands aside with no frame selected.
       keys: ['$mod+Shift+KeyC'],
-      enabled: () => {
-        const section = chosenSection()
-        return (
-          mode.getState().mode === 'edit' &&
-          section !== undefined &&
-          shownMembers(section, context.frames()).length > 0
-        )
-      },
-      run: () => {
-        const section = chosenSection()
-        if (section) copySection(section)
-      },
+      enabled: () =>
+        mode.getState().mode === 'edit' &&
+        drawable().length > 0 &&
+        severalRefused() === null,
+      disabledReason: severalRefused,
+      run: () => copySections(drawable()),
     },
     // The keyboard path a section's drag needs.
     ...NUDGES.flatMap(({ name, key, dx, dy }): Action[] => [

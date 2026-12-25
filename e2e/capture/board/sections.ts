@@ -30,25 +30,55 @@ export function sectionOnHome(page: Page): Promise<void> {
   ])(page)
 }
 
-/**
- * Draws marketing/states with a picked, a muted, and a current section, one
- * around each of its three frames, so each tone's strip sits beside the next.
- */
-const tonedSections = sectionsOn(
-  'marketing/states',
-  (
-    [
-      ['pick', 'picked', 'free', 0],
-      ['set-aside', 'muted', 'colors', 470],
-      ['next-round', 'current', 'sized', 940],
-    ] as const
-  ).map(([name, tone, frame, x], order) => ({
-    name,
-    box: { x: x - 24, y: -200, width: 438, height: 1068 },
-    order,
-    tone,
-    frames: [frame],
-  })),
+/** Draws marketing/states with a section around each of its three frames, left to right. */
+function aroundEach(
+  ...sections: readonly (readonly [string, SectionRecord['tone']])[]
+): (page: Page) => Promise<void> {
+  const frames = ['free', 'colors', 'sized'] as const
+  return sectionsOn(
+    'marketing/states',
+    sections.map(([name, tone], order) => ({
+      name,
+      box: { x: order * 470 - 24, y: -200, width: 438, height: 1068 },
+      order,
+      tone,
+      frames: frames.slice(order, order + 1),
+    })),
+  )
+}
+
+/** A picked, a muted, and a current section, so each tone's strip sits beside the next. */
+const tonedSections = aroundEach(
+  ['pick', 'picked'],
+  ['set-aside', 'muted'],
+  ['next-round', 'current'],
+)
+
+/** Selects a plain and a picked section of three by Shift-clicking their names. */
+const twoSectionsSelected = both(
+  aroundEach(['question', null], ['answer', 'picked'], ['next-round', null]),
+  onCanvas({ sections: ['question', 'answer'] }),
+)
+
+/** Selects both sections of webapp/home, one around each frame, for the menu that waits on its write. */
+export const homeSectionsSelected = both(
+  sectionsOn('webapp/home', [
+    {
+      name: 'desktop',
+      box: { x: -40, y: -200, width: 1510, height: 1140 },
+      order: 0,
+      tone: null,
+      frames: ['hero'],
+    },
+    {
+      name: 'phone',
+      box: { x: 1490, y: -200, width: 450, height: 1140 },
+      order: 1,
+      tone: 'picked',
+      frames: ['about'],
+    },
+  ]),
+  onCanvas({ sections: ['desktop', 'phone'] }),
 )
 
 /**
@@ -222,6 +252,18 @@ export function sectionsCases(theme: 'light' | 'dark'): CaptureCase[] {
           }),
           readyWhen('[data-section="onboarding"]'),
         ),
+      ),
+    },
+    {
+      // Two of three sections selected, a dotted line around both with corners and their count.
+      section: 'sections-selected',
+      theme,
+      route: '/p/marketing/states',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(twoSectionsSelected, readyWhen('[data-section-group]')),
       ),
     },
     {

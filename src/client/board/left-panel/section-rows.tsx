@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, PanelTop } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 
 import { RenameField } from '@/client/components/rename-field'
 import { cn } from '@/client/lib/cn'
@@ -13,13 +13,22 @@ import {
   stopSectionRename,
   useRenamingSection,
 } from '../sections/actions'
-import { selectionStore, selectSection } from '../selection'
+import {
+  sectionsOn,
+  selectionStore,
+  selectSection,
+  selectSections,
+  toggleSection,
+} from '../selection'
 import { canvasView } from '../view'
 import { reportRefusal } from './page-actions'
+import { addsOne, spanTo } from './row-pick'
 
 interface SectionRowProps {
   section: SectionRecord
   page: string
+  /** Every section the list shows, in its order, which a Shift range spans. */
+  listed: readonly string[]
   open: boolean
   onToggle: () => void
   selected: boolean
@@ -36,6 +45,7 @@ interface SectionRowProps {
 export function SectionRow({
   section,
   page,
+  listed,
   open,
   onToggle,
   selected,
@@ -45,6 +55,20 @@ export function SectionRow({
 }: SectionRowProps) {
   const renaming = useRenamingSection() === section.name
   const count = section.frames.length
+  const choose = (event: MouseEvent<HTMLButtonElement>) => {
+    if (modeStore.getState().mode !== 'edit') return
+    const { name, box } = section
+    // Read at the click, since a click just before may not have rendered yet.
+    const anchor = sectionsOn(selectionStore.getState(), page).at(-1)
+    const span = event.shiftKey ? spanTo(listed, anchor, name) : null
+    if (span) selectSections(selectionStore, page, span)
+    else if (!event.shiftKey && addsOne(event)) {
+      toggleSection(selectionStore, page, name)
+    } else selectSection(selectionStore, page, name)
+    if (sectionsOn(selectionStore.getState(), page).includes(name)) {
+      canvasView.reveal(box)
+    }
+  }
   const icon = (
     <PanelTop
       aria-hidden
@@ -105,11 +129,7 @@ export function SectionRow({
                 <button
                   type="button"
                   aria-label={`Select section ${section.name}`}
-                  onClick={() => {
-                    if (modeStore.getState().mode !== 'edit') return
-                    selectSection(selectionStore, page, section.name)
-                    canvasView.reveal(section.box)
-                  }}
+                  onClick={choose}
                   onDoubleClick={() => {
                     if (canWrite) startSectionRename(section.name)
                   }}

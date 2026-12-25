@@ -18,10 +18,10 @@ import type { Box, Point } from '../geometry/box'
 import { modeStore } from '../mode'
 import {
   type ElementKey,
+  keepOrSelectSection,
   select,
   selectElement,
   selectionStore,
-  selectSection,
   useSelection,
 } from '../selection'
 import { startFrameRename } from '../structure/actions'
@@ -96,7 +96,7 @@ interface SectionRowMenuProps {
   trigger: ReactElement
 }
 
-/** The Section menu on a layers section row, opening on the row's section selected. */
+/** The Section menu on a layers section row, opening on the selected sections where the row's is one, else on it alone. */
 export function SectionRowMenu({
   section,
   page,
@@ -108,7 +108,7 @@ export function SectionRowMenu({
     <ContextMenu
       onOpenChange={(opened) => {
         if (opened && modeStore.getState().mode === 'edit') {
-          selectSection(selectionStore, page, section.name)
+          keepOrSelectSection(selectionStore, page, section.name)
         }
       }}
       onOpenChangeComplete={keyboard.onOpenChangeComplete}

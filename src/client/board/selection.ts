@@ -42,10 +42,11 @@ export interface SelectionState {
    */
   using?: string
   /**
-   * A section on `page`, by name, selected alone with no frame. Every other
-   * setter leaves it absent, so a frame selection never carries one.
+   * The sections selected on `page`, by name, the last picked last, with no
+   * frame. Every other setter leaves it absent, so a selection never mixes the
+   * two, and it is never empty.
    */
-  section?: string
+  sections?: readonly string[]
 }
 
 export type SelectionStore = StoreApi<SelectionState>
@@ -66,7 +67,7 @@ export function select(
     element: null,
     elements: undefined,
     using: undefined,
-    section: undefined,
+    sections: undefined,
   })
 }
 
@@ -76,14 +77,63 @@ export function selectSection(
   page: string,
   section: string,
 ): void {
+  selectSections(store, page, [section])
+}
+
+/** Selects these sections on `page`, and no frame with them, or nothing for none. */
+export function selectSections(
+  store: SelectionStore,
+  page: string,
+  sections: readonly string[],
+): void {
+  if (sections.length === 0) {
+    clear(store)
+    return
+  }
   store.setState({
     page,
     frames: [],
     element: null,
     elements: undefined,
     using: undefined,
-    section,
+    sections: [...new Set(sections)],
   })
+}
+
+/** Adds a section to the selected ones or takes it out, starting over from frames or on another page. */
+export function toggleSection(
+  store: SelectionStore,
+  page: string,
+  section: string,
+): void {
+  const held = sectionsOn(store.getState(), page)
+  selectSections(
+    store,
+    page,
+    held.includes(section)
+      ? held.filter((name) => name !== section)
+      : [...held, section],
+  )
+}
+
+/** What a right-click on a section selects: it alone, unless it is one of those already selected. */
+export function keepOrSelectSection(
+  store: SelectionStore,
+  page: string,
+  section: string,
+): void {
+  if (sectionsOn(store.getState(), page).includes(section)) return
+  selectSection(store, page, section)
+}
+
+const NO_SECTIONS: readonly string[] = []
+
+/** The sections selected on `page`, the last picked last, none while another page holds the selection. */
+export function sectionsOn(
+  { page: current, sections }: SelectionState,
+  page: string,
+): readonly string[] {
+  return (current === page && sections) || NO_SECTIONS
 }
 
 /** Selects one element, and with it its frame alone, on `page`. */
@@ -98,7 +148,7 @@ export function selectElement(
     element,
     elements: [element],
     using: undefined,
-    section: undefined,
+    sections: undefined,
   })
 }
 
@@ -129,7 +179,7 @@ export function selectElements(
       ? held
       : [...held.filter((key) => key.index !== element.index), element],
     using,
-    section: undefined,
+    sections: undefined,
   })
 }
 
@@ -184,20 +234,20 @@ export function toggle(store: SelectionStore, page: string, ref: string): void {
     element: null,
     elements: undefined,
     using: undefined,
-    section: undefined,
+    sections: undefined,
   })
 }
 
 export function clear(store: SelectionStore): void {
-  const { page, frames, element, section } = store.getState()
-  if (page === null && frames.length === 0 && !element && !section) return
+  const { page, frames, element, sections } = store.getState()
+  if (page === null && frames.length === 0 && !element && !sections) return
   store.setState({
     page: null,
     frames: [],
     element: null,
     elements: undefined,
     using: undefined,
-    section: undefined,
+    sections: undefined,
   })
 }
 
@@ -225,17 +275,20 @@ export function renameSelection(
 }
 
 /**
- * Keeps only the selected frames the board still shows on the selected
- * page, so a deleted, hidden, or moved frame never stays selected.
+ * Keeps only the selected frames or sections the board still shows on the
+ * selected page, so a deleted, hidden, or moved one never stays selected.
  */
 export function pruneSelection(store: SelectionStore, board: ListResult): void {
-  const { page, frames, section } = store.getState()
+  const { page, frames, sections } = store.getState()
   if (page === null) return
   const shownPage = board.projects
     .flatMap((project) => project.pages)
     .find((candidate) => candidate.ref === page)
-  if (section !== undefined) {
-    if (!shownPage?.sections.some((held) => held.name === section)) clear(store)
+  if (sections) {
+    const kept = sections.filter((name) =>
+      shownPage?.sections.some((held) => held.name === name),
+    )
+    if (kept.length < sections.length) selectSections(store, page, kept)
     return
   }
   const shown = new Set(

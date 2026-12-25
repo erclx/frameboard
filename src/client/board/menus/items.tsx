@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactElement, type ReactNode, useRef } from 'react'
 
 import { liveKey, useCharacterKeysOn } from '@/client/actions/character-keys'
 import { keyParts } from '@/client/actions/keys'
@@ -7,6 +7,12 @@ import {
   ContextMenuItem,
   ContextMenuLabel,
 } from '@/client/components/ui/context-menu'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/client/components/ui/tooltip'
+import { cn } from '@/client/lib/cn'
 
 interface MenuRowProps {
   /** Undefined until its row registers it, which shows the item disabled. */
@@ -28,7 +34,8 @@ interface MenuRowProps {
 
 /**
  * One context menu row running an action, greyed while the action is
- * disabled, with its key drawn as one chip per part.
+ * disabled, saying why on hover where the action gives a reason, with its key
+ * drawn as one chip per part.
  */
 export function MenuRow({
   action,
@@ -43,11 +50,16 @@ export function MenuRow({
     useCharacterKeysOn(),
   )
   const parts = chips ?? (key ? keyParts(key) : [])
-  return (
+  const disabled = !action || !isEnabled(action)
+  const reason = disabled ? (action?.disabledReason?.() ?? null) : null
+  const row = (
     <ContextMenuItem
       variant={variant}
-      disabled={!action || !isEnabled(action)}
+      disabled={disabled}
       aria-keyshortcuts={keyName}
+      aria-description={reason ?? undefined}
+      // A greyed row takes no pointer, which its reason needs to show on hover.
+      className={cn(reason && 'data-disabled:pointer-events-auto')}
       onClick={() => action?.run()}
     >
       {children ?? action?.label}
@@ -66,6 +78,46 @@ export function MenuRow({
       ) : null}
     </ContextMenuItem>
   )
+  return reason === null ? row : <Reason text={reason}>{row}</Reason>
+}
+
+/**
+ * Why a greyed row is greyed, shown on hover or on the keys' focus. A menu
+ * focuses the row under the pointer and takes that focus itself as the pointer
+ * leaves, so both are ignored and the text stays under a pointer moving onto it.
+ */
+function Reason({ text, children }: { text: string; children: ReactElement }) {
+  const hovered = useRef(false)
+  const byPointer = useRef(false)
+  return (
+    <Tooltip
+      onOpenChange={(open, { reason, event, cancel }) => {
+        const byFocus = reason === 'trigger-focus'
+        if (open) {
+          if (byFocus && hovered.current) cancel()
+          else byPointer.current = !byFocus
+        } else if (byFocus && byPointer.current && leftForMenu(event)) cancel()
+      }}
+    >
+      <TooltipTrigger
+        render={children}
+        onPointerEnter={() => {
+          hovered.current = true
+        }}
+        onPointerLeave={() => {
+          hovered.current = false
+        }}
+      />
+      <TooltipContent side="right" sideOffset={6}>
+        {text}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+function leftForMenu(event: Event): boolean {
+  const to = event instanceof FocusEvent ? event.relatedTarget : null
+  return !(to instanceof Element && to.matches('[role^="menuitem"]'))
 }
 
 /** The destructive row closing a menu, Delete unless `children` words it, its key drawn as the ⌫ chip. */

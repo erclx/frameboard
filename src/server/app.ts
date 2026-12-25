@@ -226,7 +226,16 @@ export function createApp({
   )
   app.route('/', pngRoutes(root, renderFrame, renderFilmstrip))
   app.route('/', sectionPngRoutes(root, renderSection))
-  app.route('/', clipboardRoutes(root, actions.access, renderFrame, clipboard))
+  app.route(
+    '/',
+    clipboardRoutes(
+      root,
+      actions.access,
+      renderFrame,
+      renderSection,
+      clipboard,
+    ),
+  )
   if (checks) app.route('/', checkRoutes(actions.access, checks))
   if (thumbnails) app.route('/', thumbnailRoutes(root, thumbnails))
   if (preview) app.route('/', previewRoutes(root, actions.access, preview))

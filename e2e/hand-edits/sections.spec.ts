@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, type Locator, type Page, test } from '@playwright/test'
@@ -108,5 +108,60 @@ test.describe('page sections by hand', () => {
         layout().frames.mobile?.x,
       ])
       .toEqual([-40, 0, 1520])
+  })
+
+  test('moves two sections picked by Shift-click and undoes both at once', async ({
+    page,
+  }) => {
+    const file = join(board.root, 'studio/home/layout.json')
+    writeFileSync(
+      file,
+      JSON.stringify({
+        ...layout(),
+        sections: {
+          first: { x: -40, y: -200, width: 1510, height: 1140, order: 0 },
+          second: { x: 1480, y: -200, width: 470, height: 1084, order: 1 },
+        },
+      }),
+    )
+    server = await serveBoard(board.root)
+    await openAsWriter(page, server)
+    // Pressed at its left end, clear of a frame label folded into it and its buttons.
+    const nameOf = async (section: string) => {
+      const strip = await page
+        .locator(`[data-section-label="${section}"]`)
+        .boundingBox()
+      if (!strip) throw new Error('The section name has no box on screen')
+      return { x: strip.x + 6, y: strip.y + strip.height / 2 }
+    }
+    const first = await nameOf('first')
+    const second = await nameOf('second')
+    const places = () => {
+      const { frames, sections } = layout()
+      return [
+        sections?.first?.x,
+        sections?.second?.x,
+        frames.hero?.x,
+        frames.mobile?.x,
+      ]
+    }
+
+    await page.mouse.click(first.x, first.y)
+    await page.keyboard.down('Shift')
+    await page.mouse.click(second.x, second.y)
+    await page.keyboard.up('Shift')
+    await expect(page.locator('[data-section-group]')).toHaveText('2 sections')
+    await page.mouse.move(second.x, second.y)
+    await page.mouse.down()
+    await page.mouse.move(second.x + 120, second.y + 90, { steps: 8 })
+    await page.mouse.up()
+
+    await expect.poll(() => places()[0]).not.toBe(-40)
+    const by = (places()[0] ?? 0) + 40
+    expect(places()).toEqual([-40 + by, 1480 + by, by, 1520 + by])
+
+    await undo(page)
+
+    await expect.poll(places).toEqual([-40, 1480, 0, 1520])
   })
 })
