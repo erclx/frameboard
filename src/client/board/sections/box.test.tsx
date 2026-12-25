@@ -284,6 +284,17 @@ describe('SectionBoxes', () => {
     expect(name.scrollWidth).toBeGreaterThan(name.clientWidth)
   })
 
+  it('ends the tone word on an ellipsis once it fills the strip', () => {
+    const { container } = renderAt(0.035, [picked])
+    const { strip } = parts(container)
+    const word = strip.querySelector('span > span') as HTMLElement
+
+    expect(word.scrollWidth).toBeGreaterThan(word.clientWidth)
+    expect(word.getBoundingClientRect().right).toBeLessThanOrEqual(
+      strip.getBoundingClientRect().right,
+    )
+  })
+
   it('drops the count before it shortens the section name', () => {
     const { container } = renderAt(
       0.12,
