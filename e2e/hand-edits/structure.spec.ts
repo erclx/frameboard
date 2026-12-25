@@ -141,7 +141,7 @@ test.describe('page structure by hand, and its undo', () => {
     await page.waitForTimeout(500)
   }
 
-  test('renames the page on the canvas without reloading its frames', async ({
+  test('renames the page on the canvas without reloading its frames, and undo moves the route back', async ({
     page,
   }) => {
     await recordLive(page)
@@ -158,6 +158,17 @@ test.describe('page structure by hand, and its undo', () => {
     await batchHandled(page, before)
     await expect(
       page.locator(`[data-frame="studio/start/hero"] ${LIVE_PAGE}`),
+    ).toBeAttached()
+    expect(await frameSources(page)).toEqual(sources)
+    expect(await keptFrames(page)).toBe(marked)
+
+    const beforeUndo = await liveRead(page)
+    await undo(page)
+
+    await expect(page).toHaveURL(/\/p\/studio\/home$/)
+    await batchHandled(page, beforeUndo)
+    await expect(
+      page.locator(`[data-frame="studio/home/hero"] ${LIVE_PAGE}`),
     ).toBeAttached()
     expect(await frameSources(page)).toEqual(sources)
     expect(await keptFrames(page)).toBe(marked)

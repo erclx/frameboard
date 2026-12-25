@@ -26,7 +26,7 @@ async function noBrowser(): Promise<never> {
 
 const FRAMES = ['home/hero', 'home/mobile', 'pricing/plans']
 
-describe('startServer, a project renamed', () => {
+describe('startServer, a project or page renamed', () => {
   let clientDir: string
   let board: FixtureBoard
   let server: RunningServer
@@ -115,6 +115,44 @@ describe('startServer, a project renamed', () => {
     await expect
       .poll(() => new Set(reloads()), { timeout: 5000 })
       .toEqual(new Set(['atelier/home/hero']))
+  })
+
+  it('on disk sends a page rename once and reloads no frame', async () => {
+    renameSync(
+      join(board.root, 'studio/home'),
+      join(board.root, 'studio/start'),
+    )
+
+    await expect
+      .poll(stale, { timeout: 5000 })
+      .toEqual(new Set(['studio/start/hero', 'studio/start/mobile']))
+    expect(renames()).toEqual([
+      { type: 'renamed', before: 'studio/home', after: 'studio/start' },
+    ])
+    expect(reloads()).toEqual([])
+  })
+
+  it('on disk reloads no frame of a page renamed beside its project', async () => {
+    renameSync(
+      join(board.root, 'studio/home'),
+      join(board.root, 'studio/start'),
+    )
+    renameSync(join(board.root, 'studio'), join(board.root, 'atelier'))
+
+    await expect
+      .poll(stale, { timeout: 5000 })
+      .toEqual(
+        new Set([
+          'atelier/start/hero',
+          'atelier/start/mobile',
+          'atelier/pricing/plans',
+        ]),
+      )
+    expect(renames()).toEqual([
+      { type: 'renamed', before: 'studio', after: 'atelier' },
+      { type: 'renamed', before: 'atelier/home', after: 'atelier/start' },
+    ])
+    expect(reloads()).toEqual([])
   })
 
   it('by the board while a batch measures reloads only the frame that batch named', async () => {

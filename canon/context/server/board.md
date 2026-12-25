@@ -78,5 +78,5 @@ Owns the model viewer script. `viewer.ts` copies the pinned `@google/model-viewe
 - A cookie write needs the board's own `Origin`, since cookies and SameSite ignore the port and another `127.0.0.1` port would otherwise write
 - The frame route answers 404 for board records, dot-named paths, and paths leaving the project by realpath, and routes refuse a foreign `Host` and the socket a foreign `Origin`, against DNS rebinding
 - `serve` reads `FRAMEBOARD_DISPATCH` once at start, never from a board file, so a clone cannot make Send run anything, and runs it in `cmd.exe` on Windows, which expands `%VAR%` before parsing
-- `live/project-folders.ts` finds a project renamed on disk by its folder's device, inode, and birth time, so a copy then delete, or a disk keeping no birth time, reads as one gone and another come
+- `live/project-folders.ts` finds a project or page renamed on disk by its folder's device, inode, and birth time, so a copy then delete, or a disk keeping no birth time, reads as a delete and an add
 - A dispatched note lands `delivered` to the session id the route minted, so the started session's inbox never prints it again, and a command exiting 0 or still running after 2 s counts as started

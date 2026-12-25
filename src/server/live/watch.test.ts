@@ -490,6 +490,42 @@ describe('unmovedRefs', () => {
     ).toEqual([])
   })
 
+  it('drops a frame whose page and project both moved', async () => {
+    const last = await scanBoard(board.root)
+    renameSync(at('studio'), at('atelier'))
+    renameSync(at('atelier/home'), at('atelier/start'))
+    const moved = [
+      { from: at('studio'), path: at('atelier'), at: Date.now() },
+      { from: at('atelier/home'), path: at('atelier/start'), at: Date.now() },
+    ]
+
+    expect(
+      unmovedRefs(
+        ['atelier/start/hero', 'atelier/pricing/plans'],
+        await scanBoard(board.root),
+        moved,
+        last,
+      ),
+    ).toEqual([])
+  })
+
+  it('keeps a frame its folder came back to before the last board', async () => {
+    const last = await scanBoard(board.root)
+    const moved = [
+      { from: at('studio/home'), path: at('studio/start'), at: Date.now() },
+      { from: at('studio/start'), path: at('studio/home'), at: Date.now() },
+    ]
+
+    expect(
+      unmovedRefs(
+        ['studio/home/hero'],
+        await scanBoard(board.root),
+        moved,
+        last,
+      ),
+    ).toEqual(['studio/home/hero'])
+  })
+
   it('keeps a frame written after the folder moved', async () => {
     const last = await scanBoard(board.root)
     const moved = renameHome()

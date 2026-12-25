@@ -13,7 +13,7 @@ import { boardOf, frameOf, pageOf } from '@/test/board'
 import { BoardTabs } from '../start'
 import { type BoardFeed, createBoardFeed } from './feed'
 import { createHub, type LiveHub } from './hub'
-import type { Folders } from './project-folders'
+import { folderRefs, type Folders } from './project-folders'
 
 /** A tab's end of the socket, holding the board the messages make. */
 interface Tab {
@@ -46,7 +46,7 @@ describe('createBoardFeed', () => {
   let port: number
   /** The board on disk, which every scan reads. */
   let disk: ListResult
-  /** The identity of each project folder on disk, none for one left out. */
+  /** The identity of each project and page folder on disk, none for one left out. */
   let ids: Record<string, string>
   /** The renames found on disk, as the feed's caller hears them. */
   let found: [string, string][]
@@ -82,7 +82,7 @@ describe('createBoardFeed', () => {
       look: async () => {
         const board = disk
         const folders: Folders = new Map(
-          board.projects.map(({ name }) => [name, ids[name] ?? null]),
+          folderRefs(board).map((ref) => [ref, ids[ref] ?? null]),
         )
         crossing?.()
         crossing = undefined
@@ -370,6 +370,77 @@ describe('createBoardFeed', () => {
       await settled(tab)
       expect(told(tab)).toEqual(['a b'])
       expect(found).toEqual([])
+    })
+  })
+
+  describe('a page renamed', () => {
+    beforeEach(() => {
+      ids = { studio: 's', 'studio/home': 'h' }
+    })
+
+    it('is announced ahead of the patch of the push that finds it', async () => {
+      const tab = await joined()
+
+      ids = { studio: 's', 'studio/start': 'h' }
+      await push(renameOnBoard(disk, 'studio/home', 'studio/start'))
+
+      expect((await settled(tab)).slice(-2)).toEqual([
+        { type: 'renamed', before: 'studio/home', after: 'studio/start' },
+        { type: 'patch', data: { root: '/board', projects: ['studio'] } },
+      ])
+      expect(found).toEqual([['studio/home', 'studio/start']])
+    })
+
+    it('is announced once when history announces it after the push that found it', async () => {
+      const tab = await joined()
+
+      ids = { studio: 's', 'studio/start': 'h' }
+      await push(renameOnBoard(disk, 'studio/home', 'studio/start'))
+      feed.rename('studio/home', 'studio/start')
+      await push(disk)
+
+      await settled(tab)
+      expect(told(tab)).toEqual([
+        'studio/home > studio/start',
+        'studio',
+        'studio',
+      ])
+    })
+
+    it('is announced after its project when one batch finds both', async () => {
+      const tab = await joined()
+
+      ids = { atelier: 's', 'atelier/start': 'h' }
+      const after = renameOnBoard(
+        renameOnBoard(disk, 'studio', 'atelier'),
+        'atelier/home',
+        'atelier/start',
+      )
+      await push(after)
+
+      await settled(tab)
+      expect(told(tab)).toEqual([
+        'studio > atelier',
+        'atelier/home > atelier/start',
+        'atelier',
+      ])
+      expect(tab.board()).toEqual(after)
+    })
+
+    it('is announced from under the name the board gave its project last', async () => {
+      const tab = await joined()
+
+      feed.rename('studio', 'atelier')
+      const renamed = renameOnBoard(disk, 'studio', 'atelier')
+      ids = { atelier: 's', 'atelier/start': 'h' }
+      await push(renameOnBoard(renamed, 'atelier/home', 'atelier/start'))
+
+      await settled(tab)
+      expect(told(tab)).toEqual([
+        'studio > atelier',
+        'atelier/home > atelier/start',
+        'atelier',
+      ])
     })
   })
 
