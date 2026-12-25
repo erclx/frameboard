@@ -38,3 +38,38 @@ export function wheelZoom(deltaY: number, deltaMode: number): number {
 export function panEase(t: number): number {
   return 1 - (1 - t) ** 3
 }
+
+/** A page of the board or its presenter window, home being the one screen with no zoom of its own. */
+const BOARD_ROUTE = /^\/p\//
+
+const GESTURES = ['gesturestart', 'gesturechange', 'gestureend'] as const
+
+/**
+ * Keeps a pinch or a Ctrl wheel from zooming the browser on a board route.
+ * Safari sends a pinch as a gesture first and makes the wheel from one nothing
+ * cancelled, so a gesture over the canvas is left for the wheel zooming it.
+ */
+export function holdBrowserZoom(
+  target: EventTarget,
+  path: () => string,
+): () => void {
+  const holdWheel = (event: Event) => {
+    if (!(event as WheelEvent).ctrlKey || !BOARD_ROUTE.test(path())) return
+    event.preventDefault()
+  }
+  const holdGesture = (event: Event) => {
+    const { target: over } = event
+    if (over instanceof Element && over.closest('[data-canvas]')) return
+    if (BOARD_ROUTE.test(path())) event.preventDefault()
+  }
+  // Chromium reads a root listener as passive unless told, and drops its cancel.
+  const held = { capture: true, passive: false }
+  target.addEventListener('wheel', holdWheel, held)
+  for (const type of GESTURES) target.addEventListener(type, holdGesture, held)
+  return () => {
+    target.removeEventListener('wheel', holdWheel, held)
+    for (const type of GESTURES) {
+      target.removeEventListener(type, holdGesture, held)
+    }
+  }
+}

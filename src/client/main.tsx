@@ -13,6 +13,7 @@ import {
 } from './board/changes/show'
 import { armGuideLanding } from './board/guide/state'
 import { isPresenterPath } from './board/present/sync'
+import { holdBrowserZoom } from './board/wheel'
 import { markPointerFocus } from './focus/pointer-mark'
 import { registerHistoryActions } from './history/actions'
 import { noteArrival, watchAccess } from './home/rail/expect'
@@ -40,6 +41,8 @@ if (landed.searchParams.has('landing')) {
   history.replaceState(history.state, '', landed)
 }
 startBusyWatch()
+// Ahead of the first render, since the loading view already takes a pinch.
+holdBrowserZoom(window, () => window.location.pathname)
 // A frame on its own port hides its window, so its bridge pushes its keys.
 markPointerFocus(window, (iframe, onKey) => {
   const heard = subscribe(iframe, 'focus-keys', {}, onKey)
