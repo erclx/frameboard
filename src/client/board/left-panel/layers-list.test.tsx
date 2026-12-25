@@ -6,17 +6,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/client/components/ui/tooltip'
 import { liveStore } from '@/client/live/store'
+import { frameTheme, themeStore } from '@/client/theme/store'
 import type { TreeElement } from '@/shared/records/elements'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 import { frameOf } from '@/test/board'
 
+import { useBoardActions } from '../board-actions'
+import { useCompareActions } from '../changes/compare'
 import type { NestOption, OutdentOption } from '../chrome/reorder'
 import { trees } from '../element/tree'
 import type { Box } from '../geometry/box'
 import { hoverElement, hoverStore } from '../hover'
+import { useMenuActions } from '../menus/actions'
 import { modeStore } from '../mode'
 import { enteredStore, leaveFrame } from '../play/entered'
-import { clear, selectElement, selectionStore } from '../selection'
+import { useSectionActions } from '../sections/actions'
+import { clear, select, selectElement, selectionStore } from '../selection'
+import { useStructureActions } from '../structure/actions'
 import { attachCanvas } from '../view'
 import { LayersList } from './layers-list'
 import { leftTabStore } from './tab-store'
@@ -568,6 +574,123 @@ describe('a layers row picked with a modifier key', () => {
       expect(selected()).toEqual(refs('c'))
     },
   )
+})
+
+describe("a frame row's menu", () => {
+  const A = frameOf('a')
+  const B = frameOf('b')
+  const SKETCH = frameOf('sketch', { hidden: true })
+  const FRAMES = [A, B, SKETCH]
+  let detach = () => {}
+
+  beforeEach(() => {
+    liveStore.setState({ canWrite: true })
+    themeStore.setState({ choice: 'light', flipped: new Set() })
+  })
+
+  afterEach(() => {
+    detach()
+    clear(selectionStore)
+    liveStore.setState({ canWrite: false })
+    themeStore.setState({ choice: 'light', flipped: new Set() })
+  })
+
+  /** The list beside the board's registered actions, as the board screen mounts them. */
+  function Board() {
+    useBoardActions()
+    useStructureActions('studio/home', FRAMES)
+    useSectionActions('studio/home', FRAMES, [])
+    useCompareActions()
+    useMenuActions('studio/home', FRAMES, () => null)
+    return (
+      <TooltipProvider>
+        <LayersList frames={FRAMES} />
+      </TooltipProvider>
+    )
+  }
+
+  async function openMenu(name: string, selected: FrameRecord[] = []) {
+    detach = attachView().detach
+    render(<Board />)
+    act(() =>
+      select(
+        selectionStore,
+        'studio/home',
+        selected.map(({ ref }) => ref),
+      ),
+    )
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByRole('button', { name: `Select ${name}` }),
+    })
+    return within(await screen.findByRole('menu'))
+  }
+
+  type Menu = Awaited<ReturnType<typeof openMenu>>
+  const labels = (menu: Menu) =>
+    menu
+      .getAllByRole('menuitem')
+      .map((item) => item.firstChild?.textContent ?? '')
+  const live = (menu: Menu) =>
+    menu
+      .getAllByRole('menuitem')
+      .filter((item) => item.getAttribute('aria-disabled') !== 'true')
+      .map((item) => item.firstChild?.textContent ?? '')
+
+  it("lists the canvas menu's items but Add a note, led by Zoom to frame", async () => {
+    const menu = await openMenu('a')
+
+    expect(menu.getAllByRole('group')[0]).toHaveAccessibleName('Frame')
+    expect(labels(menu)).toEqual([
+      'Zoom to frame',
+      'Copy',
+      'Cut',
+      'Copy as PNG',
+      'Duplicate',
+      'Wrap in section',
+      'Rename',
+      'Resize to fit',
+      'Compare with before',
+      'Hide',
+      'Lock',
+      'Flip to dark',
+      'Delete',
+    ])
+  })
+
+  it('counts several selected frames and greys what takes one', async () => {
+    const menu = await openMenu('b', [A, B])
+
+    expect(menu.getAllByRole('group')[0]).toHaveAccessibleName('2 frames')
+    expect(live(menu)).toEqual([
+      'Zoom to frames',
+      'Copy',
+      'Cut',
+      'Copy as PNG',
+      'Duplicate',
+      'Wrap in section',
+      'Hide',
+      'Lock',
+      'Flip to dark',
+      'Delete',
+    ])
+  })
+
+  it('greys all but Rename on a hidden frame, whatever else is selected', async () => {
+    const menu = await openMenu('sketch', [A, B])
+
+    expect(menu.getAllByRole('group')[0]).toHaveAccessibleName('Frame')
+    expect(live(menu)).toEqual(['Rename'])
+  })
+
+  it('flips every selected frame off the theme of the row it opened on', async () => {
+    themeStore.setState({ flipped: new Set([B.ref]) })
+    const menu = await openMenu('b', [A, B])
+
+    await userEvent.click(menu.getByRole('menuitem', { name: 'Flip to light' }))
+
+    expect([frameTheme(A.ref), frameTheme(B.ref)]).toEqual(['light', 'light'])
+  })
 })
 
 describe('the layers search', () => {

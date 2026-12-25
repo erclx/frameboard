@@ -7,6 +7,7 @@ import { frameAt } from '../geometry/hit'
 export type MenuTarget =
   | { kind: 'element'; frame: FrameRecord; at: Point }
   | { kind: 'frame'; frame: FrameRecord; at: Point }
+  | { kind: 'section'; section: string; at: Point }
   | { kind: 'reserved'; frame: string; at: Point }
   | { kind: 'canvas'; at: Point }
 
@@ -23,7 +24,8 @@ export interface SelectedElement {
 }
 
 /**
- * What a right-click lands on, the selected element, else the topmost frame or
+ * What a right-click lands on, the section whose name draws there, else the
+ * selected element, else the topmost frame or
  * its label strip, else a reserved box, else empty canvas.
  */
 export function menuTarget(
@@ -32,7 +34,9 @@ export function menuTarget(
   zoom: number,
   element: SelectedElement | null,
   reserved: readonly ReservedBox[] = [],
+  section: string | null = null,
 ): MenuTarget {
+  if (section !== null) return { kind: 'section', section, at }
   const holder = element
     ? frames.find((frame) => frame.ref === element.frame && !frame.hidden)
     : undefined

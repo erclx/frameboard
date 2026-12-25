@@ -233,6 +233,72 @@ describe('CanvasMenu', () => {
     })
   })
 
+  describe("on a section's name", () => {
+    const FLOW = {
+      name: 'flow',
+      box: { x: 400, y: 400, width: 700, height: 300 },
+      order: 0,
+      tone: null,
+      frames: ['d'],
+    }
+    const D = frameOf('d', { box: { x: 600, y: 450, width: 100, height: 100 } })
+    const SECTIONED = { ...pageOf([A, B, D]), sections: [FLOW] }
+
+    /** Opens the menu on the name, with frame `a` selected before it. */
+    async function openOnName(page: PageRecord = SECTIONED) {
+      receiveBoard(liveStore, boardOf(page))
+      render(<Board page={page} />)
+      act(() => select(selectionStore, page.ref, [A.ref]))
+      const name = document.querySelector('[data-section-label="flow"]')
+      if (!name) throw new Error('no section name')
+      const box = name.getBoundingClientRect()
+      rightClick({ x: box.left + 4, y: box.top + box.height / 2 })
+      return within(await screen.findByRole('menu'))
+    }
+
+    it('opens the Section menu with the section selected', async () => {
+      const menu = await openOnName()
+
+      expect(menu.getAllByRole('group')[0]).toHaveAccessibleName('Section')
+      expect(
+        menu.getAllByRole('menuitem').map((item) => item.textContent),
+      ).toEqual([
+        IS_MAC ? 'Zoom to section⇧2' : 'Zoom to sectionShift2',
+        IS_MAC ? 'Copy as PNG⇧⌘C' : 'Copy as PNGCtrlShiftC',
+        'RenameF2',
+        'Delete section⌫',
+      ])
+      expect(selectionStore.getState()).toMatchObject({
+        frames: [],
+        section: 'flow',
+      })
+    })
+
+    it('opens it over a frame drawn at the name', async () => {
+      const over = { ...D, box: { ...FLOW.box, height: 100 } }
+
+      const menu = await openOnName({
+        ...SECTIONED,
+        frames: [A, B, over],
+      })
+
+      expect(menu.getAllByRole('group')[0]).toHaveAccessibleName('Section')
+    })
+
+    it('greys Zoom and Copy as PNG while every frame in it is hidden', async () => {
+      const menu = await openOnName({
+        ...SECTIONED,
+        frames: [A, B, { ...D, hidden: true }],
+      })
+
+      expect(
+        menu
+          .getAllByRole('menuitem')
+          .map((item) => item.getAttribute('aria-disabled')),
+      ).toEqual(['true', 'true', null, null])
+    })
+  })
+
   describe.each(['light', 'dark'])('in the %s theme', (theme) => {
     beforeEach(() => {
       document.documentElement.classList.toggle('dark', theme === 'dark')

@@ -6,7 +6,6 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuGroup,
-  ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@/client/components/ui/context-menu'
 import { liveStore, useLive } from '@/client/live/store'
@@ -17,7 +16,6 @@ import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 import { reservedOn } from '../claims/reservations'
 import type { Box, Point } from '../geometry/box'
 import { modeStore } from '../mode'
-import { startSectionRename } from '../sections/actions'
 import {
   type ElementKey,
   select,
@@ -28,16 +26,8 @@ import {
 } from '../selection'
 import { startFrameRename } from '../structure/actions'
 import { menuPlace } from './actions'
-import { ElementItems } from './canvas'
-import { DeleteRow, MenuRow, MenuTitle } from './items'
-
-const FRAME_IDS = [
-  'view.zoomToSelection',
-  'frame.duplicate',
-  'frame.hide',
-  'frame.lock',
-  'frame.delete',
-] as const
+import { ElementItems, FrameItems, SectionItems } from './canvas'
+import { MenuRow, MenuTitle } from './items'
 
 interface FrameRowMenuProps {
   frame: FrameRecord
@@ -48,18 +38,16 @@ interface FrameRowMenuProps {
 }
 
 /**
- * A layers frame row's menu, selecting the row's frame first. A hidden frame
- * does not select, so its selection items grey rather than act on another one.
+ * A layers frame row's menu, the canvas Frame menu on the row's frame, which
+ * opening selects. A hidden frame does not select, so its items grey rather
+ * than act on another one, Rename aside.
  */
 export function FrameRowMenu({ frame, page, trigger }: FrameRowMenuProps) {
-  const actions = useActions(FRAME_IDS)
   const held = useSelection(
     (state) =>
       state.page === page && !state.element && state.frames.includes(frame.ref),
   )
-  const [zoom, duplicate, hide, lock, remove] = held
-    ? actions
-    : actions.map(() => undefined)
+  const several = useSelection((state) => state.frames.length > 1) && held
   const canWrite = useLive((state) => state.canWrite)
   const content = useRef<HTMLDivElement>(null)
   const keyboard = useKeyboardOpen(content)
@@ -68,12 +56,14 @@ export function FrameRowMenu({ frame, page, trigger }: FrameRowMenuProps) {
     label: 'Rename',
     group: 'frame',
     palette: false,
-    enabled: () => canWrite && modeStore.getState().mode === 'edit',
+    enabled: () => canWrite && modeStore.getState().mode === 'edit' && !several,
     run: () => startFrameRename(frame.ref, 'layers'),
   }
   return (
     <ContextMenu
       onOpenChange={(opened) => {
+        // Flip to light or dark reads the frame the menu opened on.
+        if (opened) menuPlace.setState({ at: null, frame: frame.ref })
         if (!opened || frame.hidden || modeStore.getState().mode !== 'edit') {
           return
         }
@@ -82,28 +72,18 @@ export function FrameRowMenu({ frame, page, trigger }: FrameRowMenuProps) {
           select(selectionStore, page, [frame.ref])
         }
       }}
-      onOpenChangeComplete={keyboard.onOpenChangeComplete}
+      onOpenChangeComplete={(opened) => {
+        keyboard.onOpenChangeComplete(opened)
+        if (!opened) menuPlace.setState({ at: null, frame: null })
+      }}
     >
       <ContextMenuTrigger render={trigger} onKeyDown={keyboard.onKeyDown} />
-      <ContextMenuContent ref={content} className="w-55">
-        <ContextMenuGroup>
-          <MenuTitle>Frame in layers</MenuTitle>
-          <MenuRow action={zoom}>Zoom to frame</MenuRow>
-          <MenuRow action={rename} />
-          <MenuRow action={duplicate}>Duplicate</MenuRow>
-          <MenuRow action={hide}>Hide</MenuRow>
-          <MenuRow action={lock}>
-            {lock?.checked?.() ? 'Unlock' : 'Lock'}
-          </MenuRow>
-        </ContextMenuGroup>
-        <ContextMenuSeparator />
-        <DeleteRow action={remove} />
+      <ContextMenuContent ref={content} className="w-[236px]">
+        <FrameItems row={{ held, rename }} />
       </ContextMenuContent>
     </ContextMenu>
   )
 }
-
-const SECTION_IDS = ['section.delete'] as const
 
 interface SectionRowMenuProps {
   section: SectionRecord
@@ -113,28 +93,14 @@ interface SectionRowMenuProps {
   trigger: ReactElement
 }
 
-/**
- * The Section menu on a layers section row, opening on the row's section
- * selected. Rename opens the row's field, and Delete takes the box and keeps
- * every frame it held.
- */
+/** The Section menu on a layers section row, opening on the row's section selected. */
 export function SectionRowMenu({
   section,
   page,
   trigger,
 }: SectionRowMenuProps) {
-  const [remove] = useActions(SECTION_IDS)
-  const canWrite = useLive((state) => state.canWrite)
   const content = useRef<HTMLDivElement>(null)
   const keyboard = useKeyboardOpen(content)
-  const rename: Action = {
-    id: 'layers.renameSection',
-    label: 'Rename',
-    group: 'section',
-    palette: false,
-    enabled: () => canWrite && modeStore.getState().mode === 'edit',
-    run: () => startSectionRename(section.name),
-  }
   return (
     <ContextMenu
       onOpenChange={(opened) => {
@@ -146,12 +112,7 @@ export function SectionRowMenu({
     >
       <ContextMenuTrigger render={trigger} onKeyDown={keyboard.onKeyDown} />
       <ContextMenuContent ref={content} className="w-55">
-        <ContextMenuGroup>
-          <MenuTitle>Section</MenuTitle>
-          <MenuRow action={rename} />
-        </ContextMenuGroup>
-        <ContextMenuSeparator />
-        <DeleteRow action={remove} />
+        <SectionItems />
       </ContextMenuContent>
     </ContextMenu>
   )

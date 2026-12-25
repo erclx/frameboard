@@ -2,7 +2,7 @@ import { pointer } from 'd3-selection'
 import { zoomTransform } from 'd3-zoom'
 import { type ReactElement, type RefObject, useState } from 'react'
 
-import { isEnabled, useActions } from '@/client/actions/registry'
+import { type Action, isEnabled, useActions } from '@/client/actions/registry'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -19,11 +19,13 @@ import { CREATE_ACTION } from '../components/actions'
 import { UNWRAP_ACTION } from '../element/actions'
 import { treeOf } from '../element/tree'
 import { up } from '../element/walk'
+import { topmost } from '../geometry/gestures'
 import { selectedElementBoxAt } from '../geometry/hit'
 import {
   select,
   selectedElements,
   selectionStore,
+  selectSection,
   useSelection,
 } from '../selection'
 import { menuPlace } from './actions'
@@ -46,6 +48,7 @@ interface CanvasMenuProps {
 const WIDTH: Record<MenuTarget['kind'], string> = {
   frame: 'w-55',
   element: 'w-[230px]',
+  section: 'w-55',
   canvas: 'w-[210px]',
   reserved: 'w-[210px]',
 }
@@ -81,6 +84,8 @@ export function CanvasMenu({
         frame: claim.frame,
         box: claim.box,
       })),
+      topmost(drawn, '[data-section-label]', event)?.dataset.sectionLabel ??
+        null,
     )
   }
 
@@ -106,12 +111,15 @@ export function CanvasMenu({
               select(selectionStore, page, [landed.frame.ref])
             }
           }
+          if (landed.kind === 'section') {
+            selectSection(selectionStore, page, landed.section)
+          }
           menuPlace.setState({
             at: landed.at,
             frame:
-              landed.kind === 'canvas' || landed.kind === 'reserved'
-                ? null
-                : landed.frame.ref,
+              landed.kind === 'frame' || landed.kind === 'element'
+                ? landed.frame.ref
+                : null,
           })
           setTarget(landed)
         }}
@@ -119,6 +127,7 @@ export function CanvasMenu({
       <ContextMenuContent className={target ? WIDTH[target.kind] : undefined}>
         {target?.kind === 'frame' ? <FrameItems /> : null}
         {target?.kind === 'element' ? <ElementItems noteable /> : null}
+        {target?.kind === 'section' ? <SectionItems /> : null}
         {target?.kind === 'canvas' ? <CanvasItems /> : null}
         {target?.kind === 'reserved' ? (
           <ReservedItems frame={target.frame} />
@@ -149,6 +158,7 @@ function ReservedItems({ frame }: { frame: string }) {
 }
 
 const FRAME_IDS = [
+  'view.zoomToSelection',
   'frame.copy',
   'frame.cut',
   'frame.copyPng',
@@ -165,8 +175,23 @@ const FRAME_IDS = [
   'frame.delete',
 ] as const
 
-function FrameItems() {
+/** What a layers row changes in the Frame menu. */
+interface FrameRow {
+  /** Whether the row's frame is selected, which a hidden one never is, greying every item acting on the selection. */
+  held: boolean
+  /** Opens the name field on the row, where the canvas opens the inspector's. */
+  rename: Action
+}
+
+/**
+ * The Frame menu's items. One opened from a layers `row` leads with Zoom to
+ * frame and leaves out Add a note, which needs the point the canvas was
+ * clicked at.
+ */
+export function FrameItems({ row }: { row?: FrameRow }) {
+  const actions = useActions(FRAME_IDS)
   const [
+    zoom,
     copy,
     cut,
     copyPng,
@@ -181,33 +206,67 @@ function FrameItems() {
     lock,
     flip,
     remove,
-  ] = useActions(FRAME_IDS)
+  ] = !row || row.held ? actions : actions.map(() => undefined)
   // Counted as the selection's size chip counts them.
-  const count = useSelection((state) => state.frames.length)
+  const selected = useSelection((state) => state.frames.length)
+  const count = !row || row.held ? selected : 1
   return (
     <>
       <ContextMenuGroup>
         <MenuTitle>{count > 1 ? `${count} frames` : 'Frame'}</MenuTitle>
+        {row ? (
+          <MenuRow action={zoom}>
+            {count > 1 ? 'Zoom to frames' : 'Zoom to frame'}
+          </MenuRow>
+        ) : null}
         <MenuRow action={copy}>Copy</MenuRow>
         <MenuRow action={cut}>Cut</MenuRow>
         <MenuRow action={copyPng}>Copy as PNG</MenuRow>
         <MenuRow action={duplicate}>Duplicate</MenuRow>
         <MenuRow action={wrap}>Wrap in section</MenuRow>
-        <MenuRow action={rename}>Rename</MenuRow>
+        <MenuRow action={row?.rename ?? rename} binding={rename?.keys?.[0]}>
+          Rename
+        </MenuRow>
         <MenuRow action={fit}>Resize to fit</MenuRow>
         <MenuRow action={compare}>Compare with before</MenuRow>
-        <MenuRow action={note} binding={noteTool?.keys?.[0]}>
-          Add a note
-        </MenuRow>
+        {row ? null : (
+          <MenuRow action={note} binding={noteTool?.keys?.[0]}>
+            Add a note
+          </MenuRow>
+        )}
       </ContextMenuGroup>
       <ContextMenuSeparator />
       <ContextMenuGroup>
         <MenuRow action={hide}>Hide</MenuRow>
         <MenuRow action={lock}>{lock?.checked?.() ? 'Unlock' : 'Lock'}</MenuRow>
-        <MenuRow action={flip} />
+        <MenuRow action={flip}>{flip?.label ?? 'Flip frame theme'}</MenuRow>
       </ContextMenuGroup>
       <ContextMenuSeparator />
       <DeleteRow action={remove} />
+    </>
+  )
+}
+
+const SECTION_IDS = [
+  'view.zoomToSelection',
+  'section.copyPng',
+  'section.rename',
+  'section.delete',
+] as const
+
+/** The Section menu's items, the same from a section's name on the canvas and its layers row. */
+export function SectionItems() {
+  const [zoom, copyPng, rename, remove] = useActions(SECTION_IDS)
+  return (
+    <>
+      <ContextMenuGroup>
+        <MenuTitle>Section</MenuTitle>
+        <MenuRow action={zoom}>Zoom to section</MenuRow>
+        <MenuRow action={copyPng}>Copy as PNG</MenuRow>
+        <MenuRow action={rename}>Rename</MenuRow>
+      </ContextMenuGroup>
+      <ContextMenuSeparator />
+      <DeleteRow action={remove}>Delete section</DeleteRow>
     </>
   )
 }
