@@ -172,17 +172,6 @@ export function drawnAt(
   return null
 }
 
-/** The frame whose findings badge sits under a screen point, null when none does. */
-export function badgeAt(
-  layer: ParentNode,
-  point: { clientX: number; clientY: number },
-): string | null {
-  return (
-    drawnAt(layer, '[data-findings-badge]', point)?.dataset.findingsBadge ??
-    null
-  )
-}
-
 /** The outlines a press takes, leaving out a locked element's and a group's holding one. */
 const PRESSED = ':not([data-element-locked])'
 
@@ -325,6 +314,28 @@ export function frameAt(
     if (hit) return frame
   }
   return null
+}
+
+/**
+ * The frame whose label a section's strip leaves in reach at a point on it,
+ * skipping each frame whose body lies there, since the strip draws over it.
+ */
+export function labelUnderStrip(
+  frames: readonly FrameRecord[],
+  point: Point,
+  zoom: number,
+): FrameRecord | null {
+  const clear = frames.filter(
+    (frame) =>
+      !drawnBoxes(frame).some(
+        ({ x, y, width, height }) =>
+          point.x >= x &&
+          point.x <= x + width &&
+          point.y >= y &&
+          point.y <= y + height,
+      ),
+  )
+  return frameAt(clear, point, zoom)
 }
 
 /** The shown frames a marquee rectangle touches, by their own box or a linked one, in the order given. */

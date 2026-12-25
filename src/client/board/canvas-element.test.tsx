@@ -5,13 +5,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { IS_MAC } from '@/client/actions/keys'
 import { EDITING } from '@/shared/frame-bridge/messages'
-import type { PageRecord } from '@/shared/records/list'
+import type { PageRecord, SectionRecord } from '@/shared/records/list'
 import { frameOf, pageOf } from '@/test/board'
 
 import { request } from './bridge/channel'
 import { shownHashOf } from './bridge/shown'
 import { Canvas } from './canvas'
-import { trees } from './element/tree'
+import { pickAtDepth, pickBelow } from './element/pick'
+import { readTree, trees } from './element/tree'
 import { modeStore } from './mode'
 import { clear, selectElement, selectionStore } from './selection'
 
@@ -30,7 +31,7 @@ describe('double-clicking an element in a frame', () => {
   const BODY = '<div style="padding:40px"><h1 style="margin:0">Hello</h1></div>'
 
   /** The card frame drawn on the canvas, showing BODY at HASH with its tree held. */
-  async function renderCard() {
+  async function renderCard(sections: SectionRecord[] = []) {
     trees.store.setState({
       byRef: {
         [CARD.ref]: {
@@ -65,10 +66,11 @@ describe('double-clicking an element in a frame', () => {
         },
       },
     })
-    const { container } = renderCanvas(pageOf([CARD]))
+    const { container } = renderCanvas({ ...pageOf([CARD]), sections })
     const drawn = container.querySelector(`[data-frame="${CARD.ref}"]`)
     const hit = container.querySelector<HTMLElement>('[data-hit-layer]')
-    if (!drawn || !hit) throw new Error('no drawn frame')
+    const layer = container.querySelector<HTMLElement>('[data-layer]')
+    if (!drawn || !hit || !layer) throw new Error('no drawn frame')
     // The frame comes live a moment after it draws, and shows BODY in place of its file.
     await expect.poll(() => drawn.querySelector('iframe')).not.toBeNull()
     const iframe = drawn.querySelector('iframe')
@@ -86,7 +88,7 @@ describe('double-clicking an element in a frame', () => {
     if (!heading) throw new Error('the frame shows no heading')
     // The board picks only once it heard these bytes announced, which can trail the heading.
     await expect.poll(() => shownHashOf(iframe)).toBe(HASH)
-    return { drawn: drawn.getBoundingClientRect(), hit, heading }
+    return { drawn: drawn.getBoundingClientRect(), hit, heading, layer }
   }
 
   /** A press and a release at the point, `detail` counting the clicks, as a mouse sends them. */
@@ -157,6 +159,36 @@ describe('double-clicking an element in a frame', () => {
 
     await expect.poll(() => selectionStore.getState().element?.index).toBe(4)
     expect(heading.hasAttribute(EDITING)).toBe(false)
+  })
+
+  it("steps into nothing under a section's strip", async () => {
+    // Its strip ends at 60, over the heading.
+    const flow: SectionRecord = {
+      name: 'flow',
+      box: { x: 0, y: 60, width: 400, height: 600 },
+      order: 0,
+      tone: null,
+      frames: [],
+    }
+    const { drawn, hit, layer } = await renderCard([flow])
+    const scale = drawn.width / CARD.box.width
+    const at = {
+      clientX: drawn.left + 60 * scale,
+      clientY: drawn.top + 50 * scale,
+    }
+
+    doubleClick(hit, at)
+
+    // The frame answers in order, so a step the double-click started would select before this one returns.
+    const point = { x: 60, y: 50 }
+    const clicked = await pickAtDepth(layer, [CARD], point, null, readTree)
+    const below =
+      clicked && (await pickBelow(layer, [CARD], point, clicked, readTree))
+    expect(below?.index).toBe(4)
+    expect(selectionStore.getState()).toMatchObject({
+      section: 'flow',
+      frames: [],
+    })
   })
 
   it('opens a selected text for typing on a double-click', async () => {

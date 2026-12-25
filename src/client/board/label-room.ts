@@ -43,14 +43,14 @@ export function markCrowded(
   }
 }
 
-/** The toned section a frame's label folds into, and the board room above the label inside it. */
+/** The section a frame's label folds into, and the board room above the label inside it. */
 export interface Fold {
   section: string
   room: number
 }
 
 /**
- * The room between each toned section's edge and the top of each frame it
+ * The room between each section's edge and the top of each frame it
  * holds, device body included, since the label sits on top of the body.
  */
 export function foldRooms(
@@ -58,11 +58,10 @@ export function foldRooms(
     FrameRecord,
     'ref' | 'name' | 'box' | 'widths' | 'device' | 'showDevice'
   >[],
-  sections: readonly Pick<SectionRecord, 'name' | 'box' | 'tone' | 'frames'>[],
+  sections: readonly Pick<SectionRecord, 'name' | 'box' | 'frames'>[],
 ): Map<string, Fold> {
   const folds = new Map<string, Fold>()
   for (const section of sections) {
-    if (!section.tone) continue
     for (const frame of frames) {
       if (!section.frames.includes(frame.name)) continue
       const top = drawnExtent(frame.box, frame.widths, frame).y
@@ -74,7 +73,7 @@ export function foldRooms(
 
 /**
  * Marks each label that would cross its section's edge `data-label-folded`,
- * `alone` or `shared` with others, returning each ribbon's frames. It writes
+ * `alone` or `shared` with others, returning each strip's frames. It writes
  * attributes alone, so the zoom handler calls it every gesture frame.
  */
 export function markFolded(
@@ -105,7 +104,7 @@ export function markHovered(layer: ParentNode, ref: string | null): void {
   for (const element of layer.querySelectorAll<HTMLElement>('[data-frame]')) {
     element.toggleAttribute('data-label-hover', element.dataset.frame === ref)
   }
-  // A folded label's controls ride its ribbon part, which shows them on the same mark.
+  // A folded label's controls ride its strip part, which shows them on the same mark.
   for (const element of layer.querySelectorAll<HTMLElement>(
     '[data-ribbon-fold]',
   )) {

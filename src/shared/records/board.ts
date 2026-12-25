@@ -134,7 +134,7 @@ export function speakerNotesOf(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value : null
 }
 
-/** The marks a section's ribbon carries, a design round's pick, the one under work, or one set aside. */
+/** The marks a section's name strip carries, a design round's pick, the one under work, or one set aside. */
 export const SECTION_TONES = ['picked', 'current', 'muted'] as const
 
 export type SectionTone = (typeof SECTION_TONES)[number]
@@ -146,8 +146,8 @@ export const sectionEntrySchema = z.looseObject({
   width: z.int().min(1),
   height: z.int().min(1),
   order: z.int().min(0),
-  // The ribbon the board draws above the section's top edge, absent for none. A
-  // value no reader knows parses as written and reads as none.
+  // The tone on the section's name strip, absent for a plain one. A value no
+  // reader knows parses as written and reads as none.
   tone: z.unknown().optional(),
 })
 

@@ -129,7 +129,7 @@ const member = (
   ...extra,
 })
 
-const toned = (
+const holding = (
   name: string,
   y: number,
   frames: string[],
@@ -138,7 +138,10 @@ const toned = (
 
 describe('foldRooms', () => {
   it('measures the room from the section edge down to its frame', () => {
-    const folds = foldRooms([member('hero', 200)], [toned('flow', 0, ['hero'])])
+    const folds = foldRooms(
+      [member('hero', 200)],
+      [holding('flow', 0, ['hero'])],
+    )
 
     expect(folds.get('hero')).toEqual({ section: 'flow', room: 200 })
   })
@@ -146,23 +149,23 @@ describe('foldRooms', () => {
   it('measures to the top of a device body, where the label sits', () => {
     const folds = foldRooms(
       [member('hero', 200, { showDevice: true, device: 'laptop' })],
-      [toned('flow', 0, ['hero'])],
+      [holding('flow', 0, ['hero'])],
     )
 
     expect(folds.get('hero')?.room).toBeLessThan(200)
   })
 
-  it('leaves out a frame in a section with no tone, which keeps its label', () => {
+  it('measures a frame in a section with no tone, whose strip carries it too', () => {
     const folds = foldRooms(
       [member('hero', 200)],
-      [toned('flow', 0, ['hero'], null)],
+      [holding('flow', 0, ['hero'], null)],
     )
 
-    expect(folds.has('hero')).toBe(false)
+    expect(folds.get('hero')).toEqual({ section: 'flow', room: 200 })
   })
 
   it('leaves out a frame no section holds', () => {
-    const folds = foldRooms([member('hero', 200)], [toned('flow', 0, [])])
+    const folds = foldRooms([member('hero', 200)], [holding('flow', 0, [])])
 
     expect(folds.has('hero')).toBe(false)
   })

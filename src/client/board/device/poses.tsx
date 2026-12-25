@@ -1,12 +1,15 @@
 import { RotateCcw } from 'lucide-react'
 
 import { cn } from '@/client/lib/cn'
+import { useLive } from '@/client/live/store'
 import { type Structure, structure } from '@/client/live/structure'
-import { type Pose, POSES, type Turn } from '@/shared/frame-device'
+import { BEZELS, type Pose, POSES, type Turn } from '@/shared/frame-device'
+import type { FrameRecord } from '@/shared/records/list'
 
 import { reportRefusal } from '../left-panel/page-actions'
+import { useMode } from '../mode'
 import { canvasView } from '../view'
-import { rotateFrame } from './turn'
+import { rotateFrame, showsDeviceBar, turnRefusal } from './turn'
 
 /** The screen pixels the bar takes below a device's body, its gap included, which chrome under it stands past. */
 export const POSE_BAR_ROOM = 40
@@ -18,6 +21,40 @@ const BAR_GROUP =
   'flex gap-0.5 rounded-[10px] bg-card p-[3px] shadow-[0_0_0_1px_var(--border),0_4px_14px_rgba(0,0,0,.14)]'
 const BAR_BUTTON =
   'flex items-center gap-[5px] rounded-[7px] px-[9px] py-1 text-[10.5px] leading-[14px] font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+/**
+ * The bar under the one selected frame's device, its poses for a foldable and
+ * Rotate for a tab that can write, inside a box drawn at the frame's own.
+ */
+export function DeviceBar({ frame }: { frame: FrameRecord }) {
+  const playing = useMode((state) => state.mode === 'play')
+  const canWrite = useLive((state) => state.canWrite)
+  const { ref, name, device, pose, turn } = frame
+  if (playing || !device || !showsDeviceBar(device)) return null
+  const below = BEZELS[device].bottom
+  const off = turnRefusal(frame)
+  if (device === 'foldable') {
+    return pose ? (
+      <PoseButtons
+        frameRef={ref}
+        name={name}
+        pose={pose}
+        below={below}
+        off={frame.locked ? `Unlock ${name} to fold it` : undefined}
+        rotate={canWrite ? { turn, off } : undefined}
+      />
+    ) : null
+  }
+  return canWrite ? (
+    <RotateButtons
+      frameRef={ref}
+      name={name}
+      turn={turn}
+      below={below}
+      off={off}
+    />
+  ) : null
+}
 
 /** The bar's Rotate button, which the Play banner and the present bar draw in their own colors. */
 export function RotateLabel() {

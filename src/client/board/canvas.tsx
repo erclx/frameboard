@@ -62,8 +62,8 @@ import { turnInPlace } from './element/turn'
 import { writeText } from './element/write-text'
 import { Frame, LabelRename } from './frame'
 import { useGeometryActions } from './geometry/actions'
-import { attachGestures } from './geometry/gestures'
-import { drawnAt, frameAt } from './geometry/hit'
+import { attachGestures, sectionStripAt } from './geometry/gestures'
+import { drawnAt, frameAt, labelUnderStrip } from './geometry/hit'
 import { SelectionOverlay } from './geometry/overlay'
 import { followPending, withDrawn } from './geometry/write'
 import { GuideCard } from './guide/card'
@@ -284,7 +284,7 @@ export function Canvas({
     const layer = layerRef.current
     if (viewport && layer) markCrowded(layer, rooms, zoomTransform(viewport).k)
   }, [rooms])
-  // Read the same way, folding a label that would cross its toned section's edge into the ribbon.
+  // Read the same way, folding a label that would cross its section's edge into the strip.
   const folds = useMemo(
     () => foldRooms(frames, page.sections),
     [frames, page.sections],
@@ -570,7 +570,11 @@ export function Canvas({
         { deep },
       ),
     )
-    const pointAt = (event: PointerEvent, at: { x: number; y: number }) => {
+    const pointAt = (
+      event: PointerEvent,
+      at: { x: number; y: number },
+      onStrip: boolean,
+    ) => {
       const { mode, tool, spacePan } = modeStore.getState()
       const picks =
         mode === 'edit' &&
@@ -578,7 +582,7 @@ export function Canvas({
         !spacePan &&
         event.buttons === 0 &&
         event.pointerType !== 'touch'
-      // The label strip and the canvas pick no element, so they mark none.
+      // A label, a section's strip, and the canvas pick no element, so they mark none.
       const body = withDrawn(framesRef.current).some(
         ({ box, hidden }) =>
           !hidden &&
@@ -587,7 +591,7 @@ export function Canvas({
           at.y >= box.y &&
           at.y <= box.y + box.height,
       )
-      resting = picks && body ? { at, deep: modHeld(event) } : null
+      resting = picks && body && !onStrip ? { at, deep: modHeld(event) } : null
       if (resting) pointing.move(resting.at, resting.deep)
       else pointing.clear()
     }
@@ -615,10 +619,15 @@ export function Canvas({
       if (hoveredFrame && railReach(hoveredFrame, event)) return
       const transform = zoomTransform(viewport)
       const [x, y] = transform.invert(pointer(event, viewport))
-      pointAt(event, { x, y })
-      // A label folded into a ribbon hovers its frame from there.
+      // A section's strip takes a press in Edit, and in Play one enters the frame under it.
+      const onStrip =
+        modeStore.getState().mode === 'edit' &&
+        sectionStripAt(layer, event) !== undefined
+      pointAt(event, { x, y }, onStrip)
+      const hit = onStrip ? labelUnderStrip : frameAt
+      // A label folded into a strip hovers its frame from there.
       hover(
-        frameAt(withDrawn(framesRef.current), { x, y }, transform.k)?.ref ??
+        hit(withDrawn(framesRef.current), { x, y }, transform.k)?.ref ??
           drawnAt(layer, '[data-ribbon-fold]', event)?.dataset.ribbonFold ??
           null,
       )
@@ -908,6 +917,8 @@ export function Canvas({
       return
     // A handle's double-click is the gesture's, as an edge's hugs its axis.
     if (cursorAtRef.current?.(event)) return
+    // A section's strip covers what lies under it, so nothing there is stepped into.
+    if (sectionStripAt(layer, event) !== undefined) return
     const held = pressedOn.current
     // Its own clicks' picks yield to the step, so they never land after it.
     dropPicksRef.current?.()
@@ -1067,6 +1078,7 @@ export function Canvas({
                     claim={claims?.[frame.ref]}
                     unseen={frame.ref in unseen}
                     muted={muted}
+                    sectionRoom={folds.get(frame.ref)?.room}
                   />
                   <LinkedBoxes
                     frame={frame}

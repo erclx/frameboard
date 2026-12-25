@@ -16,6 +16,7 @@ import { editingCases } from './editing'
 import { HOME_BUNDLE_CASES, homeCases } from './home'
 import { inspectorCases } from './inspector'
 import { menusCases } from './menus'
+import { sectionsCases } from './sections'
 import { serversCases } from './servers'
 import { settingsCases } from './settings'
 import { SERVED_BOARD } from './setup'
@@ -28,6 +29,7 @@ const CASES: CaptureCase[] = [
     ...accessCases(theme),
     ...canvasCases(theme),
     ...editingCases(theme),
+    ...sectionsCases(theme),
     ...agentCases(theme),
     ...inspectorCases(theme),
     ...menusCases(theme),

@@ -92,7 +92,7 @@ export async function renameSection(
   return sectionRecord(root, page, newName)
 }
 
-/** Sets the ribbon the section draws, or removes the key for none, keeping every other key. */
+/** Sets the tone on the section's name strip, or removes the key for none, keeping every other key. */
 export async function setSectionTone(
   root: string,
   pageRef: string,

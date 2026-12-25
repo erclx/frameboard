@@ -29,10 +29,10 @@ Owns the board screen and canvas, with `mode.ts` holding Edit, Play, the tool, H
 
 ### `src/client/board/sections/`
 
-Owns a page's sections on the canvas, apart from `left-panel/section.tsx`, the panel's heading. A frame label that would cross a toned section's edge folds into its ribbon with the findings badge, which the zoom handler publishes per section through `folds.ts`.
+Owns a page's sections on the canvas, apart from `left-panel/section.tsx`, the panel's heading. A frame label that would cross its section's edge folds into the section's strip with the findings badge, which the zoom handler publishes per section through `folds.ts`.
 
-- `box.tsx` draws each section under every frame as a faint plate, its name in the top left, or a tone's ribbon on top of its edge outside the box, and Edit dims a muted one's frames
-- The name, or a toned section's ribbon, is the box's one handle, and the rest of the plate is bare canvas to a press, so a marquee across a section stays free
+- `box.tsx` draws each section under every frame as a faint plate, its name on a strip above the edge that covers any frame it crosses, and Edit dims a muted one's frames
+- The strip is the box's one handle, taking a press, hover, or double-click ahead of what it covers, and the rest of the plate is bare canvas to a press, so a marquee across a section stays free
 - `actions.ts` registers Wrap in section on `$mod+Alt+KeyG`, rename on F2, delete on Delete, the arrow nudges, and the Section tool
 - A wrap pads each selected frame's drawn extent, device body and linked widths included, by 40, with 200 on top. Delete keeps every frame.
 - The Section tool, Shift+S, draws a section at a dragged box or at 800 by 600 on a click, then selects it and returns to Move

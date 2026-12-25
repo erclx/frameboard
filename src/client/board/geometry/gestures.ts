@@ -90,7 +90,6 @@ import {
 } from './draw'
 import type { BodyRead, Gesture, Mark } from './gesture-kinds'
 import {
-  badgeAt,
   cornerAt,
   drawnAt,
   frameAt,
@@ -483,14 +482,18 @@ export function attachGestures(
     })
   }
 
-  /** The press a label control, a split divider, or a findings badge takes, ahead of any mark. */
+  /** The press a label control, a split divider, or a findings badge takes ahead of any mark, unless a strip covers its frame there. */
   const chromeAt = (event: MouseEvent): Gesture | null => {
-    const control = drawnAt(target.layer, '[data-label-control]', event)
+    const shown =
+      sectionStripAt(target.layer, event) === undefined
+        ? ''
+        : ':not([data-frame] *)'
+    const at = (selector: string) =>
+      drawnAt(target.layer, `${selector}${shown}`, event)
+    const control = at('[data-label-control]')
     if (control) return { kind: 'control', element: control }
-    if (drawnAt(target.layer, '[data-compare-divider]', event)) {
-      return { kind: 'divider' }
-    }
-    const badge = badgeAt(target.layer, event)
+    if (at('[data-compare-divider]')) return { kind: 'divider' }
+    const badge = at('[data-findings-badge]')?.dataset.findingsBadge
     return badge ? { kind: 'badge', ref: badge } : null
   }
 
@@ -625,6 +628,19 @@ export function attachGestures(
       gesture = { kind: 'turn-press', key: mark.key, box: mark.box }
       return
     }
+    if (mark?.kind === 'section') {
+      gesture = { ...mark, kind: 'section-resize', moved: false }
+      return
+    }
+    // Drawn over every frame, so it takes the press first, where the plate leaves one to a marquee.
+    const section = mark
+      ? undefined
+      : sectionNamed(sectionStripAt(target.layer, event))
+    if (section) {
+      selectSection(selection, target.page, section.name)
+      gesture = { kind: 'section', section }
+      return
+    }
     const state = selection.getState()
     const element = state.element
     const members = selectedElements(state)
@@ -686,10 +702,6 @@ export function attachGestures(
         return
       }
     }
-    if (mark?.kind === 'section') {
-      gesture = { ...mark, kind: 'section-resize', moved: false }
-      return
-    }
     const chosen = selected(withPending(target.frames()))
     const bounds = boundsOf(chosen.map((frame) => frame.box))
     if (bounds && mark?.kind === 'frame') {
@@ -713,16 +725,6 @@ export function attachGestures(
         placed: stores.placedOffsets(target.layer, ghost.key),
         box: ghost.box,
       }
-      return
-    }
-    // Only the name is a handle, so a press on the plate marquees across the section.
-    const label = drawn.some((shown) => inBox(shown.box, point))
-      ? null
-      : topmost(target.layer, '[data-section-label]', event)
-    const section = sectionNamed(label?.dataset.sectionLabel)
-    if (section) {
-      selectSection(selection, target.page, section.name)
-      gesture = { kind: 'section', section }
       return
     }
     const frame = frameAt(drawn, point, zoom())
@@ -1886,24 +1888,23 @@ function inBox(box: Box, point: Point): boolean {
   )
 }
 
-/** The last match under a screen point, being the one drawn on top. */
-export function topmost(
+/** The section whose name strip draws topmost under a screen point, the last on the page where two overlap. */
+export function sectionStripAt(
   layer: ParentNode,
-  selector: string,
   point: { clientX: number; clientY: number },
-): HTMLElement | null {
-  const matches = [...layer.querySelectorAll<HTMLElement>(selector)].reverse()
-  return (
-    matches.find((element) => {
-      const { left, right, top, bottom } = element.getBoundingClientRect()
-      return (
-        point.clientX >= left &&
-        point.clientX <= right &&
-        point.clientY >= top &&
-        point.clientY <= bottom
-      )
-    }) ?? null
-  )
+): string | undefined {
+  const strips = [
+    ...layer.querySelectorAll<HTMLElement>('[data-section-label]'),
+  ]
+  return strips.findLast((strip) => {
+    const { left, right, top, bottom } = strip.getBoundingClientRect()
+    return (
+      point.clientX >= left &&
+      point.clientX <= right &&
+      point.clientY >= top &&
+      point.clientY <= bottom
+    )
+  })?.dataset.sectionLabel
 }
 
 function shiftBox(box: Box, dx: number, dy: number): Box {

@@ -4,9 +4,9 @@ import { createStore } from 'zustand/vanilla'
 type Held = Readonly<Record<string, readonly string[]>>
 
 /**
- * The frames whose labels each toned section's ribbon carries, by section
+ * The frames whose labels each section's strip carries, by section
  * name. The zoom handler publishes it every gesture frame, and it changes only
- * as a label crosses its section's edge, so a ribbon renders on that alone.
+ * as a label crosses its section's edge, so a strip renders on that alone.
  */
 const foldStore = createStore<{ held: Held }>()(() => ({ held: {} }))
 
@@ -28,7 +28,7 @@ export function publishFolds(next: Record<string, readonly string[]>): void {
   if (changed) foldStore.setState({ held: kept })
 }
 
-/** The refs of the frames folded into `section`'s ribbon, in a stable array while they hold. */
+/** The refs of the frames folded into `section`'s strip, in a stable array while they hold. */
 export function useFolded(section: string): readonly string[] {
   return useStore(foldStore, (state) => state.held[section] ?? NONE)
 }
