@@ -1,5 +1,47 @@
 import { boundsOf, type Box } from './arrange'
 import { drawnExtent, type LinkedWidth, type ShownDevice } from './frame-widths'
+import type { SectionTone } from './records/board'
+import type { Theme } from './theme'
+
+/** The word each tone's ribbon opens with. */
+export const TONE_WORD: Record<SectionTone, string> = {
+  picked: 'Picked',
+  current: 'Current',
+  muted: 'Muted',
+}
+
+/**
+ * The stylesheet's tokens a section draws in, by theme, repeated here since
+ * the server draws a section's image with no stylesheet to read.
+ */
+export const SECTION_COLORS: Record<
+  Theme,
+  {
+    background: string
+    foreground: string
+    mutedForeground: string
+    primaryFill: string
+    primaryForeground: string
+  }
+> = {
+  light: {
+    background: '#ececec',
+    foreground: '#1a1a1a',
+    mutedForeground: '#6e6e6e',
+    primaryFill: '#1f6fe5',
+    primaryForeground: '#ffffff',
+  },
+  dark: {
+    background: '#1f1f1f',
+    foreground: '#e6e6e6',
+    mutedForeground: '#a0a0a0',
+    primaryFill: '#2068dc',
+    primaryForeground: '#ffffff',
+  },
+}
+
+/** How much of the foreground color, in percent, tints a section's plate and each gray ribbon. */
+export const SECTION_TINT = { plate: 5, current: 12, muted: 6 } as const
 
 /** How far, in board pixels, a wrapped section reaches past its frames, more on top for its name and theirs. */
 export const WRAP_PAD = 40

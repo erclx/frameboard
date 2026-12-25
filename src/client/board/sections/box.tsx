@@ -9,6 +9,7 @@ import { flipFrame, useFrameTheme } from '@/client/theme/store'
 import type { SectionTone } from '@/shared/records/board'
 import type { Finding } from '@/shared/records/check'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
+import { TONE_WORD } from '@/shared/sections'
 
 import { SECTION_CORNERS, type SectionCorner } from './corners'
 import { useFolded } from './folds'
@@ -18,12 +19,6 @@ const CORNER_PLACE: Record<SectionCorner, string> = {
   ne: 'top-0 right-0',
   sw: 'bottom-0 left-0',
   se: 'right-0 bottom-0',
-}
-
-const TONE_WORD: Record<SectionTone, string> = {
-  picked: 'Picked',
-  current: 'Current',
-  muted: 'Muted',
 }
 
 // The name keeps the ribbon's full text color, since a faded one falls under
