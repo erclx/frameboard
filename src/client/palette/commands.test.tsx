@@ -11,7 +11,12 @@ import {
   registerActions,
 } from '@/client/actions/registry'
 import { useChangeActions } from '@/client/board/changes/actions'
-import { clear, select, selectionStore } from '@/client/board/selection'
+import {
+  clear,
+  select,
+  selectionStore,
+  selectSections,
+} from '@/client/board/selection'
 import { liveStore, receiveBoard } from '@/client/live/store'
 import { createUnseenStore, receiveChanges } from '@/client/live/unseen'
 import {
@@ -533,6 +538,24 @@ describe('CommandPalette', () => {
         ['Recent', 'For 1 frame', 'Pages'],
         ['Zoom in', 'Duplicate frame', 'homestudio', 'swatchesstudio'],
       ])
+    })
+
+    it.each([
+      [['flow'], 'For the section'],
+      [['flow', 'signup'], 'For 2 sections'],
+    ])('heads the actions for %j with %s', async (sections, heading) => {
+      register(
+        action('section.delete', 'Delete section', {
+          group: 'section',
+          command: { label: 'Delete section' },
+        }),
+      )
+      render(<CommandPalette />)
+      selectSections(selectionStore, 'studio/home', sections)
+
+      await openPalette()
+
+      expect(headings()).toEqual([heading, 'Pages'])
     })
 
     it('opens on every enabled action with nothing selected', async () => {

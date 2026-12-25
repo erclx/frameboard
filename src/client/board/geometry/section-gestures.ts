@@ -81,10 +81,7 @@ export function sectionGestures(
           }
         : null
     },
-    /**
-     * The press on a section's name, null where none is. It selects one not
-     * yet selected at once, so a drag moves it, while Shift waits for release.
-     */
+    /** The press on a section's name, selecting it at once so a drag moves it, unless Shift waits for the release. */
     press: (event: MouseEvent): SectionPress | null => {
       const name = sectionStripAt(target.layer, event)
       const section = onPage().find((held) => held.name === name)
