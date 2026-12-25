@@ -355,3 +355,22 @@ export function framesIn(
       ),
   )
 }
+
+/** The section whose name strip draws topmost under a screen point, the last on the page where two overlap. */
+export function sectionStripAt(
+  layer: ParentNode,
+  point: { clientX: number; clientY: number },
+): string | undefined {
+  const strips = [
+    ...layer.querySelectorAll<HTMLElement>('[data-section-label]'),
+  ]
+  return strips.findLast((strip) => {
+    const { left, right, top, bottom } = strip.getBoundingClientRect()
+    return (
+      point.clientX >= left &&
+      point.clientX <= right &&
+      point.clientY >= top &&
+      point.clientY <= bottom
+    )
+  })?.dataset.sectionLabel
+}

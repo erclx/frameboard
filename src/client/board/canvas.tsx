@@ -62,8 +62,13 @@ import { turnInPlace } from './element/turn'
 import { writeText } from './element/write-text'
 import { Frame, LabelRename } from './frame'
 import { useGeometryActions } from './geometry/actions'
-import { attachGestures, sectionStripAt } from './geometry/gestures'
-import { drawnAt, frameAt, labelUnderStrip } from './geometry/hit'
+import { attachGestures } from './geometry/gestures'
+import {
+  drawnAt,
+  frameAt,
+  labelUnderStrip,
+  sectionStripAt,
+} from './geometry/hit'
 import { SelectionOverlay } from './geometry/overlay'
 import { followPending, withDrawn } from './geometry/write'
 import { GuideCard } from './guide/card'

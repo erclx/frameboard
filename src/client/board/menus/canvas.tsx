@@ -19,8 +19,7 @@ import { CREATE_ACTION } from '../components/actions'
 import { UNWRAP_ACTION } from '../element/actions'
 import { treeOf } from '../element/tree'
 import { up } from '../element/walk'
-import { sectionStripAt } from '../geometry/gestures'
-import { selectedElementBoxAt } from '../geometry/hit'
+import { sectionStripAt, selectedElementBoxAt } from '../geometry/hit'
 import {
   select,
   selectedElements,
