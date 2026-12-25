@@ -216,3 +216,25 @@ jobs:
             if [ -f "$meta" ]; then files+=("$meta"); fi
           done
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+
+  # Runs after a failed build too, since that is when an installer is missing.
+  installers:
+    name: 🏁 Release Installers
+    needs: build
+    if: always() && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Mark the Release Latest or Report What Is Missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: bash scripts/check-release-installers.sh
