@@ -1,0 +1,41 @@
+---
+import type { ImageMetadata } from 'astro'
+import type { HTMLAttributes } from 'astro/types'
+import { getImage } from 'astro:assets'
+
+interface Props extends Omit<HTMLAttributes<'img'>, 'src' | 'srcset'> {
+  light: ImageMetadata
+  dark: ImageMetadata
+  alt: string
+  widths: number[]
+  sizes: string
+}
+
+const { light, dark, widths, sizes, alt, ...img } = Astro.props
+
+const [day, night] = await Promise.all(
+  [light, dark].map((src) => getImage({ src, widths, sizes, format: 'webp' })),
+)
+---
+
+{/* One source per theme rather than two images one of which CSS hides, since a
+hidden image still downloads. nav.ts points the source at a stored theme. */}
+<picture>
+  <source
+    media="(prefers-color-scheme: dark)"
+    srcset={night.srcSet.attribute}
+    sizes={sizes}
+    type="image/webp"
+    data-dark-media="all"
+  />
+  {/* The rest leads, since Safari and Firefox read a loading set after src too late. */}
+  <img
+    {...img}
+    src={day.src}
+    srcset={day.srcSet.attribute}
+    sizes={sizes}
+    alt={alt}
+    width={light.width}
+    height={light.height}
+  />
+</picture>

@@ -1,10 +1,14 @@
+/** The space the Close button and the bar need above an open film. */
+const ROOM_ABOVE = 124
+
 /**
- * Swaps the hero for an inline film player with sound, the Play click being the
- * gesture that allows audio, keeping the hero's nodes hidden so its wiring survives.
+ * Swaps the hero picture for an inline film player with sound, the press on
+ * Watch the film being the gesture that allows audio. The picture's nodes stay
+ * hidden rather than leaving, so the theme switch still reaches their sources.
  */
 export function wireFilmPlayer(root: ParentNode = document): void {
   const shot = root.querySelector<HTMLElement>('[data-film]')
-  const play = shot?.querySelector<HTMLElement>('[data-play]')
+  const play = root.querySelector<HTMLElement>('[data-play]')
   const close = shot?.querySelector<HTMLButtonElement>('[data-close]')
   if (!shot || !play || !close) return
 
@@ -17,33 +21,45 @@ export function wireFilmPlayer(root: ParentNode = document): void {
     video.remove()
     video = null
     close.hidden = true
+    shot.removeAttribute('data-open')
     for (const { element, hidden } of hero) element.hidden = hidden
-    play.focus()
+    play.focus({ preventScroll: true })
   }
 
   const onKeydown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && !document.fullscreenElement) backToHero()
   }
 
-  close.addEventListener('click', backToHero)
-  play.addEventListener('click', (event) => {
-    event.preventDefault()
+  const open = (): HTMLVideoElement => {
     hero = [...shot.children]
       .filter((child): child is HTMLElement => child instanceof HTMLElement)
       .filter((child) => child !== close)
       .map((element) => ({ element, hidden: element.hidden }))
     for (const { element } of hero) element.hidden = true
-    video = document.createElement('video')
-    video.className = 'aspect-video bg-black'
-    video.src = '/film.mp4'
-    video.controls = true
-    video.playsInline = true
-    video.setAttribute('aria-label', 'The Frameboard launch film')
-    video.addEventListener('ended', backToHero)
-    shot.prepend(video)
+    const player = document.createElement('video')
+    player.className = 'aspect-video rounded-xl bg-black'
+    player.src = '/film.mp4'
+    player.controls = true
+    player.playsInline = true
+    player.setAttribute('aria-label', 'The Frameboard launch film')
+    player.addEventListener('ended', backToHero)
+    shot.prepend(player)
+    shot.setAttribute('data-open', '')
     close.hidden = false
     document.addEventListener('keydown', onKeydown)
-    video.focus()
-    void video.play()
+    return player
+  }
+
+  close.addEventListener('click', backToHero)
+  play.addEventListener('click', (event) => {
+    event.preventDefault()
+    video ??= open()
+    const { top, bottom } = shot.getBoundingClientRect()
+    if (bottom > window.innerHeight) {
+      window.scrollTo({ top: window.scrollY + top - ROOM_ABOVE })
+    }
+    video.focus({ preventScroll: true })
+    // Closing the film before it starts rejects this, with nothing left to show.
+    video.play().catch(() => undefined)
   })
 }

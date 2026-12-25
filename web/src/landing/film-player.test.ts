@@ -9,13 +9,12 @@ function renderFilm(): HTMLElement {
   // canon-allow-embedded: the hero markup the film wiring runs against, kept beside the test
   document.body.innerHTML = `
     <section id="hero">
-      <div class="shot" data-film>
+      <a href="/film.mp4" aria-label="Watch the film" data-play>Watch the film</a>
+      <div data-film>
         <picture>
           <source media="(prefers-color-scheme: dark)" data-dark-media="all" />
-          <img src="/hero-loop.webp" alt="The board canvas as an agent draws" />
+          <img src="/window.webp" alt="The board window" />
         </picture>
-        <button type="button" class="pause">Pause</button>
-        <a href="/film.mp4" aria-label="Play the film" data-play></a>
         <button type="button" hidden data-close>Close</button>
       </div>
     </section>`
@@ -43,12 +42,12 @@ async function playFilm(): Promise<ReturnType<typeof userEvent.setup>> {
   const root = renderFilm()
   const user = userEvent.setup()
   wireFilmPlayer(root)
-  await user.click(screen.getByRole('link', { name: 'Play the film' }))
+  await user.click(screen.getByRole('link', { name: 'Watch the film' }))
   return user
 }
 
 function playLink(): HTMLElement | null {
-  return screen.queryByRole('link', { name: 'Play the film' })
+  return screen.queryByRole('link', { name: 'Watch the film' })
 }
 
 describe('wireFilmPlayer', () => {
@@ -57,34 +56,29 @@ describe('wireFilmPlayer', () => {
 
     wireFilmPlayer(root)
 
-    expect(screen.getByRole('link', { name: 'Play the film' })).toHaveAttribute(
-      'href',
-      '/film.mp4',
-    )
+    expect(
+      screen.getByRole('link', { name: 'Watch the film' }),
+    ).toHaveAttribute('href', '/film.mp4')
   })
 
-  it('swaps the hero footage for a player of the film on play', async () => {
+  it('swaps the hero picture for a player of the film on play', async () => {
     const root = renderFilm()
     const user = userEvent.setup()
     wireFilmPlayer(root)
 
-    await user.click(screen.getByRole('link', { name: 'Play the film' }))
+    await user.click(screen.getByRole('link', { name: 'Watch the film' }))
 
     expect(player()?.getAttribute('src')).toBe('/film.mp4')
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
-  it('takes the footage pause and the play control away with the footage', async () => {
-    const root = renderFilm()
-    const user = userEvent.setup()
-    wireFilmPlayer(root)
+  it('starts the open film again rather than opening a second one', async () => {
+    const user = await playFilm()
 
-    await user.click(screen.getByRole('link', { name: 'Play the film' }))
+    await user.click(screen.getByRole('link', { name: 'Watch the film' }))
 
-    expect(
-      screen.queryByRole('button', { name: 'Pause' }),
-    ).not.toBeInTheDocument()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(document.querySelectorAll('video')).toHaveLength(1)
+    expect(vi.mocked(HTMLMediaElement.prototype.play)).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the browser on the page rather than following the link', async () => {
@@ -96,7 +90,7 @@ describe('wireFilmPlayer', () => {
       once: true,
     })
 
-    await user.click(screen.getByRole('link', { name: 'Play the film' }))
+    await user.click(screen.getByRole('link', { name: 'Watch the film' }))
 
     expect(clicks[0]?.defaultPrevented).toBe(true)
   })
@@ -106,7 +100,7 @@ describe('wireFilmPlayer', () => {
     const user = userEvent.setup()
     wireFilmPlayer(root)
 
-    await user.click(screen.getByRole('link', { name: 'Play the film' }))
+    await user.click(screen.getByRole('link', { name: 'Watch the film' }))
 
     const play = vi.mocked(HTMLMediaElement.prototype.play)
     expect(play).toHaveBeenCalledOnce()
@@ -118,7 +112,7 @@ describe('wireFilmPlayer', () => {
     const user = userEvent.setup()
     wireFilmPlayer(root)
 
-    await user.click(screen.getByRole('link', { name: 'Play the film' }))
+    await user.click(screen.getByRole('link', { name: 'Watch the film' }))
 
     expect(player()?.controls).toBe(true)
   })
@@ -130,7 +124,7 @@ describe('wireFilmPlayer', () => {
     wireFilmPlayer(root)
     const focus = vi.spyOn(HTMLElement.prototype, 'focus')
 
-    await user.click(screen.getByRole('link', { name: 'Play the film' }))
+    await user.click(screen.getByRole('link', { name: 'Watch the film' }))
 
     expect(focus.mock.contexts.at(-1)).toBe(player())
   })
@@ -140,7 +134,7 @@ describe('wireFilmPlayer', () => {
     const user = userEvent.setup()
     wireFilmPlayer(root)
 
-    await user.click(screen.getByRole('link', { name: 'Play the film' }))
+    await user.click(screen.getByRole('link', { name: 'Watch the film' }))
 
     expect(player()).toHaveAttribute('aria-label', 'The Frameboard launch film')
   })
@@ -164,12 +158,11 @@ describe('wireFilmPlayer', () => {
 
     expect(player()).toBeNull()
     expect(screen.getByRole('img')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
     expect(playLink()).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
   })
 
-  it('puts focus back on Play after closing', async () => {
+  it('puts focus back on Watch the film after closing', async () => {
     const user = await playFilm()
 
     await user.click(screen.getByRole('button', { name: 'Close' }))
@@ -210,18 +203,18 @@ describe('wireFilmPlayer', () => {
   it('ignores Escape once the film has closed', async () => {
     const user = await playFilm()
     await user.click(screen.getByRole('button', { name: 'Close' }))
-    screen.getByRole('button', { name: 'Pause' }).focus()
+    playLink()?.blur()
 
     await user.keyboard('{Escape}')
 
-    expect(screen.getByRole('button', { name: 'Pause' })).toHaveFocus()
+    expect(playLink()).not.toHaveFocus()
   })
 
   it('opens one player when played a second time', async () => {
     const user = await playFilm()
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
-    await user.click(screen.getByRole('link', { name: 'Play the film' }))
+    await user.click(screen.getByRole('link', { name: 'Watch the film' }))
 
     expect(document.querySelectorAll('video')).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'Close' })).toBeVisible()
@@ -241,7 +234,7 @@ describe('wireFilmPlayer', () => {
     const user = userEvent.setup()
     wireThemeButtons([themeButton])
     wireFilmPlayer(root)
-    await user.click(screen.getByRole('link', { name: 'Play the film' }))
+    await user.click(screen.getByRole('link', { name: 'Watch the film' }))
 
     await user.click(
       screen.getByRole('button', { name: 'Switch to dark theme' }),

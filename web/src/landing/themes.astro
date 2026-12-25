@@ -1,12 +1,16 @@
 ---
-import { getImage } from 'astro:assets'
-
-import devices from '../assets/themes/devices.jpg'
-import handEdits from '../assets/themes/hand-edits.jpg'
-import images3d from '../assets/themes/images-3d.jpg'
-import kits from '../assets/themes/kits.jpg'
-import play from '../assets/themes/play.jpg'
-import slides from '../assets/themes/slides.jpg'
+import devicesDark from '../assets/themes/devices-dark.webp'
+import devicesLight from '../assets/themes/devices-light.webp'
+import handEditsDark from '../assets/themes/hand-edits-dark.webp'
+import handEditsLight from '../assets/themes/hand-edits-light.webp'
+import images3dDark from '../assets/themes/images-3d-dark.webp'
+import images3dLight from '../assets/themes/images-3d-light.webp'
+import kitsDark from '../assets/themes/kits-dark.webp'
+import kitsLight from '../assets/themes/kits-light.webp'
+import playDark from '../assets/themes/play-dark.webp'
+import playLight from '../assets/themes/play-light.webp'
+import slidesDark from '../assets/themes/slides-dark.webp'
+import slidesLight from '../assets/themes/slides-light.webp'
 import {
   DEVICES_DOCS_URL,
   INSPECTOR_DOCS_URL,
@@ -15,149 +19,188 @@ import {
   PLAY_DOCS_URL,
   SLIDES_DOCS_URL,
 } from './links'
+import ThemedPicture from './themed-picture.astro'
 
+// Each row holds a wide cell and a narrow one, and each crop is read by .crop
+// in global.css.
 const THEMES = [
   {
     stem: 'slides',
+    isWide: true,
     title: 'Slides',
-    body: 'Present a page as slides, with transitions, steps, speaker notes, and a presenter view in a second window.',
+    body: 'Present your screens as slides, with transitions, steps, speaker notes, and a presenter view in a second window.',
     label:
       "A client deck presenting the slide grid, a slide's points stepping in, then the presenter view with notes",
-    poster: slides,
+    light: slidesLight,
+    dark: slidesDark,
+    alt: 'Four slides of the client deck on the board',
+    crop: '--w:1600;--x:242;--y:195;--k:0.615',
     docs: { href: SLIDES_DOCS_URL, text: 'How slides work' },
   },
   {
     stem: 'devices',
+    isWide: false,
     title: 'Devices',
-    body: 'Put a frame in a phone, tablet, or foldable, turn it landscape, and open the project on your own phone.',
+    body: 'Show a screen in a phone, tablet, or foldable, turn it landscape, and open the project on your own phone.',
     label:
       'A phone frame turned landscape, then the published page opened on a phone',
-    poster: devices,
+    light: devicesLight,
+    dark: devicesDark,
+    alt: 'The client page inside a phone frame on the board',
+    crop: '--w:1600;--x:478;--y:14;--k:0.74',
     docs: { href: DEVICES_DOCS_URL, text: 'How devices work' },
   },
   {
     stem: 'play',
+    isWide: false,
     title: 'Play',
-    body: 'Click through a frame like the real app, tune the sliders your agent drew, and keep the values.',
+    body: 'Click through a screen like the real app. Your agent can add sliders, so you can try different settings and keep the ones you like.',
     label:
       'The sun slider moved to evening in Play, the value kept, then back in Edit',
-    poster: play,
+    light: playLight,
+    dark: playDark,
+    alt: 'The sun slider under the 3D model, set to 17:00',
+    crop: '--w:1280;--x:480;--y:238;--k:0.6',
     docs: { href: PLAY_DOCS_URL, text: 'How Play works' },
   },
   {
     stem: 'images-3d',
+    isWide: true,
     title: 'Images and 3D',
     body: 'Find openly licensed images and 3D models, or generate them on your machine, each saved with its license.',
     label:
       'A scale model picture generated with its license, then a 3D model made from it and turned',
-    poster: images3d,
+    light: images3dLight,
+    dark: images3dDark,
+    alt: 'A 3D model of the house with a pin on each room',
+    crop: '--w:1600;--x:290;--y:125;--k:0.66',
     docs: { href: MEDIA_DOCS_URL, text: 'How images and models work' },
   },
   {
     stem: 'kits',
+    isWide: true,
     title: 'Design kits',
-    body: 'Start a project from a kit you can preview, then give any frame a kit of its own.',
+    body: 'Start with a ready-made look, such as Sketch or Wireframe, and use a different one on any screen.',
     label: 'A kit added in the Theme dialog, then one frame restyled with it',
-    poster: kits,
+    light: kitsLight,
+    dark: kitsDark,
+    alt: 'The Theme tab beside the client brief',
+    crop: '--w:1600;--x:0;--y:30;--k:0.68',
     docs: { href: KITS_DOCS_URL, text: 'How kits work' },
   },
   {
     stem: 'hand-edits',
+    isWide: false,
     title: 'Hand edits',
-    body: 'Wrap several elements in a row with auto layout, then set the gap and fills by hand.',
+    body: 'Line things up in a row, then set the spacing and colors yourself.',
     label:
       'Three room cards wrapped in a row with auto layout, the gap stepped down, then one card filled with a color token',
-    poster: handEdits,
-    docs: { href: INSPECTOR_DOCS_URL, text: 'How the inspector works' },
+    light: handEditsLight,
+    dark: handEditsDark,
+    alt: 'The Deck card selected, with its fields in the inspector',
+    crop: '--w:1600;--x:950;--y:235;--k:0.78',
+    docs: { href: INSPECTOR_DOCS_URL, text: 'How hand edits work' },
   },
 ]
-
-// One poster width serves every column, since a poster has no srcset. The
-// widest cell is about 365 px, so 720 covers it at twice the density.
-const cells = await Promise.all(
-  THEMES.map(async (theme) => ({
-    ...theme,
-    posterSrc: (await getImage({ src: theme.poster, width: 720 })).src,
-  })),
-)
 ---
 
 <section class="sec" id="themes">
   <div class="wrap">
-    <div class="flex flex-wrap items-center justify-between gap-x-6">
+    <div class="mb-7 flex flex-col items-start gap-3.5 sm:mb-12 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h2>More on the board</h2>
-        <p class="lead">Each of these is a short clip of the real board.</p>
+        <h2>What else you can do</h2>
+        <p class="lead">Short clips, recorded on the real board</p>
       </div>
       <button
         type="button"
-        class="pause cursor-pointer rounded-full border border-line bg-transparent px-4 py-2 font-sans text-[14px] font-semibold text-fg [@media(hover:hover)]:hover:border-muted"
+        class="soft h-[38px] flex-none rounded-[10px] px-3.5 text-[14px] focus-visible:rounded-[10px]"
         hidden
         aria-pressed="false"
+        data-pause-clips
       >
         Pause clips
       </button>
     </div>
-    <ul class="m-0 mt-10 grid list-none grid-cols-1 gap-8 p-0 text-[18px] sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-3 lg:gap-x-8 lg:gap-y-10">
-      {cells.map((cell) => (
-        <li class="mt-0">
-          <button
-            type="button"
-            class="group relative block w-full cursor-pointer rounded-[10px] border-0 bg-transparent p-0 disabled:cursor-default"
-            disabled
-            aria-pressed="true"
-            aria-label={`Play the ${cell.title} clip`}
-            aria-describedby={`themes-${cell.stem}-label`}
-            data-clip={`the ${cell.title} clip`}
+    <ul class="m-0 grid list-none grid-cols-1 gap-y-11 p-0 sm:grid-cols-12 sm:gap-x-8 sm:gap-y-14">
+      {THEMES.map((theme) => (
+        <li class={theme.isWide ? 'sm:col-span-7' : 'sm:col-span-5'}>
+          <div
+            class="group relative h-[270px] [--m:0.74] sm:h-[300px] sm:[--m:0.72] lg:h-[400px] lg:[--m:1]"
+            data-shot
           >
-            <video
-              class="aspect-[16/10] rounded-[10px] border border-line bg-bg object-cover"
-              src={`/themes/${cell.stem}.mp4`}
-              poster={cell.posterSrc}
-              width="1440"
-              height="900"
-              muted
-              loop
-              playsinline
-              preload="none"
-            />
-            <span
-              class="absolute bottom-3 left-3 flex size-10 items-center justify-center rounded-full bg-accent text-on-accent group-disabled:hidden group-aria-[pressed=false]:opacity-0 group-focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
-              aria-hidden="true"
+            {/* The slide grid ends lower than the rest, so its fade starts lower. */}
+            <div
+              class:list={['crop', theme.stem !== 'slides' && '[--fade:70%]']}
             >
-              <svg
-                class="ml-0.5 group-aria-[pressed=false]:hidden"
-                viewBox="0 0 20 24"
-                width="12"
-                height="14"
-                fill="currentColor"
+              <ThemedPicture
+                light={theme.light}
+                dark={theme.dark}
+                alt={theme.alt}
+                style={theme.crop}
+                widths={[800, 1280, 1700, 2560]}
+                sizes="(width < 64rem) 880px, 1184px"
+                loading="lazy"
+              />
+              {/* Hidden from a reader as the button beside it names the clip. */}
+              <video
+                class="absolute inset-0 h-full object-cover opacity-0 data-started:opacity-100 dark:hidden"
+                src={`/themes/${theme.stem}.mp4`}
+                width="1440"
+                height="900"
+                muted
+                loop
+                playsinline
+                preload="none"
+                aria-hidden="true"
+              />
+            </div>
+            <button
+              type="button"
+              class="absolute inset-0 cursor-pointer rounded-[14px] border-0 bg-transparent p-0 focus-visible:rounded-[14px]"
+              hidden
+              aria-pressed="true"
+              aria-label={`Play the ${theme.title} clip`}
+              aria-describedby={`themes-${theme.stem}-label`}
+              data-clip={`the ${theme.title} clip`}
+            >
+              <span
+                class="absolute bottom-3 left-3 flex size-9 items-center justify-center rounded-[10px] bg-[rgb(20_20_20/0.82)] text-white in-aria-[pressed=false]:opacity-0 group-has-focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+                aria-hidden="true"
               >
-                <path d="M0 0l20 12L0 24z" />
-              </svg>
-              <svg
-                class="group-aria-pressed:hidden"
-                viewBox="0 0 20 24"
-                width="12"
-                height="14"
-                fill="currentColor"
-              >
-                <path d="M2 0h5v24H2zM13 0h5v24h-5z" />
-              </svg>
-            </span>
-          </button>
-          <span class="sr-only" id={`themes-${cell.stem}-label`}>
-            {cell.label}
+                <svg
+                  class="ml-0.5 in-aria-[pressed=false]:hidden"
+                  viewBox="0 0 20 24"
+                  width="12"
+                  height="14"
+                  fill="currentColor"
+                >
+                  <path d="M0 0l20 12L0 24z" />
+                </svg>
+                <svg
+                  class="in-aria-pressed:hidden"
+                  viewBox="0 0 20 24"
+                  width="12"
+                  height="14"
+                  fill="currentColor"
+                >
+                  <path d="M2 0h5v24H2zM13 0h5v24h-5z" />
+                </svg>
+              </span>
+            </button>
+          </div>
+          <span class="sr-only" id={`themes-${theme.stem}-label`}>
+            {theme.label}
           </span>
-          <h3 class="mt-4 mb-1.5 text-[18px] font-bold">{cell.title}</h3>
-          <p class="m-0">{cell.body}</p>
-          {cell.docs && (
-            <a
-              class="mt-2 inline-block font-semibold text-accent"
-              href={cell.docs.href}
-            >
-              {cell.docs.text}
-            </a>
-          )}
+          <h3 class="mt-[18px] mb-0.5 text-[16px] leading-normal font-semibold">
+            {theme.title}
+          </h3>
+          <p class="max-w-[30em] text-[16px] leading-normal">{theme.body}</p>
+          <a
+            class="link mt-1.5 inline-block text-[16px] leading-normal"
+            href={theme.docs.href}
+          >
+            {theme.docs.text}
+          </a>
         </li>
       ))}
     </ul>

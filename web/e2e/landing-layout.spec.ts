@@ -1,23 +1,33 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
-// The values the landing drive settled. Each width carries the gap between
-// sections, the bar's height, the close's columns, and where the walkthrough
-// pins, or null where its block is taller than the window and does not pin.
+// The values the picked design settles. Each width carries the gaps below the
+// hero, the walkthrough, and the gallery, the bar's height, and where the
+// walkthrough pins, or null where its block is taller than the window.
 const WIDTHS = [
-  { width: 1440, height: 900, gap: 192, bar: 64, pin: 136, columns: 3 },
-  { width: 834, height: 900, gap: 128, bar: 64, pin: null, columns: 3 },
-  { width: 390, height: 844, gap: 96, bar: 56, pin: 64, columns: 1 },
+  { width: 1440, height: 900, gaps: [128, 240, 262], bar: 64, pin: 105 },
+  { width: 834, height: 800, gaps: [96, 176, 230], bar: 64, pin: null },
+  { width: 390, height: 844, gaps: [80, 144, 164], bar: 56, pin: 81 },
 ] as const
 
 // The box each section's content fills, top to bottom, so the space between
 // one box's bottom and the next one's top is the section gap.
 const SECTION_CONTENT = [
-  '#hero [data-film]',
+  '#hero > .wrap',
   '#walkthrough [data-track]',
   '#themes > .wrap',
   '#close > .wrap',
 ]
+
+// Both sides of each breakpoint, and the wide screens the photos hold on.
+const PHOTO_WIDTHS = [
+  320, 390, 639, 640, 768, 1023, 1024, 1150, 1280, 1499, 1500, 1920, 2560, 3440,
+]
+
+// Read off the photos, each as a share of the photo's drawn width: the roof
+// down from its top edge, and the horizon up from its bottom edge.
+const ROOF = 0.2097
+const HORIZON = 0.326
 
 async function box(page: Page, selector: string) {
   const found = await page.locator(selector).boundingBox()
@@ -51,7 +61,7 @@ for (const size of WIDTHS) {
           Math.round(next.y - (boxes[index].y + boxes[index].height)),
         )
 
-      expect(gaps).toEqual(gaps.map(() => size.gap))
+      expect(gaps).toEqual(size.gaps)
     })
 
     test('the bar stays fixed at its height while the page scrolls', async ({
@@ -73,18 +83,6 @@ for (const size of WIDTHS) {
       )
     })
 
-    test('the page never scrolls sideways', async ({ page }) => {
-      await page.goto('/')
-
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
-      )
-
-      expect(overflow).toBe(0)
-    })
-
     test('the hero sets its two actions side by side, or stacks them on a phone', async ({
       page,
     }) => {
@@ -94,12 +92,10 @@ for (const size of WIDTHS) {
 
       const isStacked = download.y >= command.y + command.height
 
-      expect(isStacked).toBe(size.columns === 1)
+      expect(isStacked).toBe(size.width < 640)
     })
 
-    test('the close lists the three systems in the settled columns', async ({
-      page,
-    }) => {
+    test('the close sets the three systems side by side', async ({ page }) => {
       await page.goto('/')
       const systems = page.locator('[data-installers] > li')
       await expect(systems).toHaveCount(3)
@@ -108,7 +104,7 @@ for (const size of WIDTHS) {
         items.map((item) => Math.round(item.getBoundingClientRect().left)),
       )
 
-      expect(new Set(lefts).size).toBe(size.columns)
+      expect(new Set(lefts).size).toBe(3)
     })
 
     if (size.pin === null) {
@@ -154,18 +150,50 @@ for (const size of WIDTHS) {
   })
 }
 
-test.describe('landing at the 320 wide floor', () => {
-  test.use({ viewport: { width: 320, height: 640 } })
+for (const width of PHOTO_WIDTHS) {
+  test.describe(`the photos at ${width} wide`, () => {
+    test.use({ viewport: { width, height: 900 } })
 
-  test('the page never scrolls sideways', async ({ page }) => {
-    await page.goto('/')
+    test('the page never scrolls sideways', async ({ page }) => {
+      await page.goto('/')
 
-    const overflow = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    )
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      )
 
-    expect(overflow).toBe(0)
+      expect(overflow).toBe(0)
+    })
+
+    test('the roof stays under the actions and the horizon under the closing text', async ({
+      page,
+    }) => {
+      await page.goto('/')
+      const [house, film, sea, need] = await Promise.all([
+        box(page, '.sky img'),
+        box(page, '[data-play]'),
+        box(page, '.shore img'),
+        box(page, '#close > .wrap'),
+      ])
+
+      const roof = house.y + house.width * ROOF
+      const horizon = sea.y + sea.height - sea.width * HORIZON
+
+      expect(roof).toBeGreaterThan(film.y + film.height)
+      expect(horizon).toBeGreaterThan(need.y + need.height)
+    })
+
+    test('both photos reach both edges of the window', async ({ page }) => {
+      await page.goto('/')
+
+      for (const photo of await Promise.all([
+        box(page, '.sky img'),
+        box(page, '.shore img'),
+      ])) {
+        expect(photo.x).toBeLessThanOrEqual(0)
+        expect(photo.x + photo.width).toBeGreaterThanOrEqual(width)
+      }
+    })
   })
-})
+}

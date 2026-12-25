@@ -1,6 +1,5 @@
 ---
 import '@fontsource-variable/geist'
-import '@fontsource-variable/geist-mono'
 import '../styles/global.css'
 
 import Close from '../landing/close.astro'
@@ -42,6 +41,13 @@ const socialCard = '/og-image.png'
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="color-scheme" content="light dark" />
     <script is:inline src="/theme-init.js"></script>
+    <noscript>
+      <style is:inline>
+        [data-theme-button] {
+          display: none;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <Nav />

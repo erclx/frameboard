@@ -1,43 +1,67 @@
 const RESET_MS = 2000
+const COPY_LABEL = 'Copy the command'
 
 /**
- * Turns each `[data-copy]` block into a copy button for the command it holds.
- * The button ships hidden, so with scripts off the command stays plain,
- * selectable text and no dead control shows.
+ * Turns each `[data-copy]` block into a control that copies the command it
+ * holds, from its button or a press anywhere on it. `data-state` tells the
+ * stylesheet which icon the button shows. The button ships hidden, so with
+ * scripts off the command stays plain, selectable text and no dead control shows.
  */
 export function wireCopyCommands(root: ParentNode = document): void {
   for (const block of root.querySelectorAll<HTMLElement>('[data-copy]')) {
-    const command = block.querySelector('code')?.textContent ?? ''
+    const code = block.querySelector('code')
+    const command = code?.textContent?.trim() ?? ''
     const button = block.querySelector('button')
+    const key = block.querySelector<HTMLElement>('[data-copy-key]')
     const status = block.querySelector<HTMLElement>('[role="status"]')
-    if (!button || !command) continue
-    button.hidden = false
+    if (!code || !button || !command) continue
+
+    const show = (state: 'ready' | 'copied' | 'manual'): void => {
+      const press = state === 'manual' ? manualKey() : ''
+      block.dataset.state = state
+      button.setAttribute(
+        'aria-label',
+        state === 'copied' ? 'Copied' : press || COPY_LABEL,
+      )
+      if (key) key.textContent = press
+      if (status) {
+        status.textContent = state === 'copied' ? 'Command copied' : ''
+      }
+    }
+
     let timer: ReturnType<typeof setTimeout> | undefined
-    button.addEventListener('click', async () => {
-      let label = 'Copied'
+    block.addEventListener('click', async (event) => {
+      if (!pressed(button, event) && holdsSelection(block)) return
       try {
         await navigator.clipboard.writeText(command)
+        show('copied')
       } catch {
-        selectText(block.querySelector('code'))
-        label = /mac/i.test(navigator.platform) ? 'Press Cmd+C' : 'Press Ctrl+C'
+        window.getSelection()?.selectAllChildren(code)
+        show('manual')
       }
-      button.textContent = label
-      if (status)
-        status.textContent = label === 'Copied' ? 'Command copied' : ''
       clearTimeout(timer)
-      timer = setTimeout(() => {
-        button.textContent = 'Copy'
-        if (status) status.textContent = ''
-      }, RESET_MS)
+      timer = setTimeout(() => show('ready'), RESET_MS)
     })
+
+    button.hidden = false
+    show('ready')
   }
 }
 
-function selectText(node: Element | null): void {
+function pressed(button: HTMLElement, event: Event): boolean {
+  return event.target instanceof Node && button.contains(event.target)
+}
+
+/** Whether a drag or a long press just selected text here, which a copy would lose. */
+function holdsSelection(block: HTMLElement): boolean {
   const selection = window.getSelection()
-  if (!node || !selection) return
-  const range = document.createRange()
-  range.selectNodeContents(node)
-  selection.removeAllRanges()
-  selection.addRange(range)
+  return (
+    selection !== null &&
+    !selection.isCollapsed &&
+    block.contains(selection.anchorNode)
+  )
+}
+
+function manualKey(): string {
+  return /mac/i.test(navigator.platform) ? 'Press Cmd+C' : 'Press Ctrl+C'
 }

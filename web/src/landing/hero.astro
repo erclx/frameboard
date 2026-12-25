@@ -1,72 +1,72 @@
 ---
+import windowDark from '../assets/hero/dark.webp'
+import windowLight from '../assets/hero/light.webp'
 import Play from '../assets/icons/play.svg'
 import X from '../assets/icons/x.svg'
+import houseDay from '../assets/photos/house-day.webp'
+import houseDusk from '../assets/photos/house-dusk.webp'
 import InstallCommand from './install-command.astro'
+import ThemedPicture from './themed-picture.astro'
 ---
 
-<section class="wrap" id="hero">
-  <div class="pt-10 pb-12 text-center sm:pt-[72px] sm:pb-16 lg:pb-24">
-    <h1>The design board your agent draws on</h1>
-    <p class="lead mx-auto">
-      Your agent writes each screen as a plain HTML file. You see it the moment
-      it lands, and tweak it by hand.
-    </p>
-    <div class="flex flex-col items-center justify-center gap-3 sm:flex-row sm:items-stretch">
-      <InstallCommand />
-      <a
-        class="inline-flex items-center rounded-lg border border-muted/70 px-[22px] py-[13px] text-[16px] font-semibold no-underline hover:bg-fg/8 dark:border-muted"
-        href="#close"
-      >
-        Download the app
-      </a>
+<section class="over-photo overflow-x-clip" id="hero">
+  <div class="relative">
+    <div class="sky">
+      <ThemedPicture
+        light={houseDay}
+        dark={houseDusk}
+        alt=""
+        widths={[1100, 1600, 2200, 2880]}
+        sizes="(width < 40rem) 860px, (width < 64rem) 1170px, (width < 1500px) 1680px, 106vw"
+        fetchpriority="high"
+      />
     </div>
-    <div class="shot group relative mt-9 sm:mt-14" data-film>
-      <picture>
-        <source
-          media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)"
-          srcset="/hero-still-dark.png"
-          data-dark-media="(prefers-reduced-motion: reduce)"
-        />
-        <source
-          media="(prefers-reduced-motion: reduce)"
-          srcset="/hero-still.png"
-        />
-        <source
-          media="(prefers-color-scheme: dark)"
-          srcset="/hero-loop-dark.webp"
-          data-dark-media="all"
-          data-loop
-          data-still="/hero-still-dark.png"
-        />
-        <img
-          class="aspect-[880/587] object-cover"
-          src="/hero-loop.webp"
-          width="880"
-          height="587"
-          alt="An architect pins a client's question, the agent builds a 3D model, and it turns to the deck side"
-          data-loop
-          data-still="/hero-still.png"
-        />
-      </picture>
+    <div class="wrap relative pt-[92px] pb-[215px] text-center sm:pt-[108px] sm:pb-[236px] lg:pb-[226px] min-[1500px]:pb-[250px]">
+      <h1>The design board your agent draws on</h1>
+      <p class="lead mx-auto text-balance mb-6 text-lead-over-photo sm:mb-[30px]">
+        <span class="sm:block">
+          Your coding agent writes each screen as a plain HTML file.
+        </span>{' '}
+        <span class="sm:block">
+          You see it right away and tweak it by hand.
+        </span>
+      </p>
+      <div class="flex flex-col items-center justify-center gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5">
+        <InstallCommand />
+        <a
+          class="soft max-sm:w-full max-sm:max-w-[300px] max-sm:justify-center"
+          href="#close"
+        >
+          Download the app
+        </a>
+        <a
+          class="inline-flex h-12 items-center gap-[9px] rounded-[10px] px-3.5 text-[16px] font-[550] hover:underline hover:decoration-[1.5px] hover:underline-offset-5 focus-visible:rounded-[10px]"
+          href="/film.mp4"
+          aria-label="Watch the film, 1 minute 45 seconds"
+          data-play
+        >
+          <Play aria-hidden="true" />
+          Watch the film
+        </a>
+      </div>
+    </div>
+  </div>
+  <div class="wrap relative">
+    <div
+      class="relative w-[640px] rounded-xl bg-bg shadow-[0_0_0_1px_var(--ring),var(--drop)] data-open:w-full sm:w-full"
+      data-film
+    >
+      <ThemedPicture
+        class="rounded-xl"
+        light={windowLight}
+        dark={windowDark}
+        alt="The Frameboard board with the client's page selected, its frames in the left panel and its settings in the inspector"
+        widths={[640, 1120, 1680, 2240]}
+        sizes="(width < 40rem) 640px, (width < 1200px) calc(100vw - 80px), 1120px"
+      />
       <button
         type="button"
-        class="pause absolute right-[18px] bottom-[18px] h-[30px] cursor-pointer rounded-md border border-line bg-panel px-3 font-sans text-[13px] text-fg opacity-100 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100 motion-reduce:hidden aria-pressed:opacity-100 [@media(hover:hover)]:opacity-0"
-        hidden
-        aria-pressed="false"
-      >
-        Pause
-      </button>
-      <a
-        class="absolute top-1/2 left-1/2 flex size-14 -translate-1/2 items-center justify-center rounded-full bg-accent text-on-accent focus-visible:outline-fg sm:size-[72px]"
-        href="/film.mp4"
-        aria-label="Play the film, 1 minute 45 seconds"
-        data-play
-      >
-        <Play class="ml-1" aria-hidden="true" />
-      </a>
-      <button
-        type="button"
-        class="absolute top-[18px] right-[18px] inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-md border border-line bg-panel px-2.5 font-sans text-[13px] text-fg"
+        class="absolute -top-[46px] right-0 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-[rgb(20_20_20/0.82)] pr-3 pl-[9px] font-sans text-[14px] text-white focus-visible:rounded-[10px]"
         hidden
         data-close
       >
@@ -74,13 +74,14 @@ import InstallCommand from './install-command.astro'
         Close
       </button>
     </div>
+    <p class="mt-7 text-center text-[14px]">
+      The pictures show a sample project, an architect’s page for a client
+    </p>
   </div>
 </section>
 
 <script>
   import { wireFilmPlayer } from './film-player'
-  import { wireHeroPause } from './hero-pause'
 
-  wireHeroPause()
   wireFilmPlayer()
 </script>

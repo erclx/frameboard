@@ -149,6 +149,7 @@ export function wireWalkthrough(track: HTMLElement): void {
   }
 
   buttons.forEach((button, index) => {
+    button.disabled = false
     button.addEventListener('focus', () => rove(index))
     button.addEventListener('click', () => go(index))
     button.addEventListener('keydown', (event) => {

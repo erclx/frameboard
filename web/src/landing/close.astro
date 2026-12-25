@@ -1,6 +1,12 @@
 ---
+import seaDay from '../assets/photos/sea-day.webp'
+import seaDusk from '../assets/photos/sea-dusk.webp'
 import InstallCommand from './install-command.astro'
-import { DESKTOP_APP_DOCS_URL, INSTALLERS } from './links'
+import { latestVersion } from './latest-version'
+import { CHANGELOG_URL, DESKTOP_APP_DOCS_URL, INSTALLERS } from './links'
+import ThemedPicture from './themed-picture.astro'
+
+const version = await latestVersion({ token: process.env.GITHUB_TOKEN })
 
 const SYSTEMS = [
   {
@@ -24,24 +30,38 @@ const SYSTEMS = [
 ]
 ---
 
-<section class="sec text-center" id="close">
-  <div class="wrap">
-    <h2 class="mb-4 text-balance">
+<section
+  class="over-photo relative -mt-10 pt-[140px] pb-[270px] text-center sm:pt-[190px] sm:pb-[380px]"
+  id="close"
+>
+  <div class="shore">
+    <ThemedPicture
+      light={seaDay}
+      dark={seaDusk}
+      alt=""
+      widths={[1200, 1700, 2200, 2880]}
+      sizes="(width < 40rem) 900px, (width < 64rem) 1290px, (width < 1370px) 1700px, 124vw"
+      loading="lazy"
+    />
+  </div>
+  <div class="wrap relative">
+    <h2 class="mx-auto mb-3.5 max-w-[14em] sm:text-[48px]">
       Download the app, or start from a terminal
     </h2>
-    <p class="lead mx-auto mb-0">
-      Runs on macOS, Linux, and Windows. No account, nothing hosted.
+    <p class="lead mx-auto mb-6 text-over-photo sm:mb-8">
+      Works on macOS, Linux, and Windows. No account needed, and the board runs
+      on your computer.
     </p>
     <ul
-      class="mx-auto mt-7 mb-0 grid max-w-[720px] list-none divide-y divide-muted/35 rounded-[10px] border border-muted/35 p-0 text-left text-fg sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-muted/70 dark:border-muted/70"
+      class="m-0 grid list-none grid-cols-[repeat(3,auto)] justify-center gap-x-5 p-0 text-left text-[16px] leading-[1.35] sm:gap-x-16"
       data-installers
     >
       {SYSTEMS.map((system) => (
-        <li class="mt-0 px-[18px] py-4">
+        <li>
           <h3 class="m-0 mb-1 text-[16px] font-semibold">{system.name}</h3>
           {system.files.map((file) => (
             <a
-              class="block w-fit py-1.5 text-[14px] leading-normal underline underline-offset-3 sm:py-0.5"
+              class="link mt-1.5 block w-fit"
               href={file.href}
               aria-label={`${file.label} for ${system.name}`}
             >
@@ -51,17 +71,19 @@ const SYSTEMS = [
         </li>
       ))}
     </ul>
-    <p class="mt-3.5 mb-0 text-[15px]">
-      <a
-        class="underline underline-offset-3 hover:text-fg"
-        href={DESKTOP_APP_DOCS_URL}
-      >
-        What to expect on the first open
+    <p class="mt-[26px] mb-[30px] flex flex-col items-center justify-center gap-2 text-[14px] text-over-photo sm:flex-row sm:gap-6">
+      <a class="underline underline-offset-4" href={CHANGELOG_URL} data-version>
+        {version ? `Version ${version}` : 'Changelog'}
+      </a>
+      <a class="underline underline-offset-4" href={DESKTOP_APP_DOCS_URL}>
+        Why your computer may warn you when you first open the app
       </a>
     </p>
-    <div class="mt-7 flex justify-center">
+    <div class="flex justify-center">
       <InstallCommand />
     </div>
-    <p class="mt-3.5 mb-0 text-[15px]">The command needs Node 22 or Bun.</p>
+    <p class="mt-3.5 text-[14px] text-over-photo">
+      The command needs Node 22 or Bun
+    </p>
   </div>
 </section>
