@@ -411,6 +411,10 @@ test('opens, reopens, switches through the rail, and stops its servers on quit',
     )
     const sheet = window.getByRole('dialog', { name: 'Settings' })
     await expect.poll(settingsEnabled).toBe(true)
+    // The page binds its keys before it draws, and a press sent earlier is lost.
+    await expect(
+      window.getByRole('heading', { name: 'Projects' }),
+    ).toBeVisible()
 
     await window.keyboard.press('ControlOrMeta+,')
     await expect(sheet.getByText(`Version ${version}`)).toBeVisible()
