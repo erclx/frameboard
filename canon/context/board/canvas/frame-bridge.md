@@ -17,7 +17,7 @@ Holds the script that runs in each frame's own realm, built to `dist/frame-bridg
 
 - The script removes its own `<script>` as it starts, so the live element indices the board reads match the file
 - It answers `window.parent` at a loopback origin on any port or its own, replying to each request's origin and posting `shown` to any, and a frame with no parent never listens
-- `main.ts` checks each request against its op's schema and hands it to one area, such as `measure.ts`, `steps.ts`, or `keys.ts`, whose `focus-keys` lets the pointer mark hear Tab leave a frame
+- `main.ts` checks each request against its op's schema and hands it to one area, such as `keys.ts`, whose `focus-keys` hears Tab leave a frame, or `pinch.ts`, which cancels and pushes a Ctrl wheel
 - It announces its hash in a `shown` message once its body parses, on a restamp, and as its page goes, naming the page by an id, since a page going posts with no window
 - Text in place owns `contenteditable` and the keys, opens only the run at the point beside a child, and keeps the old text until the board says whether the write landed
 
