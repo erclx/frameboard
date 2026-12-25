@@ -124,7 +124,14 @@ import {
   reportZoom,
   reportZoomWritten,
 } from './view'
-import { isNotch, PAN_EASE_MS, panEase, wheelPixels, wheelZoom } from './wheel'
+import {
+  createWheelRun,
+  isNotch,
+  PAN_EASE_MS,
+  panEase,
+  wheelPixels,
+  wheelZoom,
+} from './wheel'
 import { LinkedBoxes } from './widths/linked-box'
 
 const SCALE_EXTENT: [number, number] = [0.02, 4]
@@ -403,6 +410,7 @@ export function Canvas({
         at && pointer({ clientX: at.x, clientY: at.y }, viewport),
       )
 
+    const takesWheel = createWheelRun()
     selection
       .call(zoomer)
       .on('dblclick.zoom', null)
@@ -410,6 +418,13 @@ export function Canvas({
       .on(
         'wheel.zoom',
         (event: WheelEvent) => {
+          if (!takesWheel(event)) {
+            // No note scrolls sideways, so a swipe over one would turn the browser back a page.
+            if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+              event.preventDefault()
+            }
+            return
+          }
           event.preventDefault()
           if (event.ctrlKey || event.metaKey) {
             const { clientX: x, clientY: y, deltaY, deltaMode } = event

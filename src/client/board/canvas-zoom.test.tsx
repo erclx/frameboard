@@ -11,6 +11,7 @@ import { frameOf, pageOf } from '@/test/board'
 
 import { Canvas } from './canvas'
 import { closeNote } from './notes/tool'
+import { notesShownStore } from './speaker-notes/shown'
 import { canvasView } from './view'
 
 function renderCanvas(content: PageRecord) {
@@ -185,11 +186,150 @@ describe('zooming about a point', () => {
   })
 })
 
-/** An open developer note pinned to hero's top right corner, numbered 1. */
-function pinnedNote(): BoardNote {
+describe('a wheel over a note surface', () => {
+  afterEach(() => {
+    act(() => {
+      closeNote()
+      liveStore.setState({ notes: {} })
+      notesShownStore.setState({ shown: false })
+    })
+  })
+
+  /** A page of `hero` alone holding `notes`, and speaker notes drawn when `shown`. */
+  function renderNoted(name: string, notes: BoardNote[], shown = false) {
+    act(() => {
+      liveStore.setState({ notes: { [`studio/${name}`]: notes } })
+      notesShownStore.setState({ shown })
+    })
+    const hero = frameOf('hero', {
+      ref: `studio/${name}/hero`,
+      page: name,
+      box: { x: 0, y: 0, width: 400, height: 300 },
+      speakerNotes: 'Open on the price.',
+    })
+    return renderCanvas(pageOf([hero], name)).container
+  }
+
+  const gestures: [string, WheelEventInit][] = [
+    ['wheel', { deltaY: 40 }],
+    ['pinch', { deltaY: -10, ctrlKey: true }],
+  ]
+
+  /** The layer's transform before and after a wheel of `init` over `surface`. */
+  function across(
+    container: HTMLElement,
+    surface: HTMLElement,
+    init: WheelEventInit,
+  ) {
+    const before = layerOf(container).style.transform
+    surface.dispatchEvent(
+      new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init }),
+    )
+    return { before, after: layerOf(container).style.transform }
+  }
+
+  it.each(gestures)(
+    'leaves the board still on a %s over a thread',
+    async (_, init) => {
+      const container = renderNoted('thread', [pinnedNote()])
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Note 1 on hero' }),
+      )
+
+      const { before, after } = across(
+        container,
+        screen.getByRole('list', { name: 'Messages' }),
+        init,
+      )
+
+      expect(after).toBe(before)
+    },
+  )
+
+  it.each(gestures)(
+    'leaves the board still on a %s over a pin list',
+    async (_, init) => {
+      const container = renderNoted('list', [pinnedNote(), pinnedNote(2)])
+      await userEvent.click(
+        screen.getByRole('button', { name: '2 notes on hero' }),
+      )
+
+      const { before, after } = across(
+        container,
+        screen.getByRole('menuitem', { name: /^Note 2/ }),
+        init,
+      )
+
+      expect(after).toBe(before)
+    },
+  )
+
+  it.each(gestures)(
+    'leaves the board still on a %s over speaker notes',
+    (_, init) => {
+      const container = renderNoted('strip', [], true)
+
+      const { before, after } = across(
+        container,
+        screen.getByRole('textbox', { name: 'Speaker notes' }),
+        init,
+      )
+
+      expect(after).toBe(before)
+    },
+  )
+
+  it('pans the board on a wheel over a note pin', () => {
+    const container = renderNoted('pin', [pinnedNote()])
+
+    const { before, after } = across(
+      container,
+      screen.getByRole('button', { name: 'Note 1 on hero' }),
+      { deltaY: 40 },
+    )
+
+    expect(after).not.toBe(before)
+  })
+
+  it('keeps panning as speaker notes slide under a pan', () => {
+    const container = renderNoted('held', [], true)
+    wheel(container, { deltaY: 40 })
+
+    const { before, after } = across(
+      container,
+      screen.getByRole('textbox', { name: 'Speaker notes' }),
+      { deltaY: 40 },
+    )
+
+    expect(after).not.toBe(before)
+  })
+
+  /** Whether a wheel of `init` over speaker notes reaches the browser cancelled. */
+  function cancelled(init: WheelEventInit): boolean {
+    renderNoted('swipe', [], true)
+    const event = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    })
+    screen.getByRole('textbox', { name: 'Speaker notes' }).dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  it('leaves the browser to scroll the note', () => {
+    expect(cancelled({ deltaY: 40 })).toBe(false)
+  })
+
+  it('keeps a sideways swipe from turning the browser back a page', () => {
+    expect(cancelled({ deltaX: 40 })).toBe(true)
+  })
+})
+
+/** An open developer note pinned to hero's top right corner, numbered 1 unless told. */
+function pinnedNote(number = 1): BoardNote {
   return {
-    id: 'n_1',
-    number: 1,
+    id: `n_${number}`,
+    number,
     frame: 'hero',
     anchor: null,
     text: 'Tighten the header',

@@ -91,6 +91,6 @@ The favicon files sit beside the app.
 
 - A frame's script reaches neither `parent.document` nor the board's `/api/`, since frames load from the port in `canon/context/board/canvas/frame-origin.md`
 - Pan and zoom write the transform from the `d3-zoom` handler, rendering nothing, and `--zoom` on a zoom's first step, then each 100 ms or past 50% drift, which `canvasView.onZoomWritten` reports
-- A plain wheel pans and a `ctrlKey` wheel zooms, never the browser, as `holdBrowserZoom` cancels it on every board route. A notch of 50 pixels or a line pans over 120 ms, so a unit test polls.
+- A plain wheel pans and a `ctrlKey` wheel zooms, never the browser, as `holdBrowserZoom` cancels it on every board route. A surface marked `data-keeps-wheel` keeps its own, bar a pan under way. A notch of 50 pixels or a line pans over 120 ms, so a unit test polls.
 - Edit's hit layer takes every press for the gestures but one in text open for typing, which the canvas cancels to move its caret. Play's shield takes the pointer everywhere but the entered frame.
 - A text step sets its weight as well as its size, so `text-label` draws at 600 unless a `font-*` class beside it says otherwise

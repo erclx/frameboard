@@ -184,6 +184,7 @@ export function NoteCard({
     <section
       aria-label={title}
       data-note-card
+      data-keeps-wheel
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation()
@@ -192,7 +193,6 @@ export function NoteCard({
       }}
       // Kept from the canvas, whose drag pans and whose Note tool pins on a click.
       onPointerDown={(event) => event.stopPropagation()}
-      onWheel={(event) => event.stopPropagation()}
       className="pointer-events-auto flex w-[300px] flex-col overflow-hidden rounded-xl border border-border bg-card text-body text-card-foreground shadow-[0_12px_40px_rgba(0,0,0,.3)]"
     >
       <header className="flex items-center gap-2 border-b border-border px-3 py-2.5 font-semibold">

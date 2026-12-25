@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  createWheelRun,
   holdBrowserZoom,
   isNotch,
   panEase,
@@ -72,6 +73,66 @@ describe('panEase', () => {
     const shares = [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1].map(panEase)
 
     expect(shares).toEqual([...shares].sort((a, b) => a - b))
+  })
+})
+
+describe('createWheelRun', () => {
+  const board = document.createElement('div')
+  const note = document.createElement('section')
+  note.setAttribute('data-keeps-wheel', '')
+  const line = note.appendChild(document.createElement('p'))
+
+  /** A wheel over `target` at a spot, `at` milliseconds into the case. */
+  const wheel = (target: Element, at: number, x = 100, y = 100) => ({
+    target,
+    timeStamp: at,
+    clientX: x,
+    clientY: y,
+  })
+
+  it('takes a wheel over the canvas', () => {
+    expect(createWheelRun()(wheel(board, 0))).toBe(true)
+  })
+
+  it('leaves a wheel over anything inside a marked surface', () => {
+    expect(createWheelRun()(wheel(line, 0))).toBe(false)
+  })
+
+  it('keeps a pan going over a surface that slides under the pointer', () => {
+    const takes = createWheelRun()
+    takes(wheel(board, 0))
+
+    const held = [400, 800, 1200].map((at) => takes(wheel(line, at)))
+
+    expect(held).toEqual([true, true, true])
+  })
+
+  it('leaves a wheel to the surface once the pan has rested half a second', () => {
+    const takes = createWheelRun()
+    takes(wheel(board, 0))
+
+    expect(takes(wheel(line, 500))).toBe(false)
+  })
+
+  it.each([
+    [109, true],
+    [110, false],
+  ])(
+    'reads a pan from 100 px across, at %i px, as still under way: %s',
+    (x, held) => {
+      const takes = createWheelRun()
+      takes(wheel(board, 0))
+
+      expect(takes(wheel(line, 50, x))).toBe(held)
+    },
+  )
+
+  it('ends the pan for good once a surface takes a wheel', () => {
+    const takes = createWheelRun()
+    takes(wheel(board, 0))
+    takes(wheel(line, 50, 200))
+
+    expect(takes(wheel(line, 100))).toBe(false)
   })
 })
 

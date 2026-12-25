@@ -130,6 +130,7 @@ function StripAt({
     <div
       ref={room}
       data-speaker-notes={frame.ref}
+      data-keeps-wheel
       className={cn(
         'pointer-events-auto absolute origin-top-left @container [transform:scale(calc(1/var(--zoom,1)))]',
         // Hidden while a drag carries the selection, which writes the frames' layer and not this one.
@@ -145,7 +146,6 @@ function StripAt({
         width: `calc(${body.width}px * var(--zoom, 1))`,
       }}
       onPointerDown={(event) => event.stopPropagation()}
-      onWheel={(event) => event.stopPropagation()}
     >
       {/* At low zoom the strip hides rather than shrink past reading, as the label does. */}
       <div className="pt-2 @max-[199px]:hidden">
