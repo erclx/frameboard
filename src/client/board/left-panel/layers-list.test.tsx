@@ -683,6 +683,22 @@ describe("a frame row's menu", () => {
     expect(live(menu)).toEqual(['Rename'])
   })
 
+  it('reads the theme of a second row whose menu opens over the first', async () => {
+    themeStore.setState({ flipped: new Set([B.ref]) })
+    await openMenu('a', [A, B])
+    const first = screen.getByRole('menu')
+    const second = document.querySelector('[aria-label="Select b"]')
+    if (!second) throw new Error('no row b')
+
+    await userEvent.pointer({ keys: '[MouseRight]', target: second })
+    // The first menu lets go of its place as it finishes closing.
+    await expect.poll(() => first.isConnected).toBe(false)
+
+    expect(
+      within(await screen.findByRole('menu')).getByText(/^Flip to/),
+    ).toHaveTextContent('Flip to light')
+  })
+
   it('flips every selected frame off the theme of the row it opened on', async () => {
     themeStore.setState({ flipped: new Set([B.ref]) })
     const menu = await openMenu('b', [A, B])

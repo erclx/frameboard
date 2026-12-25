@@ -1,6 +1,6 @@
 import { pointer } from 'd3-selection'
 import { zoomTransform } from 'd3-zoom'
-import { type ReactElement, type RefObject, useState } from 'react'
+import { type ReactElement, type RefObject, useRef, useState } from 'react'
 
 import { type Action, isEnabled, useActions } from '@/client/actions/registry'
 import {
@@ -28,7 +28,7 @@ import {
   selectSection,
   useSelection,
 } from '../selection'
-import { menuPlace } from './actions'
+import { holdPlace } from './actions'
 import { DeleteRow, MenuRow, MenuTitle } from './items'
 import { type MenuTarget, menuTarget } from './target'
 
@@ -65,6 +65,7 @@ export function CanvasMenu({
   trigger,
 }: CanvasMenuProps) {
   const [target, setTarget] = useState<MenuTarget | null>(null)
+  const forgetPlace = useRef<() => void>(undefined)
 
   const land = (event: MouseEvent) => {
     const view = viewport.current
@@ -92,7 +93,7 @@ export function CanvasMenu({
   return (
     <ContextMenu
       onOpenChangeComplete={(opened) => {
-        if (!opened) menuPlace.setState({ at: null, frame: null })
+        if (!opened) forgetPlace.current?.()
       }}
     >
       <ContextMenuTrigger
@@ -114,7 +115,7 @@ export function CanvasMenu({
           if (landed.kind === 'section') {
             selectSection(selectionStore, page, landed.section)
           }
-          menuPlace.setState({
+          forgetPlace.current = holdPlace({
             at: landed.at,
             frame:
               landed.kind === 'frame' || landed.kind === 'element'

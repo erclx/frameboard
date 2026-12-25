@@ -25,7 +25,7 @@ import {
   useSelection,
 } from '../selection'
 import { startFrameRename } from '../structure/actions'
-import { menuPlace } from './actions'
+import { holdPlace } from './actions'
 import { ElementItems, FrameItems, SectionItems } from './canvas'
 import { MenuRow, MenuTitle } from './items'
 
@@ -49,6 +49,7 @@ export function FrameRowMenu({ frame, page, trigger }: FrameRowMenuProps) {
   )
   const several = useSelection((state) => state.frames.length > 1) && held
   const canWrite = useLive((state) => state.canWrite)
+  const forgetPlace = useRef<() => void>(undefined)
   const content = useRef<HTMLDivElement>(null)
   const keyboard = useKeyboardOpen(content)
   const rename: Action = {
@@ -63,7 +64,9 @@ export function FrameRowMenu({ frame, page, trigger }: FrameRowMenuProps) {
     <ContextMenu
       onOpenChange={(opened) => {
         // Flip to light or dark reads the frame the menu opened on.
-        if (opened) menuPlace.setState({ at: null, frame: frame.ref })
+        if (opened) {
+          forgetPlace.current = holdPlace({ at: null, frame: frame.ref })
+        }
         if (!opened || frame.hidden || modeStore.getState().mode !== 'edit') {
           return
         }
@@ -74,7 +77,7 @@ export function FrameRowMenu({ frame, page, trigger }: FrameRowMenuProps) {
       }}
       onOpenChangeComplete={(opened) => {
         keyboard.onOpenChangeComplete(opened)
-        if (!opened) menuPlace.setState({ at: null, frame: null })
+        if (!opened) forgetPlace.current?.()
       }}
     >
       <ContextMenuTrigger render={trigger} onKeyDown={keyboard.onKeyDown} />
@@ -195,6 +198,7 @@ export function LayersSpaceMenu({
   trigger,
 }: LayersSpaceMenuProps) {
   const [newAt, paste] = useActions(SPACE_IDS)
+  const forgetPlace = useRef<() => void>(undefined)
   const content = useRef<HTMLDivElement>(null)
   const keyboard = useKeyboardOpen(content)
   return (
@@ -202,7 +206,7 @@ export function LayersSpaceMenu({
       onOpenChange={(opened) => {
         if (!opened) return
         const reserved = reservedOn(liveStore.getState().claims, frames, page)
-        menuPlace.setState({
+        forgetPlace.current = holdPlace({
           at: nextFreeSpot(
             frames,
             reserved.map(({ claim }) => claim.box),
@@ -212,7 +216,7 @@ export function LayersSpaceMenu({
       }}
       onOpenChangeComplete={(opened) => {
         keyboard.onOpenChangeComplete(opened)
-        if (!opened) menuPlace.setState({ at: null, frame: null })
+        if (!opened) forgetPlace.current?.()
       }}
     >
       <ContextMenuTrigger render={trigger} onKeyDown={keyboard.onKeyDown} />
