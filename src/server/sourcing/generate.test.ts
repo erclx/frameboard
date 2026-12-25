@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
+import { comfyImageServer, PNG_BYTES } from '../../../test/support/comfyui'
 import { generateImage, planGeneration } from './generate'
 
 const square = { width: 1024, height: 1024 }
+
+const picture = {
+  bytes: PNG_BYTES,
+  name: 'house.png',
+  source: { path: 'house.png', inAssets: false, license: null },
+}
 
 describe('planGeneration', () => {
   it('picks fal first when both keys are set, priced at its megapixel rate', () => {
@@ -158,6 +165,48 @@ describe('planGeneration with a ComfyUI server', () => {
       }),
     )
   })
+
+  it('runs a picture on comfyui with the bundled model when no provider is named', () => {
+    const plan = planGeneration(
+      { prompt: 'at night', size: square, picture },
+      { ...local, FAL_KEY: 'fal-secret' },
+    )
+
+    expect(plan.provider.name).toBe('comfyui')
+    expect(plan.model).toBe('flux-2-klein-4b-fp8')
+    expect(plan.picture).toBe(picture)
+  })
+
+  it.each(['fal', 'google'])(
+    'refuses usage naming --image for a picture beside --provider %s',
+    (provider) => {
+      expect(() =>
+        planGeneration(
+          { prompt: 'at night', size: square, provider, picture },
+          { ...local, FAL_KEY: 'fal-secret', GEMINI_API_KEY: 'gem-secret' },
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'usage',
+          message: expect.stringContaining('--image'),
+        }),
+      )
+    },
+  )
+
+  it('refuses no-provider rather than spending on fal for a picture when the URL is unset', () => {
+    expect(() =>
+      planGeneration(
+        { prompt: 'at night', size: square, picture },
+        { FAL_KEY: 'fal-secret' },
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'no-provider',
+        details: { keys: ['FRAMEBOARD_COMFYUI_URL'] },
+      }),
+    )
+  })
 })
 
 describe('generateImage', () => {
@@ -218,5 +267,52 @@ describe('generateImage', () => {
     expect(sent).toContain('"height":512')
     expect(sent).toContain('"noise_seed":4503599627370495')
     expect(image.extension).toBe('png')
+  })
+  it('uploads the picture first and runs the bundled reference workflow on the name the server answered', async () => {
+    const { send, asked, prompts } = comfyImageServer({
+      stored: 'house (1).png',
+    })
+    const plan = planGeneration(
+      { prompt: 'at night', size: square, picture },
+      { FRAMEBOARD_COMFYUI_URL: 'http://127.0.0.1:8188' },
+    )
+
+    const image = await generateImage(plan, send)
+
+    expect(asked).toEqual([
+      'POST /upload/image',
+      'POST /prompt',
+      'GET /history/p1',
+      'GET /view',
+    ])
+    const sent = JSON.stringify(prompts[0])
+    expect(sent).toContain('"image":"house (1).png"')
+    expect(sent).toContain('"text":"at night"')
+    expect(sent).not.toContain('{{')
+    expect(image.bytes).toEqual(PNG_BYTES)
+  })
+
+  it('fills the answered name into the workflow named', async () => {
+    const { send, prompts } = comfyImageServer({ stored: 'house (1).png' })
+    const graph = {
+      '1': { class_type: 'LoadImage', inputs: { image: '{{image}}' } },
+    }
+    const plan = planGeneration(
+      {
+        prompt: 'at night',
+        size: square,
+        picture,
+        workflow: { name: 'relight.json', graph },
+      },
+      { FRAMEBOARD_COMFYUI_URL: 'http://127.0.0.1:8188' },
+    )
+
+    await generateImage(plan, send)
+
+    expect(prompts[0]).toEqual({
+      prompt: {
+        '1': { class_type: 'LoadImage', inputs: { image: 'house (1).png' } },
+      },
+    })
   })
 })

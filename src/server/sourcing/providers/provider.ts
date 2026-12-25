@@ -2,6 +2,7 @@ import { FrameboardError } from '@/shared/errors'
 import type { ImageProviderName } from '@/shared/records/sourcing'
 
 import type { Workflow } from '../comfyui/workflow'
+import type { Picture } from '../picture'
 import type { ImageBytes } from '../save'
 
 export interface ImageSize {
@@ -24,6 +25,8 @@ export interface ProviderRequest {
   seed: number
   /** The developer's own workflow, which a hosted provider never receives. */
   workflow?: NamedWorkflow
+  /** The picture to generate from, which a hosted provider never receives. */
+  picture?: Picture
 }
 
 /** One way to generate an image, each keyed by its own environment variable. */

@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 import { FrameboardError } from '@/shared/errors'
 import { IMAGE_PROVIDERS } from '@/shared/records/sourcing'
 
+import type { Picture } from './picture'
 import { comfyui } from './providers/comfyui'
 import { fal } from './providers/fal'
 import { google } from './providers/google'
@@ -42,12 +43,14 @@ export interface GenerationPlan {
   /** Drawn per call, so ComfyUI never answers a cached image for a repeated prompt. */
   seed: number
   workflow?: NamedWorkflow
+  picture?: Picture
 }
 
 /**
  * The provider named, else the first whose key is set, with its size and
- * price, making no request. A workflow runs on comfyui alone. Refuses
- * `no-provider` when none is ready, and `usage` for an unknown name or a workflow beside a hosted one.
+ * price, making no request. A workflow or a picture runs on comfyui alone.
+ * Refuses `no-provider` when none is ready, and `usage` for an unknown name or
+ * either one beside a hosted provider.
  */
 export function planGeneration(
   request: {
@@ -55,16 +58,21 @@ export function planGeneration(
     size: ImageSize
     provider?: string
     workflow?: NamedWorkflow
+    picture?: Picture
   },
   env: Environment,
   random: () => number = Math.random,
 ): GenerationPlan {
-  const named =
-    request.provider ?? (request.workflow ? comfyui.name : undefined)
-  if (request.workflow && named !== comfyui.name) {
+  const localOnly = request.picture
+    ? '--image'
+    : request.workflow
+      ? '--workflow'
+      : null
+  const named = request.provider ?? (localOnly ? comfyui.name : undefined)
+  if (localOnly && named !== comfyui.name) {
     throw new FrameboardError(
       'usage',
-      `--workflow runs on ${comfyui.name} alone, not --provider ${named}.`,
+      `${localOnly} runs on ${comfyui.name} alone, not --provider ${named}.`,
       { provider: named },
     )
   }
@@ -94,6 +102,7 @@ export function planGeneration(
       key,
       seed: Math.floor(random() * Number.MAX_SAFE_INTEGER),
       ...(request.workflow && { workflow: request.workflow }),
+      ...(request.picture && { picture: request.picture }),
     }
   }
   const keys = candidates.map((each) => each.keyEnv)
@@ -116,6 +125,7 @@ export function generateImage(
       key: plan.key,
       seed: plan.seed,
       workflow: plan.workflow,
+      picture: plan.picture,
     },
     send,
   )

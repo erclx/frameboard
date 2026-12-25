@@ -14,6 +14,59 @@ export function comfyModelServer({
   stored = 'axe.png',
   history,
 }: { stored?: string; history?: unknown } = {}) {
+  return comfyServer({
+    stored,
+    history: history ?? {
+      status: { status_str: 'success', completed: true },
+      outputs: {
+        '322': {
+          '3d': [
+            {
+              filename: 'frameboard_00001_.glb',
+              subfolder: '3d',
+              type: 'output',
+            },
+          ],
+        },
+      },
+    },
+    served: { bytes: FAKE_GLB, type: 'model/gltf-binary' },
+  })
+}
+
+/** A fake ComfyUI as `comfyModelServer` is, serving one PNG in place of the GLB. */
+export function comfyImageServer({
+  stored = 'house.png',
+}: { stored?: string } = {}) {
+  return comfyServer({
+    stored,
+    history: {
+      status: { status_str: 'success', completed: true },
+      outputs: {
+        '9': {
+          images: [
+            {
+              filename: 'frameboard_00001_.png',
+              subfolder: '',
+              type: 'output',
+            },
+          ],
+        },
+      },
+    },
+    served: { bytes: PNG_BYTES, type: 'image/png' },
+  })
+}
+
+function comfyServer({
+  stored,
+  history,
+  served,
+}: {
+  stored: string
+  history: unknown
+  served: { bytes: Uint8Array<ArrayBuffer>; type: string }
+}) {
   const asked: string[] = []
   const prompts: unknown[] = []
   const send = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -27,26 +80,11 @@ export function comfyModelServer({
       return Response.json({ prompt_id: 'p1' })
     }
     if (url.pathname.endsWith('/history/p1')) {
-      return Response.json({
-        p1: history ?? {
-          status: { status_str: 'success', completed: true },
-          outputs: {
-            '322': {
-              '3d': [
-                {
-                  filename: 'frameboard_00001_.glb',
-                  subfolder: '3d',
-                  type: 'output',
-                },
-              ],
-            },
-          },
-        },
-      })
+      return Response.json({ p1: history })
     }
     if (url.pathname.endsWith('/view')) {
-      return new Response(FAKE_GLB, {
-        headers: { 'content-type': 'model/gltf-binary' },
+      return new Response(served.bytes, {
+        headers: { 'content-type': served.type },
       })
     }
     return new Response('not found', { status: 404 })
