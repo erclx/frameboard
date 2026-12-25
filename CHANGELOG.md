@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.77.0](https://github.com/erclx/frameboard/compare/v0.76.1...v0.77.0) (2026-12-25)
+
+
+### Features
+
+* **canvas:** keep a pinch from zooming the browser on a board ([#641](https://github.com/erclx/frameboard/issues/641)) ([bba5d1a](https://github.com/erclx/frameboard/commit/bba5d1ab8b9e8d896cf09b94f0dbed17421c8cc6))
+* **cli:** generate an image from a reference picture ([#639](https://github.com/erclx/frameboard/issues/639)) ([fbb9a58](https://github.com/erclx/frameboard/commit/fbb9a5859c19aba2b872d57ad10aa3bb9b82c13a))
+* **sections:** add a section menu and copy a section as one image ([#638](https://github.com/erclx/frameboard/issues/638)) ([c01a234](https://github.com/erclx/frameboard/commit/c01a234367c0cf5c39519c83b7942d10c5048fe5))
+* **sections:** keep every section's name above its edge ([#642](https://github.com/erclx/frameboard/issues/642)) ([a774b43](https://github.com/erclx/frameboard/commit/a774b4304254e577e0d6fb4e02d34f479d4997f8))
+
 ## [0.76.1](https://github.com/erclx/frameboard/compare/v0.76.0...v0.76.1) (2026-12-20)
 
 
