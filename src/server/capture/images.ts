@@ -341,32 +341,13 @@ export async function captureComposites(
   const rendered: Rendered[] = []
   for (const { page, bounds } of bounded) {
     for (const theme of themes) {
-      const tiles: string[] = []
-      // A frame's linked widths each open it again, so its videos and models count once.
-      const videos = new Map<string, CapturedVideo>()
-      const models = new Map<string, CapturedModel>()
-      for (const frame of page.frames) {
-        for (const box of [
-          frame.box,
-          ...linkedBoxes(frame.box, frame.widths, frame),
-        ]) {
-          const shot = await renderFrame(
-            browser,
-            baseUrl,
-            frame,
-            box,
-            theme,
-            scale,
-          )
-          for (const video of inFrame(frame.ref, shot.videos)) {
-            videos.set(`${video.ref} ${video.index}`, video)
-          }
-          for (const model of inFrame(frame.ref, shot.models)) {
-            models.set(`${model.ref} ${model.index}`, model)
-          }
-          tiles.push(compositeTile(frame, box, bounds, shot.bytes))
-        }
-      }
+      const { tiles, unloaded } = await renderTiles(browser, {
+        baseUrl,
+        frames: page.frames,
+        bounds,
+        themeOf: () => theme,
+        scale,
+      })
       rendered.push({
         ref: page.ref,
         theme,
@@ -374,12 +355,67 @@ export async function captureComposites(
         width: bounds.width,
         height: bounds.height,
         scale,
-        ...unloadedKeys([...videos.values()], [...models.values()]),
+        ...unloaded,
         bytes: await renderComposite(browser, bounds, theme, tiles, scale),
       })
     }
   }
   return writeImages(rendered)
+}
+
+/**
+ * Every view of `frames` as a placed tile, in the order given, with what each
+ * left without a picture. A frame renders in the theme `themeOf` names for it.
+ */
+async function renderTiles(
+  browser: Browser,
+  {
+    baseUrl,
+    frames,
+    bounds,
+    themeOf,
+    scale,
+  }: {
+    baseUrl: string
+    frames: readonly FrameRecord[]
+    bounds: { dx: number; dy: number }
+    themeOf: (ref: string) => Theme
+    scale: number
+  },
+): Promise<{
+  tiles: string[]
+  unloaded: Pick<CapturedImage, 'videos' | 'models'>
+}> {
+  const tiles: string[] = []
+  // A frame's linked widths each open it again, so its videos and models count once.
+  const videos = new Map<string, CapturedVideo>()
+  const models = new Map<string, CapturedModel>()
+  for (const frame of frames) {
+    for (const box of [
+      frame.box,
+      ...linkedBoxes(frame.box, frame.widths, frame),
+    ]) {
+      const shot = await renderFrame(
+        browser,
+        baseUrl,
+        frame,
+        box,
+        themeOf(frame.ref),
+        scale,
+      )
+      for (const video of inFrame(frame.ref, shot.videos)) {
+        videos.set(`${video.ref} ${video.index}`, video)
+      }
+      for (const model of inFrame(frame.ref, shot.models)) {
+        models.set(`${model.ref} ${model.index}`, model)
+      }
+      tiles.push(compositeTile(frame, box, bounds, shot.bytes))
+    }
+  }
+  return {
+    tiles,
+    unloaded: unloadedKeys([...videos.values()], [...models.values()]),
+  }
 }
 
 /** One view in a composite, inside the device it shows or bare, its shot already holding its bar. */
