@@ -89,7 +89,8 @@ function SectionGroup({ sections }: { sections: readonly SectionRecord[] }) {
   return (
     <div
       data-section-group
-      className="pointer-events-none absolute outline-dotted outline-primary [outline-width:calc(1px/var(--zoom,1))]"
+      // Under 2 px the dots blur into a faint line once zoomed out, and the inset keeps them on the plates' own outlines.
+      className="pointer-events-none absolute outline-dotted outline-primary [outline-offset:calc(-0.5px/var(--zoom,1))] [outline-width:calc(2px/var(--zoom,1))]"
       style={{ ...place(bounds), zIndex: SECTION_MARKS_Z }}
     >
       <Corners />
