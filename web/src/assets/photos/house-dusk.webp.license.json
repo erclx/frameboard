@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "origin": "generated",
+  "provider": "comfyui",
+  "model": "flux-2-klein-4b-fp8",
+  "width": 2880,
+  "height": 1648,
+  "priceUsd": 0,
+  "savedAt": "2026-12-25T16:00:00.000Z",
+  "prompt": "The day photo relit twenty minutes after sunset, then enlarged at denoise 0.25",
+  "reference": "house-day.webp",
+  "seed": 32,
+  "edited": "Darkened with one tone curve"
+}
