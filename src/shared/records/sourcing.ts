@@ -217,6 +217,29 @@ const foundLicenseSchema = z.discriminatedUnion('source', [
   fontsourceLicenseSchema,
 ])
 
+/** The picture a model or an image was made from, so what it made keeps the credit the picture carried. */
+export const sourcePictureSchema = z.object({
+  /**
+   * Relative to the project's `assets/` for a project asset, else the file's
+   * name alone, never a path on the machine.
+   */
+  path: z.string(),
+  inAssets: z.boolean(),
+  /** The picture's own license file's origin and license name, null when it has none. */
+  license: z
+    .object({
+      origin: z.enum(['found', 'generated']),
+      /**
+       * The license a found picture carries, such as `cc0`. A generated one
+       * answers the license of the picture it was made from, null for none.
+       */
+      license: z.string().nullable(),
+    })
+    .nullable(),
+})
+
+export type SourcePicture = z.infer<typeof sourcePictureSchema>
+
 const generatedImageLicenseSchema = z.object({
   version: z.literal(1),
   origin: z.literal('generated'),
@@ -233,28 +256,10 @@ const generatedImageLicenseSchema = z.object({
   seed: z.int().optional(),
   /** The workflow file `--workflow` named, absent for the bundled one. */
   workflow: z.string().optional(),
+  /** The picture `--image` named, absent for an image made from words alone. */
+  picture: sourcePictureSchema.optional(),
   savedAt: z.string(),
 })
-
-/** The picture a model was made from, so the model keeps the credit the picture carried. */
-export const sourcePictureSchema = z.object({
-  /**
-   * Relative to the project's `assets/` for a project asset, else the file's
-   * name alone, never a path on the machine.
-   */
-  path: z.string(),
-  inAssets: z.boolean(),
-  /** The picture's own license file's origin and license name, null when it has none. */
-  license: z
-    .object({
-      origin: z.enum(['found', 'generated']),
-      /** The license a found picture carries, such as `cc0`, null for a generated one. */
-      license: z.string().nullable(),
-    })
-    .nullable(),
-})
-
-export type SourcePicture = z.infer<typeof sourcePictureSchema>
 
 const generatedModelLicenseSchema = z.object({
   version: z.literal(1),
@@ -388,6 +393,8 @@ export const imageGenerateSchema = z.object({
   width: z.int(),
   height: z.int(),
   priceUsd: z.number(),
+  /** The picture `--image` named, absent for an image made from words alone. */
+  picture: sourcePictureSchema.optional(),
   dryRun: z.boolean(),
   saved: savedImageSchema.nullable(),
 })

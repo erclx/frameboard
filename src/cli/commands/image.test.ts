@@ -1,9 +1,16 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { cli } from '../../../test/support/cli'
+import { comfyImageServer, PNG_BYTES } from '../../../test/support/comfyui'
 import { type TempBoard, writeBoard } from '../../../test/support/temp-board'
 
 /** One Openverse result as the API spells it. */
@@ -423,6 +430,176 @@ describe('image generate', () => {
 
       expect(result.exitCode).toBe(2)
       expect(result.json().error?.code).toBe('usage')
+      expect(asked).toEqual([])
+    })
+  })
+
+  describe('from a picture', () => {
+    beforeEach(() => {
+      vi.stubEnv('FRAMEBOARD_COMFYUI_URL', 'http://127.0.0.1:8188')
+      vi.stubEnv('FAL_KEY', 'fal-secret')
+      vi.stubEnv('GEMINI_API_KEY', 'gem-secret')
+      mkdirSync(assets)
+      writeFileSync(join(assets, 'house.png'), PNG_BYTES)
+    })
+
+    function license(name: string) {
+      return JSON.parse(
+        readFileSync(join(assets, `${name}.license.json`), 'utf8'),
+      )
+    }
+
+    it('saves the image with a license naming the picture and the license it carries', async () => {
+      writeFileSync(
+        join(assets, 'house.png.license.json'),
+        JSON.stringify({
+          version: 1,
+          origin: 'found',
+          source: 'openverse',
+          id: 'o1',
+          query: 'house',
+          title: null,
+          creator: 'Ann',
+          creatorUrl: null,
+          license: 'by',
+          licenseVersion: '4.0',
+          licenseUrl: null,
+          attribution: 'House by Ann is licensed under CC BY 4.0.',
+          landingUrl: null,
+          url: 'https://example.com/house.png',
+          savedAt: '2026-11-19T00:00:00.000Z',
+        }),
+      )
+      const { send, asked } = comfyImageServer()
+
+      const result = await run(send, 'at night', '--image', 'assets/house.png')
+
+      const picture = {
+        path: 'house.png',
+        inAssets: true,
+        license: { origin: 'found', license: 'by' },
+      }
+      expect(result.exitCode).toBe(0)
+      expect(result.json().data).toMatchObject({
+        provider: 'comfyui',
+        model: 'flux-2-klein-4b-fp8',
+        picture,
+        saved: { path: 'at-night.png', license: { picture } },
+      })
+      expect(license('at-night.png')).toMatchObject({
+        origin: 'generated',
+        provider: 'comfyui',
+        prompt: 'at night',
+        picture,
+      })
+      expect(asked[0]).toBe('POST /upload/image')
+    })
+
+    it('names a picture outside the project by its file name alone', async () => {
+      const outside = join(board.root, '..', 'shots')
+      mkdirSync(outside)
+      writeFileSync(join(outside, 'yard.png'), PNG_BYTES)
+      const { send } = comfyImageServer()
+
+      const result = await run(
+        send,
+        'at night',
+        '--image',
+        join(outside, 'yard.png'),
+      )
+
+      expect(license('at-night.png').picture).toEqual({
+        path: 'yard.png',
+        inAssets: false,
+        license: null,
+      })
+      expect(result.stdout).not.toContain(outside)
+    })
+
+    it('names the picture on a dry run, uploading and writing nothing', async () => {
+      const { send, asked } = comfyImageServer()
+
+      const result = await run(
+        send,
+        'at night',
+        '--image',
+        'house.png',
+        '--dry-run',
+      )
+
+      expect(result.exitCode).toBe(0)
+      expect(result.json().data).toMatchObject({
+        provider: 'comfyui',
+        priceUsd: 0,
+        picture: { path: 'house.png', inAssets: true, license: null },
+        dryRun: true,
+        saved: null,
+      })
+      expect(asked).toEqual([])
+      expect(readdirSync(assets)).toEqual(['house.png'])
+    })
+
+    it.each(['fal', 'google'])(
+      'refuses usage beside --provider %s before any request',
+      async (provider) => {
+        const { send, asked } = comfyImageServer()
+
+        const result = await run(
+          send,
+          'at night',
+          '--image',
+          'house.png',
+          '--provider',
+          provider,
+        )
+
+        expect(result.exitCode).toBe(2)
+        expect(result.json().error).toMatchObject({
+          code: 'usage',
+          details: { provider },
+        })
+        expect(asked).toEqual([])
+      },
+    )
+
+    it('refuses usage for a file named .png that holds no picture before any request', async () => {
+      writeFileSync(join(assets, 'notes.png'), 'just text')
+      const { send, asked } = comfyImageServer()
+
+      const result = await run(send, 'at night', '--image', 'notes.png')
+
+      expect(result.exitCode).toBe(2)
+      expect(result.json().error).toMatchObject({
+        code: 'usage',
+        details: { picture: 'notes.png' },
+      })
+      expect(asked).toEqual([])
+    })
+
+    it('refuses usage for a workflow holding no {{image}} before any request', async () => {
+      const path = join(board.root, 'words.json')
+      writeFileSync(
+        path,
+        JSON.stringify({
+          '1': { class_type: 'CLIPTextEncode', inputs: { text: '{{prompt}}' } },
+        }),
+      )
+      const { send, asked } = comfyImageServer()
+
+      const result = await run(
+        send,
+        'at night',
+        '--image',
+        'house.png',
+        '--workflow',
+        path,
+      )
+
+      expect(result.exitCode).toBe(2)
+      expect(result.json().error).toMatchObject({
+        code: 'usage',
+        details: { workflow: path },
+      })
       expect(asked).toEqual([])
     })
   })

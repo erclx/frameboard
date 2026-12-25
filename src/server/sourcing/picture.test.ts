@@ -53,6 +53,37 @@ describe('readPicture', () => {
     })
   })
 
+  it('keeps the license a generated picture carries from the one it was made from', async () => {
+    writeFileSync(join(project.path, 'assets/night.png'), PNG_BYTES)
+    writeFileSync(
+      join(project.path, 'assets/night.png.license.json'),
+      JSON.stringify({
+        version: 1,
+        origin: 'generated',
+        provider: 'comfyui',
+        model: 'flux-2-klein-4b-fp8',
+        prompt: 'at night',
+        width: 1024,
+        height: 1024,
+        priceUsd: 0,
+        seed: 7,
+        picture: {
+          path: 'axe.png',
+          inAssets: true,
+          license: { origin: 'found', license: 'by' },
+        },
+        savedAt: '2026-12-25T00:00:00.000Z',
+      }),
+    )
+
+    const picture = await readPicture('night.png', board.root, project)
+
+    expect(picture.source.license).toEqual({
+      origin: 'generated',
+      license: 'by',
+    })
+  })
+
   it('names a picture outside the project by its file name alone', async () => {
     const outside = join(board.root, '..', 'shots')
     mkdirSync(outside)

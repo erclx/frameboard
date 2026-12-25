@@ -83,7 +83,10 @@ function isPicture(bytes: Uint8Array): boolean {
   )
 }
 
-/** The picture's own license file's origin and license name, null when it has none or one that does not parse. */
+/**
+ * The picture's own license file's origin and license name, null when it has none or one that does not parse.
+ * A generated picture answers the name its own source carried, so a credit owed survives a second generation.
+ */
 async function pictureLicense(path: string): Promise<SourcePicture['license']> {
   const text = await readFile(`${path}${LICENSE_FILE_SUFFIX}`, 'utf8').catch(
     () => null,
@@ -99,5 +102,8 @@ async function pictureLicense(path: string): Promise<SourcePicture['license']> {
   if (!license.success) return null
   return license.data.origin === 'found'
     ? { origin: 'found', license: license.data.license }
-    : { origin: 'generated', license: null }
+    : {
+        origin: 'generated',
+        license: license.data.picture?.license?.license ?? null,
+      }
 }
