@@ -23,6 +23,7 @@ import { measureHandlers } from './measure'
 import { mediaHandlers } from './media'
 import { modelHandlers } from './model'
 import { motionHandlers } from './motion'
+import { pinchHandlers } from './pinch'
 import { presentHandlers } from './present'
 import { previewHandlers } from './preview'
 import { reachHandlers } from './reach'
@@ -71,6 +72,7 @@ const handlers: Handlers = {
   ...mediaHandlers,
   ...modelHandlers,
   ...motionHandlers,
+  ...pinchHandlers,
   ...presentHandlers,
   ...reachHandlers,
   ...stepHandlers,
