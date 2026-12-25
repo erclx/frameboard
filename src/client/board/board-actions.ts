@@ -26,7 +26,7 @@ import {
 import { toast } from '@/client/components/ui/toast'
 import { liveStore } from '@/client/live/store'
 import { frameTheme, shownTheme, themeStore } from '@/client/theme/store'
-import type { FrameRecord } from '@/shared/records/list'
+import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 import type { Theme } from '@/shared/theme'
 
 import {
@@ -61,6 +61,7 @@ import {
   toggleFullscreen,
   toggleOverview,
 } from './present/store'
+import { shownMembers } from './sections/actions'
 import { select, selectionStore } from './selection'
 import { canvasView, reportHandMove } from './view'
 
@@ -131,6 +132,20 @@ function selectedFrames(): FrameRecord[] {
     .find((candidate) => candidate.ref === page)
     ?.frames.filter((frame) => frames.includes(frame.ref))
   return withPending(shown ?? [])
+}
+
+/** The selected section on the board the server last sent, undefined with none or no visible frame in it. */
+function selectedSection(): SectionRecord | undefined {
+  const { page, section } = selectionStore.getState()
+  if (section === undefined) return undefined
+  const shown = liveStore
+    .getState()
+    .board?.projects.flatMap((project) => project.pages)
+    .find((candidate) => candidate.ref === page)
+  const held = shown?.sections.find((candidate) => candidate.name === section)
+  return held && shownMembers(held, shown?.frames ?? []).length > 0
+    ? held
+    : undefined
 }
 
 /**
@@ -400,8 +415,15 @@ function boardActions(): Action[] {
       group: 'view',
       command: { label: 'Zoom to selection', icon: ScanSearch },
       keys: ['Shift+Digit2'],
-      enabled: onCanvas((count) => count > 0),
-      run: () => canvasView.fitTo(selectedFrames().map((frame) => frame.box)),
+      enabled: onCanvas(
+        (count) => count > 0 || selectedSection() !== undefined,
+      ),
+      run: () => {
+        const section = selectedSection()
+        canvasView.fitTo(
+          section ? [section.box] : selectedFrames().map((frame) => frame.box),
+        )
+      },
     },
     // Only for one frame with board focus, since Tab otherwise walks elements or focus.
     ...STEPS.map(({ name, label, keys, by }): Action => ({

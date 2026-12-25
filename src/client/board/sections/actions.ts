@@ -1,4 +1,4 @@
-import { PanelTop, PencilLine, Trash2 } from 'lucide-react'
+import { Copy, PanelTop, PencilLine, Trash2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
@@ -8,11 +8,19 @@ import {
   refreshActions,
   registerActions,
 } from '@/client/actions/registry'
+import { toast } from '@/client/components/ui/toast'
 import { type LiveStore, liveStore } from '@/client/live/store'
 import { type Structure, structure } from '@/client/live/structure'
+import {
+  frameTheme,
+  shownTheme,
+  type ThemeStore,
+  themeStore,
+} from '@/client/theme/store'
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 import { wrapBox } from '@/shared/sections'
 
+import { copySectionImage } from '../copy-image'
 import type { Box } from '../geometry/box'
 import { withPending, writeBoxes } from '../geometry/write'
 import { reportRefusal } from '../left-panel/page-actions'
@@ -53,6 +61,16 @@ export function stopSectionRename(): void {
   renamingStore.setState({ name: null })
 }
 
+/** The frames a section holds that are not hidden, which its image draws and its zoom frames. */
+export function shownMembers(
+  section: SectionRecord,
+  frames: readonly FrameRecord[],
+): FrameRecord[] {
+  return frames.filter(
+    (frame) => !frame.hidden && section.frames.includes(frame.name),
+  )
+}
+
 const NUDGES = [
   { name: 'Left', key: 'ArrowLeft', dx: -1, dy: 0 },
   { name: 'Right', key: 'ArrowRight', dx: 1, dy: 0 },
@@ -72,6 +90,8 @@ export interface SectionContext {
   calls: Structure
   /** Sends a section move with its frames, as a drag of it does. */
   write?: typeof writeBoxes
+  theme?: ThemeStore
+  copyImage?: typeof copySectionImage
 }
 
 /**
@@ -106,6 +126,35 @@ export function sectionActions(context: SectionContext): Action[] {
       section !== undefined &&
       membersOf(section).every((frame) => !frame.locked)
     )
+  }
+  const copySection = (section: SectionRecord) => {
+    const { name } = section
+    const store = context.theme ?? themeStore
+    const theme = shownTheme(store.getState())
+    const flipped = shownMembers(section, context.frames())
+      .map((frame) => frame.ref)
+      .filter((ref) => frameTheme(ref, store) !== theme)
+    const copied = (context.copyImage ?? copySectionImage)(
+      { page: context.page(), name, flipped },
+      theme,
+    )
+    // Several frames take seconds to draw, so the wait toasts too.
+    toast.promise(copied, {
+      loading: { title: `Copying ${name}`, type: 'loading' },
+      success: {
+        title: `Copied ${name}`,
+        description:
+          flipped.length > 0
+            ? 'One PNG on the clipboard, each frame in the theme it shows.'
+            : `One PNG on the clipboard, in the ${theme} theme.`,
+        type: 'success',
+      },
+      error: (error: unknown) => ({
+        title: `Couldn't copy ${name}`,
+        description: error instanceof Error ? error.message : String(error),
+        type: 'error',
+      }),
+    })
   }
   // One nudge at a time, since the next starts from the box the board carries back.
   let nudging = false
@@ -177,6 +226,26 @@ export function sectionActions(context: SectionContext): Action[] {
           .deleteSection(context.page(), section.name)
           .then(() => clear(selection))
           .catch(reportRefusal(`Couldn't delete ${section.name}`))
+      },
+    },
+    {
+      id: 'section.copyPng',
+      label: 'Copy as PNG',
+      group: 'section',
+      command: { label: 'Copy section as PNG', icon: Copy },
+      // The frame's key, which stands aside with no frame selected.
+      keys: ['$mod+Shift+KeyC'],
+      enabled: () => {
+        const section = chosenSection()
+        return (
+          mode.getState().mode === 'edit' &&
+          section !== undefined &&
+          shownMembers(section, context.frames()).length > 0
+        )
+      },
+      run: () => {
+        const section = chosenSection()
+        if (section) copySection(section)
       },
     },
     // The keyboard path a section's drag needs.

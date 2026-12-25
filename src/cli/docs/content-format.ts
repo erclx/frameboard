@@ -156,7 +156,7 @@ export function contentFormat() {
     controls: [
       `A control is an ordinary range or number input in a frame carrying ${BINDS_ATTRIBUTE}="<selector> <--property>" and ${UNIT_ATTRIBUTE}="<unit>". The selector names the element it tunes and may hold spaces, the last word is a custom property the target's own CSS reads through var(), and the unit follows the control's value, so a value of 130 under ${UNIT_ATTRIBUTE}="%" sets 130%. The frame holds no script for it.`,
       "In Play, moving a control sets its property inline on the target at once and writes nothing. Keep values writes each moved control's value attribute and one style attribute per target holding its properties, as one undo step. Reset, or leaving the frame or Play without keeping, puts the file's values back.",
-      'An export, a thumbnail, a presented slide, and the phone link hide every control, a label holding one, and a container holding only controls and their labels. The canvas and capture show them.',
+      'An export, a thumbnail, a presented slide, and the phone link hide every control, a label holding one, and a container holding only controls and their labels. The canvas and capture show them, but for capture --section, which draws the image Copy as PNG makes.',
       `check reports binding-target at warning when a ${BINDS_ATTRIBUTE} misses its selector or property, sets a property that is not custom, or matches no element, as after a rewrite renames the target's id.`,
     ],
     kits: [

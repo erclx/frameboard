@@ -1091,7 +1091,7 @@ function focusHeroRow(pointer: boolean): (page: Page) => Promise<void> {
 }
 
 /** Draws webapp/home with one section around hero and about. */
-function sectionOnHome(page: Page): Promise<void> {
+export function sectionOnHome(page: Page): Promise<void> {
   return sectionsOn('webapp/home', [
     {
       name: 'onboarding',

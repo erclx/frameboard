@@ -37,7 +37,7 @@ This record holds at most 750 words.
 - The agent sees the selection and works through notes pinned on frames, with images and replies, reaching or starting a session
 - The board shows the frame an agent is editing and warns a second session
 - A broken content rule is reported at once to its agent and the board, and projects add rules or turn one off
-- An agent screenshots a frame or page, and the developer exports a frame or element as PNG in either theme
+- An agent screenshots a frame, section, or page, and the developer exports a frame, section, or element as PNG in either theme
 - One project's frames open read only on a same-network phone
 - Projects publish as a static read-only copy the developer hosts, keeping pan, zoom, pages, and Play
 

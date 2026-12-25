@@ -1887,7 +1887,7 @@ function inBox(box: Box, point: Point): boolean {
 }
 
 /** The last match under a screen point, being the one drawn on top. */
-function topmost(
+export function topmost(
   layer: ParentNode,
   selector: string,
   point: { clientX: number; clientY: number },

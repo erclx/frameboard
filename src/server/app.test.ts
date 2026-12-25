@@ -42,6 +42,7 @@ function buildApp(
     },
     renderFrame: async () => Buffer.alloc(0),
     renderFilmstrip: async () => Buffer.alloc(0),
+    renderSection: async () => Buffer.alloc(0),
     clipboard,
     history: new History('/board'),
     selection: createSelectionHolder(() => 0),

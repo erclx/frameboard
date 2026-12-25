@@ -5,11 +5,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { RenderFilmstrip } from '@/server/capture/images'
 import type { RenderFrame } from '@/server/capture/render'
+import type { RenderSection } from '@/server/capture/section-image'
 import { contentHash } from '@/server/edit/address'
 import { FrameboardError } from '@/shared/errors'
 
 import { type TempBoard, writeBoard } from '../../../test/support/temp-board'
-import { pngRoutes } from './png'
+import { pngRoutes, sectionPngRoutes } from './png'
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47])
 
@@ -438,6 +439,104 @@ describe('GET /api/frames/png', () => {
       )
 
       expect(response.status).toBe(422)
+    })
+  })
+})
+
+describe('GET /api/sections/png', () => {
+  let board: TempBoard
+
+  afterEach(() => {
+    board.cleanup()
+  })
+
+  const frame = (x: number, more: object = {}) => ({
+    x,
+    y: 0,
+    width: 400,
+    height: 300,
+    order: 0,
+    ...more,
+  })
+
+  function get(query: string, render: RenderSection = async () => PNG) {
+    board = writeBoard({
+      'studio/home/hero.html': '<p>Hello</p>',
+      'studio/home/about.html': '<p>About</p>',
+      'studio/home/secret.html': '<p>Hidden</p>',
+      'studio/home/layout.json': JSON.stringify({
+        version: 1,
+        frames: {
+          hero: frame(0),
+          about: frame(500),
+          secret: frame(2000, { hidden: true }),
+        },
+        sections: {
+          flow: { x: 0, y: 0, width: 1000, height: 400, order: 0 },
+          kept: { x: 2000, y: 0, width: 500, height: 400, order: 1 },
+        },
+      }),
+    })
+    return sectionPngRoutes(board.root, render).request(
+      `/api/sections/png?${query}`,
+    )
+  }
+
+  it('answers the section rendered with its frames and the flipped ones', async () => {
+    const asked: unknown[] = []
+    const response = await get(
+      'page=studio/home&section=flow&theme=dark&flipped=studio/home/hero&flipped=studio/home/about',
+      async ({ page, section, frames }, theme, flipped) => {
+        asked.push(page.ref, section.name, frames.length, theme, [...flipped])
+        return PNG
+      },
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(PNG)
+    expect(asked).toEqual([
+      'studio/home',
+      'flow',
+      2,
+      'dark',
+      ['studio/home/hero', 'studio/home/about'],
+    ])
+  })
+
+  it.each([
+    { query: 'page=home&section=gone&theme=light', code: 'section-not-found' },
+    { query: 'page=gone&section=flow&theme=light', code: 'page-not-found' },
+    { query: 'page=home&section=kept&theme=light', code: 'frame-not-found' },
+  ])('answers 404 $code for $query', async ({ query, code }) => {
+    const response = await get(query)
+
+    expect(response.status).toBe(404)
+    expect(await response.json()).toMatchObject({ ok: false, error: { code } })
+  })
+
+  it.each([
+    'section=flow&theme=light',
+    'page=home&theme=light',
+    'page=home&section=flow&theme=both',
+  ])('answers 400 usage for %s', async (query) => {
+    const response = await get(query)
+
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ error: { code: 'usage' } })
+  })
+
+  it('answers 422 for a section too large at 1x', async () => {
+    const response = await get(
+      'page=home&section=flow&theme=light',
+      async () => {
+        throw new FrameboardError('capture-too-large', 'Too large.')
+      },
+    )
+
+    expect(response.status).toBe(422)
+    expect(await response.json()).toMatchObject({
+      error: { code: 'capture-too-large', message: 'Too large.' },
     })
   })
 })

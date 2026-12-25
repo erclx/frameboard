@@ -68,8 +68,11 @@ export function MenuRow({
   )
 }
 
-/** The destructive Delete row closing a menu, its key drawn as the ⌫ chip. */
-export function DeleteRow({ action }: { action: Action | undefined }) {
+/** The destructive row closing a menu, Delete unless `children` words it, its key drawn as the ⌫ chip. */
+export function DeleteRow({
+  action,
+  children = 'Delete',
+}: Pick<MenuRowProps, 'action' | 'children'>) {
   return (
     <MenuRow
       action={action}
@@ -77,7 +80,7 @@ export function DeleteRow({ action }: { action: Action | undefined }) {
       keyName="Delete"
       variant="destructive"
     >
-      Delete
+      {children}
     </MenuRow>
   )
 }

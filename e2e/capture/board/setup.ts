@@ -937,9 +937,10 @@ export function keyDownWhen(
 /** The unlocked about row's lock button enables once the server grants writes, so it marks a tab that may write. */
 export const WRITES_GRANTED = 'button[aria-label="Lock about"]:not([disabled])'
 
-/** Where `menuOn` right-clicks: a frame's center, empty canvas, the selected element, a panel row, or a panel list's empty space. */
+/** Where `menuOn` right-clicks: a frame's center, a section's name, empty canvas, the selected element, a panel row, or a panel list's empty space. */
 type MenuSpot =
   | { frame: string }
+  | { section: string }
   | { reserved: string }
   | { empty: true }
   | { element: true; several?: true }
@@ -972,6 +973,11 @@ export function menuOn(
           }
           if ('frame' in spot) {
             return at(document.querySelector(`[data-frame="${spot.frame}"]`))
+          }
+          if ('section' in spot) {
+            return at(
+              document.querySelector(`[data-section-label="${spot.section}"]`),
+            )
           }
           if ('reserved' in spot) {
             return at(

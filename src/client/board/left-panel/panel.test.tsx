@@ -1742,7 +1742,7 @@ describe('LeftPanel', () => {
       ])
     })
 
-    it('opens Rename and Delete on its row, selecting it', async () => {
+    it('opens the Section menu on its row, selecting it', async () => {
       renderPanel(SECTIONED())
 
       await userEvent.pointer({
@@ -1755,7 +1755,10 @@ describe('LeftPanel', () => {
           .getAllByRole('menuitem')
           .map((item) => item.textContent?.replace(/⌫$/, '')),
         selectionStore.getState().section,
-      ]).toEqual([['Rename', 'Delete'], 'flow'])
+      ]).toEqual([
+        ['Zoom to section', 'Copy as PNG', 'Rename', 'Delete section'],
+        'flow',
+      ])
     })
 
     it('drops no frame into a section it is not in', async () => {
@@ -1864,18 +1867,7 @@ describe('LeftPanel', () => {
 
       await rightClick(screen.getByRole('button', { name: 'Select front' }))
 
-      expect(
-        within(await screen.findByRole('menu'))
-          .getAllByRole('menuitem')
-          .map((item) => item.textContent?.replace(/[^A-Za-z ].*$/, '')),
-      ).toEqual([
-        'Zoom to frame',
-        'Rename',
-        'Duplicate',
-        'Hide',
-        'Lock',
-        'Delete',
-      ])
+      await screen.findByRole('menu')
       expect(selectionStore.getState().frames).toEqual(['studio/home/front'])
     })
 

@@ -3,7 +3,11 @@ import { join } from 'node:path'
 import { FrameboardError } from '@/shared/errors'
 import { nextFreeName } from '@/shared/names'
 import type { SectionEntry, SectionTone } from '@/shared/records/board'
-import type { SectionRecord } from '@/shared/records/list'
+import type {
+  FrameRecord,
+  PageRecord,
+  SectionRecord,
+} from '@/shared/records/list'
 
 import { layoutAt, withLayouts } from './frames'
 import type { JournalOptions } from './journal'
@@ -114,6 +118,34 @@ export async function setSectionTone(
   return sectionRecord(root, page, name)
 }
 
+/**
+ * A section with its page and the frames it holds that are not hidden, bottom
+ * to top. A layout that does not parse refuses, since it hides every section.
+ */
+export async function readSection(
+  root: string,
+  pageRef: string,
+  name: string,
+  options: RefOptions,
+): Promise<{
+  page: PageRecord
+  section: SectionRecord
+  frames: FrameRecord[]
+}> {
+  const resolved = await resolvePageRef(root, pageRef, options)
+  const page = await scanned(root, resolved)
+  if (page.layoutError) {
+    const { path, message } = page.layoutError
+    throw new FrameboardError('layout-invalid', message, { path })
+  }
+  const section = page.sections.find((candidate) => candidate.name === name)
+  if (!section) throw notFound(resolved, name)
+  const frames = page.frames.filter(
+    (frame) => !frame.hidden && section.frames.includes(frame.name),
+  )
+  return { page, section, frames }
+}
+
 /** Removes the box alone, leaving every frame it held where it stands. */
 export async function deleteSection(
   root: string,
@@ -160,14 +192,13 @@ async function sectionRecord(
   page: ResolvedRef,
   name: string,
 ): Promise<SectionRecord> {
-  const { pages } = await readPageOrder(join(root, page.project))
-  const scanned = await scanPage(
-    root,
-    page.project,
-    page.name,
-    pages.indexOf(page.name),
-  )
-  const section = scanned.sections.find((candidate) => candidate.name === name)
+  const { sections } = await scanned(root, page)
+  const section = sections.find((candidate) => candidate.name === name)
   if (!section) throw new Error(`Section ${name} vanished from ${page.name}.`)
   return section
+}
+
+async function scanned(root: string, page: ResolvedRef): Promise<PageRecord> {
+  const { pages } = await readPageOrder(join(root, page.project))
+  return scanPage(root, page.project, page.name, pages.indexOf(page.name))
 }

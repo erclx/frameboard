@@ -8,6 +8,7 @@ import { createLiveStore } from '@/client/live/store'
 import type { Structure } from '@/client/live/structure'
 import { CommandPalette } from '@/client/palette/commands'
 import { openOverlay } from '@/client/palette/overlay'
+import { createThemeStore, flipFrame } from '@/client/theme/store'
 import type { SectionRecord } from '@/shared/records/list'
 import { frameOf } from '@/test/board'
 
@@ -52,16 +53,18 @@ function fakeCalls() {
   return { sent, calls }
 }
 
-function setup() {
+function setup(frames = [A, B]) {
   const selection = createSelectionStore()
   const mode = createModeStore(1280)
   const live = createLiveStore()
   live.setState({ canWrite: true })
   const { sent, calls } = fakeCalls()
   const writes: unknown[][] = []
+  const copies: unknown[][] = []
+  const theme = createThemeStore()
   const actions = sectionActions({
     page: () => PAGE,
-    frames: () => [A, B],
+    frames: () => frames,
     sections: () => [FLOW],
     selection,
     mode,
@@ -71,6 +74,10 @@ function setup() {
       writes.push(args)
       return true
     },
+    theme,
+    copyImage: async (...args) => {
+      copies.push(args)
+    },
   })
   const action = (id: string): Action => {
     const found = actions.find((candidate) => candidate.id === id)
@@ -78,7 +85,18 @@ function setup() {
     return found
   }
   const enabled = (id: string) => action(id).enabled?.() ?? true
-  return { selection, mode, live, sent, writes, calls, action, enabled }
+  return {
+    selection,
+    mode,
+    live,
+    sent,
+    writes,
+    copies,
+    theme,
+    calls,
+    action,
+    enabled,
+  }
 }
 
 /** Lets the call a run started answer and its `then` run. */
@@ -163,6 +181,43 @@ describe('sectionActions', () => {
     ).toBeInTheDocument()
     act(() => openOverlay(null))
     unregister()
+  })
+
+  it('copies the selected section as one image, a flipped frame in its own theme', () => {
+    const { selection, theme, copies, action } = setup()
+    selectSection(selection, PAGE, 'flow')
+    flipFrame(B.ref, theme)
+
+    action('section.copyPng').run()
+
+    expect(copies).toEqual([
+      [{ page: PAGE, name: 'flow', flipped: [B.ref] }, 'light'],
+    ])
+  })
+
+  it('copies no section whose every frame is hidden', () => {
+    const { selection, enabled } = setup([
+      { ...A, hidden: true },
+      { ...B, hidden: true },
+    ])
+    selectSection(selection, PAGE, 'flow')
+
+    expect(enabled('section.copyPng')).toBe(false)
+  })
+
+  it('copies a section in a read-only tab', () => {
+    const { selection, live, enabled } = setup()
+    selectSection(selection, PAGE, 'flow')
+    live.setState({ canWrite: false })
+
+    expect(enabled('section.copyPng')).toBe(true)
+  })
+
+  it('leaves the copy key to the frames while frames are selected', () => {
+    const { selection, enabled } = setup()
+    select(selection, PAGE, [A.ref])
+
+    expect(enabled('section.copyPng')).toBe(false)
   })
 
   it('nudges the selected section 10 px with its frames in one write', () => {

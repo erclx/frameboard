@@ -20,6 +20,7 @@ import type { UnloadedModel } from './model-loads'
 import {
   assertScreenshotFits,
   bodyHtml,
+  hideControls,
   LOAD_TIMEOUT_MS,
   MAX_COMPOSITE_SIDE,
   openFrame,
@@ -33,6 +34,8 @@ import { openPage, type WarmBrowser } from './warm-browser'
 
 export interface CapturedImage {
   ref: string
+  /** The section a section's image shows, absent on any other. */
+  section?: string
   theme: Theme
   path: string
   /** The layout box in CSS pixels, so the file holds `scale` times as many. */
@@ -89,7 +92,7 @@ function keysIn(ref: string, { videos, models }: Unloaded) {
 /** A timed shot's moment, or a filmstrip's frame count, as its file name marks it. */
 export type ImageMoment = { at: number } | { filmstrip: number }
 
-interface Rendered extends CapturedImage {
+export interface Rendered extends CapturedImage {
   bytes: Buffer
 }
 
@@ -280,7 +283,7 @@ export async function captureFrameImages(
           view,
           theme,
           scale,
-          scroll,
+          { scroll },
         )
         const linked = view.width === frame.box.width ? undefined : view.width
         rendered.push({
@@ -341,32 +344,13 @@ export async function captureComposites(
   const rendered: Rendered[] = []
   for (const { page, bounds } of bounded) {
     for (const theme of themes) {
-      const tiles: string[] = []
-      // A frame's linked widths each open it again, so its videos and models count once.
-      const videos = new Map<string, CapturedVideo>()
-      const models = new Map<string, CapturedModel>()
-      for (const frame of page.frames) {
-        for (const box of [
-          frame.box,
-          ...linkedBoxes(frame.box, frame.widths, frame),
-        ]) {
-          const shot = await renderFrame(
-            browser,
-            baseUrl,
-            frame,
-            box,
-            theme,
-            scale,
-          )
-          for (const video of inFrame(frame.ref, shot.videos)) {
-            videos.set(`${video.ref} ${video.index}`, video)
-          }
-          for (const model of inFrame(frame.ref, shot.models)) {
-            models.set(`${model.ref} ${model.index}`, model)
-          }
-          tiles.push(compositeTile(frame, box, bounds, shot.bytes))
-        }
-      }
+      const { tiles, unloaded } = await renderTiles(browser, {
+        baseUrl,
+        frames: page.frames,
+        bounds,
+        themeOf: () => theme,
+        scale,
+      })
       rendered.push({
         ref: page.ref,
         theme,
@@ -374,12 +358,69 @@ export async function captureComposites(
         width: bounds.width,
         height: bounds.height,
         scale,
-        ...unloadedKeys([...videos.values()], [...models.values()]),
+        ...unloaded,
         bytes: await renderComposite(browser, bounds, theme, tiles, scale),
       })
     }
   }
   return writeImages(rendered)
+}
+
+/**
+ * Every view of `frames` as a placed tile, in the order given, with what each
+ * left without a picture. A frame renders in the theme `themeOf` names for it.
+ */
+export async function renderTiles(
+  browser: Browser,
+  {
+    baseUrl,
+    frames,
+    bounds,
+    themeOf,
+    scale,
+    ...options
+  }: {
+    baseUrl: string
+    frames: readonly FrameRecord[]
+    bounds: { dx: number; dy: number }
+    themeOf: (ref: string) => Theme
+    scale: number
+  } & Pick<RenderFrameOptions, 'isExport' | 'lifeMs'>,
+): Promise<{
+  tiles: string[]
+  unloaded: Pick<CapturedImage, 'videos' | 'models'>
+}> {
+  const tiles: string[] = []
+  // A frame's linked widths each open it again, so its videos and models count once.
+  const videos = new Map<string, CapturedVideo>()
+  const models = new Map<string, CapturedModel>()
+  for (const frame of frames) {
+    for (const box of [
+      frame.box,
+      ...linkedBoxes(frame.box, frame.widths, frame),
+    ]) {
+      const shot = await renderFrame(
+        browser,
+        baseUrl,
+        frame,
+        box,
+        themeOf(frame.ref),
+        scale,
+        options,
+      )
+      for (const video of inFrame(frame.ref, shot.videos)) {
+        videos.set(`${video.ref} ${video.index}`, video)
+      }
+      for (const model of inFrame(frame.ref, shot.models)) {
+        models.set(`${model.ref} ${model.index}`, model)
+      }
+      tiles.push(compositeTile(frame, box, bounds, shot.bytes))
+    }
+  }
+  return {
+    tiles,
+    unloaded: unloadedKeys([...videos.values()], [...models.values()]),
+  }
 }
 
 /** One view in a composite, inside the device it shows or bare, its shot already holding its bar. */
@@ -643,6 +684,14 @@ async function holdShots(
   }
 }
 
+interface RenderFrameOptions {
+  scroll?: number
+  /** Whether to hide the frame's drawn controls, as Copy as PNG does. */
+  isExport?: boolean
+  /** How long the frame's page may stay open, as `openFrame` takes it. */
+  lifeMs?: number
+}
+
 // One frame at a time, so a slow frame never holds several tabs open.
 async function renderFrame(
   browser: Browser,
@@ -651,7 +700,7 @@ async function renderFrame(
   view: { width: number; height: number },
   theme: Theme,
   scale: number,
-  scroll?: number,
+  { scroll, isExport = false, lifeMs }: RenderFrameOptions = {},
 ): Promise<{ bytes: Buffer; scrollY?: number } & Unloaded> {
   const box = { width: view.width, height: view.height }
   assertScreenshotFits(frame.ref, box, scale)
@@ -662,8 +711,10 @@ async function renderFrame(
     box: pageSize(box, device, turn),
     theme,
     scale,
+    lifeMs,
   })
   try {
+    if (isExport) await hideControls(opened.page)
     const scrollY =
       scroll === undefined
         ? undefined
@@ -705,12 +756,17 @@ function scrollAndSettle(top: number): Promise<number> {
   })
 }
 
-async function renderComposite(
+/**
+ * Shoots placed tiles as one image on the theme's canvas color, each over the
+ * ones before it, with the face `faceSheet` serves for a tile's own text.
+ */
+export async function renderComposite(
   browser: Browser,
   { width, height }: { width: number; height: number },
   theme: Theme,
   tiles: string[],
   scale: number,
+  faceSheet?: string,
 ): Promise<Buffer> {
   // Tiles sit at CSS pixels, and the device scale gives each its own pixels back.
   const { page, close } = await openPage(browser, {
@@ -719,12 +775,18 @@ async function renderComposite(
     colorScheme: theme,
   })
   try {
+    // Its own origin first, since a face loads on no page without one.
+    if (faceSheet) await page.goto(faceSheet)
+    const face = faceSheet ? `<link rel="stylesheet" href="${faceSheet}">` : ''
     // Frames stack in the order given, which is the page's stacking order.
     await page.setContent(
-      `<!doctype html><html style="color-scheme:${theme}"><body style="margin:0;position:relative;width:${width}px;height:${height}px;background:Canvas">${tiles.join('')}</body></html>`,
+      `<!doctype html><html style="color-scheme:${theme}"><body style="margin:0;position:relative;width:${width}px;height:${height}px;background:Canvas">${face}${tiles.join('')}</body></html>`,
     )
     await page.evaluate(() =>
-      Promise.all([...document.images].map((image) => image.decode())),
+      Promise.all([
+        document.fonts.ready,
+        ...[...document.images].map((image) => image.decode()),
+      ]),
     )
     return await page.screenshot(SCREENSHOT)
   } finally {
@@ -732,7 +794,9 @@ async function renderComposite(
   }
 }
 
-async function writeImages(rendered: Rendered[]): Promise<CapturedImage[]> {
+export async function writeImages(
+  rendered: Rendered[],
+): Promise<CapturedImage[]> {
   await Promise.all(
     rendered.map(async ({ path, bytes }) => {
       await mkdir(dirname(path), { recursive: true })

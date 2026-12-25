@@ -22,6 +22,48 @@ export function copyFrameImage(
   ])
 }
 
+/** A section to copy, by the page it sits on, with the refs of its frames shown in the other theme. */
+export interface CopiedSection {
+  page: string
+  name: string
+  flipped: readonly string[]
+}
+
+/**
+ * Copies a section as one PNG the server draws, starting the write inside the
+ * press as `copyFrameImage` does, and rejecting with the server's own refusal.
+ */
+export async function copySectionImage(
+  section: CopiedSection,
+  theme: Theme,
+  clipboard: Pick<Clipboard, 'write'> = navigator.clipboard,
+): Promise<void> {
+  const image = fetchSectionImage(section, theme)
+  try {
+    await clipboard.write([new ClipboardItem({ 'image/png': image })])
+  } catch (error) {
+    // The clipboard words a failed image its own way, so the image's reason goes first.
+    await image
+    throw error
+  }
+}
+
+async function fetchSectionImage(
+  { page, name, flipped }: CopiedSection,
+  theme: Theme,
+): Promise<Blob> {
+  const query = new URLSearchParams({ page, section: name, theme })
+  for (const ref of flipped) query.append('flipped', ref)
+  const response = await fetch(`/api/sections/png?${query}`)
+  if (response.ok) return response.blob()
+  const answer = (await response.json().catch(() => null)) as {
+    error?: { message?: string }
+  } | null
+  throw new Error(
+    answer?.error?.message ?? `The board answered ${response.status}.`,
+  )
+}
+
 /** What the server reports after putting frames on the OS clipboard. */
 export interface CopiedFrames {
   copied: number

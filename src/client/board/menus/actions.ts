@@ -42,8 +42,23 @@ export function createMenuPlace(): MenuPlaceStore {
   return createStore<MenuPlace>()(() => ({ at: null, frame: null }))
 }
 
-/** The one place the canvas menu writes on opening and its actions read. */
+/** The one place an opening menu writes through `holdPlace` and its actions read. */
 export const menuPlace = createMenuPlace()
+
+/**
+ * Records where a menu opened, answering what forgets it. A menu finishes
+ * closing after the next one opened, so it leaves a later menu's place alone.
+ */
+export function holdPlace(
+  place: MenuPlace,
+  store: MenuPlaceStore = menuPlace,
+): () => void {
+  store.setState(place)
+  const held = store.getState()
+  return () => {
+    if (store.getState() === held) store.setState({ at: null, frame: null })
+  }
+}
 
 export interface MenuContext {
   /** The page the canvas shows. */

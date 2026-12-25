@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 
-import { Hono } from 'hono'
+import { type Context, Hono } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 
 import { readFrame } from '@/server/board/frames'
+import { readSection } from '@/server/board/sections'
 import type { RenderFilmstrip } from '@/server/capture/images'
 import type { RenderFrame } from '@/server/capture/render'
+import type { RenderSection } from '@/server/capture/section-image'
 import { contentHash } from '@/server/edit/address'
 import { type ErrorCode, FrameboardError } from '@/shared/errors'
 import type { Theme } from '@/shared/theme'
@@ -16,6 +18,8 @@ const STATUS: Partial<Record<ErrorCode, ContentfulStatusCode>> = {
   'project-not-found': 404,
   'page-not-found': 404,
   'frame-not-found': 404,
+  'section-not-found': 404,
+  'layout-invalid': 422,
   'font-missing': 422,
   'image-missing': 422,
   'capture-too-large': 422,
@@ -88,27 +92,73 @@ export function pngRoutes(
               )
       // A file that moved under the render shot whatever now holds the index.
       if (element) assertHash(frame, element.hash)
-      return c.body(new Uint8Array(bytes), 200, {
-        'Content-Type': 'image/png',
-        'Cache-Control': 'no-store',
-      })
+      return answerPng(bytes, c)
     } catch (error) {
-      if (!(error instanceof FrameboardError)) throw error
-      return c.json(
-        {
-          ok: false,
-          error: {
-            code: error.code,
-            message: error.message,
-            details: error.details,
-          },
-        },
-        STATUS[error.code] ?? 500,
-      )
+      return answerRefusal(error, c)
     }
   })
 
   return app
+}
+
+/**
+ * `GET /api/sections/png`, one section as one image, taking no token as the
+ * frame's route takes none. Each `flipped` names a frame shown in the other
+ * theme, and one the section does not hold changes nothing.
+ */
+export function sectionPngRoutes(root: string, render: RenderSection): Hono {
+  const app = new Hono()
+
+  app.get('/api/sections/png', async (c) => {
+    try {
+      const page = c.req.query('page') ?? ''
+      const name = c.req.query('section') ?? ''
+      const theme = c.req.query('theme') ?? ''
+      if (page === '' || name === '' || !isTheme(theme)) {
+        throw new FrameboardError(
+          'usage',
+          'Ask for /api/sections/png?page=<page-ref>&section=<name>&theme=<light|dark>, adding one &flipped=<frame-ref> for each frame shown in the other theme.',
+          { page, section: name, theme },
+        )
+      }
+      const shown = await readSection(root, page, name, { cwd: root })
+      if (shown.frames.length === 0) {
+        throw new FrameboardError(
+          'frame-not-found',
+          `${name} on ${shown.page.ref} holds no visible frame, so there is nothing to draw.`,
+          { page: shown.page.ref, section: name },
+        )
+      }
+      const flipped = new Set(c.req.queries('flipped') ?? [])
+      return answerPng(await render(shown, theme, flipped), c)
+    } catch (error) {
+      return answerRefusal(error, c)
+    }
+  })
+
+  return app
+}
+
+function answerPng(bytes: Buffer, c: Context): Response {
+  return c.body(new Uint8Array(bytes), 200, {
+    'Content-Type': 'image/png',
+    'Cache-Control': 'no-store',
+  })
+}
+
+function answerRefusal(error: unknown, c: Context): Response {
+  if (!(error instanceof FrameboardError)) throw error
+  return c.json(
+    {
+      ok: false,
+      error: {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+      },
+    },
+    STATUS[error.code] ?? 500,
+  )
 }
 
 function isTheme(value: string): value is Theme {

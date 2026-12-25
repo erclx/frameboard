@@ -23,11 +23,11 @@ The `project`, `page`, `section`, and `frame` commands manage the board on disk,
 
 ## Capturing
 
-`capture` writes images of what the board renders. `--all-pages` shoots a whole project in one call, and `--prune` removes every other image of the same theme and kind, frame or composite, under that project's folder in `--out`. Every other file stays, a refused frame changes nothing, and an `--out` in the board is refused.
+`capture` writes images of what the board renders. `--all-pages` shoots a whole project in one call, and `--prune` removes every other image of the same theme and kind, frame or page and section, under that project's folder in `--out`. Every other file stays, a refused frame changes nothing, and an `--out` in the board is refused.
 
-- `capture` writes PNGs of a frame, page, or project in either theme at 1x to 3x with `--scale`, naming a scaled file `<frame>.<theme>@<n>x.png`, and `--scroll <px>` shoots a scroll frame that far down
-- `capture` holds each video on its poster, or on its first frame without one, so two captures match
-- `capture` waits for each 3D model to draw, holds its clip at the start, and seeks it with `--at`
+- `capture` writes PNGs in either theme at 1x to 3x with `--scale`, naming a scaled file `<frame>.<theme>@<n>x.png`, and `--scroll <px>` shoots a scroll frame that far down
+- `capture --page <page> --section <name>` writes the image Copy as PNG makes of a section, its visible frames under its name, as `<page>.section-<name>.<theme>.png`
+- `capture` holds a video on its poster, or its first frame without one, and a 3D model at its clip's start
 - A video or a model with no picture is listed under its image's `videos` or `models` as `error` or `pending` and never refuses the capture
 
 ### Motion

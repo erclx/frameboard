@@ -4,7 +4,7 @@ import type { ListResult } from '@/shared/records/list'
 
 import { wholeBoards } from '../../support/whole-boards'
 import type { CaptureCase } from '../types'
-import { elementsInFrame } from './editing'
+import { elementsInFrame, sectionOnHome } from './editing'
 import {
   asWriter,
   AVATAR,
@@ -388,6 +388,23 @@ export function menusCases(theme: 'light' | 'dark'): CaptureCase[] {
         both(
           asWriter,
           menuOn({ row: 'Select hero' }),
+          readyWhen('[data-slot="context-menu-content"]'),
+        ),
+      ),
+    },
+    {
+      // The Section menu from the section's name on the canvas, its Layers row selected.
+      section: 'menu-section',
+      theme,
+      route: '/p/webapp/home',
+      evidence: true,
+      excludeViewports: STATE_ONLY,
+      mask: [AVATAR],
+      setup: themed(
+        both(
+          asWriter,
+          sectionOnHome,
+          menuOn({ section: 'onboarding' }),
           readyWhen('[data-slot="context-menu-content"]'),
         ),
       ),

@@ -13,7 +13,7 @@ import type { NotesUiState } from '../notes/tool'
 import { createSelectionStore, select, selectElement } from '../selection'
 import { createClipboardStore } from '../structure/actions'
 import { presetStore } from '../structure/tool'
-import { createMenuPlace, menuActions } from './actions'
+import { createMenuPlace, holdPlace, menuActions } from './actions'
 
 const PAGE = 'studio/home'
 const A = frameOf('a')
@@ -273,5 +273,26 @@ describe('menuActions', () => {
 
       expect(enabled('note.addHere')).toBe(false)
     })
+  })
+})
+
+describe('holdPlace', () => {
+  it('forgets the place of a menu closing with none opened after it', () => {
+    const store = createMenuPlace()
+    const forget = holdPlace({ at: { x: 1, y: 2 }, frame: A.ref }, store)
+
+    forget()
+
+    expect(store.getState()).toEqual({ at: null, frame: null })
+  })
+
+  it('leaves the place of a menu that opened before the first finished closing', () => {
+    const store = createMenuPlace()
+    const forget = holdPlace({ at: null, frame: A.ref }, store)
+    holdPlace({ at: { x: 1, y: 2 }, frame: null }, store)
+
+    forget()
+
+    expect(store.getState()).toEqual({ at: { x: 1, y: 2 }, frame: null })
   })
 })

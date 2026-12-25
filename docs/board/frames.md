@@ -52,9 +52,9 @@ These reach a frame or an element from outside the canvas.
   - Dropping an element's row on the middle of a container's row puts the element inside that container, last
 - Cmd+F finds a frame, an element, or a line of copy on any page of the project and jumps to it
   - The magnifier over Layers filters this page's frames and sections in place, showing the path down to each matching element
-- Right-click a frame, element, empty canvas, page, or layers row for its actions, such as Copy as PNG, Resize to fit, or Flip to light, which shows that frame alone in the other theme until reload
+- Right-click a frame, element, section's name, empty canvas, page, or layers row for its actions, such as Zoom to section, Resize to fit, or Flip to light, which flips that frame alone until reload
 - Right-click the empty space below the pages for New page, or below the layers for New frame and Paste
-- Copy as PNG with several frames selected puts each on the clipboard as its own file on Windows or under WSL, so one paste lands them all, and elsewhere copies one image laid out as on the canvas
+- Copy as PNG makes one image of a section, its frames under its name. Several frames each copy as a file on Windows or under WSL, and elsewhere as one image laid out as on the canvas.
 
 ## Create component
 

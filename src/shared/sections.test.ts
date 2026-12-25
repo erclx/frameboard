@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { bezelBox } from './frame-device'
-import { membersOf, wrapBox } from './sections'
+import { membersOf, SECTION_COLORS, wrapBox } from './sections'
 
 const box = (x: number, y: number, width: number, height: number) => ({
   x,
@@ -112,4 +114,40 @@ describe('wrapBox', () => {
   it('wraps nothing for no frames', () => {
     expect(wrapBox([])).toBeNull()
   })
+})
+
+describe('SECTION_COLORS', () => {
+  const styles = readFileSync(
+    new URL('../client/styles.css', import.meta.url),
+    'utf8',
+  )
+
+  /** The color tokens the first block opening on `selector` sets, by name. */
+  function tokensOf(selector: string): Record<string, string | undefined> {
+    const opened = styles.indexOf(`\n${selector} {`)
+    const block = styles.slice(opened, styles.indexOf('\n}', opened))
+    return Object.fromEntries(
+      [...block.matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map(
+        ([, name, color]) => [name, color],
+      ),
+    )
+  }
+
+  it.each([
+    { theme: 'light', selector: '.light' },
+    { theme: 'dark', selector: '.dark' },
+  ] as const)(
+    "holds the stylesheet's colors in the $theme theme",
+    ({ theme, selector }) => {
+      const tokens = tokensOf(selector)
+
+      expect(SECTION_COLORS[theme]).toEqual({
+        background: tokens.background,
+        foreground: tokens.foreground,
+        mutedForeground: tokens['muted-foreground'],
+        primaryFill: tokens['primary-fill'],
+        primaryForeground: tokens['primary-foreground'],
+      })
+    },
+  )
 })

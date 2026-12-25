@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { Finding } from '@/shared/records/check'
 import type { SectionRecord } from '@/shared/records/list'
+import { SECTION_TINT } from '@/shared/sections'
 
 import { SectionBoxes } from './box'
 import { publishFolds } from './folds'
@@ -78,6 +79,24 @@ describe('SectionBoxes', () => {
       expect(strip.bottom).toBeCloseTo(box.top, 0)
       expect(strip.height).toBeCloseTo(26, 0)
       expect(strip.left).toBeCloseTo(box.left, 0)
+    },
+  )
+
+  it.each([
+    { part: 'plate', tone: null, selector: '[data-section]' },
+    { part: 'current', tone: 'current', selector: '[data-section-tone]' },
+    { part: 'muted', tone: 'muted', selector: '[data-section-tone]' },
+  ] as const)(
+    'tints its $part as the copied image does',
+    ({ part, tone, selector }) => {
+      const { container } = renderAt(1, [{ ...picked, tone }])
+
+      const drawn = container.querySelector(selector)
+      const color = drawn ? getComputedStyle(drawn).backgroundColor : ''
+
+      expect(Number(/ \/ ([\d.]+)\)$/.exec(color)?.[1])).toBeCloseTo(
+        SECTION_TINT[part] / 100,
+      )
     },
   )
 

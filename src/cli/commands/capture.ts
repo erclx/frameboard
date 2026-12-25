@@ -4,8 +4,13 @@ import { type Command, InvalidArgumentError, Option } from 'commander'
 
 import { ensureRunFolder } from '@/server/address'
 import { readFrame } from '@/server/board/frames'
-import { resolvePageRef, resolveProject } from '@/server/board/refs'
+import {
+  assertValidName,
+  resolvePageRef,
+  resolveProject,
+} from '@/server/board/refs'
 import { readPageOrder, scanPage, scanProject } from '@/server/board/scan'
+import { readSection } from '@/server/board/sections'
 import { withFrameHost } from '@/server/capture/host'
 import {
   captureComposites,
@@ -14,6 +19,7 @@ import {
   captureMotionImages,
 } from '@/server/capture/images'
 import { assertPrunable, pruneImages } from '@/server/capture/prune'
+import { captureSectionImages } from '@/server/capture/section-image'
 import { FrameboardError } from '@/shared/errors'
 import type { CaptureResult } from '@/shared/records/capture'
 import type { PageRecord } from '@/shared/records/list'
@@ -31,6 +37,7 @@ import {
 type CaptureOptions = CommonOptions & {
   page?: string
   allPages?: boolean
+  section?: string
   composite?: boolean
   prune?: boolean
   theme: Theme | 'both'
@@ -65,12 +72,16 @@ export function registerCapture(
       "capture every visible frame of every page of the project as images alone, in place of one frame. references sync fills a frames.json folder with a design's HTML and assets instead",
     )
     .option(
+      '--section <name>',
+      'with --page, one image of this section as Copy as PNG makes it, its visible frames on its plate under its name, named <page>.section-<name>',
+    )
+    .option(
       '--composite',
       'with --page or --all-pages, one image of each page with each frame at its layout position',
     )
     .option(
       '--prune',
-      "with --all-pages, remove every other frame image in the captured themes under the project's folder in --out, scrolled, timed, and other-scale shots included, or every other composite with --composite, leaving every other file. Refused where that folder is part of the board",
+      "with --all-pages, remove every other frame image in the captured themes under the project's folder in --out, scrolled, timed, and other-scale shots included, or every other composite and section image with --composite, leaving every other file. Refused where that folder is part of the board",
     )
     .addOption(
       new Option('--theme <theme>', 'the theme to capture')
@@ -106,6 +117,7 @@ export function registerCapture(
     )
 
   act<CaptureOptions>(command, context, async ([ref], options) => {
+    if (options.section !== undefined) assertSectionAlone(options)
     // A two-part ref is ambiguous, so the page form takes its own flag.
     const targets = [ref, options.page, options.allPages].filter(
       (target) => target !== undefined,
@@ -164,6 +176,40 @@ export function registerCapture(
       options.out
         ? resolve(io.cwd, options.out)
         : join(await ensureRunFolder(root), 'captures')
+
+    if (options.section !== undefined && options.page !== undefined) {
+      const shown = await readSection(
+        root,
+        options.page,
+        options.section,
+        refOptions,
+      )
+      // It names the file, and a hand-written layout can hold any key.
+      assertValidName('section', shown.section.name)
+      if (shown.frames.length === 0) {
+        return {
+          data: { images: [] } satisfies CaptureResult,
+          human: `${shown.section.name} on ${shown.page.ref} holds no visible frame, so nothing was captured.`,
+        }
+      }
+      const out = await outOf()
+      const images = await withFrameHost(
+        { root, facesDir: context.facesDir },
+        'capture',
+        (browser, baseUrl) =>
+          captureSectionImages(browser, {
+            baseUrl,
+            shown,
+            themes,
+            out,
+            scale: options.scale,
+          }),
+      )
+      return {
+        data: { images } satisfies CaptureResult,
+        human: describe(images),
+      }
+    }
 
     if (pageFlag !== undefined) {
       const {
@@ -276,6 +322,27 @@ export function registerCapture(
     )
     return { data: { images } satisfies CaptureResult, human: describe(images) }
   })
+}
+
+/** Refuses `--section` without `--page`, or beside a flag that shoots something else. */
+function assertSectionAlone(options: CaptureOptions): void {
+  const beside = Object.entries({
+    '--composite': options.composite,
+    '--all-pages': options.allPages,
+    '--prune': options.prune,
+    '--scroll': options.scroll,
+    '--at': options.at,
+    '--filmstrip': options.filmstrip,
+  }).find(([, value]) => value !== undefined)
+  if (beside) {
+    throw new FrameboardError(
+      'usage',
+      `--section is one image of one section, so drop ${beside[0]}.`,
+    )
+  }
+  if (options.page === undefined) {
+    throw new FrameboardError('usage', '--section needs --page <page-ref>.')
+  }
 }
 
 // An argument parser replaces commander's choices check, so the parser holds it.

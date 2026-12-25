@@ -41,6 +41,16 @@ describe('menuTarget', () => {
     })
   })
 
+  it('answers the section whose name draws at the point, over the frame and element there', () => {
+    const at = { x: 50, y: 130 }
+
+    expect(menuTarget(FRAMES, at, 1, ELEMENT, [], 'flow')).toEqual({
+      kind: 'section',
+      section: 'flow',
+      at,
+    })
+  })
+
   it('answers the topmost frame where two overlap', () => {
     const target = menuTarget(FRAMES, { x: 300, y: 300 }, 1, null)
 
