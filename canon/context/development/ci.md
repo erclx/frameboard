@@ -28,7 +28,7 @@ Owns the merge checks, the release, and the landing page deploy. `verify.yml` ho
 
 Other workflows own releases, labels, the landing page, the perf comparison, the drift report, and the desktop app in `canon/context/development/desktop.md`.
 
-- `release-please.yml` owns the release pull request and the npm publish, checking `NPM_TOKEN` first and refusing a tag whose `dist/cli.js --version` differs
+- `release-please.yml` owns the release pull request and the npm publish, checking `NPM_TOKEN` and the tag's version first, and holds the latest mark on the last release until `desktop.yml` moves it
 - `deploy.yml` publishes `web/dist` to the `frameboard` Pages project under the branch's name, skips with a notice until the Cloudflare secrets exist, and deletes a closed pull request's previews
 - `phase-label-gate.yml` fails a pull request carrying a phase label, board reference, or session link, and `pr-local-preview.yml` owns the evidence preview
 - `evidence-drift.yml` starts by hand alone and gates nothing, splitting `screenshot:drift` past 100 captures into four jobs and a merge, per `canon/context/development/capture-scripts.md`

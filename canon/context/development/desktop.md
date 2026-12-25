@@ -106,6 +106,11 @@ The build also copies each installer to a name without its version, and the tag 
 - `Frameboard-mac-arm64.dmg` and `Frameboard-mac-x64.dmg`
 - `Frameboard-linux-x86_64.AppImage` and `Frameboard-linux-amd64.deb`
 
+A new release takes the latest mark only once its files are in, so those links and the updater always reach a complete one. The `🏁 Release Installers` job runs `scripts/check-release-installers.sh` on a tag, after a failed build too.
+
+- It needs the five files above plus `latest.yml` and `latest-linux.yml`, and never takes the mark from a newer version
+- A missing file fails the job and opens an issue, or comments on the open one, naming the file and the rerun. A complete run closes it.
+
 A dispatch setting `windows_drive_repeat` builds Windows alone and drives it that many times, which is how a Windows drive flake is measured.
 
 - The macOS build is ad-hoc signed with `mac.identity: "-"`, so Gatekeeper blocks a downloaded copy until the user chooses Open Anyway
