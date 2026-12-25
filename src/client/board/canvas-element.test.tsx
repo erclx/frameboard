@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { IS_MAC } from '@/client/actions/keys'
 import { EDITING } from '@/shared/frame-bridge/messages'
-import type { PageRecord } from '@/shared/records/list'
+import type { PageRecord, SectionRecord } from '@/shared/records/list'
 import { frameOf, pageOf } from '@/test/board'
 
 import { request } from './bridge/channel'
@@ -30,7 +30,7 @@ describe('double-clicking an element in a frame', () => {
   const BODY = '<div style="padding:40px"><h1 style="margin:0">Hello</h1></div>'
 
   /** The card frame drawn on the canvas, showing BODY at HASH with its tree held. */
-  async function renderCard() {
+  async function renderCard(sections: SectionRecord[] = []) {
     trees.store.setState({
       byRef: {
         [CARD.ref]: {
@@ -65,7 +65,7 @@ describe('double-clicking an element in a frame', () => {
         },
       },
     })
-    const { container } = renderCanvas(pageOf([CARD]))
+    const { container } = renderCanvas({ ...pageOf([CARD]), sections })
     const drawn = container.querySelector(`[data-frame="${CARD.ref}"]`)
     const hit = container.querySelector<HTMLElement>('[data-hit-layer]')
     if (!drawn || !hit) throw new Error('no drawn frame')
@@ -157,6 +157,34 @@ describe('double-clicking an element in a frame', () => {
 
     await expect.poll(() => selectionStore.getState().element?.index).toBe(4)
     expect(heading.hasAttribute(EDITING)).toBe(false)
+  })
+
+  it("steps into nothing under a section's strip", async () => {
+    // Its strip ends at 60, over the heading.
+    const flow: SectionRecord = {
+      name: 'flow',
+      box: { x: 0, y: 60, width: 400, height: 600 },
+      order: 0,
+      tone: null,
+      frames: [],
+    }
+    const { drawn, hit } = await renderCard([flow])
+    const scale = drawn.width / CARD.box.width
+    const at = {
+      clientX: drawn.left + 60 * scale,
+      clientY: drawn.top + 50 * scale,
+    }
+
+    doubleClick(hit, at)
+
+    // Longer than the step takes to read the frame and select.
+    const steps = async () => {
+      for (let frame = 0; frame < 10; frame++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+      }
+      return selectionStore.getState()
+    }
+    expect(await steps()).toMatchObject({ section: 'flow', frames: [] })
   })
 
   it('opens a selected text for typing on a double-click', async () => {

@@ -23,6 +23,7 @@ import type {
 
 import { Canvas } from './canvas'
 import { useWaitingOnFirstLoad } from './frame-loading'
+import { markHovered } from './label-room'
 import { modeStore } from './mode'
 import { closeNote, notesUi } from './notes/tool'
 import { leaveFrame } from './play/entered'
@@ -1430,6 +1431,117 @@ describe('Canvas', () => {
         await expect.poll(folded).toEqual([undefined, undefined])
       },
     )
+
+    it('shows a hovered label clear below the strip that folded its row', async () => {
+      const { container } = renderCanvas(
+        page(
+          'studio/fold',
+          [
+            frame('hero', { x: 0, y: 0, width: 1280, height: 800 }),
+            frame('menu', { x: 1400, y: 0, width: 1280, height: 800 }),
+          ],
+          {
+            sections: [
+              {
+                ...onboarding,
+                box: { x: -40, y: -200, width: 2760, height: 1040 },
+                frames: ['hero', 'menu'],
+              },
+            ],
+          },
+        ),
+      )
+      const layer = layerOf(container)
+      const hero = layer.querySelector<HTMLElement>(
+        '[data-frame="studio/home/hero"]',
+      )
+      canvasView.zoomTo(0.06)
+      await expect.poll(() => hero?.dataset.labelFolded).toBe('shared')
+
+      markHovered(layer, 'studio/home/hero')
+
+      const strip = layer.querySelector('[data-section-label]') as Element
+      const rowTop = () => strip.getBoundingClientRect().bottom
+      const label = hero?.querySelector('[title="hero"]') as Element
+      const open = hero?.querySelector('[aria-label="Open hero alone"]')
+        ?.parentElement as Element
+      expect(label.getBoundingClientRect().height).toBeGreaterThan(0)
+      await expect
+        .poll(
+          () => [
+            label.getBoundingClientRect().top - rowTop() > -0.5,
+            open.getBoundingClientRect().top - rowTop() > -0.5,
+          ],
+          { timeout: 1000 },
+        )
+        .toEqual([true, true])
+    })
+
+    describe('with its strip over a frame above', () => {
+      const above = frame('above', { x: 0, y: -600, width: 800, height: 580 })
+      const flow = {
+        ...onboarding,
+        box: { x: 0, y: 0, width: 800, height: 400 },
+        frames: [],
+      }
+
+      function overlapped() {
+        const { container } = renderCanvas(
+          page('studio/strip-over', [above], { sections: [flow] }),
+        )
+        const drawn = layerOf(container)
+          .querySelector(`[data-frame="${above.ref}"]`)
+          ?.getBoundingClientRect() as DOMRect
+        const hit = container.querySelector('[data-hit-layer]') as Element
+        const hoverAt = (clientX: number, clientY: number) => {
+          hit.dispatchEvent(
+            new PointerEvent('pointermove', {
+              bubbles: true,
+              clientX,
+              clientY,
+            }),
+          )
+          return layerOf(container)
+            .querySelector(`[data-frame="${above.ref}"]`)
+            ?.hasAttribute('data-label-hover')
+        }
+        return { drawn, hoverAt }
+      }
+
+      it('marks the frame only off the strip, as a press there would', () => {
+        const { drawn, hoverAt } = overlapped()
+        const x = drawn.left + 100
+
+        expect([
+          hoverAt(x, drawn.bottom - 40),
+          hoverAt(x, drawn.bottom - 2),
+        ]).toEqual([true, false])
+      })
+
+      it('marks it in Play, where a click there enters it', () => {
+        modeStore.setState({ mode: 'play' })
+        const { container } = renderCanvas(
+          page('studio/strip-over', [above], { sections: [flow] }),
+        )
+        const drawn = container
+          .querySelector(`[data-frame="${above.ref}"]`)
+          ?.getBoundingClientRect() as DOMRect
+
+        container.querySelector('[data-play-shield]')?.dispatchEvent(
+          new PointerEvent('pointermove', {
+            bubbles: true,
+            clientX: drawn.left + 100,
+            clientY: drawn.bottom - 2,
+          }),
+        )
+
+        expect(
+          container
+            .querySelector(`[data-frame="${above.ref}"]`)
+            ?.hasAttribute('data-label-hover'),
+        ).toBe(true)
+      })
+    })
 
     it('dims the frames a muted section holds, keeping their labels', () => {
       const { container } = renderCanvas(

@@ -327,6 +327,28 @@ export function frameAt(
   return null
 }
 
+/**
+ * The frame whose label a section's strip leaves in reach at a point on it,
+ * skipping each frame whose body lies there, since the strip draws over it.
+ */
+export function labelUnderStrip(
+  frames: readonly FrameRecord[],
+  point: Point,
+  zoom: number,
+): FrameRecord | null {
+  const clear = frames.filter(
+    (frame) =>
+      !drawnBoxes(frame).some(
+        ({ x, y, width, height }) =>
+          point.x >= x &&
+          point.x <= x + width &&
+          point.y >= y &&
+          point.y <= y + height,
+      ),
+  )
+  return frameAt(clear, point, zoom)
+}
+
 /** The shown frames a marquee rectangle touches, by their own box or a linked one, in the order given. */
 export function framesIn(
   frames: readonly FrameRecord[],

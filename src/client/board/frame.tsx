@@ -111,6 +111,8 @@ interface FrameProps {
   unseen?: boolean
   /** A muted section holds the frame, so Edit dims its page and body. */
   muted?: boolean
+  /** The board room between the frame and the edge of the section holding it, which its label stays under. */
+  sectionRoom?: number
 }
 
 /**
@@ -125,6 +127,7 @@ export const Frame = memo(function Frame({
   claim,
   unseen = false,
   muted = false,
+  sectionRoom,
 }: FrameProps) {
   // A released move holds until the board carries it, and a preview touches no box.
   const { x, y, width, height } = useDrawnBox(frame)
@@ -298,6 +301,7 @@ export const Frame = memo(function Frame({
   const held = hold && !hold.playing && !playing ? hold : undefined
   // Chrome beside the frame stands past a device body rather than on it.
   const inset = frame.device ? BEZELS[frame.device].border : 0
+  const labelBottom = labelBottomOf(inset, sectionRoom)
   // A laptop's chin and base stand below its screen deeper than its lid.
   const below = frame.device ? BEZELS[frame.device].bottom : 0
   // The screen rounds under its bezel, whose body cannot cover a square corner.
@@ -348,12 +352,14 @@ export const Frame = memo(function Frame({
     >
       <div
         className={cn(
-          'absolute bottom-full left-0 flex origin-bottom-left items-center gap-1.5 pb-1 text-label font-normal [transform:scale(calc(1/var(--zoom,1)))]',
+          'absolute left-0 flex origin-bottom-left items-center gap-1.5 pb-1 text-label font-normal [transform:scale(calc(1/var(--zoom,1)))]',
           // Hidden while crowded, unless hovered, selected, or its findings are open.
           '[[data-label-crowded]:not([data-label-hover]):not([data-selected]):not([data-findings-open])>&]:hidden',
           // Folded into its section's ribbon, which carries it and its controls alone, or beside others until hovered.
           '[[data-label-folded=alone]:not([data-findings-open])>&]:hidden',
           '[[data-label-folded=shared]:not([data-label-hover]):not([data-findings-open])>&]:hidden',
+          // Shown while folded it reaches down over the page, so it brings the plate's color.
+          '[[data-label-folded]>&]:bg-[color-mix(in_srgb,var(--foreground)_5%,var(--background))]',
           claimed ? 'text-claim' : 'text-muted-foreground',
           'max-w-(--label-room)',
           !playing &&
@@ -364,7 +370,8 @@ export const Frame = memo(function Frame({
         // A narrower preview keeps the stored box's room for the name and chip.
         style={{
           ['--label-room' as string]: `calc(${Math.max(width, storedWidth)}px * var(--zoom, 1))`,
-          ...(inset ? { bottom: `calc(100% + ${inset}px)`, left: -inset } : {}),
+          bottom: labelBottom,
+          ...(inset ? { left: -inset } : {}),
         }}
         title={frame.name}
       >
@@ -403,7 +410,12 @@ export const Frame = memo(function Frame({
         ) : null}
       </div>
       {playing || renaming ? null : (
-        <OpenAlone frameRef={frame.ref} name={frame.name} inset={inset} />
+        <OpenAlone
+          frameRef={frame.ref}
+          name={frame.name}
+          inset={inset}
+          bottom={labelBottom}
+        />
       )}
       {live ? (
         <PageIframes
@@ -493,6 +505,21 @@ export const Frame = memo(function Frame({
     </div>
   )
 })
+
+/** A label's drawn height on screen, its 18 px controls over the 4 px under them. */
+const LABEL_DRAWN = 22
+
+/**
+ * Where a label's bottom stands, on the frame's top past any device body, or
+ * lower by as much as it would cross its section's edge, whose strip covers it.
+ */
+function labelBottomOf(inset: number, sectionRoom?: number): string {
+  const lowered =
+    sectionRoom === undefined
+      ? ''
+      : ` - max(0px, ${LABEL_DRAWN}px / var(--zoom, 1) - ${sectionRoom}px)`
+  return `calc(100% + ${inset}px${lowered})`
+}
 
 interface LabelRenameProps {
   /** The page's shown frames, which the renamed frame is found among. */
@@ -601,19 +628,22 @@ function OpenAlone({
   frameRef,
   name,
   inset,
+  bottom,
 }: {
   frameRef: string
   name: string
   /** Board units past the frame's top right, the width of any device body. */
   inset: number
+  /** Where the label beside it stands. */
+  bottom: string
 }) {
   const href = frameAloneUrl(useFrameOrigin(), frameRef)
   if (href === null) return null
   const label = `Open ${name} alone`
   return (
     <div
-      className="absolute right-0 bottom-full flex origin-bottom-right pb-1 [transform:scale(calc(1/var(--zoom,1)))] [[data-label-folded=alone]>&]:hidden"
-      style={inset ? { bottom: `calc(100% + ${inset}px)`, right: -inset } : {}}
+      className="absolute right-0 flex origin-bottom-right pb-1 [transform:scale(calc(1/var(--zoom,1)))] [[data-label-folded=alone]>&]:hidden"
+      style={{ bottom, right: -inset }}
     >
       <a
         href={href}
