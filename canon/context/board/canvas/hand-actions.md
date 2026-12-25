@@ -45,7 +45,7 @@ Keeps a press on its element while an earlier write is out, by recording each wr
 
 Owns the right-click menus on a frame, a section's name, the selected element, empty canvas, a page or layers row, empty list space, and an Assets tile, each item an action, greyed while disabled. The Element menu leads with Use auto layout for several and ends with four restack items, never writing `z-index`, then Delete.
 
-- A right-click selects what it lands on first, so an item acts the way its key does, a section's name winning over a frame under it and a frame already selected keeping its selection
+- A right-click selects what it lands on first, so an item acts the way its key does, a section's name winning over a frame under it and a frame or section already selected keeping its selection
 - Paste here, New frame here, and both Add a note rows act at the right-clicked point, and a layers row shares the canvas's Frame, Section, and Element items less Add a note, having no point
 - A page row's menu moves the canvas to that page first, since the `page.*` actions act on the page shown, and Move up and Move down grey at the ends
 - Flip to light or Flip to dark ends every selected frame in the theme opposite the right-clicked one, lasting until reload and writing nothing
@@ -78,7 +78,7 @@ Owns turning pointer and keys into frame boxes apart from pan and zoom, with `ge
 - A frame snaps to other frames' edges and centers unless Ctrl is held, and a box edit on a held frame waits for the claim, then goes with the first `expected` it started from
 - A click on a frame's white space clears the selection once the frame's tree vouches for it, or keeps it when leaving a field. An empty frame or one with a refused tree selects from inside.
 - The chip takes no pointer, so its controls carry `data-label-control` for the gestures to click on release, and a drag's readout goes into `[data-move-chip]`
-- A section's corner drag resizes the box alone, a crossed frame joining or leaving it by its center, and a refused section write puts the box back
+- `section-gestures.ts` moves every selected section with its frames and scales the boxes alone from a corner, a crossed frame joining or leaving by its center, and a refused write puts each box back
 
 ### `src/client/board/geometry/gestures.ts`
 

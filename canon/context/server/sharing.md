@@ -23,11 +23,11 @@ Owns the phone link, a second read-only listener for one project, apart from `ac
 
 ### `src/server/clipboard/`
 
-Owns the OS clipboard's frame copy and the board clipboard's held elements. `routes/clipboard.ts` answers `POST /api/frames/clipboard` with `{ refs, theme }` and an optional `themes` map of ref to theme behind `requireWriter`, rendering each frame at 2x in turn in `themes[ref]` or else `theme`, on the renderer `png.ts` uses.
+Owns the OS clipboard's frame copy and the board clipboard's held elements. `routes/clipboard.ts` takes `POST /api/frames/clipboard` behind `requireWriter`, with `refs`, or a `page` and its `sections`, and draws one image each on the renderers `png.ts` uses, every frame in `themes[ref]` or else `theme`.
 
 - `files.ts` picks the backend at start, Windows itself or WSL, each only with `powershell.exe` on its `PATH`
 - `wsl.ts` writes the images into Windows' temp folder, through `wslpath` under WSL, and runs `Set-Clipboard -Path`, one copy at a time, since each copy clears the shared folder
-- With no backend the route refuses `clipboard-unsupported` and `/api/health` reports `clipboard: null`, so the board stitches several frames into one image
+- With no backend the route refuses `clipboard-unsupported` and `/api/health` reports `clipboard: null`, so the board stitches several frames into one image and greys the copy of several sections
 - `elements.ts` is the board clipboard's element half, never the OS one, holding each element with its frame as copied and landing it through `landAcross` in `edit/move.ts`
 
 ### `src/server/publish/`

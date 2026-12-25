@@ -28,7 +28,7 @@ A dotted outline marks the container a selected element sits in. A hover outline
 Several elements in one frame select together and edit as one. The inspector shows `Mixed` where their values differ and `1 of 3` on a section only some have, and an edit or Delete applies to them all as one undo step.
 
 - With an element selected, Shift-click on the canvas adds another from that frame or takes one out, and Cmd+A selects its siblings
-- In the layers panel, Shift-click selects every open row from the last one picked, and Cmd-click, or Ctrl-click on Linux, adds or takes out one row, for frames and elements alike
+- In the layers panel, Shift-click selects every open row from the last one picked, and Cmd-click, or Ctrl-click on Linux, adds or takes out one row, for frames, sections, and elements alike
 - A drag from the empty body of a selected frame selects the elements it touches, and on an unselected frame it does nothing
 - Several selected elements take one box with corner handles and their size. A drag or an arrow key moves every Absolute one together, and a corner drag scales them in proportion, each as one undo step.
 - Several Absolute elements get the Arrange row and keys frames have, which align and distribute them
