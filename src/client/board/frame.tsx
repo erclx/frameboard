@@ -355,7 +355,7 @@ export const Frame = memo(function Frame({
           'absolute left-0 flex origin-bottom-left items-center gap-1.5 pb-1 text-label font-normal [transform:scale(calc(1/var(--zoom,1)))]',
           // Hidden while crowded, unless hovered, selected, or its findings are open.
           '[[data-label-crowded]:not([data-label-hover]):not([data-selected]):not([data-findings-open])>&]:hidden',
-          // Folded into its section's ribbon, which carries it and its controls alone, or beside others until hovered.
+          // Folded into its section's strip, which carries it and its controls alone, or beside others until hovered.
           '[[data-label-folded=alone]:not([data-findings-open])>&]:hidden',
           '[[data-label-folded=shared]:not([data-label-hover]):not([data-findings-open])>&]:hidden',
           // Shown while folded it reaches down over the page, so it brings the plate's color.
@@ -497,7 +497,7 @@ export const Frame = memo(function Frame({
           data-severity={severityOf(findings)}
           className={cn(
             'absolute top-0 left-0 hidden size-2.5 rounded-full shadow-[0_0_0_2px_var(--background)] [transform:translate(-50%,-50%)_scale(calc(1/var(--zoom,1)))] data-[severity=error]:bg-destructive data-[severity=warning]:bg-muted-foreground',
-            // Shown while the label hides, top left, since a frame note takes the top right, and left to the ribbon while folded.
+            // Shown while the label hides, top left, since a frame note takes the top right, and left to the strip while folded.
             '[[data-label-crowded]:not([data-label-folded]):not([data-label-hover]):not([data-selected]):not([data-findings-open])>&]:block',
           )}
         />

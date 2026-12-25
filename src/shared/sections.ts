@@ -3,7 +3,7 @@ import { drawnExtent, type LinkedWidth, type ShownDevice } from './frame-widths'
 import type { SectionTone } from './records/board'
 import type { Theme } from './theme'
 
-/** The word each tone's ribbon opens with. */
+/** The word each tone's strip opens with. */
 export const TONE_WORD: Record<SectionTone, string> = {
   picked: 'Picked',
   current: 'Current',
@@ -40,14 +40,14 @@ export const SECTION_COLORS: Record<
   },
 }
 
-/** How much of the foreground color, in percent, tints a section's plate and each gray ribbon. */
+/** How much of the foreground color, in percent, tints a section's plate, its plain strip, and each gray one. */
 export const SECTION_TINT = { plate: 5, current: 12, muted: 6 } as const
 
-/** How far, in board pixels, a wrapped section reaches past its frames, more on top for its name and theirs. */
+/** How far, in board pixels, a wrapped section reaches past its frames, more on top for their names. */
 export const WRAP_PAD = 40
-// The section's name and its frames' labels each hold their screen size, so
-// the room between them shrinks with the zoom. 200 keeps them apart down to
-// about 25%, where 80 overlapped them at the board's default fit.
+// A frame's label holds its screen size, so the room it takes grows as the
+// board zooms out. 200 keeps each label inside the section down to about 10%,
+// below which it folds into the section's strip.
 const WRAP_PAD_TOP = 200
 
 /** A frame as a wrap reads it, its extra widths and device reaching past its box. */
