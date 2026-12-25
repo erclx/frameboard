@@ -23,6 +23,7 @@ import { usePageColors } from '../device/page-colors'
 import { FINDINGS_MARK, severityOf } from '../findings/level'
 import { FindingsCount } from '../findings/mark'
 import { bindFrameKeys } from '../frame-keys'
+import { zoomOnFramePinch } from '../frame-pinch'
 import { useFrameStill } from '../frame-still'
 import { useThemeInFrame } from '../frame-theme'
 import { useDrawnBox } from '../geometry/write'
@@ -126,6 +127,12 @@ export function LinkedBox({
     if (!playing || !element) return
     return bindFrameKeys(element, PLAY_KEYS, { keepTyping: false })
   }, [iframe, playing, live])
+
+  useEffect(() => {
+    const element = iframe.current
+    if (!entered || !live || !element) return
+    return zoomOnFramePinch(element)
+  }, [iframe, entered, live])
 
   const count = findings?.length ?? 0
   const severity = severityOf(findings ?? [])

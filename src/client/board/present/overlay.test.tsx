@@ -8,7 +8,7 @@ import { liveStore } from '@/client/live/store'
 import type { Transition } from '@/shared/present-transition'
 import type { FrameRecord } from '@/shared/records/list'
 import { boardOf, frameOf, pageOf } from '@/test/board'
-import { bridgeIn } from '@/test/frame-bridge'
+import { bridgeIn, pinchIn } from '@/test/frame-bridge'
 import { emulateReducedMotion } from '@/test/motion'
 
 import { useBoardActions } from '../board-actions'
@@ -782,6 +782,17 @@ describe('a key pressed inside a slide', () => {
 
     expect(prevented).toBe(false)
     expect(shownFrame()?.title).toBe('first')
+  })
+})
+
+describe('a pinch inside a slide', () => {
+  it('never reaches the browser', async () => {
+    present(framesOf('first'))
+    await documentOf('first')
+    const slide = shownFrame()
+    if (!slide) throw new Error('No slide is shown')
+
+    expect(pinchIn(slide)).toBe(true)
   })
 })
 
