@@ -2,8 +2,8 @@ import type { Box } from './geometry/box'
 
 /** What the mounted canvas does for a caller holding no `d3-zoom` handle. */
 export interface CanvasControls {
-  /** Scales about the viewport's center. */
-  zoomBy: (factor: number) => void
+  /** Scales about the viewport's center, or about `at` for a pinch the canvas never hears. */
+  zoomBy: (factor: number, at?: ScreenPoint) => void
   /** Sets the scale about the viewport's center, 1 being 100 percent. */
   zoomTo: (scale: number) => void
   /** Travels to the view showing every frame on the page. */
@@ -23,6 +23,12 @@ export interface CanvasControls {
   centerOn: (box: Box, scale?: number) => void
   /** The part of the canvas the viewport shows, in canvas coordinates. */
   visible: () => Box
+}
+
+/** A point in the board window's viewport, in CSS pixels. */
+export interface ScreenPoint {
+  x: number
+  y: number
 }
 
 export interface PanOptions {
@@ -66,7 +72,8 @@ export const canvasView = {
    */
   onHandMove: (listener: Listener): (() => void) =>
     listen(handListeners, listener),
-  zoomBy: (factor: number): void => controls?.zoomBy(factor),
+  zoomBy: (factor: number, at?: ScreenPoint): void =>
+    controls?.zoomBy(factor, at),
   zoomTo: (scale: number): void => controls?.zoomTo(scale),
   fit: (): void => controls?.fit(),
   fitTo: (boxes: readonly Box[]): void => controls?.fitTo(boxes),

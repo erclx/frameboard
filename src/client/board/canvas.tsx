@@ -396,6 +396,13 @@ export function Canvas({
         timer = setTimeout(() => settle({ x, y, k }), SETTLE_MS)
       })
 
+    const zoomBy: CanvasControls['zoomBy'] = (factor, at) =>
+      zoomer.scaleBy(
+        selection,
+        factor,
+        at && pointer({ clientX: at.x, clientY: at.y }, viewport),
+      )
+
     selection
       .call(zoomer)
       .on('dblclick.zoom', null)
@@ -405,11 +412,8 @@ export function Canvas({
         (event: WheelEvent) => {
           event.preventDefault()
           if (event.ctrlKey || event.metaKey) {
-            zoomer.scaleBy(
-              selection,
-              wheelZoom(event.deltaY, event.deltaMode),
-              pointer(event, viewport),
-            )
+            const { clientX: x, clientY: y, deltaY, deltaMode } = event
+            zoomBy(wheelZoom(deltaY, deltaMode), { x, y })
             return
           }
           // Shift turns a wheel sideways, which Chromium on Linux leaves on deltaY.
@@ -638,7 +642,7 @@ export function Canvas({
     viewport.addEventListener('pointerleave', leave)
 
     controlsRef.current = {
-      zoomBy: (factor) => zoomer.scaleBy(selection, factor),
+      zoomBy,
       zoomTo: (scale) => zoomer.scaleTo(selection, scale),
       // The toolbar's fit counts as the developer's move.
       fit: () => {
