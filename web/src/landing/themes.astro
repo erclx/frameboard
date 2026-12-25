@@ -113,7 +113,7 @@ const THEMES = [
       </div>
       <button
         type="button"
-        class="soft h-[38px] flex-none rounded-[10px] px-3.5 text-[14px] focus-visible:rounded-[10px]"
+        class="soft h-[38px] flex-none rounded-small px-3.5 text-[14px] focus-visible:rounded-small"
         hidden
         aria-pressed="false"
         data-pause-clips
@@ -156,7 +156,7 @@ const THEMES = [
             </div>
             <button
               type="button"
-              class="absolute inset-0 cursor-pointer rounded-[14px] border-0 bg-transparent p-0 focus-visible:rounded-[14px]"
+              class="absolute inset-0 cursor-pointer rounded-picture border-0 bg-transparent p-0 focus-visible:rounded-picture"
               hidden
               aria-pressed="true"
               aria-label={`Play the ${theme.title} clip`}
@@ -164,7 +164,7 @@ const THEMES = [
               data-clip={`the ${theme.title} clip`}
             >
               <span
-                class="absolute bottom-3 left-3 flex size-9 items-center justify-center rounded-[10px] bg-[rgb(20_20_20/0.82)] text-white in-aria-[pressed=false]:opacity-0 group-has-focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+                class="absolute bottom-3 left-3 flex size-9 items-center justify-center rounded-small bg-[rgb(20_20_20/0.82)] text-white in-aria-[pressed=false]:opacity-0 group-has-focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
                 aria-hidden="true"
               >
                 <svg

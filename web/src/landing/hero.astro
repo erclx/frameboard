@@ -40,7 +40,7 @@ import ThemedPicture from './themed-picture.astro'
           Download the app
         </a>
         <a
-          class="inline-flex h-12 items-center gap-[9px] rounded-[10px] px-3.5 text-[16px] font-[550] hover:underline hover:decoration-[1.5px] hover:underline-offset-5 focus-visible:rounded-[10px]"
+          class="inline-flex h-12 items-center gap-[9px] rounded-small px-3.5 text-[16px] font-[550] hover:underline hover:decoration-[1.5px] hover:underline-offset-5 focus-visible:rounded-small"
           href="/film.mp4"
           aria-label="Watch the film, 1 minute 45 seconds"
           data-play
@@ -53,11 +53,11 @@ import ThemedPicture from './themed-picture.astro'
   </div>
   <div class="wrap relative">
     <div
-      class="relative w-[640px] rounded-xl bg-bg shadow-[0_0_0_1px_var(--ring),var(--drop)] data-open:w-full sm:w-full"
+      class="relative w-[640px] rounded-control bg-bg shadow-[0_0_0_1px_var(--ring),var(--drop)] data-open:w-full sm:w-full"
       data-film
     >
       <ThemedPicture
-        class="rounded-xl"
+        class="rounded-control"
         light={windowLight}
         dark={windowDark}
         alt="The Frameboard board with the client's page selected, its frames in the left panel and its settings in the inspector"
@@ -66,7 +66,7 @@ import ThemedPicture from './themed-picture.astro'
       />
       <button
         type="button"
-        class="absolute -top-[46px] right-0 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-[rgb(20_20_20/0.82)] pr-3 pl-[9px] font-sans text-[14px] text-white focus-visible:rounded-[10px]"
+        class="absolute -top-[46px] right-0 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-small border-0 bg-[rgb(20_20_20/0.82)] pr-3 pl-[9px] font-sans text-[14px] text-white focus-visible:rounded-small"
         hidden
         data-close
       >

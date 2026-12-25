@@ -17,6 +17,9 @@
   --color-line: var(--line);
   --color-accent: var(--accent);
   --font-sans: var(--font-sans);
+  --radius-small: var(--radius-small);
+  --radius-control: var(--radius-control);
+  --radius-picture: var(--radius-picture);
 }
 
 /* The page's own palette, neutral and apart from the board chrome's. --panel
@@ -39,6 +42,9 @@
   --sky: linear-gradient(90deg, #e2ddd3, #d2d3d0 50%, #c0c3c4);
   --accent: #2a6fdb;
   --font-sans: 'Geist Variable', Geist, system-ui, sans-serif;
+  --radius-small: 10px;
+  --radius-control: 12px;
+  --radius-picture: 14px;
   color-scheme: light;
 }
 
@@ -222,7 +228,7 @@
     display: inline-flex;
     align-items: center;
     height: 48px;
-    border-radius: 12px;
+    border-radius: var(--radius-control);
     font-size: 16px;
     font-weight: 550;
     white-space: nowrap;
@@ -277,7 +283,9 @@
      top of the page, so a headline that wraps moves the house down with it.
      --lift is how far the roof stands above the window, --photo the photo's
      drawn width, and 0.2097 the roof's height down the photo as a share of
-     that width. The sky box ends --tail below the window's top. */
+     that width. The sky box ends --tail below the window's top. Under 1280 px
+     the photo keeps its place against the centered text, so the hill never
+     reaches the film link. */
   .sky {
     position: absolute;
     inset: 0 0 calc(var(--tail) * -1);
@@ -288,7 +296,7 @@
     --photo: max(1560px, 112vw);
     --lift: 178px;
     --tail: 383px;
-    --right: -60px;
+    --right: min(-60px, 50vw - 700px);
   }
 
   .sky img {
@@ -372,7 +380,7 @@
     position: absolute;
     inset: 0;
     overflow: clip;
-    border-radius: 14px;
+    border-radius: var(--radius-picture);
     mask-image: linear-gradient(#000 var(--fade, 84%), transparent);
   }
 
@@ -403,6 +411,52 @@
     .crop img {
       --left: var(--phone-x, var(--x));
       --scale: calc(var(--phone-k, var(--k)) * var(--m, 1));
+    }
+  }
+
+  /* The step pictures shrink with a short window so the walkthrough can still
+     pin, and --m shrinks what they show by as much, so the fade never climbs
+     onto the part a step is about. */
+  .steps {
+    position: relative;
+    height: clamp(300px, 100vh - 330px, 540px);
+  }
+
+  @media (height < 870px) {
+    .steps {
+      --m: 0.88;
+    }
+  }
+
+  @media (height < 800px) {
+    .steps {
+      --m: 0.72;
+    }
+  }
+
+  @media (width < 64rem) {
+    .steps {
+      --m: 1;
+      height: clamp(300px, 100vh - 620px, 500px);
+    }
+  }
+
+  @media (width < 64rem) and (height < 1120px) {
+    .steps {
+      --m: 0.8;
+    }
+  }
+
+  @media (width < 64rem) and (height < 1020px) {
+    .steps {
+      --m: 0.62;
+    }
+  }
+
+  @media (width < 40rem) {
+    .steps {
+      --m: 1;
+      height: 226px;
     }
   }
 

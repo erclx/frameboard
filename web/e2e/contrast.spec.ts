@@ -100,7 +100,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(results.violations).toEqual([])
   })
 
-  for (const width of [390, 768, 1280, 2560]) {
+  for (const width of [390, 640, 768, 1024, 1280, 2560]) {
     test(`text over a photo reads 4.5:1 in ${colorScheme} at ${width} wide`, async ({
       page,
     }) => {
