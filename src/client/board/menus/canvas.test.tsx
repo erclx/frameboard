@@ -331,6 +331,24 @@ describe('CanvasMenu', () => {
         )
         await vi.waitFor(() => expect(reason).toBeVisible())
       })
+
+      it('keeps that reason once the pointer moves onto it', async () => {
+        const menu = await openOnName(SEVERAL, ['first', 'flow'])
+        const tip = () =>
+          document.querySelector('[data-slot="tooltip-content"]')
+        await userEvent.hover(
+          menu.getByRole('menuitem', { name: /^Copy as PNG/ }),
+        )
+        await vi.waitFor(() => expect(tip()).toBeVisible())
+
+        await userEvent.hover(tip() as Element)
+        // The menu takes the row's focus itself as a real pointer leaves it.
+        act(() => screen.getByRole('menu').focus())
+        // Longer than the close a pointer leaving the row starts.
+        await new Promise((resolve) => setTimeout(resolve, 400))
+
+        expect(tip()).not.toBeNull()
+      })
     })
 
     it('opens it over a frame drawn at the name', async () => {

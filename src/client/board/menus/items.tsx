@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactElement, type ReactNode, useRef } from 'react'
 
 import { liveKey, useCharacterKeysOn } from '@/client/actions/character-keys'
 import { keyParts } from '@/client/actions/keys'
@@ -78,15 +78,46 @@ export function MenuRow({
       ) : null}
     </ContextMenuItem>
   )
-  if (reason === null) return row
+  return reason === null ? row : <Reason text={reason}>{row}</Reason>
+}
+
+/**
+ * Why a greyed row is greyed, shown on hover or on the keys' focus. A menu
+ * focuses the row under the pointer and takes that focus itself as the pointer
+ * leaves, so both are ignored and the text stays under a pointer moving onto it.
+ */
+function Reason({ text, children }: { text: string; children: ReactElement }) {
+  const hovered = useRef(false)
+  const byPointer = useRef(false)
   return (
-    <Tooltip>
-      <TooltipTrigger render={row} />
+    <Tooltip
+      onOpenChange={(open, { reason, event, cancel }) => {
+        const byFocus = reason === 'trigger-focus'
+        if (open) {
+          if (byFocus && hovered.current) cancel()
+          else byPointer.current = !byFocus
+        } else if (byFocus && byPointer.current && leftForMenu(event)) cancel()
+      }}
+    >
+      <TooltipTrigger
+        render={children}
+        onPointerEnter={() => {
+          hovered.current = true
+        }}
+        onPointerLeave={() => {
+          hovered.current = false
+        }}
+      />
       <TooltipContent side="right" sideOffset={6}>
-        {reason}
+        {text}
       </TooltipContent>
     </Tooltip>
   )
+}
+
+function leftForMenu(event: Event): boolean {
+  const to = event instanceof FocusEvent ? event.relatedTarget : null
+  return !(to instanceof Element && to.matches('[role^="menuitem"]'))
 }
 
 /** The destructive row closing a menu, Delete unless `children` words it, its key drawn as the ⌫ chip. */
