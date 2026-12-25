@@ -5,7 +5,8 @@ import { attachCanvas, type CanvasControls, canvasView } from './view'
 
 const view: Box = { x: 0, y: 0, width: 800, height: 600 }
 
-function fakeCanvas() {
+/** A canvas showing `view`, on its way to `landing` when a move is under way. */
+function fakeCanvas(landing: Box = view) {
   const centered: Box[] = []
   const controls: CanvasControls = {
     zoomBy: () => {},
@@ -14,7 +15,7 @@ function fakeCanvas() {
     fitTo: () => {},
     panBy: () => {},
     centerOn: (box) => centered.push(box),
-    visible: () => view,
+    visible: ({ landed = false } = {}) => (landed ? landing : view),
   }
   return { controls, centered }
 }
@@ -61,6 +62,29 @@ describe('canvasView.reveal', () => {
     canvasView.reveal(box)
 
     expect(centered).toEqual([box])
+  })
+
+  describe('during a move', () => {
+    const landing: Box = { x: 2000, y: 0, width: 800, height: 600 }
+
+    it('centers a box in view now that the move leaves behind', () => {
+      const { controls, centered } = fakeCanvas(landing)
+      detach = attachCanvas(controls, 'studio/home')
+      const box = { x: 100, y: 100, width: 200, height: 200 }
+
+      canvasView.reveal(box)
+
+      expect(centered).toEqual([box])
+    })
+
+    it('leaves the move to land on a box it ends at', () => {
+      const { controls, centered } = fakeCanvas(landing)
+      detach = attachCanvas(controls, 'studio/home')
+
+      canvasView.reveal({ x: 2100, y: 100, width: 200, height: 200 })
+
+      expect(centered).toEqual([])
+    })
   })
 
   it('reports a reveal that moves the view as a hand move', () => {

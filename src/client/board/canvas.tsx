@@ -432,6 +432,12 @@ export function Canvas({
       )
 
     let animation = 0
+    /** Where the travel under way ends, null with none. */
+    let heading: View | null = null
+    const stopTravel = () => {
+      cancelAnimationFrame(animation)
+      heading = null
+    }
     const panScreen = (dx: number, dy: number) => {
       if (dx === 0 && dy === 0) return
       const k = zoomTransform(viewport).k
@@ -447,7 +453,7 @@ export function Canvas({
     }
     const glideBy = (dx: number, dy: number) => {
       // The developer took the view from any travel under way.
-      cancelAnimationFrame(animation)
+      stopTravel()
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
         panScreen(dx, dy)
         return
@@ -519,17 +525,19 @@ export function Canvas({
     resize.observe(viewport)
 
     moveToRef.current = (target) => {
-      cancelAnimationFrame(animation)
+      stopTravel()
       stopGlide()
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
         apply(target)
         return
       }
+      heading = target
       const from = zoomTransform(viewport)
       const began = performance.now()
       const step = (now: number) => {
         const t = Math.min(1, (now - began) / FOCUS_MS)
         if (t === 1) {
+          heading = null
           apply(target)
           return
         }
@@ -682,16 +690,10 @@ export function Canvas({
         moveToRef.current?.(
           centerView(box, scale ?? zoomTransform(viewport).k, sizeOf(viewport)),
         ),
-      visible: () => {
-        const transform = zoomTransform(viewport)
+      visible: ({ landed = false } = {}) => {
+        const { x, y, k } = (landed && heading) || zoomTransform(viewport)
         const { width, height } = sizeOf(viewport)
-        const [x, y] = transform.invert([0, 0])
-        return {
-          x,
-          y,
-          width: width / transform.k,
-          height: height / transform.k,
-        }
+        return { x: -x / k, y: -y / k, width: width / k, height: height / k }
       },
     }
 

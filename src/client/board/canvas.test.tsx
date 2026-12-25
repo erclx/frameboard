@@ -1452,6 +1452,45 @@ describe('Canvas', () => {
     expect(handMoves).toBe(0)
   })
 
+  describe('revealing during a move', () => {
+    const near = { x: 0, y: 0, width: 200, height: 200 }
+    const far = { x: 5000, y: 0, width: 200, height: 200 }
+    /** The view at 100% with `near` in the middle of the 800 by 600 viewport. */
+    const nearCentered = 'translate(300px, 200px) scale(1)'
+
+    it('ends on the second of two boxes, though the first move still showed it', async () => {
+      const { container } = renderCanvas(
+        page('studio/reveal-twice', [frame('a', near)]),
+      )
+      fakeFrames()
+
+      canvasView.reveal(far)
+      vi.advanceTimersByTime(40)
+      canvasView.reveal(near)
+      vi.advanceTimersByTime(1000)
+
+      expect(layerOf(container).style.transform).toBe(nearCentered)
+    })
+
+    it('reads the view as it stands once a wheel notch stops the move', () => {
+      const { container } = renderCanvas(
+        page('studio/reveal-stopped', [frame('a', near)]),
+      )
+      fakeFrames()
+
+      canvasView.reveal(far)
+      vi.advanceTimersByTime(40)
+      wheel(container, { deltaY: 100 })
+      vi.advanceTimersByTime(1000)
+      const stopped = viewOf(container)
+      canvasView.reveal(far)
+      vi.advanceTimersByTime(1000)
+
+      expect(stopped.x).toBeGreaterThan(0)
+      expect(viewOf(container).x).toBeCloseTo(-4700)
+    })
+  })
+
   it('fits a box larger than the viewport rather than centering it', async () => {
     const { container } = renderCanvas(
       page('studio/center-big', [
