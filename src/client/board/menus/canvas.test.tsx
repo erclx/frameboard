@@ -270,7 +270,7 @@ describe('CanvasMenu', () => {
       ])
       expect(selectionStore.getState()).toMatchObject({
         frames: [],
-        section: 'flow',
+        sections: ['flow'],
       })
     })
 

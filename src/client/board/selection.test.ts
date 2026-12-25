@@ -20,10 +20,12 @@ import {
   selectElements,
   type SelectionStore,
   selectSection,
+  selectSections,
   settleLanded,
   settleRefused,
   toggle,
   toggleElement,
+  toggleSection,
 } from './selection'
 
 const HERO = 'studio/home/hero'
@@ -55,7 +57,7 @@ describe('selectSection', () => {
       page: 'studio/home',
       frames: [],
       element: null,
-      section: 'onboarding',
+      sections: ['onboarding'],
     })
   })
 
@@ -65,7 +67,7 @@ describe('selectSection', () => {
 
     select(store, 'studio/home', [HERO])
 
-    expect(store.getState().section).toBeUndefined()
+    expect(store.getState().sections).toBeUndefined()
   })
 
   it('drops the section once a frame is toggled in', () => {
@@ -74,7 +76,7 @@ describe('selectSection', () => {
 
     toggle(store, 'studio/home', HERO)
 
-    expect(store.getState().section).toBeUndefined()
+    expect(store.getState().sections).toBeUndefined()
   })
 
   it('clears a selected section', () => {
@@ -104,7 +106,7 @@ describe('selectSection', () => {
 
     pruneSelection(store, boardOf(page))
 
-    expect(store.getState().section).toBe('onboarding')
+    expect(store.getState().sections).toEqual(['onboarding'])
   })
 
   it('clears a section the next board no longer holds', () => {
@@ -114,6 +116,70 @@ describe('selectSection', () => {
     pruneSelection(store, boardOf(pageOf([frameOf('hero')])))
 
     expect(store.getState().page).toBeNull()
+  })
+})
+
+describe('several sections', () => {
+  const PAGE = 'studio/home'
+
+  it('adds a section to the selected one and takes it out again', () => {
+    const store = createSelectionStore()
+    selectSection(store, PAGE, 'intro')
+
+    toggleSection(store, PAGE, 'signup')
+    const both = store.getState().sections
+    toggleSection(store, PAGE, 'intro')
+
+    expect([both, store.getState().sections]).toEqual([
+      ['intro', 'signup'],
+      ['signup'],
+    ])
+  })
+
+  it('selects nothing once the last section is taken out', () => {
+    const store = createSelectionStore()
+    selectSection(store, PAGE, 'intro')
+
+    toggleSection(store, PAGE, 'intro')
+
+    expect(store.getState()).toEqual({ page: null, frames: [], element: null })
+  })
+
+  it('drops the frames a section is added beside', () => {
+    const store = createSelectionStore()
+    select(store, PAGE, [HERO, ABOUT])
+
+    toggleSection(store, PAGE, 'intro')
+
+    expect(store.getState()).toMatchObject({ frames: [], sections: ['intro'] })
+  })
+
+  it('starts over when a section of another page is added', () => {
+    const store = createSelectionStore()
+    selectSection(store, PAGE, 'intro')
+
+    toggleSection(store, 'studio/docs', 'intro')
+
+    expect(store.getState()).toMatchObject({
+      page: 'studio/docs',
+      sections: ['intro'],
+    })
+  })
+
+  it('keeps the rest when the board loses one of them', () => {
+    const store = createSelectionStore()
+    selectSections(store, PAGE, ['intro', 'gone', 'signup'])
+    const sections = ['signup', 'intro', 'other'].map((name, order) => ({
+      name,
+      box: { x: 0, y: 0, width: 800, height: 800 },
+      order,
+      tone: null,
+      frames: [],
+    }))
+
+    pruneSelection(store, boardOf({ ...pageOf([]), sections }))
+
+    expect(store.getState().sections).toEqual(['intro', 'signup'])
   })
 })
 

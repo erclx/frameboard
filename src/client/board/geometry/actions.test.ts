@@ -135,7 +135,7 @@ describe('geometryActions', () => {
 
       action('selection.clear').run()
 
-      expect(selection.getState().section).toBeUndefined()
+      expect(selection.getState().sections).toBeUndefined()
     })
 
     it('stands aside with nothing selected', () => {

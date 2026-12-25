@@ -357,7 +357,9 @@ function selectionHeading(state: SelectionState): string | null {
   const count = state.frames.length
   if (count === 1) return 'For 1 frame'
   if (count > 1) return `For ${count} frames`
-  if (state.section !== undefined) return 'For the section'
+  const sections = state.sections?.length ?? 0
+  if (sections === 1) return 'For the section'
+  if (sections > 1) return `For ${sections} sections`
   return null
 }
 

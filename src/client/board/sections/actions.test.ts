@@ -18,6 +18,7 @@ import {
   select,
   selectElement,
   selectSection,
+  selectSections,
 } from '../selection'
 import {
   boxToolStore,
@@ -48,12 +49,18 @@ function fakeCalls() {
     }
   const calls = {
     addSection: answer('addSection', FLOW),
-    deleteSection: answer('deleteSection', { deleted: 'flow' }),
+    deleteSections: answer('deleteSections', { deleted: ['flow'] }),
   } as unknown as Structure
   return { sent, calls }
 }
 
-function setup(frames = [A, B]) {
+function setup(
+  frames = [A, B],
+  {
+    sections = [FLOW],
+    backend = 'wsl',
+  }: { sections?: SectionRecord[]; backend?: string | null } = {},
+) {
   const selection = createSelectionStore()
   const mode = createModeStore(1280)
   const live = createLiveStore()
@@ -65,7 +72,7 @@ function setup(frames = [A, B]) {
   const actions = sectionActions({
     page: () => PAGE,
     frames: () => frames,
-    sections: () => [FLOW],
+    sections: () => sections,
     selection,
     mode,
     live,
@@ -78,6 +85,11 @@ function setup(frames = [A, B]) {
     copyImage: async (...args) => {
       copies.push(args)
     },
+    copyImages: async (...args) => {
+      copies.push(args)
+      return { copied: args[1].length, backend: 'wsl' }
+    },
+    clipboardBackend: () => backend,
   })
   const action = (id: string): Action => {
     const found = actions.find((candidate) => candidate.id === id)
@@ -118,7 +130,10 @@ describe('sectionActions', () => {
     expect(sent).toEqual([
       ['addSection', PAGE, { x: -40, y: -200, width: 780, height: 740 }],
     ])
-    expect(selection.getState()).toMatchObject({ frames: [], section: 'flow' })
+    expect(selection.getState()).toMatchObject({
+      frames: [],
+      sections: ['flow'],
+    })
   })
 
   it('wraps nothing with no frame selected', () => {
@@ -134,7 +149,7 @@ describe('sectionActions', () => {
     action('section.delete').run()
     await settle()
 
-    expect(sent).toEqual([['deleteSection', PAGE, 'flow']])
+    expect(sent).toEqual([['deleteSections', PAGE, ['flow']]])
     expect(selection.getState().page).toBeNull()
   })
 
@@ -243,6 +258,115 @@ describe('sectionActions', () => {
     ])
   })
 
+  describe('with several selected', () => {
+    const LEFT = { ...FLOW, name: 'left', frames: ['a'] }
+    const RIGHT = {
+      ...FLOW,
+      name: 'right',
+      box: { ...FLOW.box, x: 900 },
+      frames: ['b'],
+    }
+    const EMPTY = { ...FLOW, name: 'empty', frames: [] }
+
+    function selecting(names: string[], options: { backend?: null } = {}) {
+      const board = setup([A, B], {
+        sections: [LEFT, RIGHT, EMPTY],
+        ...options,
+      })
+      selectSections(board.selection, PAGE, names)
+      return board
+    }
+
+    it('deletes them all in one call and selects nothing', async () => {
+      const { selection, sent, action } = selecting(['right', 'left'])
+
+      action('section.delete').run()
+      await settle()
+
+      expect(sent).toEqual([['deleteSections', PAGE, ['left', 'right']]])
+      expect(selection.getState().page).toBeNull()
+    })
+
+    it('renames none', () => {
+      const { enabled } = selecting(['left', 'right'])
+
+      expect(enabled('section.rename')).toBe(false)
+    })
+
+    it('nudges them all with their frames in one write', () => {
+      const { writes, action } = selecting(['left', 'right'])
+
+      action('section.nudgeDown').run()
+
+      expect(writes).toEqual([
+        [
+          PAGE,
+          { [A.ref]: { ...A.box, y: 1 }, [B.ref]: { ...B.box, y: 101 } },
+          { [A.ref]: A.box, [B.ref]: B.box },
+          undefined,
+          {
+            boxes: {
+              left: { ...LEFT.box, y: -79 },
+              right: { ...RIGHT.box, y: -79 },
+            },
+            expected: { left: LEFT.box, right: RIGHT.box },
+          },
+        ],
+      ])
+    })
+
+    it('nudges none while one of them holds a locked frame', () => {
+      const { selection, enabled } = setup([A, { ...B, locked: true }], {
+        sections: [LEFT, RIGHT],
+      })
+      selectSections(selection, PAGE, ['left', 'right'])
+
+      expect(enabled('section.nudgeLeft')).toBe(false)
+    })
+
+    it('copies one image of each, naming the frames shown in another theme', () => {
+      const { theme, copies, action } = selecting(['left', 'right'])
+      flipFrame(B.ref, theme)
+
+      action('section.copyPng').run()
+
+      expect(copies).toEqual([
+        [PAGE, ['left', 'right'], 'light', { [B.ref]: 'dark' }],
+      ])
+    })
+
+    it('copies the one that holds a visible frame as a single image', () => {
+      const { copies, action } = selecting(['left', 'empty'], { backend: null })
+
+      action('section.copyPng').run()
+
+      expect(copies).toEqual([
+        [{ page: PAGE, name: 'left', flipped: [] }, 'light'],
+      ])
+    })
+
+    it('says why none are copied where the clipboard takes one image', () => {
+      const { enabled, action } = selecting(['left', 'right'], {
+        backend: null,
+      })
+
+      expect([
+        enabled('section.copyPng'),
+        action('section.copyPng').disabledReason?.(),
+      ]).toEqual([false, 'This system copies one section at a time'])
+    })
+
+    it('says why none are copied from a read-only tab', () => {
+      const { live, enabled, action } = selecting(['left', 'right'])
+      live.setState({ canWrite: false })
+
+      expect([
+        enabled('section.copyPng'),
+        action('section.copyPng').disabledReason?.(),
+      ]).toEqual([false, 'A read-only tab copies one section at a time'])
+    })
+  })
+
   it('leaves the arrows to the frames while frames are selected', () => {
     const { selection, enabled } = setup()
     select(selection, PAGE, [A.ref])
@@ -272,10 +396,12 @@ describe('placeSection', () => {
 
     await placeSection(PAGE, { x: 10.4, y: 20.6 }, { calls, selection, mode })
 
-    expect([sent, mode.getState().tool, selection.getState().section]).toEqual([
-      [['addSection', PAGE, { x: 10, y: 21, width: 800, height: 600 }]],
-      'move',
-      'flow',
-    ])
+    expect([sent, mode.getState().tool, selection.getState().sections]).toEqual(
+      [
+        [['addSection', PAGE, { x: 10, y: 21, width: 800, height: 600 }]],
+        'move',
+        ['flow'],
+      ],
+    )
   })
 })

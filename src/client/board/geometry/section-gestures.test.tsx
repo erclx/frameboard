@@ -49,7 +49,7 @@ describe('sectionGestures', () => {
     expect(selectionStore.getState()).toMatchObject({
       page: PAGE,
       frames: [],
-      section: 'flow',
+      sections: ['flow'],
     })
   })
 
@@ -167,9 +167,9 @@ describe('sectionGestures', () => {
 
       canvas.pointer.click(x, y)
 
-      expect([selectedRefs(), selectionStore.getState().section]).toEqual([
+      expect([selectedRefs(), selectionStore.getState().sections]).toEqual([
         [],
-        'flow',
+        ['flow'],
       ])
     })
 
@@ -189,7 +189,7 @@ describe('sectionGestures', () => {
 
       canvas.pointer.click(450, 110)
 
-      expect(selectionStore.getState().section).toBe('flow')
+      expect(selectionStore.getState().sections).toEqual(['flow'])
     })
 
     it.each([
@@ -210,8 +210,8 @@ describe('sectionGestures', () => {
 
       expect([
         clicked.mock.calls.length,
-        selectionStore.getState().section,
-      ]).toEqual([0, 'flow'])
+        selectionStore.getState().sections,
+      ]).toEqual([0, ['flow']])
     })
 
     it('leaves a press just below it to the frame', async () => {
@@ -230,7 +230,7 @@ describe('sectionGestures', () => {
 
     canvas.pointer.drag([70, 340], [150, 150])
 
-    expect([selectedRefs(), selectionStore.getState().section]).toEqual([
+    expect([selectedRefs(), selectionStore.getState().sections]).toEqual([
       [LEFT.ref],
       undefined,
     ])

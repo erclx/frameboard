@@ -1,6 +1,6 @@
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 
-import { type SelectionStore, selectSection } from '../selection'
+import { sectionsOn, type SelectionStore, selectSection } from '../selection'
 import { type Box, sameBox } from './box'
 import type { Gesture, Mark } from './gesture-kinds'
 import { drawnAt, sectionStripAt } from './hit'
@@ -88,8 +88,7 @@ export function sectionGestures(
   return {
     /** The selected section's corner under a point, which sits over its frames as a frame's handles do. */
     cornerAt: (event: MouseEvent): SectionMark | null => {
-      const { page, section } = selection.getState()
-      const held = named(page === target.page ? section : undefined)
+      const held = named(sectionsOn(selection.getState(), target.page)[0])
       const corner = held
         ? drawnAt(target.layer, '[data-section-corner]', event)
         : null

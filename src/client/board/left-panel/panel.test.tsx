@@ -1724,7 +1724,7 @@ describe('LeftPanel', () => {
       expect(selectionStore.getState()).toMatchObject({
         page: 'studio/home',
         frames: [],
-        section: 'flow',
+        sections: ['flow'],
       })
     })
 
@@ -1754,10 +1754,10 @@ describe('LeftPanel', () => {
         within(await screen.findByRole('menu'))
           .getAllByRole('menuitem')
           .map((item) => item.textContent?.replace(/⌫$/, '')),
-        selectionStore.getState().section,
+        selectionStore.getState().sections,
       ]).toEqual([
         ['Zoom to section', 'Copy as PNG', 'Rename', 'Delete section'],
-        'flow',
+        ['flow'],
       ])
     })
 

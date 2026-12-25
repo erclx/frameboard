@@ -106,7 +106,7 @@ export function LayersList({
   const expanded = useOpenRows(openPage)
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
   const page = useSelection((state) => state.page)
-  const selectedSection = useSelection((state) => state.section)
+  const selectedSections = useSelection((state) => state.sections)
   const selectedFrames = useSelection((state) => state.frames)
   const element = useSelection((state) => state.element ?? null)
   const members = useSelection((state) => state.elements)
@@ -341,7 +341,7 @@ export function LayersList({
                     return next
                   })
                 }
-                selected={selectedSection === section.name}
+                selected={selectedSections?.includes(section.name) ?? false}
                 canWrite={canWrite}
                 calls={calls}
               >

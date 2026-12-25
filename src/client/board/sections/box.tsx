@@ -2,7 +2,7 @@ import { ExternalLink, Moon, Sun } from 'lucide-react'
 
 import { severityOf } from '@/client/board/findings/level'
 import { FindingsCount } from '@/client/board/findings/mark'
-import { useSelection } from '@/client/board/selection'
+import { sectionsOn, useSelection } from '@/client/board/selection'
 import { cn } from '@/client/lib/cn'
 import { frameAloneUrl, useFrameOrigin } from '@/client/live/frame-url'
 import { flipFrame, useFrameTheme } from '@/client/theme/store'
@@ -51,14 +51,12 @@ export function SectionBoxes({
   frames: readonly Pick<FrameRecord, 'ref' | 'name'>[]
   findings?: Readonly<Record<string, readonly Finding[]>>
 }) {
-  const selected = useSelection((state) =>
-    state.page === page ? state.section : undefined,
-  )
+  const selected = useSelection((state) => sectionsOn(state, page))
   return sections.map((section) => (
     <SectionBox
       key={section.name}
       section={section}
-      selected={section.name === selected}
+      selected={selected.includes(section.name)}
       frames={frames}
       findings={findings}
     />

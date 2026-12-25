@@ -199,7 +199,7 @@ export function geometryActions(context: GeometryContext): Action[] {
         editing() &&
         mode.getState().tool === 'move' &&
         (selection.getState().frames.length > 0 ||
-          selection.getState().section !== undefined),
+          selection.getState().sections !== undefined),
       run: () => clear(selection),
     },
     {
