@@ -168,20 +168,23 @@ export type Gesture =
       /** The degrees the pointer swept clockwise since the press. */
       delta: number
     }
-  /** A press on a section's name, which selects it and a drag turns into a move of it. */
-  | { kind: 'section'; section: SectionRecord }
-  /** A drag carrying a section's box and every frame it holds, written as one step. */
+  /** A press on a section's name, which selects it, Shift adding it or taking it out, and a drag moves every selected one. */
+  | { kind: 'section'; section: SectionRecord; shift: boolean }
+  /** A drag carrying the selected sections and every frame they hold, written as one step. */
   | {
       kind: 'section-move'
-      section: SectionRecord
+      sections: readonly SectionRecord[]
+      /** The frames' boxes the drag started from, by ref. */
       boxes: Record<string, Box>
+      /** Each section's box as last drawn, by name. */
+      drawn: Readonly<Record<string, Box>>
     }
-  /** A drag on a corner of the selected section, resizing its box and leaving its frames. */
+  /** A corner drag of the selected sections' box, scaling each and leaving their frames. */
   | {
       kind: 'section-resize'
-      section: SectionRecord
+      sections: readonly SectionRecord[]
       corner: Corner
-      moved: boolean
+      drawn: Readonly<Record<string, Box>>
     }
   /** A drag that may not change anything, such as one on a locked frame. */
   | { kind: 'none' }
@@ -196,6 +199,6 @@ export type Mark =
       read: ResizeRead
     }
   | { kind: 'rotate'; key: ElementKey; corner: Corner; box: Box }
-  | { kind: 'section'; section: SectionRecord; corner: Corner }
+  | { kind: 'section'; sections: readonly SectionRecord[]; corner: Corner }
   | { kind: 'group'; corner: Corner }
   | { kind: 'frame'; corner: Corner }

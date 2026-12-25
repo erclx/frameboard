@@ -11,6 +11,7 @@ import {
   selectElement,
   selectionStore,
   selectSection,
+  selectSections,
 } from '../selection'
 import {
   LEFT,
@@ -234,6 +235,168 @@ describe('sectionGestures', () => {
       [LEFT.ref],
       undefined,
     ])
+  })
+
+  describe('with several', () => {
+    // Beside FLOW and holding RIGHT alone, so the two span 60 to 660.
+    const SIGNUP: SectionRecord = {
+      ...FLOW,
+      name: 'signup',
+      box: { x: 380, y: 60, width: 280, height: 300 },
+      order: 1,
+      frames: ['right'],
+    }
+    const SIGNUP_NAME: [number, number] = [390, 48]
+    const shift = { shiftKey: true }
+    const held = () => selectionStore.getState().sections
+    const left = (canvas: ReturnType<typeof setup>, selector: string) =>
+      canvas.part(selector).style.left
+
+    function selecting(...args: Parameters<typeof setup>) {
+      const [frames, options] = args
+      const canvas = setup(frames, { sections: [FLOW, SIGNUP], ...options })
+      detach = canvas.detach
+      act(() => selectSections(selectionStore, PAGE, ['flow', 'signup']))
+      return canvas
+    }
+
+    it('adds a section on a Shift-click of its name and takes it out on the next', () => {
+      const canvas = setup(undefined, { sections: [FLOW, SIGNUP] })
+      detach = canvas.detach
+      canvas.pointer.click(...NAME)
+
+      canvas.pointer.click(...SIGNUP_NAME, shift)
+      const both = held()
+      canvas.pointer.click(...NAME, shift)
+
+      expect([both, held()]).toEqual([['flow', 'signup'], ['signup']])
+    })
+
+    it('keeps one alone on a plain click of its name', () => {
+      const canvas = selecting()
+
+      canvas.pointer.click(...SIGNUP_NAME)
+
+      expect(held()).toEqual(['signup'])
+    })
+
+    it('moves them all with their frames in one write', () => {
+      const canvas = selecting()
+
+      canvas.pointer.drag(SIGNUP_NAME, [415, 68])
+
+      expect(canvas.writes).toEqual([
+        {
+          page: PAGE,
+          boxes: {
+            [LEFT.ref]: { ...LEFT.box, x: 125, y: 120 },
+            [RIGHT.ref]: {
+              ...RIGHT.box,
+              x: RIGHT.box.x + 25,
+              y: RIGHT.box.y + 20,
+            },
+          },
+          expected: { [LEFT.ref]: LEFT.box, [RIGHT.ref]: RIGHT.box },
+          sections: {
+            boxes: {
+              flow: { ...FLOW.box, x: 85, y: 80 },
+              signup: { ...SIGNUP.box, x: 405, y: 80 },
+            },
+            expected: { flow: FLOW.box, signup: SIGNUP.box },
+          },
+        },
+      ])
+      expect(held()).toEqual(['flow', 'signup'])
+    })
+
+    it('moves one added by the Shift-drag that picks it up', () => {
+      const canvas = setup(undefined, { sections: [FLOW, SIGNUP] })
+      detach = canvas.detach
+      act(() => selectSection(selectionStore, PAGE, 'flow'))
+
+      canvas.pointer.drag(SIGNUP_NAME, [415, 68], shift)
+
+      expect(Object.keys(canvas.writes[0]?.sections?.boxes ?? {})).toEqual([
+        'flow',
+        'signup',
+      ])
+    })
+
+    it('carries the line around them along the drag', () => {
+      const canvas = selecting()
+      canvas.pointer.down(...NAME)
+
+      canvas.pointer.move(95, 68)
+
+      expect(left(canvas, '[data-section-group]')).toBe('85px')
+      canvas.pointer.up(95, 68)
+    })
+
+    it('moves none while one of them holds a locked frame', () => {
+      const canvas = selecting(undefined, {
+        sections: [FLOW, { ...SIGNUP, frames: ['locked'] }],
+      })
+
+      canvas.pointer.drag(NAME, [95, 68])
+
+      expect(canvas.writes).toEqual([])
+    })
+
+    it('scales each box within the one around them from a corner, leaving the frames', () => {
+      const canvas = selecting()
+
+      // 600 by 300 around the two, so 60 px more across scales each by 1.1.
+      canvas.pointer.drag([660, 360], [720, 360])
+
+      expect(canvas.writes).toEqual([
+        {
+          page: PAGE,
+          boxes: {},
+          expected: {},
+          sections: {
+            boxes: {
+              flow: { x: 60, y: 60, width: 330, height: 300 },
+              signup: { x: 412, y: 60, width: 308, height: 300 },
+            },
+            expected: { flow: FLOW.box, signup: SIGNUP.box },
+          },
+        },
+      ])
+    })
+
+    it('puts every box back where the board holds it when the write is refused', async () => {
+      const sections = [FLOW, SIGNUP]
+      const canvas = selecting(undefined, { sections, lands: false })
+      canvas.pointer.down(...NAME)
+      canvas.pointer.move(95, 68)
+      // An agent moves one of them while the drag holds both.
+      sections[1] = { ...SIGNUP, box: { ...SIGNUP.box, x: 500 } }
+
+      canvas.pointer.up(95, 68)
+      await Promise.resolve()
+
+      expect([
+        left(canvas, '[data-section="flow"]'),
+        left(canvas, '[data-section="signup"]'),
+        canvas.part('[data-section-group]').style.width,
+      ]).toEqual(['60px', '500px', '720px'])
+    })
+
+    it('puts every box and the line around them back on Esc', () => {
+      const canvas = selecting()
+      canvas.pointer.down(...NAME)
+      canvas.pointer.move(95, 68)
+
+      pressEscape()
+      canvas.pointer.up(95, 68)
+
+      expect([
+        left(canvas, '[data-section="flow"]'),
+        left(canvas, '[data-section="signup"]'),
+        left(canvas, '[data-section-group]'),
+        canvas.writes,
+      ]).toEqual(['60px', '380px', '60px', []])
+    })
   })
 
   describe('when Esc cancels it', () => {

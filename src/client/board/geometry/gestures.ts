@@ -601,7 +601,7 @@ export function attachGestures(
       return
     }
     if (mark?.kind === 'section') {
-      gesture = { ...mark, kind: 'section-resize', moved: false }
+      gesture = { ...mark, kind: 'section-resize', drawn: {} }
       return
     }
     // Drawn over every frame, so it takes the press first, where the plate leaves one to a marquee.

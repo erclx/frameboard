@@ -1,10 +1,15 @@
 import type { FrameRecord, SectionRecord } from '@/shared/records/list'
 
-import { sectionsOn, type SelectionStore, selectSection } from '../selection'
-import { type Box, sameBox } from './box'
+import {
+  sectionsOn,
+  type SelectionStore,
+  selectSection,
+  toggleSection,
+} from '../selection'
+import { boundsOf, type Box, sameBox } from './box'
 import type { Gesture, Mark } from './gesture-kinds'
 import { drawnAt, sectionStripAt } from './hit'
-import { type Corner, resizeBox } from './resize'
+import { type Corner, resizeBox, scaleBoxes } from './resize'
 import { snapMove } from './snap'
 import { withPending, type writeBoxes } from './write'
 
@@ -12,6 +17,7 @@ type SectionMark = Extract<Mark, { kind: 'section' }>
 type SectionPress = Extract<Gesture, { kind: 'section' }>
 type SectionMove = Extract<Gesture, { kind: 'section-move' }>
 type SectionResize = Extract<Gesture, { kind: 'section-resize' }>
+type NoGesture = Extract<Gesture, { kind: 'none' }>
 
 /** What the section gestures act on, being the parts of the canvas gestures' target they read. */
 interface SectionTarget {
@@ -23,9 +29,9 @@ interface SectionTarget {
 }
 
 /**
- * A press on a section's name, a drag of the section with its frames, and a
- * corner drag of its box. Each step draws straight into the plate, and a
- * release sends one write.
+ * A press on a section's name, a drag of the selected sections with their
+ * frames, and a corner drag of the box around them. Each step draws straight
+ * into the plates, and a release sends one write.
  */
 export function sectionGestures(
   target: SectionTarget,
@@ -36,138 +42,175 @@ export function sectionGestures(
   },
 ) {
   const { selection } = stores
-  const named = (name: string | undefined) =>
-    target.sections?.().find((section) => section.name === name)
-  const elementOf = (name: string) =>
-    target.layer.querySelector<HTMLElement>(
-      `[data-section="${CSS.escape(name)}"]`,
-    )
-  const place = (name: string, box: Box) => {
-    const element = elementOf(name)
-    if (!element) return
-    Object.assign(element.style, {
-      left: `${box.x}px`,
-      top: `${box.y}px`,
-      width: `${box.width}px`,
-      height: `${box.height}px`,
-    })
+  const onPage = () => target.sections?.() ?? []
+  const selectedNames = () => sectionsOn(selection.getState(), target.page)
+  const selected = () => {
+    const names = selectedNames()
+    return onPage().filter(({ name }) => names.includes(name))
   }
-
-  // A refusal restores the box itself, since no newer board redraws it.
-  const write = (
-    section: SectionRecord,
-    members: Readonly<Record<string, Box>>,
-  ) => {
-    const element = elementOf(section.name)
-    if (!element) return
-    const box = {
-      x: parseFloat(element.style.left),
-      y: parseFloat(element.style.top),
-      width: parseFloat(element.style.width),
-      height: parseFloat(element.style.height),
+  /** Draws each section at its box, and the line around several at what that makes of the selection. */
+  const draw = (boxes: Readonly<Record<string, Box>>) => {
+    for (const [name, box] of Object.entries(boxes)) {
+      place(target.layer, `[data-section="${CSS.escape(name)}"]`, box)
     }
-    if (sameBox(box, section.box)) return
-    const next: Record<string, Box> = {}
-    const expected: Record<string, Box> = {}
-    const dx = box.x - section.box.x
-    const dy = box.y - section.box.y
-    for (const [ref, from] of Object.entries(members)) {
-      next[ref] = { ...from, x: from.x + dx, y: from.y + dy }
-      expected[ref] = from
-    }
-    void stores
-      .write(target.page, next, expected, undefined, {
-        boxes: { [section.name]: box },
-        expected: { [section.name]: section.box },
-      })
-      .then((landed) => {
-        if (!landed) place(section.name, section.box)
-      })
+    const around = boundsOf(
+      selected().map(({ name, box }) => boxes[name] ?? box),
+    )
+    if (around) place(target.layer, '[data-section-group]', around)
+  }
+  // Read off the page again, since an agent may have moved one while it was dragged.
+  const putBack = (sections: readonly SectionRecord[]) => {
+    const held = new Map(onPage().map(({ name, box }) => [name, box]))
+    draw(byName(sections, ({ name, box }) => held.get(name) ?? box))
   }
 
   return {
-    /** The selected section's corner under a point, which sits over its frames as a frame's handles do. */
+    /** The selected sections by the corner under a point, which sits over their frames as a frame's handles do. */
     cornerAt: (event: MouseEvent): SectionMark | null => {
-      const held = named(sectionsOn(selection.getState(), target.page)[0])
-      const corner = held
-        ? drawnAt(target.layer, '[data-section-corner]', event)
-        : null
-      return held && corner
+      const sections = selected()
+      const corner =
+        sections.length > 0
+          ? drawnAt(target.layer, '[data-section-corner]', event)
+          : null
+      return corner
         ? {
             kind: 'section',
-            section: held,
+            sections,
             corner: corner.dataset.sectionCorner as Corner,
           }
         : null
     },
-    /** Selects the section whose name is under a press, null where none is. */
+    /**
+     * The press on a section's name, null where none is. It selects one not
+     * yet selected at once, so a drag moves it, while Shift waits for release.
+     */
     press: (event: MouseEvent): SectionPress | null => {
-      const section = named(sectionStripAt(target.layer, event))
+      const name = sectionStripAt(target.layer, event)
+      const section = onPage().find((held) => held.name === name)
       if (!section) return null
-      selectSection(selection, target.page, section.name)
-      return { kind: 'section', section }
+      const adds = event.shiftKey
+      if (!adds && !selectedNames().includes(section.name)) {
+        selectSection(selection, target.page, section.name)
+      }
+      return { kind: 'section', section, shift: adds }
     },
-    /** The move a press on a name turns into, none while it holds a locked frame or the tab reads alone. */
-    begin: ({ section }: SectionPress): SectionMove | { kind: 'none' } => {
+    click: ({ section, shift: adds }: SectionPress) =>
+      (adds ? toggleSection : selectSection)(
+        selection,
+        target.page,
+        section.name,
+      ),
+    /** The move a press turns into, none while a selected section holds a locked frame or the tab reads alone. */
+    begin: ({
+      section,
+      shift: adds,
+    }: SectionPress): SectionMove | NoGesture => {
+      if (adds && !selectedNames().includes(section.name)) {
+        toggleSection(selection, target.page, section.name)
+      }
+      const sections = selected()
       const members = withPending(
         target.pageFrames?.() ?? target.frames(),
-      ).filter((frame) => section.frames.includes(frame.name))
-      if (!stores.canWrite() || members.some(({ locked }) => locked)) {
+      ).filter((frame) =>
+        sections.some(({ frames }) => frames.includes(frame.name)),
+      )
+      if (
+        !stores.canWrite() ||
+        sections.length === 0 ||
+        members.some(({ locked }) => locked)
+      ) {
         return { kind: 'none' }
       }
-      selectSection(selection, target.page, section.name)
       return {
         kind: 'section-move',
-        section,
-        boxes: Object.fromEntries(
-          members.map((frame) => [frame.ref, frame.box]),
-        ),
+        sections,
+        boxes: Object.fromEntries(members.map(({ ref, box }) => [ref, box])),
+        drawn: {},
       }
     },
-    click: ({ section }: SectionPress) =>
-      selectSection(selection, target.page, section.name),
     /** Draws a move by a canvas offset, answering how far it went once snapped, which its frames follow. */
     move: (
-      { section }: SectionMove,
+      gesture: SectionMove,
       dx: number,
       dy: number,
       others: readonly Box[],
       threshold: number,
     ) => {
-      const { box } = section
+      const { sections } = gesture
+      const from = boundsOf(sections.map(({ box }) => box))
+      if (!from) return { ox: 0, oy: 0, guides: [], gaps: [] }
       const shifted = {
-        ...box,
-        x: Math.round(box.x + dx),
-        y: Math.round(box.y + dy),
+        ...from,
+        x: Math.round(from.x + dx),
+        y: Math.round(from.y + dy),
       }
-      const snap = snapMove(shifted, others, threshold)
-      place(section.name, snap.box)
-      return {
-        ox: snap.box.x - box.x,
-        oy: snap.box.y - box.y,
-        guides: snap.guides,
-        gaps: snap.gaps,
-      }
+      const { box, guides, gaps } = snapMove(shifted, others, threshold)
+      const ox = box.x - from.x
+      const oy = box.y - from.y
+      gesture.drawn = byName(sections, (section) => shift(section.box, ox, oy))
+      draw(gesture.drawn)
+      return { ox, oy, guides, gaps }
     },
     resize: (gesture: SectionResize, dx: number, dy: number) => {
-      const { section, corner } = gesture
-      gesture.moved = true
-      place(section.name, roundBox(resizeBox(section.box, corner, dx, dy)))
+      const { sections, corner } = gesture
+      const from = boundsOf(sections.map(({ box }) => box))
+      if (!from) return
+      gesture.drawn = scaleBoxes(
+        byName(sections, ({ box }) => box),
+        from,
+        resizeBox(from, corner, dx, dy),
+      )
+      draw(gesture.drawn)
     },
+    /** Sends where a drag left the sections, with the frames a move carried, or nothing where none moved. */
     release: (gesture: SectionMove | SectionResize) => {
-      if (gesture.kind === 'section-move') write(gesture.section, gesture.boxes)
-      else if (gesture.moved) write(gesture.section, {})
+      const { sections, drawn } = gesture
+      const moved = sections.find(
+        ({ name, box }) => !sameBox(drawn[name] ?? box, box),
+      )
+      if (!moved) return
+      const expected = gesture.kind === 'section-move' ? gesture.boxes : {}
+      const to = drawn[moved.name] ?? moved.box
+      const next = Object.fromEntries(
+        Object.entries(expected).map(([ref, box]) => [
+          ref,
+          shift(box, to.x - moved.box.x, to.y - moved.box.y),
+        ]),
+      )
+      void stores
+        .write(target.page, next, expected, undefined, {
+          boxes: byName(sections, ({ name, box }) => drawn[name] ?? box),
+          expected: byName(sections, ({ box }) => box),
+        })
+        .then((landed) => {
+          // No newer board redraws a refused box, so it goes back by hand.
+          if (!landed) putBack(sections)
+        })
     },
-    putBack: ({ section }: SectionMove | SectionResize) =>
-      place(section.name, section.box),
+    putBack: ({ sections }: SectionMove | SectionResize) => putBack(sections),
   }
 }
 
-function roundBox(box: Box): Box {
-  return {
-    x: Math.round(box.x),
-    y: Math.round(box.y),
-    width: Math.max(1, Math.round(box.width)),
-    height: Math.max(1, Math.round(box.height)),
-  }
+function byName(
+  sections: readonly SectionRecord[],
+  boxOf: (section: SectionRecord) => Box,
+): Record<string, Box> {
+  return Object.fromEntries(
+    sections.map((section) => [section.name, boxOf(section)]),
+  )
+}
+
+function place(layer: HTMLElement, selector: string, box: Box): void {
+  const element = layer.querySelector<HTMLElement>(selector)
+  if (!element) return
+  Object.assign(element.style, {
+    left: `${box.x}px`,
+    top: `${box.y}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+  })
+}
+
+function shift(box: Box, dx: number, dy: number): Box {
+  return { ...box, x: box.x + dx, y: box.y + dy }
 }
