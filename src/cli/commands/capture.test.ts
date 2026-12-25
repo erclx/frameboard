@@ -135,6 +135,32 @@ vi.mock('@/server/capture/images', async (importOriginal) => {
   }
 })
 
+vi.mock('@/server/capture/section-image', async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import('@/server/capture/section-image')>()
+  return {
+    ...real,
+    captureSectionImages: async (
+      _browser: unknown,
+      {
+        shown: { page, section },
+        themes,
+        out,
+        scale,
+      }: Parameters<typeof real.captureSectionImages>[1],
+    ) =>
+      themes.map((theme) => ({
+        ref: page.ref,
+        section: section.name,
+        theme,
+        path: real.sectionImagePath(out, page, section, theme, scale),
+        width: 1,
+        height: 1,
+        scale,
+      })),
+  }
+})
+
 const shell = await launchShellOrNull()
 await shell?.close()
 
@@ -406,6 +432,110 @@ describe('capture', () => {
 
     expect(run.exitCode).toBe(2)
     expect(run.json().error?.code).toBe('usage')
+  })
+
+  describe('--section', () => {
+    const box = { y: 0, width: 1000, height: 400 }
+    const SECTIONS = {
+      ...PAGE,
+      'studio/home/layout.json': JSON.stringify({
+        ...JSON.parse(PAGE['studio/home/layout.json']),
+        sections: {
+          flow: { ...box, x: 0, order: 0 },
+          empty: { ...box, x: 5000, order: 1 },
+          '../up': { ...box, x: 9000, order: 2 },
+        },
+      }),
+    }
+
+    it('writes one image per theme, naming the section', async () => {
+      board = writeBoard(SECTIONS)
+
+      const run = await capture([
+        '--page',
+        'home',
+        '--section',
+        'flow',
+        '--out',
+        'shots',
+      ])
+
+      expect(captureResultSchema.parse(run.json().data).images).toEqual([
+        expect.objectContaining({
+          ref: 'studio/home',
+          section: 'flow',
+          theme: 'light',
+          path: join(board.root, 'shots/studio/home.section-flow.light.png'),
+        }),
+        expect.objectContaining({
+          section: 'flow',
+          theme: 'dark',
+          path: join(board.root, 'shots/studio/home.section-flow.dark.png'),
+        }),
+      ])
+    })
+
+    it('captures nothing from a section holding no visible frame', async () => {
+      board = writeBoard(SECTIONS)
+
+      const run = await capture(['--page', 'home', '--section', 'empty'])
+
+      expect(run.exitCode).toBe(0)
+      expect(run.json().data).toEqual({ images: [] })
+    })
+
+    it('refuses section-not-found, exit 3, for a name the page lacks', async () => {
+      board = writeBoard(SECTIONS)
+
+      const run = await capture(['--page', 'home', '--section', 'gone'])
+
+      expect(run.exitCode).toBe(3)
+      expect(run.json().error?.code).toBe('section-not-found')
+    })
+
+    it('refuses a name no file can take', async () => {
+      board = writeBoard(SECTIONS)
+
+      const run = await capture(['--page', 'home', '--section', '../up'])
+
+      expect(run.json().error?.code).toBe('invalid-name')
+    })
+
+    it('refuses no --page as usage', async () => {
+      board = writeBoard(SECTIONS)
+
+      const run = await capture(['home/hero', '--section', 'flow'])
+
+      expect(run.exitCode).toBe(2)
+      expect(run.json().error?.message).toContain('--page')
+    })
+
+    it.each([
+      ['--composite'],
+      ['--all-pages'],
+      ['--prune'],
+      ['--scroll', '10'],
+      ['--at', '0'],
+      ['--filmstrip', '3'],
+    ])('refuses %s beside it as usage, naming both', async (...flag) => {
+      board = writeBoard(SECTIONS)
+
+      const run = await capture([
+        '--page',
+        'home',
+        '--section',
+        'flow',
+        ...flag,
+      ])
+
+      expect(run.exitCode).toBe(2)
+      expect(run.json().error).toMatchObject({
+        code: 'usage',
+        message: expect.stringMatching(
+          new RegExp(`--section .*${flag[0] ?? ''}`),
+        ),
+      })
+    })
   })
 
   describe('--scroll', () => {
