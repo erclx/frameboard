@@ -4,11 +4,13 @@ import { frameRecordSchema } from './list'
 
 const themeSchema = z.enum(['light', 'dark'])
 
-/** What `capture` returns: every PNG it wrote, one per frame and theme, or one per page and theme for a composite. */
+/** What `capture` returns: every PNG it wrote, one per frame and theme, or one per theme for a page's composite or a section. */
 export const captureResultSchema = z.object({
   images: z.array(
     z.object({
       ref: z.string(),
+      /** The section a `--section` image shows, its page in `ref`, absent on any other. */
+      section: z.string().optional(),
       theme: themeSchema,
       path: z.string(),
       /** The layout box in CSS pixels, whatever the scale. */

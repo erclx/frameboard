@@ -298,7 +298,7 @@ export function createWarmRenderer({
  * alone. The style is marked as the board's own, so an element export's
  * index still counts the file's elements.
  */
-async function hideControls(page: Page): Promise<void> {
+export async function hideControls(page: Page): Promise<void> {
   await page.evaluate(
     ({ css, marker }) => {
       const style = document.createElement('style')
