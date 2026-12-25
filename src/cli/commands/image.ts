@@ -12,6 +12,7 @@ import {
   type OpenverseImage,
   searchImages,
 } from '@/server/sourcing/openverse'
+import { readPicture } from '@/server/sourcing/picture'
 import { downloadImage, savedStem, saveImage } from '@/server/sourcing/save'
 import { FrameboardError } from '@/shared/errors'
 import {
@@ -40,6 +41,7 @@ interface FindOptions extends CommonOptions {
 interface GenerateOptions extends CommonOptions {
   provider?: string
   workflow?: string
+  image?: string
   width: number
   height: number
   dryRun?: boolean
@@ -105,10 +107,7 @@ export function registerImage(program: Command, context: ProgramContext): void {
 
       // Resolved ahead of the search, so a missing project spends no request.
       const stem = savedStem(options.name, query)
-      const project = await resolveProject(
-        await boardOf(options, io),
-        options.project,
-      )
+      const project = await projectOf(options)
       const chosen = await pick(query, options.save, search)
       const saved = await saveImage(
         project,
@@ -134,7 +133,11 @@ export function registerImage(program: Command, context: ProgramContext): void {
       )
       .option(
         '--workflow <file>',
-        'run this ComfyUI workflow in the API format on comfyui, with {{prompt}} and optionally {{width}}, {{height}}, and {{seed}} in it',
+        'run this ComfyUI workflow in the API format on comfyui, with {{prompt}} and optionally {{width}}, {{height}}, and {{seed}} in it, and {{image}} beside --image',
+      )
+      .option(
+        '--image <picture>',
+        "generate from this picture on comfyui, a PNG, JPEG, WebP, or GIF read from here, the project's folder, or its assets/",
       )
       .option('--width <px>', 'the width asked for', parseInteger(1), 1024)
       .option('--height <px>', 'the height asked for', parseInteger(1), 1024)
@@ -154,14 +157,23 @@ export function registerImage(program: Command, context: ProgramContext): void {
           ? undefined
           : {
               name: options.workflow,
-              graph: await readWorkflow(options.workflow),
+              graph: await readWorkflow(
+                options.workflow,
+                options.image === undefined ? 'image' : 'reference',
+              ),
             }
+      // Only a picture needs the project this early, so a dry run from words alone still runs outside one.
+      const picture =
+        options.image === undefined
+          ? undefined
+          : await readPicture(options.image, io.cwd, await projectOf(options))
       const plan = planGeneration(
         {
           prompt,
           size: { width: options.width, height: options.height },
           provider: options.provider,
           workflow,
+          picture,
         },
         process.env,
       )
@@ -172,19 +184,17 @@ export function registerImage(program: Command, context: ProgramContext): void {
         prompt,
         ...plan.size,
         priceUsd: plan.priceUsd,
+        ...(picture && { picture: picture.source }),
         dryRun: options.dryRun ?? false,
         saved: null,
       }
-      const priced = `${record.provider} ${record.model} at ${record.width}x${record.height} for about $${record.priceUsd}`
+      const priced = `${record.provider} ${record.model} at ${record.width}x${record.height} for about $${record.priceUsd}${picture ? ` from ${picture.source.path}` : ''}`
       if (record.dryRun) {
         return { data: record, human: `Would generate on ${priced}` }
       }
       // Resolved ahead of the call, so a missing project or a bad name spends nothing.
       const stem = savedStem(options.name, prompt)
-      const project = await resolveProject(
-        await boardOf(options, io),
-        options.project,
-      )
+      const project = await projectOf(options)
       const bytes = await generateImage(plan, send)
       const saved = await saveImage(project, stem, bytes, {
         version: 1,
@@ -198,6 +208,7 @@ export function registerImage(program: Command, context: ProgramContext): void {
         // A hosted provider ignores the seed, so only a local run records one.
         ...(plan.provider.name === 'comfyui' && { seed: plan.seed }),
         ...(plan.workflow && { workflow: plan.workflow.name }),
+        ...(picture && { picture: picture.source }),
         savedAt: new Date().toISOString(),
       })
       return {
@@ -260,6 +271,10 @@ export function registerImage(program: Command, context: ProgramContext): void {
       return { data: record, human: `Freed the models ${url} held` }
     },
   )
+
+  async function projectOf(options: CommonOptions) {
+    return resolveProject(await boardOf(options, io), options.project)
+  }
 
   /** The result `--save` names: a number reruns the search, anything else is an id. */
   async function pick(

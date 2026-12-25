@@ -46,6 +46,7 @@ Owns one module per provider behind the `ImageProvider` interface in `provider.t
 Owns the four `image` verbs. It resolves the project and the file stem before any request, so a refusal on either spends nothing, and it reads keys from the environment at call time and never stores one.
 
 - `generate --workflow <file>` reads and checks the file ahead of the plan, so a dry run catches a bad one, and runs on `comfyui` alone, refusing `usage` beside another `--provider`
+- `--image <picture>` runs on `comfyui` alone, refused beside another `--provider` as a workflow is, and the license names the picture in the shape a model's does
 - A local run's license records the seed it drew and any workflow file, so one image can be made again
 - `free` posts `/free`, since the CLI exits after each call and holds no idle timer to unload the model
 
