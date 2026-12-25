@@ -367,8 +367,8 @@
   }
 
   /* A window onto part of a capture, --x and --y its corner in the capture's
-     pixels, --w that width, and --k the zoom. A box wider than the capture
-     reaches moves it rather than showing past its edge. */
+     pixels, --w that width, and --k the zoom. A box too wide for the corner moves
+     the capture, never showing past --reach, a share of its width. */
   .crop {
     position: absolute;
     inset: 0;
@@ -394,7 +394,7 @@
     top: calc(var(--y) * var(--scale) * -1px);
     left: max(
       calc(var(--left) * var(--scale) * -1px),
-      calc(100% - var(--drawn))
+      calc(100% - var(--drawn) * var(--reach, 1))
     );
     width: var(--drawn);
     max-width: none;
