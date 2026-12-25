@@ -180,7 +180,8 @@ function Strip({
           <span
             data-ribbon-count
             className={cn(
-              'ml-1 min-w-0 shrink-[1000] truncate text-label font-normal',
+              // The gap before it would shorten the section's own name on a narrow strip.
+              'ml-1 min-w-0 shrink-[1000] truncate text-label font-normal @max-[120px]:hidden',
               !tone && 'text-foreground/75',
             )}
           >
@@ -218,12 +219,12 @@ function FoldedLabel({
   const ThemeIcon = theme === 'dark' ? Moon : Sun
   const control =
     // No width until shown, so a narrow strip spends its room on the name.
-    'invisible grid h-[18px] w-0 shrink-0 place-items-center rounded-[5px] outline-none hover:bg-[color-mix(in_srgb,currentColor_18%,transparent)] focus-visible:visible focus-visible:w-[18px] focus-visible:ring-2 focus-visible:ring-ring [[data-label-hover]>&]:visible [[data-label-hover]>&]:w-[18px]'
+    'invisible grid h-[18px] w-0 shrink-0 place-items-center rounded-[5px] outline-none hover:bg-[color-mix(in_srgb,currentColor_18%,transparent)] focus-visible:visible focus-visible:ml-1 focus-visible:w-[18px] focus-visible:ring-2 focus-visible:ring-ring [[data-label-hover]>&]:visible [[data-label-hover]>&]:ml-1 [[data-label-hover]>&]:w-[18px]'
   return (
     <span
       data-ribbon-fold={frame.ref}
       className={cn(
-        'ml-1 flex min-w-0 shrink-[1000] items-center gap-1 text-label font-normal',
+        'ml-1 flex min-w-0 shrink-[1000] items-center text-label font-normal @max-[64px]:hidden',
         quiet && 'text-foreground/75',
       )}
     >

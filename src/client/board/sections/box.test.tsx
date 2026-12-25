@@ -260,6 +260,20 @@ describe('SectionBoxes', () => {
     ]).toEqual([null, '2 frames', 'error', '2'])
   })
 
+  it('drops the count before it shortens the section name', () => {
+    const { container } = renderAt(
+      0.12,
+      [{ ...picked, tone: null, frames: ['hero', 'menu'] }],
+      [hero, menu],
+    )
+    fold({ onboarding: [hero.ref, menu.ref] })
+    const { strip } = parts(container)
+    const [name] = strip.querySelectorAll<HTMLElement>('span > span')
+
+    expect(name?.textContent).toBe('onboarding')
+    expect(name?.scrollWidth).toBe(name?.clientWidth)
+  })
+
   it('shows a folded frame by its new name after a rename', () => {
     const { container, rerender } = renderAt(0.09, [picked], [hero])
     fold({ onboarding: [hero.ref] })
