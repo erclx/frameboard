@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
@@ -15,6 +16,7 @@ import {
 import { type BoardServer, serveBoard } from '../support/board-server'
 import { LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
+import { liveMessages, recordLive } from '../support/live'
 import { colorsAt, middleOf, paintedDuring } from '../support/painted'
 
 const BOARD = '/p/webapp/home'
@@ -418,6 +420,20 @@ test.describe('a slide tuned by hand', () => {
     shown(page).contentFrame().locator(selector)
   const steps = (page: Page) => page.getByRole('region', { name: 'Steps' })
 
+  // The last edit's reload lands after its write, and would restart a slide already on stage.
+  async function reloaded(page: Page) {
+    const hash = createHash('sha256').update(read()).digest('hex')
+    await expect
+      .poll(async () =>
+        (await liveMessages(page)).some(
+          (message) =>
+            message.type === 'reload' &&
+            message.hashes?.['webapp/home/about'] === hash,
+        ),
+      )
+      .toBe(true)
+  }
+
   async function selectAbout(page: Page) {
     await page.goto(await server.ticketUrl())
     await page.goto(`${server.url}${BOARD}`)
@@ -436,6 +452,7 @@ test.describe('a slide tuned by hand', () => {
         '<p id="three" data-step="5" data-step-effect="wipe">Three</p></body></html>',
     )
     const before = read()
+    await recordLive(page)
     await selectAbout(page)
     const row = (name: string) =>
       steps(page).getByRole('button', { name: new RegExp(`^${name},`) })
@@ -457,6 +474,7 @@ test.describe('a slide tuned by hand', () => {
     await delay.fill('250')
     await delay.press('Enter')
     await expect.poll(read).toContain('data-step-delay="250"')
+    await reloaded(page)
 
     await page.getByRole('button', { name: 'Present page' }).click()
     await expect(

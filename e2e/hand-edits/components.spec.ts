@@ -188,6 +188,10 @@ test.describe('where a component copy stands', () => {
     return box
   }
 
+  /** The left edge, NaN while a reload has nothing drawn there yet. */
+  const leftOf = async (locator: Locator) =>
+    (await locator.boundingBox())?.x ?? Number.NaN
+
   test('a copy dragged in a plain frame stays where it is dropped, and one undo returns it', async ({
     page,
   }) => {
@@ -217,18 +221,14 @@ test.describe('where a component copy stands', () => {
       .toMatch(
         /<fb-button style="position: absolute; left: \d+px; top: \d+px; display: block">Save/,
       )
-    await expect
-      .poll(async () => (await boxOf(button)).x)
-      .toBeCloseTo(start.x + 120, -0.5)
+    await expect.poll(() => leftOf(button)).toBeCloseTo(start.x + 120, -0.5)
     expect((await boxOf(button)).y).toBeCloseTo(start.y + 40, -0.5)
     expect((await boxOf(button)).width).toBeCloseTo(start.width, 0)
 
     await undo(page)
 
     await expect.poll(read).toBe(original)
-    await expect
-      .poll(async () => (await boxOf(button)).x)
-      .toBeCloseTo(start.x, 0)
+    await expect.poll(() => leftOf(button)).toBeCloseTo(start.x, 0)
   })
 
   test('a component made from a placed card stands where the card did, and copies from Assets draw apart', async ({

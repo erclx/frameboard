@@ -11,6 +11,7 @@ import { type BoardServer, serveBoard } from '../support/board-server'
 import { frameLabel, liveLayer } from '../support/canvas'
 import { framePages, framesLoaded, LIVE_PAGE } from '../support/frames'
 import { undo } from '../support/history'
+import { liveMessages, recordLive } from '../support/live'
 
 test.describe('page structure by hand, and its undo', () => {
   let board: FixtureBoard
@@ -122,48 +123,19 @@ test.describe('page structure by hand, and its undo', () => {
       .evaluateAll((all) => all.map((frame) => frame.getAttribute('src')))
   }
 
-  // Records live messages ahead of the board, so a test can wait out a whole batch.
-  async function recordLive(page: Page): Promise<void> {
-    await page.addInitScript(() => {
-      const read: string[] = []
-      Object.assign(window, { liveRead: read })
-      window.WebSocket = class extends window.WebSocket {
-        constructor(...args: ConstructorParameters<typeof WebSocket>) {
-          super(...args)
-          this.addEventListener('message', (event) => {
-            read.push(String(event.data))
-          })
-        }
-      }
-    })
-  }
-
   /** How many live messages the page has read, taken before an action so its batch is never missed. */
-  function liveRead(page: Page): Promise<number> {
-    return page.evaluate(
-      () => (window as unknown as { liveRead: string[] }).liveRead.length,
-    )
-  }
+  const liveRead = async (page: Page) => (await liveMessages(page)).length
 
   // Waits for the rename's patch, then holds while its reloads, sent straight after, land.
   async function batchHandled(page: Page, from: number): Promise<void> {
     await expect
-      .poll(() =>
-        page.evaluate((since) => {
-          const read = (
-            window as unknown as { liveRead: string[] }
-          ).liveRead.slice(since)
-          const renamed = read.findIndex((text) =>
-            text.startsWith('{"type":"renamed"'),
-          )
-          return (
-            renamed >= 0 &&
-            read
-              .slice(renamed)
-              .some((text) => text.startsWith('{"type":"patch"'))
-          )
-        }, from),
-      )
+      .poll(async () => {
+        const types = (await liveMessages(page))
+          .slice(from)
+          .map((message) => message.type)
+        const renamed = types.indexOf('renamed')
+        return renamed >= 0 && types.includes('patch', renamed)
+      })
       .toBe(true)
     // The window a reload would land in, asserting nothing happened across it.
     await page.waitForTimeout(500)
@@ -559,21 +531,21 @@ test.describe('page structure by hand, and its undo', () => {
       await expect
         .poll(() => existsSync(at('studio/home/hero.html')))
         .toBe(false)
+      // Paste stays off until the board answers the cut, which its toast says.
+      await expect(page.getByText('Cut hero', { exact: true })).toBeVisible()
 
       await page.getByRole('link', { name: 'Home', exact: true }).click()
       await page.getByRole('link', { name: /other/ }).click()
       await expect(page).toHaveURL(/\/p\/other\/start$/)
       await page.keyboard.press('ControlOrMeta+KeyV')
 
+      const pasted = at('other/start/hero.html')
       await expect
-        .poll(() => existsSync(at('other/start/hero.html')))
+        .poll(() => existsSync(pasted) && readFileSync(pasted).equals(hero))
         .toBe(true)
-      expect(readFileSync(at('other/start/hero.html'))).toEqual(hero)
 
       await undo(page)
-      await expect
-        .poll(() => existsSync(at('other/start/hero.html')))
-        .toBe(false)
+      await expect.poll(() => existsSync(pasted)).toBe(false)
       await undo(page)
       await expect
         .poll(() => existsSync(at('studio/home/hero.html')))
