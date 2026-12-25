@@ -27,6 +27,12 @@ const GROUP_OUTLINE = `${screen(1)} dashed color-mix(in srgb, var(--primary) 65%
 /** Above every frame, whose z-index is its stacking order. */
 export const OVERLAY_Z = 1_000_000
 
+/** A section's name strip, over every frame and under each outline, handle, and chip. */
+export const SECTION_STRIP_Z = OVERLAY_Z - 4
+
+/** A selected section's outline and corners, over every strip. */
+export const SECTION_MARKS_Z = OVERLAY_Z - 3
+
 export const CHIP =
   'absolute top-full left-1/2 origin-top-left rounded-[4px] bg-primary-fill px-1.5 py-0.5 text-[10px] leading-[14px] whitespace-nowrap text-primary-foreground tabular-nums [transform:scale(calc(1/var(--zoom,1)))_translate(-50%,6px)]'
 

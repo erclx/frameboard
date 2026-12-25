@@ -1322,7 +1322,7 @@ describe('Canvas', () => {
       clear(selectionStore)
     })
 
-    it('draws its box under the frames, named inside', () => {
+    it('draws its box ahead of the frames, carrying its name', () => {
       const { container } = renderCanvas(withSection())
       const layer = layerOf(container)
       const box = layer.querySelector('[data-section="onboarding"]')

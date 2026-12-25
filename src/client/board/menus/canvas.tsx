@@ -19,7 +19,7 @@ import { CREATE_ACTION } from '../components/actions'
 import { UNWRAP_ACTION } from '../element/actions'
 import { treeOf } from '../element/tree'
 import { up } from '../element/walk'
-import { topmost } from '../geometry/gestures'
+import { sectionStripAt } from '../geometry/gestures'
 import { selectedElementBoxAt } from '../geometry/hit'
 import {
   select,
@@ -85,8 +85,7 @@ export function CanvasMenu({
         frame: claim.frame,
         box: claim.box,
       })),
-      topmost(drawn, '[data-section-label]', event)?.dataset.sectionLabel ??
-        null,
+      sectionStripAt(drawn, event) ?? null,
     )
   }
 

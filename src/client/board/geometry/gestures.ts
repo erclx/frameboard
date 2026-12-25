@@ -625,6 +625,20 @@ export function attachGestures(
       gesture = { kind: 'turn-press', key: mark.key, box: mark.box }
       return
     }
+    if (mark?.kind === 'section') {
+      gesture = { ...mark, kind: 'section-resize', moved: false }
+      return
+    }
+    // The strip draws over every frame, so it takes the press before what lies under it.
+    // The plate is no handle, so a press there marquees across the section.
+    const section = mark
+      ? undefined
+      : sectionNamed(sectionStripAt(target.layer, event))
+    if (section) {
+      selectSection(selection, target.page, section.name)
+      gesture = { kind: 'section', section }
+      return
+    }
     const state = selection.getState()
     const element = state.element
     const members = selectedElements(state)
@@ -686,10 +700,6 @@ export function attachGestures(
         return
       }
     }
-    if (mark?.kind === 'section') {
-      gesture = { ...mark, kind: 'section-resize', moved: false }
-      return
-    }
     const chosen = selected(withPending(target.frames()))
     const bounds = boundsOf(chosen.map((frame) => frame.box))
     if (bounds && mark?.kind === 'frame') {
@@ -713,16 +723,6 @@ export function attachGestures(
         placed: stores.placedOffsets(target.layer, ghost.key),
         box: ghost.box,
       }
-      return
-    }
-    // Only the name is a handle, so a press on the plate marquees across the section.
-    const label = drawn.some((shown) => inBox(shown.box, point))
-      ? null
-      : topmost(target.layer, '[data-section-label]', event)
-    const section = sectionNamed(label?.dataset.sectionLabel)
-    if (section) {
-      selectSection(selection, target.page, section.name)
-      gesture = { kind: 'section', section }
       return
     }
     const frame = frameAt(drawn, point, zoom())
@@ -1886,24 +1886,23 @@ function inBox(box: Box, point: Point): boolean {
   )
 }
 
-/** The last match under a screen point, being the one drawn on top. */
-export function topmost(
+/** The section whose name strip draws topmost under a screen point, the last on the page where two overlap. */
+export function sectionStripAt(
   layer: ParentNode,
-  selector: string,
   point: { clientX: number; clientY: number },
-): HTMLElement | null {
-  const matches = [...layer.querySelectorAll<HTMLElement>(selector)].reverse()
-  return (
-    matches.find((element) => {
-      const { left, right, top, bottom } = element.getBoundingClientRect()
-      return (
-        point.clientX >= left &&
-        point.clientX <= right &&
-        point.clientY >= top &&
-        point.clientY <= bottom
-      )
-    }) ?? null
-  )
+): string | undefined {
+  const strips = [
+    ...layer.querySelectorAll<HTMLElement>('[data-section-label]'),
+  ]
+  return strips.findLast((strip) => {
+    const { left, right, top, bottom } = strip.getBoundingClientRect()
+    return (
+      point.clientX >= left &&
+      point.clientX <= right &&
+      point.clientY >= top &&
+      point.clientY <= bottom
+    )
+  })?.dataset.sectionLabel
 }
 
 function shiftBox(box: Box, dx: number, dy: number): Box {

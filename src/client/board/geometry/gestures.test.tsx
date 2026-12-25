@@ -341,7 +341,8 @@ describe('attachGestures', () => {
       tone: null,
       frames: ['left'],
     }
-    const NAME: [number, number] = [70, 68]
+    // On the strip above the box's edge.
+    const NAME: [number, number] = [70, 48]
 
     it('selects the section on a press of its name', () => {
       const canvas = setup(undefined, { sections: [FLOW] })
@@ -360,7 +361,7 @@ describe('attachGestures', () => {
       const canvas = setup(undefined, { sections: [FLOW] })
       detach = canvas.detach
 
-      canvas.pointer.drag(NAME, [95, 88])
+      canvas.pointer.drag(NAME, [95, 68])
 
       expect(canvas.writes).toEqual([
         {
@@ -386,7 +387,7 @@ describe('attachGestures', () => {
       })
       detach = canvas.detach
 
-      canvas.pointer.drag(NAME, [95, 88])
+      canvas.pointer.drag(NAME, [95, 68])
 
       expect(canvas.writes[0]?.boxes[away.ref]).toEqual({
         ...away.box,
@@ -400,12 +401,12 @@ describe('attachGestures', () => {
       detach = canvas.detach
       canvas.pointer.down(...NAME)
 
-      canvas.pointer.move(95, 88)
+      canvas.pointer.move(95, 68)
 
       const pin = (ref: string) =>
         canvas.part(`[data-note-frame="${ref}"]`).style.translate
       expect([pin(LEFT.ref), pin(RIGHT.ref)]).toEqual(['25px 20px', ''])
-      canvas.pointer.up(95, 88)
+      canvas.pointer.up(95, 68)
     })
 
     it('resizes its box alone from a corner, leaving its frames', () => {
@@ -432,7 +433,7 @@ describe('attachGestures', () => {
       const canvas = setup(undefined, { sections: [FLOW], lands: false })
       detach = canvas.detach
 
-      canvas.pointer.drag(NAME, [95, 88])
+      canvas.pointer.drag(NAME, [95, 68])
       await Promise.resolve()
 
       expect(canvas.part('[data-section="flow"]').style.left).toBe('60px')
@@ -443,7 +444,7 @@ describe('attachGestures', () => {
       const canvas = setup(undefined, { sections: [held] })
       detach = canvas.detach
 
-      canvas.pointer.drag(NAME, [95, 88])
+      canvas.pointer.drag(NAME, [95, 68])
 
       expect(canvas.writes).toEqual([])
     })
@@ -452,39 +453,57 @@ describe('attachGestures', () => {
       const canvas = setup(undefined, { sections: [FLOW], canWrite: false })
       detach = canvas.detach
 
-      canvas.pointer.drag(NAME, [95, 88])
+      canvas.pointer.drag(NAME, [95, 68])
 
       expect(canvas.writes).toEqual([])
     })
 
-    it("takes a press on its name over a frame's label strip", () => {
-      // RIGHT's label strip reaches above its top edge, over this name.
-      const above = {
-        ...FLOW,
-        box: { x: 390, y: 80, width: 300, height: 300 },
-      }
-      const canvas = setup(undefined, { sections: [above] })
-      detach = canvas.detach
+    describe('with its strip over a frame', () => {
+      // The strip draws from 94 to 120, over RIGHT's label strip and its body.
+      const OVER = { ...FLOW, box: { x: 390, y: 120, width: 300, height: 300 } }
 
-      canvas.pointer.click(400, 88)
+      it.each([
+        ["the frame's label", 410, 97],
+        ["the frame's body", 410, 110],
+      ])('takes a press over %s', (_, x, y) => {
+        const canvas = setup(undefined, { sections: [OVER] })
+        detach = canvas.detach
 
-      expect([selectedRefs(), selectionStore.getState().section]).toEqual([
-        [],
-        'flow',
-      ])
-    })
+        canvas.pointer.click(x, y)
 
-    it('leaves a press on a frame over its name to the frame', async () => {
-      const under = {
-        ...FLOW,
-        box: { x: 390, y: 90, width: 300, height: 300 },
-      }
-      const canvas = setup(undefined, { sections: [under] })
-      detach = canvas.detach
+        expect([selectedRefs(), selectionStore.getState().section]).toEqual([
+          [],
+          'flow',
+        ])
+      })
 
-      canvas.pointer.click(410, 105)
+      it('takes a press over the element selected under it', () => {
+        const canvas = setup(undefined, {
+          sections: [OVER],
+          elementBox: { x: 400, y: 100, width: 100, height: 100 },
+        })
+        detach = canvas.detach
+        act(() =>
+          selectElement(selectionStore, PAGE, {
+            frame: RIGHT.ref,
+            index: 1,
+            hash: 'h',
+          }),
+        )
 
-      await vi.waitFor(() => expect(selectedRefs()).toEqual([RIGHT.ref]))
+        canvas.pointer.click(450, 110)
+
+        expect(selectionStore.getState().section).toBe('flow')
+      })
+
+      it('leaves a press just below it to the frame', async () => {
+        const canvas = setup(undefined, { sections: [OVER] })
+        detach = canvas.detach
+
+        canvas.pointer.click(410, 125)
+
+        await vi.waitFor(() => expect(selectedRefs()).toEqual([RIGHT.ref]))
+      })
     })
 
     it('marquees on its empty plate, as on bare canvas', () => {
@@ -505,9 +524,9 @@ describe('attachGestures', () => {
         detach = canvas.detach
 
         canvas.pointer.down(...NAME)
-        canvas.pointer.move(95, 88)
+        canvas.pointer.move(95, 68)
         pressEscape()
-        canvas.pointer.up(95, 88)
+        canvas.pointer.up(95, 68)
 
         const style = (selector: string) => canvas.part(selector).style
         expect([
@@ -524,7 +543,7 @@ describe('attachGestures', () => {
         detach = canvas.detach
 
         canvas.pointer.down(...NAME)
-        canvas.pointer.move(107, 68)
+        canvas.pointer.move(107, 48)
         const guided = canvas.part('[data-guides]').childElementCount
         pressEscape()
 
@@ -533,7 +552,7 @@ describe('attachGestures', () => {
           canvas.part(`[data-note-frame="${LEFT.ref}"]`).style.translate,
           canvas.part('[data-guides]').childElementCount,
         ]).toEqual(['', 0])
-        canvas.pointer.up(107, 68)
+        canvas.pointer.up(107, 48)
       })
 
       it('puts a corner resize back and writes nothing on release', () => {
