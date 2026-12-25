@@ -5,17 +5,14 @@ set -euo pipefail
 # GH_REPO, a release younger than the publish window passing unasked. Uses GNU
 # date, so it runs on ubuntu and not on macOS.
 
-if ! count=$(gh release list --limit 1 --json tagName --jq length); then
+# The newest by date, since the latest mark waits on the installers.
+if ! release=$(gh release list --limit 1 --json tagName,publishedAt --jq '.[] | "\(.tagName) \(.publishedAt)"'); then
   echo "::error::Could not list the GitHub releases, so whether the newest reached npm is unknown."
   exit 1
 fi
-if [ "$count" -eq 0 ]; then
+if [ -z "$release" ]; then
   echo "::notice::No GitHub release exists yet, so there is nothing to check against npm."
   exit 0
-fi
-if ! release=$(gh release view --json tagName,publishedAt --jq '"\(.tagName) \(.publishedAt)"') || [ -z "$release" ]; then
-  echo "::error::Could not read the newest GitHub release, so whether it reached npm is unknown."
-  exit 1
 fi
 read -r tag published <<<"$release"
 age=$(($(date +%s) - $(date -d "$published" +%s)))
