@@ -1142,6 +1142,10 @@ test.describe('placing text and shapes into a frame', () => {
       return box
     }
 
+    /** The named element's left edge, NaN while a reload has nothing drawn there yet. */
+    const leftOf = async (page: Page, name: string) =>
+      (await hero(page).locator(named(name)).boundingBox())?.x ?? Number.NaN
+
     /** How far the outline's sides sit from the named element's, in screen pixels. */
     async function gapTo(page: Page, name: string) {
       const [drawn, box] = await Promise.all([
@@ -1211,7 +1215,7 @@ test.describe('placing text and shapes into a frame', () => {
       await page.mouse.down()
       await page.mouse.move(center.x + 160, center.y + 30, { steps: 6 })
       await expect
-        .poll(async () => (await boxOf(page, 'Inner')).x)
+        .poll(() => leftOf(page, 'Inner'))
         .toBeCloseTo(inner.x + 160, -0.5)
       await page.mouse.up()
 
@@ -1221,7 +1225,7 @@ test.describe('placing text and shapes into a frame', () => {
           /<div data-name="Inner"[^>]*position: absolute[^>]*><\/div>\s*<\/body>/,
         )
       await expect
-        .poll(async () => (await boxOf(page, 'Inner')).x)
+        .poll(() => leftOf(page, 'Inner'))
         .toBeCloseTo(inner.x + 160, -0.5)
       expect((await boxOf(page, 'Inner')).y).toBeCloseTo(inner.y + 30, -0.5)
 

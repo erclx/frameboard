@@ -20,7 +20,7 @@ import {
   receiveHistory,
 } from '@/client/live/store'
 import type { StepAnswer } from '@/client/live/structure'
-import { BoardWriteError } from '@/client/live/write'
+import { BoardWriteError, writeBoard } from '@/client/live/write'
 import type { ElementTree } from '@/shared/records/elements'
 import type { FrameRecord } from '@/shared/records/list'
 
@@ -341,6 +341,116 @@ describe('registerHistoryActions', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       expect(call).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('a press while a write is out', () => {
+    const done: StepAnswer = { page: null, frames: [] }
+    const steps = () =>
+      vi.fn<() => Promise<StepAnswer>>().mockResolvedValue(done)
+    const turn = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+    /** A resize to fit whose answer waits until the test gives it. */
+    function heldFit() {
+      let answer: (response: Response) => void = () => {}
+      const response = new Promise<Response>((resolve) => {
+        answer = resolve
+      })
+      writeBoard('/api/frame/fit', {}, 'POST', () => response).catch(() => {})
+      return {
+        land: () => answer(Response.json({ ok: true, data: null })),
+        refuse: () => {
+          const error = { code: 'usage', message: 'Send a ref.' }
+          answer(Response.json({ ok: false, error }, { status: 400 }))
+        },
+      }
+    }
+
+    it('sends the undo once the write lands', async () => {
+      const call = steps()
+      const { undo } = register(writableWith(1, 0), {
+        calls: { undo: call, redo: steps() },
+      })
+      const fit = heldFit()
+
+      act(() => undo())
+      await turn()
+      expect(call).not.toHaveBeenCalled()
+      fit.land()
+
+      await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(1))
+    })
+
+    it('never sends the undo or a press behind it once the write is refused', async () => {
+      const notify = vi.fn()
+      const call = steps()
+      const redoCall = steps()
+      const { undo, redo } = register(writableWith(1, 1), {
+        notify,
+        calls: { undo: call, redo: redoCall },
+      })
+      const fit = heldFit()
+
+      act(() => undo())
+      act(() => redo())
+      fit.refuse()
+      await turn()
+      expect(call).not.toHaveBeenCalled()
+      // A press after the refusal answers, which would also run a slot left full.
+      act(() => undo())
+      await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(1))
+      await turn()
+
+      expect(redoCall).not.toHaveBeenCalled()
+      expect(notify).not.toHaveBeenCalled()
+    })
+
+    it('keeps the last press made during the write and drops a held key', async () => {
+      const call = steps()
+      const redoCall = steps()
+      const { undo, redo } = register(writableWith(3, 1), {
+        calls: { undo: call, redo: redoCall },
+      })
+      const fit = heldFit()
+
+      act(() => undo())
+      act(() => undo())
+      act(() => redo())
+      act(() => undo({ repeat: true }))
+      fit.land()
+
+      await vi.waitFor(() => expect(redoCall).toHaveBeenCalledTimes(1))
+      expect(call).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits on a claim after the write moved the step count', async () => {
+      const store = writableWith(1, 0)
+      store.setState({ connected: true })
+      const claim = {
+        frame: HERO.ref,
+        session: 'sess-a',
+        agent: 'claude',
+        tag: 'claude · visual-style',
+        claimedAt: '2026-10-19T10:00:00.000Z',
+        expiresAt: '2099-10-19T10:05:00.000Z',
+      }
+      const call = steps().mockRejectedValueOnce(
+        new BoardWriteError('frame-claimed', 'claude is editing hero.', claim),
+      )
+      const { undo } = register(store, {
+        calls: { undo: call, redo: steps() },
+      })
+      const fit = heldFit()
+
+      act(() => undo())
+      receiveHistory(store, { undo: 2, redo: 0 })
+      fit.land()
+      await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(1))
+      await turn()
+      receiveClaims(store, [claim])
+      receiveClaims(store, [])
+
+      await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(2))
     })
   })
 

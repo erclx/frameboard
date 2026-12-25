@@ -19,6 +19,7 @@ import {
   identityOf,
   keepFolders,
   readFolders,
+  renameFolder,
 } from './project-folders'
 
 describe('project folders', () => {
@@ -161,6 +162,120 @@ describe('project folders', () => {
         ]),
       ),
     ).toEqual([])
+  })
+
+  describe('with their pages', () => {
+    beforeEach(() => {
+      make('studio', 'shop')
+      make('studio/home', 'studio/pricing', 'shop/start')
+    })
+
+    /** Every project folder and page folder on disk, by ref. */
+    const read = (...refs: string[]) => readFolders(root, refs)
+    const all = () =>
+      read('studio', 'studio/home', 'studio/pricing', 'shop', 'shop/start')
+
+    it('finds a renamed page', async () => {
+      const before = await all()
+
+      move('studio/home', 'studio/start')
+
+      expect(
+        folderRenames(
+          before,
+          await read(
+            'studio',
+            'studio/start',
+            'studio/pricing',
+            'shop',
+            'shop/start',
+          ),
+        ),
+      ).toEqual([{ before: 'studio/home', after: 'studio/start' }])
+    })
+
+    it('finds no rename in a page moved to another project', async () => {
+      const before = await all()
+
+      move('studio/home', 'shop/home')
+
+      expect(
+        folderRenames(
+          before,
+          await read(
+            'studio',
+            'studio/pricing',
+            'shop',
+            'shop/home',
+            'shop/start',
+          ),
+        ),
+      ).toEqual([])
+    })
+
+    it('finds a renamed project alone, none of its pages', async () => {
+      const before = await all()
+
+      move('studio', 'atelier')
+
+      expect(
+        folderRenames(
+          before,
+          await read(
+            'atelier',
+            'atelier/home',
+            'atelier/pricing',
+            'shop',
+            'shop/start',
+          ),
+        ),
+      ).toEqual([{ before: 'studio', after: 'atelier' }])
+    })
+
+    it('finds a renamed project first, then its renamed page under the new name', async () => {
+      const before = await all()
+
+      move('studio/home', 'studio/start')
+      move('studio', 'atelier')
+
+      expect(
+        folderRenames(
+          before,
+          await read(
+            'atelier',
+            'atelier/pricing',
+            'atelier/start',
+            'shop',
+            'shop/start',
+          ),
+        ),
+      ).toEqual([
+        { before: 'studio', after: 'atelier' },
+        { before: 'atelier/home', after: 'atelier/start' },
+      ])
+    })
+
+    it('finds no rename in two pages that swapped names', async () => {
+      const before = await all()
+
+      move('studio/home', 'studio/held')
+      move('studio/pricing', 'studio/home')
+      move('studio/held', 'studio/pricing')
+
+      expect(folderRenames(before, await all())).toEqual([])
+    })
+
+    it('follows the pages of a project the board renamed', async () => {
+      const before = renameFolder(await all(), 'studio', 'atelier')
+
+      expect([...before.keys()]).toEqual([
+        'atelier',
+        'atelier/home',
+        'atelier/pricing',
+        'shop',
+        'shop/start',
+      ])
+    })
   })
 
   it('keeps the old identity of a folder gone before its identity was read', async () => {

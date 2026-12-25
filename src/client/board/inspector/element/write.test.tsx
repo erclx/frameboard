@@ -3,6 +3,7 @@ import '../../../styles.css'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { liveStore, receiveClaims } from '@/client/live/store'
+import { writesLanded } from '@/client/live/write'
 
 import { holdShown } from '../../bridge/shown'
 import { dropWaiting } from '../../claims/waiting'
@@ -197,6 +198,42 @@ describe('writeElement', () => {
 
     expect(written).toBe(true)
     expect(told).toEqual([])
+  })
+
+  it('holds an undo until the edit queued behind a late tree read lands', async () => {
+    let read = () => {}
+    const treeRead = new Promise<void>((resolve) => {
+      read = resolve
+    })
+    let landed = 0
+    const send: typeof fetch = async () => {
+      landed += 1
+      return Response.json({
+        ok: true,
+        data: { ref: KEY.frame, index: 5, hash: String(landed).repeat(64) },
+      })
+    }
+    const deps = {
+      selection: createSelectionStore(),
+      send,
+      notify: () => {},
+      catchUp: () => treeRead,
+    }
+    const change: ElementChange = {
+      kind: 'style',
+      property: 'opacity',
+      value: '0',
+    }
+    void writeElement('studio/home', KEY, change, deps)
+    const second = writeElement('studio/home', KEY, change, deps)
+
+    const waited = writesLanded().then(() => landed)
+    await expect.poll(() => landed).toBe(1)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    read()
+
+    expect(await waited).toBe(2)
+    await second
   })
 
   it('reselects the element at the index it landed at, once the agent’s reload dropped it', async () => {

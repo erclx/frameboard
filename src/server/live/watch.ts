@@ -306,18 +306,29 @@ export function unmovedRefs(
   for (const project of board.projects) {
     for (const page of project.pages) {
       for (const frame of page.frames) {
-        const folder = moved.find(({ path }) =>
-          frame.path.startsWith(`${path}${sep}`),
+        const kept = formerPaths(frame.path, moved).some(
+          (path) => shown.get(path) === frame.modifiedAt,
         )
-        const before =
-          folder && `${folder.from}${frame.path.slice(folder.path.length)}`
-        if (before && shown.get(before) === frame.modifiedAt) {
-          onlyMoved.add(frame.ref)
-        }
+        if (kept) onlyMoved.add(frame.ref)
       }
     }
   }
   return refs.filter((ref) => !onlyMoved.has(ref))
+}
+
+/**
+ * Where a file sat before each folder move that carried it, newest first,
+ * since a page can move beside its project. Never where it sits now.
+ */
+function formerPaths(path: string, moved: readonly MovedFolder[]): string[] {
+  const paths: string[] = []
+  let at = path
+  for (const { from, path: to } of moved.toReversed()) {
+    if (!at.startsWith(`${to}${sep}`)) continue
+    at = `${from}${at.slice(to.length)}`
+    paths.push(at)
+  }
+  return paths.filter((former) => former !== path)
 }
 
 /**

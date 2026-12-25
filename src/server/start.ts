@@ -62,7 +62,7 @@ import {
   writtenSinceLayout,
 } from './live/hug'
 import { openBoard } from './live/open-board'
-import { readFolders } from './live/project-folders'
+import { folderRefs, readFolders } from './live/project-folders'
 import {
   createFrameKeys,
   createRememberedStore,
@@ -421,8 +421,7 @@ async function listen({
   const feed = createBoardFeed(hub, {
     look: async () => {
       const board = await scanBoard(root)
-      const names = board.projects.map(({ name }) => name)
-      return { board, folders: await readFolders(root, names) }
+      return { board, folders: await readFolders(root, folderRefs(board)) }
     },
     onFound: (before, after) => {
       moved = [

@@ -10,7 +10,7 @@ import {
   renameFolder,
 } from './project-folders'
 
-/** A board on disk, and its project folders read after it. */
+/** A board on disk, and its project and page folders read after it. */
 export interface Look {
   board: ListResult
   folders: Folders
@@ -49,7 +49,7 @@ export function createBoardFeed(
     onFound,
   }: {
     look: () => Promise<Look>
-    /** Told each project rename made on disk, ahead of the tabs. */
+    /** Told each project or page rename made on disk, ahead of the tabs. */
     onFound: (before: string, after: string) => void
   },
 ): BoardFeed {

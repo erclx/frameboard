@@ -1015,6 +1015,7 @@ test.describe('selecting an element inside a frame', () => {
     await page.goto(`${server.url}/p/webapp/home`)
 
     await cmdClick(page, 'h1')
+    await expect(page.locator('[data-element-selection]')).toHaveCount(1)
     const caption = await settledBox(page, 'p')
     await page.keyboard.down('Shift')
     await page.mouse.click(
