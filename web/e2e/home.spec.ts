@@ -163,6 +163,24 @@ test.describe('the command', () => {
       'ready',
     )
   })
+
+  test('a press on words already selected copies them', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.goto('/')
+    const words = page.locator('#hero [data-copy] code')
+    await words.evaluate((node) =>
+      window.getSelection()?.selectAllChildren(node),
+    )
+
+    await words.click()
+
+    await expect(
+      page.locator('#hero').getByRole('button', { name: 'Copied' }),
+    ).toBeVisible()
+  })
 })
 
 test('the download section links the changelog under the version it serves', async ({

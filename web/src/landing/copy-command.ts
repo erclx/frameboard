@@ -29,8 +29,14 @@ export function wireCopyCommands(root: ParentNode = document): void {
     }
 
     let timer: ReturnType<typeof setTimeout> | undefined
+    let selectedBefore = ''
+    block.addEventListener('pointerdown', () => {
+      selectedBefore = selectionIn(block)
+    })
     block.addEventListener('click', async (event) => {
-      if (!pressed(button, event) && holdsSelection(block)) return
+      const selected = selectionIn(block)
+      const selecting = selected !== '' && selected !== selectedBefore
+      if (selecting && !pressed(button, event)) return
       try {
         await navigator.clipboard.writeText(command)
         show('copied')
@@ -51,14 +57,11 @@ function pressed(button: HTMLElement, event: Event): boolean {
   return event.target instanceof Node && button.contains(event.target)
 }
 
-/** Whether a drag or a long press just selected text here, which a copy would lose. */
-function holdsSelection(block: HTMLElement): boolean {
+/** The text selected here, which a press compares to tell a drag from a click. */
+function selectionIn(block: HTMLElement): string {
   const selection = window.getSelection()
-  return (
-    selection !== null &&
-    !selection.isCollapsed &&
-    block.contains(selection.anchorNode)
-  )
+  if (!selection || !block.contains(selection.anchorNode)) return ''
+  return selection.toString()
 }
 
 function manualKey(): string {

@@ -93,6 +93,22 @@ describe('wireCopyCommands', () => {
     expect(window.getSelection()?.toString()).toBe('frameboard')
   })
 
+  it('copies on a press over text that was selected before it', async () => {
+    const written: string[] = []
+    stubClipboard(async (text) => {
+      written.push(text)
+    })
+    wireCopyCommands(renderCommand())
+    selectInCommand(4, 14)
+    const words = screen.getByText('npx frameboard serve')
+
+    words.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    words.click()
+    await Promise.resolve()
+
+    expect(written).toEqual(['npx frameboard serve'])
+  })
+
   it('copies from the button while part of the command is selected', async () => {
     const written: string[] = []
     stubClipboard(async (text) => {
