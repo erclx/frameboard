@@ -114,9 +114,8 @@ export function fillWorkflow(
 
 /**
  * The value as an API-format workflow carrying each placeholder its kind
- * requires, refusing `usage` otherwise, so a run never sends a graph that
- * ignores its input. An `image` one holding `{{image}}` is refused too, since
- * that run has no picture to fill it with.
+ * requires. Refuses `usage` otherwise, and for an `image` one holding
+ * `{{image}}`, since that run has no picture to fill it with.
  */
 export function checkWorkflow(
   value: unknown,
