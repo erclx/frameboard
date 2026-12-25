@@ -43,10 +43,10 @@ Keeps a press on its element while an earlier write is out, by recording each wr
 
 ### `src/client/board/menus/`
 
-Owns the right-click menus on a frame, the selected element, empty canvas, a page or layers row, empty list space, and an Assets tile, each item running an action, greyed while disabled. The Element menu leads with Use auto layout for several and ends with Delete through `POST /api/frames/remove`, after four restack items, never writing `z-index`.
+Owns the right-click menus on a frame, a section's name, the selected element, empty canvas, a page or layers row, empty list space, and an Assets tile, each item an action, greyed while disabled. The Element menu leads with Use auto layout for several and ends with four restack items, never writing `z-index`, then Delete.
 
-- A right-click on a frame not yet selected selects it alone first, and one on the frame around the selected element selects the frame, so an item acts the way its key does
-- Paste here sends the right-clicked point to place the group's top left there, and New frame here and both Add a note rows act there too, as the Layers space's New frame does past the last frame
+- A right-click selects what it lands on first, so an item acts the way its key does, a section's name winning over a frame under it and a frame already selected keeping its selection
+- Paste here, New frame here, and both Add a note rows act at the right-clicked point, and a layers row shares the canvas's Frame, Section, and Element items less Add a note, having no point
 - A page row's menu moves the canvas to that page first, since the `page.*` actions act on the page shown, and Move up and Move down grey at the ends
 - Flip to light or Flip to dark ends every selected frame in the theme opposite the right-clicked one, lasting until reload and writing nothing
 - The menu key and Shift+F10 open a row's menu with focus inside, and a Ctrl-press the gestures keep for snapping opens none
