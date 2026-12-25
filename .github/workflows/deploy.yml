@@ -53,7 +53,10 @@ jobs:
       - name: Install Dependencies
         run: bun install --frozen-lockfile
 
+      # The page names the latest release, read from GitHub's API as it builds.
       - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: bun run build
 
       - name: Upload artifact
