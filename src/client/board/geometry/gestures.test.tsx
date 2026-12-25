@@ -496,6 +496,28 @@ describe('attachGestures', () => {
         expect(selectionStore.getState().section).toBe('flow')
       })
 
+      it.each([
+        ['a label control', { labelControl: '' }],
+        ['a findings badge', { findingsBadge: RIGHT.ref }],
+      ])('takes a press over %s of the frame it covers', (_, data) => {
+        const canvas = setup(undefined, { sections: [OVER] })
+        detach = canvas.detach
+        const clicked = vi.fn()
+        const covered = document.createElement('button')
+        Object.assign(covered.dataset, data)
+        covered.style.cssText =
+          'position:absolute;inset:0 auto auto 0;width:40px;height:30px'
+        covered.addEventListener('click', clicked)
+        canvas.part(`[data-frame="${RIGHT.ref}"]`).append(covered)
+
+        canvas.pointer.click(410, 110)
+
+        expect([
+          clicked.mock.calls.length,
+          selectionStore.getState().section,
+        ]).toEqual([0, 'flow'])
+      })
+
       it('leaves a press just below it to the frame', async () => {
         const canvas = setup(undefined, { sections: [OVER] })
         detach = canvas.detach

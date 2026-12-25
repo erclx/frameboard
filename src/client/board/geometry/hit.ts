@@ -172,17 +172,6 @@ export function drawnAt(
   return null
 }
 
-/** The frame whose findings badge sits under a screen point, null when none does. */
-export function badgeAt(
-  layer: ParentNode,
-  point: { clientX: number; clientY: number },
-): string | null {
-  return (
-    drawnAt(layer, '[data-findings-badge]', point)?.dataset.findingsBadge ??
-    null
-  )
-}
-
 /** The outlines a press takes, leaving out a locked element's and a group's holding one. */
 const PRESSED = ':not([data-element-locked])'
 

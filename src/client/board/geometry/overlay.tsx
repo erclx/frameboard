@@ -6,7 +6,7 @@ import { findAction } from '@/client/actions/registry'
 import { bezelBox } from '@/shared/frame-device'
 import type { FrameRecord } from '@/shared/records/list'
 
-import { POSE_BAR_ROOM } from '../device/poses'
+import { DeviceBar, POSE_BAR_ROOM } from '../device/poses'
 import { showsDeviceBar } from '../device/turn'
 import { useHolder } from '../element/tree'
 import { stepOrder } from '../frame-order'
@@ -168,6 +168,8 @@ function Selection({
           />
         ))}
       </div>
+      {/* Here rather than in its frame, so a section's strip never covers it. */}
+      {only && !several ? <DeviceBar frame={only} /> : null}
       <span
         data-chip
         hidden={inside}

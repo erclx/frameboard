@@ -41,7 +41,6 @@ import {
   shownBox,
   sideInset,
   topInset,
-  turnsWith,
 } from '@/shared/frame-device'
 import { referenceHeight } from '@/shared/frame-sizes'
 import type { Finding } from '@/shared/records/check'
@@ -57,8 +56,6 @@ import { UnseenDot } from './changes/dot'
 import { ClaimTag } from './claims/tag'
 import { Bezel } from './device/bezel'
 import { usePageColors } from './device/page-colors'
-import { PoseButtons, RotateButtons } from './device/poses'
-import { turnRefusal } from './device/turn'
 import { FINDINGS_MARK, severityOf } from './findings/level'
 import { FindingsList } from './findings/list'
 import { FindingsCount } from './findings/mark'
@@ -136,11 +133,7 @@ export const Frame = memo(function Frame({
   const hold = useMotionHold(frame.ref)
   const renaming = useRenamingFrame('canvas') === frame.ref
   const selected = useSelection((state) => state.frames.includes(frame.ref))
-  const selectedAlone = useSelection(
-    (state) => state.frames.length === 1 && state.frames[0] === frame.ref,
-  )
   const playing = useMode((state) => state.mode === 'play')
-  const canWrite = useLive((state) => state.canWrite)
   // While notes are hidden, a slide holding one says so on its label.
   const notesShown = useNotesShown()
   const noteMark = !notesShown && Boolean(frame.speakerNotes) && !playing
@@ -446,34 +439,6 @@ export const Frame = memo(function Frame({
           colors={colors}
           theme={theme}
           hoverRing={playing && !entered}
-        />
-      ) : null}
-      {frame.device === 'foldable' &&
-      frame.pose &&
-      selectedAlone &&
-      !playing ? (
-        <PoseButtons
-          frameRef={frame.ref}
-          name={frame.name}
-          pose={frame.pose}
-          below={below}
-          off={frame.locked ? `Unlock ${frame.name} to fold it` : undefined}
-          rotate={
-            canWrite ? { turn: frame.turn, off: turnRefusal(frame) } : undefined
-          }
-        />
-      ) : null}
-      {turnsWith(frame.device) &&
-      frame.device !== 'foldable' &&
-      selectedAlone &&
-      !playing &&
-      canWrite ? (
-        <RotateButtons
-          frameRef={frame.ref}
-          name={frame.name}
-          turn={frame.turn}
-          below={below}
-          off={turnRefusal(frame)}
         />
       ) : null}
       {scrolls && live && !playing ? (

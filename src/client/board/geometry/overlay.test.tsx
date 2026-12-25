@@ -4,11 +4,13 @@ import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { registerActions } from '@/client/actions/registry'
+import { liveStore } from '@/client/live/store'
 import { frameOf } from '@/test/board'
 import { contrastOnPage } from '@/test/contrast'
 import { ringFocused } from '@/test/focus-ring'
 
 import { trees } from '../element/tree'
+import { modeStore } from '../mode'
 import { endPreview, setPreview } from '../preview/store'
 import {
   clear,
@@ -18,7 +20,7 @@ import {
   selectionStore,
 } from '../selection'
 import { drawRest } from './draw'
-import { SelectionOverlay } from './overlay'
+import { SECTION_STRIP_Z, SelectionOverlay } from './overlay'
 
 const PAGE = 'studio/home'
 const LEFT = frameOf('left', {
@@ -386,6 +388,100 @@ describe('SelectionOverlay', () => {
       ).toBe('390px')
       expect(container.querySelector('[data-chip]')).toHaveTextContent(
         /^left 1 of 2$/,
+      )
+    })
+  })
+
+  describe('the bar under a device', () => {
+    const phone = frameOf('phone', { showDevice: true, device: 'phone' })
+    const inbox = frameOf('inbox', {
+      box: { x: 0, y: 0, width: 890, height: 626 },
+      showDevice: true,
+      device: 'foldable',
+      pose: 'half',
+    })
+    const barOf = (container: HTMLElement) =>
+      container.querySelector('[data-poses], [data-turns]')
+
+    afterEach(() => {
+      act(() => {
+        liveStore.setState({ canWrite: false })
+        modeStore.setState({ mode: 'edit' })
+      })
+    })
+
+    it('offers Rotate to a writer once the phone is selected alone', () => {
+      act(() => liveStore.setState({ canWrite: true }))
+      const { container } = render(<SelectionOverlay frames={[phone]} />)
+      expect(barOf(container)).toBeNull()
+
+      act(() => select(selectionStore, PAGE, [phone.ref]))
+
+      expect(barOf(container)).toHaveTextContent('Rotate')
+    })
+
+    it('offers no Rotate to a view-only tab, whose write the server refuses', () => {
+      act(() => select(selectionStore, PAGE, [phone.ref]))
+
+      const { container } = render(<SelectionOverlay frames={[phone]} />)
+
+      expect(barOf(container)).toBeNull()
+    })
+
+    it('shows the pose buttons under the body, over every strip', () => {
+      act(() => select(selectionStore, PAGE, [inbox.ref]))
+
+      const { container } = render(<SelectionOverlay frames={[inbox]} />)
+
+      const box = container
+        .querySelector('[data-selection]')
+        ?.getBoundingClientRect()
+      expect(barOf(container)?.getBoundingClientRect().top).toBeGreaterThan(
+        (box?.bottom ?? 0) + 20,
+      )
+      expect(
+        Number(
+          container.querySelector<HTMLElement>('[data-overlay]')?.style.zIndex,
+        ),
+      ).toBeGreaterThan(SECTION_STRIP_Z)
+    })
+
+    it('shows none while another frame is selected with it', () => {
+      act(() => select(selectionStore, PAGE, [inbox.ref, LEFT.ref]))
+
+      const { container } = render(<SelectionOverlay frames={[inbox, LEFT]} />)
+
+      expect(barOf(container)).toBeNull()
+    })
+
+    it('shows none in Play', () => {
+      act(() => select(selectionStore, PAGE, [inbox.ref]))
+      act(() => modeStore.setState({ mode: 'play' }))
+
+      const { container } = render(<SelectionOverlay frames={[inbox]} />)
+
+      expect(barOf(container)).toBeNull()
+    })
+
+    it('shows none with its device switched off', () => {
+      const { showDevice: _shown, device: _device, ...plain } = inbox
+      act(() => select(selectionStore, PAGE, [inbox.ref]))
+
+      const { container } = render(<SelectionOverlay frames={[plain]} />)
+
+      expect(barOf(container)).toBeNull()
+    })
+
+    it('turns the buttons off on a locked frame, naming the lock', () => {
+      act(() => select(selectionStore, PAGE, [inbox.ref]))
+
+      const { container } = render(
+        <SelectionOverlay frames={[{ ...inbox, locked: true }]} />,
+      )
+
+      expect(barOf(container)?.querySelector('button')).toHaveAttribute(
+        'title',
+        'Unlock inbox to fold it',
       )
     })
   })

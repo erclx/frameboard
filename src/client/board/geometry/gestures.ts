@@ -90,7 +90,6 @@ import {
 } from './draw'
 import type { BodyRead, Gesture, Mark } from './gesture-kinds'
 import {
-  badgeAt,
   cornerAt,
   drawnAt,
   frameAt,
@@ -483,14 +482,18 @@ export function attachGestures(
     })
   }
 
-  /** The press a label control, a split divider, or a findings badge takes, ahead of any mark. */
+  /** The press a label control, a split divider, or a findings badge takes ahead of any mark, unless a strip covers its frame there. */
   const chromeAt = (event: MouseEvent): Gesture | null => {
-    const control = drawnAt(target.layer, '[data-label-control]', event)
+    const shown =
+      sectionStripAt(target.layer, event) === undefined
+        ? ''
+        : ':not([data-frame] *)'
+    const at = (selector: string) =>
+      drawnAt(target.layer, `${selector}${shown}`, event)
+    const control = at('[data-label-control]')
     if (control) return { kind: 'control', element: control }
-    if (drawnAt(target.layer, '[data-compare-divider]', event)) {
-      return { kind: 'divider' }
-    }
-    const badge = badgeAt(target.layer, event)
+    if (at('[data-compare-divider]')) return { kind: 'divider' }
+    const badge = at('[data-findings-badge]')?.dataset.findingsBadge
     return badge ? { kind: 'badge', ref: badge } : null
   }
 

@@ -22,7 +22,7 @@ Owns `linked-box.tsx`, the views of a frame at each width its entry lists, drawn
 
 ### `src/client/board/device/`
 
-Owns `bezel.tsx`, the body around a `device`, `page-colors.ts`, the fill its bar and strips paint, `poses.tsx`, the bar under a selected device, and `turn.ts`, Rotate. All read `src/shared/frame-device.ts`. A board point maps into a device's page through `pageBox`, but the frame and present overlay offset their iframe by `topInset` and `sideInset`.
+Owns `bezel.tsx`, the body around a `device`, `page-colors.ts`, the fill its bar and strips paint, `poses.tsx`, a selected device's overlay bar, and `turn.ts`, Rotate. All read `src/shared/frame-device.ts`. A board point maps into a device's page through `pageBox`, but the frame and present overlay offset their iframe by `topInset` and `sideInset`.
 
 - The body is a `box-shadow` spread that misses a square corner, so the page rounds to `pageCorners`, square where a status bar or side strip meets it, and other boxes to `screenCorners`
 - `laptopParts` gives a laptop's chin and base and `bodyParts` each camera and tablet button, and the body scales with the canvas, its edge one screen pixel at any zoom, taking no pointer events
