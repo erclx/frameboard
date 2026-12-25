@@ -100,8 +100,7 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  // Every wired page keeps watching the theme, so the reset reaches them all
-  // while the stubs they read still stand.
+  // Every page wired so far still watches the theme, so reset it before the stubs go.
   document.documentElement.removeAttribute('data-theme')
   await Promise.resolve()
   vi.restoreAllMocks()

@@ -17,10 +17,9 @@ interface Clip {
 }
 
 /**
- * Plays each `#themes` clip over its still while half of it shows, the section
- * starting held under reduced motion. The clips were filmed in light, so a dark
- * page keeps the stills and shows no control. The controls ship hidden, so a
- * page with no scripts shows the stills and no dead control.
+ * Plays each `#themes` clip over its still while half of it shows. The clips
+ * were filmed in light, so a dark page keeps the stills. The controls ship
+ * hidden, so a page with no scripts shows no dead one.
  */
 export function wireThemes(root: ParentNode = document): void {
   const section = root.querySelector<HTMLButtonElement>(

@@ -48,11 +48,9 @@
   color-scheme: light;
 }
 
-/* The dark values twice: once for a system in dark with no stored choice, and
-   once for a stored dark choice, which public/theme-init.js sets as
-   data-theme before first paint. A stored light choice matches neither. The
-   ground sits below the board's own canvas grey, so a dark capture lifts off
-   it. */
+/* The dark values twice, for a system in dark and for the stored choice that
+   public/theme-init.js sets before first paint. The ground sits below the
+   board's own canvas grey, so a dark capture lifts off it. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: #0d0d0e;
@@ -279,13 +277,9 @@
     text-decoration-color: currentColor;
   }
 
-  /* The hero photo is hung from the board window below it rather than from the
-     top of the page, so a headline that wraps moves the house down with it.
-     --lift is how far the roof stands above the window, --photo the photo's
-     drawn width, and 0.2097 the roof's height down the photo as a share of
-     that width. The sky box ends --tail below the window's top. Under 1280 px
-     the photo keeps its place against the centered text, so the hill never
-     reaches the film link. */
+  /* The photo hangs from the board window, so a wrapped headline moves the house
+     with it. --lift is the roof's height above the window and 0.2097 its drop
+     down the photo as a share of --photo. The box ends --tail below. */
   .sky {
     position: absolute;
     inset: 0 0 calc(var(--tail) * -1);
@@ -372,10 +366,9 @@
     }
   }
 
-  /* A window onto part of a capture. The markup gives the corner to show, --x
-     and --y in the capture's own pixels, its width --w, and the zoom --k, with
-     --phone-x and --phone-k where a phone needs another. A box wider than the
-     capture reaches moves the capture rather than showing past its edge. */
+  /* A window onto part of a capture, --x and --y its corner in the capture's
+     pixels, --w that width, and --k the zoom. A box wider than the capture
+     reaches moves it rather than showing past its edge. */
   .crop {
     position: absolute;
     inset: 0;

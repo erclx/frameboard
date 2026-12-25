@@ -2,10 +2,9 @@ const RESET_MS = 2000
 const COPY_LABEL = 'Copy the command'
 
 /**
- * Turns each `[data-copy]` block into a control that copies the command it
- * holds, from its button or a press anywhere on it. `data-state` tells the
- * stylesheet which icon the button shows. The button ships hidden, so with
- * scripts off the command stays plain, selectable text and no dead control shows.
+ * Copies the command in each `[data-copy]` block from its button or a press on
+ * it, `data-state` picking the icon. The button ships hidden, so a page with no
+ * scripts shows plain text and no dead control.
  */
 export function wireCopyCommands(root: ParentNode = document): void {
   for (const block of root.querySelectorAll<HTMLElement>('[data-copy]')) {
