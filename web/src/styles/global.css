@@ -35,6 +35,7 @@
   --line: rgb(0 0 0 / 0.09);
   --soft: rgb(0 0 0 / 0.055);
   --soft-over-photo: rgb(255 255 255 / 0.62);
+  --soft-over-photo-hover: rgb(20 20 20 / 0.2);
   --ring: rgb(0 0 0 / 0.1);
   --drop:
     0 40px 80px -28px rgb(20 24 30 / 0.34),
@@ -63,6 +64,7 @@
     --line: rgb(255 255 255 / 0.1);
     --soft: rgb(255 255 255 / 0.09);
     --soft-over-photo: rgb(255 255 255 / 0.13);
+    --soft-over-photo-hover: rgb(0 0 0 / 0.3);
     --ring: rgb(255 255 255 / 0.13);
     --drop:
       0 40px 90px -24px rgb(0 0 0 / 0.8), 0 10px 24px -10px rgb(0 0 0 / 0.6);
@@ -83,6 +85,7 @@
   --line: rgb(255 255 255 / 0.1);
   --soft: rgb(255 255 255 / 0.09);
   --soft-over-photo: rgb(255 255 255 / 0.13);
+  --soft-over-photo-hover: rgb(0 0 0 / 0.3);
   --ring: rgb(255 255 255 / 0.13);
   --drop:
     0 40px 90px -24px rgb(0 0 0 / 0.8), 0 10px 24px -10px rgb(0 0 0 / 0.6);
@@ -256,10 +259,13 @@
   }
 
   @media (hover: hover) {
-    .soft:hover,
-    .over-photo .soft:hover {
+    .soft:hover {
       background: color-mix(in srgb, var(--fg) 20%, transparent);
       text-decoration: none;
+    }
+
+    .over-photo .soft:hover {
+      background: var(--soft-over-photo-hover);
     }
   }
 
@@ -388,10 +394,11 @@
 
   .crop img {
     --left: var(--x);
+    --above: var(--y);
     --scale: calc(var(--k) * var(--m, 1));
     --drawn: max(calc(var(--w) * var(--scale) * 1px), 100%);
     position: absolute;
-    top: calc(var(--y) * var(--scale) * -1px);
+    top: calc(var(--above) * var(--scale) * -1px);
     left: max(
       calc(var(--left) * var(--scale) * -1px),
       calc(100% - var(--drawn) * var(--reach, 1))
@@ -403,6 +410,7 @@
   @media (width < 40rem) {
     .crop img {
       --left: var(--phone-x, var(--x));
+      --above: var(--phone-y, var(--y));
       --scale: calc(var(--phone-k, var(--k)) * var(--m, 1));
     }
   }

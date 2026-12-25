@@ -119,6 +119,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
         }
       }
 
+      // Hovering changes the fill under the words, so it is measured apart.
+      const download = page.locator('#hero a[href="#close"]')
+      await download.hover()
+      read['Download the app, hovered'] = await lowestContrast(page, download)
+
       const tooLow = Object.entries(read).filter(([, ratio]) => ratio < 4.5)
       expect(tooLow).toEqual([])
     })
