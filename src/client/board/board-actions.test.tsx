@@ -33,7 +33,13 @@ import { exportStore } from './inspector/export-store'
 import { modeStore } from './mode'
 import { closeNote, notesUi } from './notes/tool'
 import { enteredStore, enterFrame, leaveFrame } from './play/entered'
-import { clear, select, selectElement, selectionStore } from './selection'
+import {
+  clear,
+  select,
+  selectElement,
+  selectionStore,
+  selectSection,
+} from './selection'
 import { attachCanvas } from './view'
 
 const HERO = frameOf('hero', {
@@ -220,6 +226,42 @@ describe('useBoardActions', () => {
     board.action('view.zoomToSelection').run()
 
     expect(board.fits).toEqual([[HERO.box, ABOUT.box]])
+  })
+
+  describe('with a section selected', () => {
+    const FLOW = {
+      name: 'flow',
+      box: { x: 0, y: -100, width: 800, height: 400 },
+      order: 0,
+      tone: null,
+      frames: ['hero'],
+    }
+
+    function selectFlow(hidden: boolean) {
+      const board = setup()
+      receiveBoard(
+        liveStore,
+        boardOf({ ...pageOf([{ ...HERO, hidden }]), sections: [FLOW] }),
+      )
+      selectSection(selectionStore, 'studio/home', 'flow')
+      return board
+    }
+
+    it("zooms to the section's box", () => {
+      const board = selectFlow(false)
+      done = board.done
+
+      board.action('view.zoomToSelection').run()
+
+      expect(board.fits).toEqual([[FLOW.box]])
+    })
+
+    it('zooms to no section whose every frame is hidden', () => {
+      const board = selectFlow(true)
+      done = board.done
+
+      expect(isEnabled(board.action('view.zoomToSelection'))).toBe(false)
+    })
   })
 
   it('copies a PNG with one frame or several selected, and not with none', () => {

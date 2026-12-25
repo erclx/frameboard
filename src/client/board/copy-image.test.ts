@@ -4,6 +4,7 @@ import {
   clipboardBackend,
   copyFrameImage,
   copyFramesToClipboard,
+  copySectionImage,
   copyStitchedImage,
   readClipboardBackend,
   stitchLayout,
@@ -24,6 +25,76 @@ describe('copyFrameImage', () => {
 
     expect(items).toHaveLength(1)
     expect(items[0]?.[0]?.types).toEqual(['image/png'])
+  })
+})
+
+describe('copySectionImage', () => {
+  const FLOW = {
+    page: 'studio/home',
+    name: 'flow',
+    flipped: ['studio/home/hero', 'studio/home/about'],
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  /** A clipboard reading each item as the browser does, and rewording a failed one. */
+  const clipboard = {
+    write: async (data: ClipboardItem[]) => {
+      await data[0]?.getType('image/png').catch(() => {
+        throw new Error('The clipboard failed.')
+      })
+    },
+  }
+
+  it('starts the clipboard write before the image arrives, inside the key press', () => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}))
+    const items: ClipboardItem[][] = []
+
+    void copySectionImage(FLOW, 'dark', {
+      write: async (data) => void items.push(data),
+    })
+
+    expect(items[0]?.[0]?.types).toEqual(['image/png'])
+  })
+
+  it('asks for the section in its theme, naming each flipped frame', async () => {
+    const asked: string[] = []
+    vi.stubGlobal('fetch', async (path: string) => {
+      asked.push(path)
+      return new Response(new Blob(['png'], { type: 'image/png' }))
+    })
+
+    await copySectionImage(FLOW, 'dark', clipboard)
+
+    const { pathname, searchParams } = new URL(asked[0] ?? '', 'http://board')
+    expect([pathname, [...searchParams]]).toEqual([
+      '/api/sections/png',
+      [
+        ['page', 'studio/home'],
+        ['section', 'flow'],
+        ['theme', 'dark'],
+        ['flipped', 'studio/home/hero'],
+        ['flipped', 'studio/home/about'],
+      ],
+    ])
+  })
+
+  it("rejects with the server's refusal over the clipboard's", async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json(
+        {
+          ok: false,
+          error: { code: 'capture-too-large', message: 'Too wide.' },
+        },
+        { status: 422 },
+      ),
+    )
+
+    await expect(copySectionImage(FLOW, 'dark', clipboard)).rejects.toThrow(
+      'Too wide.',
+    )
   })
 })
 
