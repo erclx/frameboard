@@ -56,13 +56,14 @@ export const CASES: CaptureCase[] = [
     sections: [{ name: 'hero', selector: '#hero' }],
     // The film plays on, so its own picture is painted over.
     mask: [...MASK, '#hero video'],
-    setup: (page) =>
-      page.addInitScript(() => {
+    setup: async (page) => {
+      await page.addInitScript(() => {
         window.addEventListener('load', () => {
           // This case scrolls to the hero alone, and the harness waits on every image.
           for (const image of document.images) image.loading = 'eager'
           document.querySelector<HTMLElement>('[data-play]')?.click()
         })
-      }),
+      })
+    },
   },
 ]
