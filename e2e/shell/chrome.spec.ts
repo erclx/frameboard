@@ -172,6 +172,86 @@ test.describe('the board shell', () => {
   })
 })
 
+test.describe('a pinch off the canvas', () => {
+  let board: FixtureBoard
+  let server: BoardServer
+
+  test.beforeEach(async ({ page }) => {
+    board = copyFixtureBoard('basic')
+    server = await serveBoard(board.root)
+    // Runs ahead of the board's own listeners and reads the wheel once they all ran.
+    await page.addInitScript(() => {
+      window.addEventListener(
+        'wheel',
+        (event) =>
+          setTimeout(() => {
+            document.documentElement.dataset.wheelCancelled = String(
+              event.defaultPrevented,
+            )
+          }),
+        { capture: true, passive: true },
+      )
+    })
+  })
+
+  test.afterEach(async () => {
+    await server.stop()
+    board.cleanup()
+  })
+
+  /** Sends the Ctrl wheel a trackpad's pinch arrives as over a surface's middle, expecting it cancelled there. */
+  async function expectHeld(page: Page, surface: Locator): Promise<void> {
+    await expect(surface).toBeVisible()
+    const box = await surface.boundingBox()
+    if (!box) throw new Error('The surface has no box to pinch over')
+    const root = page.locator('html')
+    await root.evaluate((html) => delete html.dataset.wheelCancelled)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, -10)
+    await page.keyboard.up('Control')
+    await expect(root).toHaveAttribute('data-wheel-cancelled', 'true')
+  }
+
+  test('never reaches the browser over the toolbar, a panel, or a note card', async ({
+    page,
+  }) => {
+    await page.goto(await server.ticketUrl())
+    await page.goto(`${server.url}${BOARD}`)
+    const toolbar = page.getByRole('toolbar', { name: 'Tools' })
+    await expect(
+      page.frameLocator(`${LIVE_PAGE}[title="hero"]`).locator('body'),
+    ).toBeVisible()
+    const view = () =>
+      liveLayer(page).evaluate((layer) => layer.style.transform)
+    const shown = await view()
+
+    await expectHeld(page, toolbar)
+    await expectHeld(page, leftPanel(page))
+    await expectHeld(
+      page,
+      page.getByRole('complementary', { name: 'Inspector' }),
+    )
+    expect(await view()).toBe(shown)
+
+    await toolbar.getByRole('button', { name: 'Note', exact: true }).click()
+    const hero = page.locator('[data-frame="webapp/home/hero"]')
+    await hero.click({ position: { x: 200, y: 200 }, force: true })
+    await expectHeld(
+      page,
+      page.getByRole('region', { name: 'New note on hero' }),
+    )
+  })
+
+  test('never reaches the browser while the board loads', async ({ page }) => {
+    await page.routeWebSocket('**/api/live', () => {})
+    await page.goto(`${server.url}${BOARD}`)
+
+    await expect(page.getByRole('status')).toBeVisible()
+    await expectHeld(page, leftPanel(page))
+  })
+})
+
 test.describe('a side panel taller than the window', () => {
   test.use({ viewport: { width: 1280, height: 300 } })
 

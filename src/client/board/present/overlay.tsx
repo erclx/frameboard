@@ -37,6 +37,7 @@ import { Bezel } from '../device/bezel'
 import { usePageColors } from '../device/page-colors'
 import { rotateFrame, turnRefusal } from '../device/turn'
 import { useWaitingOnFirstLoad } from '../frame-loading'
+import { holdFramePinch } from '../frame-pinch'
 import { useFramePages, useStillUntilPainted } from '../frame-still'
 import { useThemeInFrame } from '../frame-theme'
 import { useHiddenScrollbar } from '../hidden-scrollbar'
@@ -705,6 +706,11 @@ function PresentedFrame({
     const element = iframe.current
     if (!element || !keys) return
     return followPage(element, () => bindPresentKeys(element))
+  }, [iframe, keys])
+  useEffect(() => {
+    const element = iframe.current
+    if (!element || !keys) return
+    return holdFramePinch(element)
   }, [iframe, keys])
   useEffect(() => {
     const element = iframe.current

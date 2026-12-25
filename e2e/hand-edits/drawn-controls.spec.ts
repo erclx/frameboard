@@ -117,6 +117,47 @@ test.describe('controls drawn in a frame', () => {
     expect(read()).toBe(original)
   })
 
+  test('a pinch inside an entered frame zooms the canvas about it and never the browser', async ({
+    page,
+  }) => {
+    await enterHero(page)
+    const html = hero(page).locator('html')
+    await html.evaluate(() => {
+      // Ahead of the page's own listeners, and read once every one of them ran.
+      const read = (event: Event) =>
+        setTimeout(() => {
+          document.documentElement.dataset.cancelled = String(
+            event.defaultPrevented,
+          )
+        })
+      window.addEventListener('wheel', read, { capture: true, passive: true })
+    })
+    const photo = hero(page).locator('#photo')
+    const place = async () => {
+      const box = await photo.boundingBox()
+      if (!box) throw new Error('The photo is not on screen')
+      return box
+    }
+    const before = await place()
+    const at = {
+      x: before.x + before.width / 2,
+      y: before.y + before.height / 2,
+    }
+
+    await page.mouse.move(at.x, at.y)
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, -100)
+    await page.keyboard.up('Control')
+
+    await expect(html).toHaveAttribute('data-cancelled', 'true')
+    await expect
+      .poll(async () => (await place()).width / before.width)
+      .toBeCloseTo(1.2)
+    const after = await place()
+    expect(after.x + after.width / 2).toBeCloseTo(at.x, 0)
+    expect(after.y + after.height / 2).toBeCloseTo(at.y, 0)
+  })
+
   test('a presented slide shows the design with its controls hidden', async ({
     page,
   }) => {

@@ -167,6 +167,24 @@ describe('the --zoom property the chrome reads', () => {
   })
 })
 
+describe('zooming about a point', () => {
+  it('keeps what stands under the point there, as a wheel at it does', () => {
+    const { container } = renderCanvas(squarePage('about', 200))
+    const drawn = () => {
+      const box = container.querySelector('[data-frame]')
+      if (!box) throw new Error('no frame')
+      return box.getBoundingClientRect()
+    }
+    const { left: x, top: y } = drawn()
+
+    act(() => canvasView.zoomBy(1.5, { x, y }))
+
+    expect(drawn().width).toBeCloseTo(300)
+    expect(drawn().left).toBeCloseTo(x)
+    expect(drawn().top).toBeCloseTo(y)
+  })
+})
+
 /** An open developer note pinned to hero's top right corner, numbered 1. */
 function pinnedNote(): BoardNote {
   return {

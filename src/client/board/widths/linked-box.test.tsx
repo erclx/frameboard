@@ -6,8 +6,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { flipFrame, themeStore } from '@/client/theme/store'
 import type { Finding } from '@/shared/records/check'
 import { frameOf } from '@/test/board'
+import { bridgeIn, pinchIn } from '@/test/frame-bridge'
 
 import { holdShown } from '../bridge/shown'
+import { modeStore } from '../mode'
+import { enterFrame, leaveFrame } from '../play/entered'
+import { attachCanvas } from '../view'
 import { LinkedBoxes } from './linked-box'
 
 const HERO = frameOf('hero', {
@@ -254,6 +258,50 @@ describe('LinkedBoxes', () => {
         (box) => box.querySelector('iframe')?.style.colorScheme,
       ),
     ).toEqual(['dark', 'dark'])
+  })
+
+  describe('entered in Play', () => {
+    let detach = () => {}
+
+    afterEach(() => {
+      detach()
+      act(() => {
+        leaveFrame()
+        modeStore.setState({ mode: 'edit' })
+      })
+    })
+
+    it('zooms the canvas on a pinch inside a width', async () => {
+      const factors: number[] = []
+      detach = attachCanvas(
+        {
+          zoomBy: (factor) => factors.push(factor),
+          zoomTo: () => {},
+          fit: () => {},
+          fitTo: () => {},
+          panBy: () => {},
+          centerOn: () => {},
+          visible: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+        },
+        'studio/home',
+      )
+      act(() => {
+        modeStore.setState({ mode: 'play' })
+        enterFrame(HERO.ref)
+      })
+      const { container } = render(
+        <LinkedBoxes frame={HERO} live version={0} />,
+      )
+      const page = boxes(container)[0]?.querySelector('iframe')
+      if (!page) throw new Error('The width draws no iframe')
+      await new Promise((resolve) =>
+        page.addEventListener('load', resolve, { once: true }),
+      )
+      await bridgeIn(page)
+
+      expect(pinchIn(page, { deltaY: -100 })).toBe(true)
+      await expect.poll(() => factors).toEqual([1.2])
+    })
   })
 
   it('draws nothing for a hidden frame', () => {

@@ -12,6 +12,7 @@ import type {
   MainEditResult,
   MainFacts,
 } from '@/shared/records/components'
+import { bridgeIn, pinchIn } from '@/test/frame-bridge'
 
 import { holdShown } from '../bridge/shown'
 import { createModeStore, modeStore } from '../mode'
@@ -135,6 +136,27 @@ describe('MainView', () => {
 
     expect(still).toBe(before)
     expect(container.querySelectorAll('iframe')).toHaveLength(1)
+  })
+
+  it("keeps a pinch over the main's page from the browser", async () => {
+    // The test page's own origin, so the page loads and the test reads into it.
+    act(() =>
+      liveStore.setState({
+        framePort: Number(location.port),
+        frameHost: location.hostname,
+      }),
+    )
+    const { container } = render(
+      <MainView main={MAIN} load={async () => LIST} />,
+    )
+    const page = container.querySelector('iframe')
+    if (!page) throw new Error('The view draws no iframe')
+    await new Promise((resolve) =>
+      page.addEventListener('load', resolve, { once: true }),
+    )
+    await bridgeIn(page)
+
+    expect(pinchIn(page)).toBe(true)
   })
 
   it('lists the frames its copies stand in from the follow line', async () => {

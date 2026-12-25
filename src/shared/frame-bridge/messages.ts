@@ -158,6 +158,13 @@ export interface KeyFired {
   repeat: boolean
 }
 
+/** A pinch a page left alone, at its point in the frame's viewport, with the wheel's own delta and mode. */
+export interface FramePinch {
+  at: FramePoint
+  deltaY: number
+  deltaMode: number
+}
+
 /** What a presented page shows of its steps: the first `shown` groups, the one at `entering` playing its entrance. */
 export interface StepsShown {
   shown: number
@@ -195,6 +202,11 @@ export interface BridgeOps {
    * press to the page, so the board learns focus left the frame by a key.
    */
   'focus-keys': { args: Record<string, never>; value: boolean; push: true }
+  /**
+   * Keeps a pinch or a Ctrl wheel from zooming the browser until closed,
+   * pushing each one, but for one the page cancels itself.
+   */
+  pinch: { args: Record<string, never>; value: boolean; push: FramePinch }
   /** The page's content height at its viewport, as the server's fit reads it, null for a page with no body. */
   'content-height': {
     args: Record<string, never>
@@ -545,6 +557,7 @@ const OPS: readonly string[] = [
   'page-colors',
   'paint',
   'pick-at',
+  'pinch',
   'pins',
   'pointer-move',
   'preview-move',
@@ -711,6 +724,15 @@ const SCHEMAS: {
     args: noArgsSchema,
     value: z.boolean(),
     push: z.literal(true),
+  },
+  pinch: {
+    args: noArgsSchema,
+    value: z.boolean(),
+    push: z.object({
+      at: pointSchema,
+      deltaY: z.number().finite(),
+      deltaMode: z.number().int().min(0).max(2),
+    }),
   },
   'content-height': {
     args: noArgsSchema,

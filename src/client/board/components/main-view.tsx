@@ -22,6 +22,7 @@ import type {
 } from '@/shared/records/components'
 
 import { frameLabel } from '../assets/describe'
+import { holdFramePinch } from '../frame-pinch'
 import { useFrameStill } from '../frame-still'
 import { ExportMenu } from '../inspector/export-section'
 import { type MainView as MainViewState, showPanel, useMode } from '../mode'
@@ -190,12 +191,15 @@ export function MainView({
 
 /** The main's own page, whose address moves with each edit made here. */
 function MainPage({ url, title }: { url: string; title: string }) {
+  const pages = useFrameStill(url)
+  const { iframe } = pages.live
+  useEffect(() => {
+    const element = iframe.current
+    if (!element) return
+    return holdFramePinch(element)
+  }, [iframe])
   return (
-    <PageIframes
-      pages={useFrameStill(url)}
-      title={title}
-      className="size-full border-0"
-    />
+    <PageIframes pages={pages} title={title} className="size-full border-0" />
   )
 }
 

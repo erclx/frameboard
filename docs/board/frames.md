@@ -70,7 +70,7 @@ Press Create component beside the selected element's name, choose it from a righ
 
 Play lets you use a frame the way someone would use the real app. Press P, or Play on the toolbar, to switch to it, and P again or Edit to switch back.
 
-- Click a frame to enter it, and it takes your clicks, scrolling, and keys while every other frame stays put under the board
+- Click a frame to enter it, and it takes your clicks, scrolling, and keys while every other frame stays put. A pinch there still zooms the board, unless the page uses the pinch itself.
 - Esc leaves the entered frame, and a second Esc returns to Edit
 - A row in the layers panel brings its frame into view and enters it, and nothing is selected while you play
 - The banner says when nothing on the page takes a click, and offers Rotate while you are in a phone, tablet, or foldable

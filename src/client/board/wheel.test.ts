@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
-import { isNotch, panEase, wheelPixels, wheelZoom } from './wheel'
+import {
+  holdBrowserZoom,
+  isNotch,
+  panEase,
+  wheelPixels,
+  wheelZoom,
+} from './wheel'
 
 const PIXEL = WheelEvent.DOM_DELTA_PIXEL
 const LINE = WheelEvent.DOM_DELTA_LINE
@@ -66,5 +72,85 @@ describe('panEase', () => {
     const shares = [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1].map(panEase)
 
     expect(shares).toEqual([...shares].sort((a, b) => a - b))
+  })
+})
+
+describe('holdBrowserZoom', () => {
+  const cleanups: (() => void)[] = []
+
+  afterEach(() => {
+    while (cleanups.length > 0) cleanups.pop()?.()
+  })
+
+  /** The board's window at `path`, holding a panel and a canvas. */
+  function boardAt(path: string) {
+    cleanups.push(holdBrowserZoom(window, () => path))
+    const panel = document.createElement('aside')
+    const canvas = document.createElement('div')
+    canvas.setAttribute('data-canvas', '')
+    document.body.append(panel, canvas)
+    cleanups.push(() => {
+      panel.remove()
+      canvas.remove()
+    })
+    return { panel, canvas }
+  }
+
+  /** Whether an event sent at `target` arrived cancelled, which is what holds the browser's own zoom. */
+  function cancelled(target: Element, event: Event): boolean {
+    target.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  const wheel = (init: WheelEventInit) =>
+    new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init })
+  // Chromium has no GestureEvent, and the hold reads its type and target alone.
+  const gesture = (type: string) =>
+    new Event(type, { bubbles: true, cancelable: true })
+
+  it.each(['/p/webapp', '/p/webapp/home', '/p/webapp/home/presenter'])(
+    'cancels a Ctrl wheel over a panel at %s',
+    (path) => {
+      const { panel } = boardAt(path)
+      expect(cancelled(panel, wheel({ deltaY: -10, ctrlKey: true }))).toBe(true)
+    },
+  )
+
+  it('cancels a Ctrl wheel whose panel stops it', () => {
+    const { panel } = boardAt('/p/webapp/home')
+    panel.addEventListener('wheel', (event) => event.stopPropagation())
+
+    expect(cancelled(panel, wheel({ deltaY: -10, ctrlKey: true }))).toBe(true)
+  })
+
+  it('leaves a Ctrl wheel on home to the browser', () => {
+    const { panel } = boardAt('/')
+    expect(cancelled(panel, wheel({ deltaY: -10, ctrlKey: true }))).toBe(false)
+  })
+
+  it.each([{}, { shiftKey: true }, { metaKey: true }])(
+    'leaves a wheel held with %o to scroll on a board',
+    (keys) => {
+      const { panel } = boardAt('/p/webapp/home')
+      expect(cancelled(panel, wheel({ deltaY: 100, ...keys }))).toBe(false)
+    },
+  )
+
+  it.each(['gesturestart', 'gesturechange', 'gestureend'])(
+    "cancels Safari's %s over a panel",
+    (type) => {
+      const { panel } = boardAt('/p/webapp/home')
+      expect(cancelled(panel, gesture(type))).toBe(true)
+    },
+  )
+
+  it("leaves Safari's gesture on home to the browser", () => {
+    const { panel } = boardAt('/')
+    expect(cancelled(panel, gesture('gesturestart'))).toBe(false)
+  })
+
+  it("leaves Safari's gesture over the canvas, which its wheel is made from", () => {
+    const { canvas } = boardAt('/p/webapp/home')
+    expect(cancelled(canvas, gesture('gesturechange'))).toBe(false)
   })
 })

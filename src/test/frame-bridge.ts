@@ -122,3 +122,22 @@ export async function bridgedFrame(
   await loaded
   return iframe
 }
+
+/** Sends the Ctrl wheel a pinch arrives as at a point in an iframe's page, answering whether anything cancelled it there. */
+export function pinchIn(
+  iframe: HTMLIFrameElement,
+  { x = 0, y = 0, deltaY = -10 } = {},
+): boolean {
+  const view = iframe.contentWindow as typeof window | null
+  if (!view) throw new Error('The iframe holds no window')
+  const event = new view.WheelEvent('wheel', {
+    deltaY,
+    clientX: x,
+    clientY: y,
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+  })
+  view.document.body.dispatchEvent(event)
+  return event.defaultPrevented
+}

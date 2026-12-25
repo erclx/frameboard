@@ -66,6 +66,7 @@ import { openFindings, useFindingsOpen } from './findings/open'
 import { RESTAMPED } from './frame-dom'
 import { bindFrameKeys } from './frame-keys'
 import { useWaitingOnFirstLoad } from './frame-loading'
+import { zoomOnFramePinch } from './frame-pinch'
 import { useFrameStill } from './frame-still'
 import { useThemeInFrame } from './frame-theme'
 import { useDrawnBox, usePendingBox } from './geometry/write'
@@ -279,6 +280,13 @@ export const Frame = memo(function Frame({
     if (!playing || !element) return
     return bindFrameKeys(element, PLAY_KEYS, { keepTyping: false })
   }, [iframe, playing, live])
+
+  // The entered frame alone takes the wheel, so its pinch never reaches the canvas.
+  useEffect(() => {
+    const element = iframe.current
+    if (!entered || !live || !element) return
+    return zoomOnFramePinch(element)
+  }, [iframe, entered, live])
 
   // An entered frame takes the keys, so focus moves into its page.
   useEffect(() => {
