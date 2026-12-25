@@ -41,6 +41,17 @@ jobs:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: bash scripts/check-npm-credential.sh
 
+      # Neither latest step may stop the npm publish, so both continue on error
+      - name: Read the latest release
+        id: latest
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - name: Release Please
         id: release
         uses: googleapis/release-please-action@v5
@@ -49,6 +60,17 @@ jobs:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      # The landing page downloads from the latest release, and the new one has
+      # no installers yet. desktop.yml gives it the mark once they are attached.
+      - name: Hold the latest mark
+        if: steps.release.outputs.release_created == 'true' && steps.latest.outputs.tag != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          LATEST: ${{ steps.latest.outputs.tag }}
+        run: gh release edit "$LATEST" --latest
 
   publish:
     name: 📦 Publish
