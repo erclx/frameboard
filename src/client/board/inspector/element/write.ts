@@ -1,5 +1,5 @@
 import { toast } from '@/client/components/ui/toast'
-import { BoardWriteError, writeBoard } from '@/client/live/write'
+import { BoardWriteError, trackTurn, writeBoard } from '@/client/live/write'
 import type { EditResult } from '@/shared/records/edit'
 
 import { shownHashOf } from '../../bridge/shown'
@@ -254,6 +254,7 @@ export function inFrameTurn(
 ): Promise<Landed> {
   const turn = write(queues.get(frame))
   queues.set(frame, turn)
+  trackTurn(frame, turn)
   return turn.finally(() => {
     if (queues.get(frame) === turn) queues.delete(frame)
   })

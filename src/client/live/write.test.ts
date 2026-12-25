@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { liveStore } from './store'
-import { BoardWriteError, writeBoard, writesLanded } from './write'
+import type { Claim } from '@/shared/records/claims'
+
+import { liveStore, receiveClaims } from './store'
+import { BoardWriteError, trackTurn, writeBoard, writesLanded } from './write'
 
 function answering(status: number, body: unknown): typeof fetch {
   return async () => Response.json(body, { status })
@@ -186,9 +188,15 @@ describe('writesLanded', () => {
     let second: ReturnType<typeof heldWrite> | undefined
     const wait = watched()
 
-    await first.land().then(() => {
-      second = heldWrite()
-    })
+    // A queue sends its next write a few promise turns after the last one answers.
+    await first
+      .land()
+      .then(() => {})
+      .then(() => {})
+      .then(() => {})
+      .then(() => {
+        second = heldWrite()
+      })
     await turn()
     expect(wait.landed).toBeUndefined()
     await second?.land()
@@ -269,5 +277,86 @@ describe('writesLanded', () => {
     await write.land()
 
     await expect.poll(() => wait.landed).toBe(true)
+  })
+
+  describe('with a frame edit in its turn', () => {
+    const HERO = 'studio/home/hero'
+    const CLAIM: Claim = {
+      frame: HERO,
+      session: 'sess-a',
+      agent: 'claude',
+      tag: 'claude · webapp',
+      claimedAt: '2026-10-19T10:00:00.000Z',
+      expiresAt: '2099-10-19T10:05:00.000Z',
+    }
+
+    afterEach(() => {
+      receiveClaims(liveStore, [])
+    })
+
+    /** An edit whose turn lasts until the test ends it. */
+    function heldTurn() {
+      let end: (landed: object | null) => void = () => {}
+      trackTurn(
+        HERO,
+        new Promise<object | null>((resolve) => {
+          end = resolve
+        }),
+      )
+      return { end }
+    }
+
+    it('waits for the turn, though it has sent nothing', async () => {
+      const edit = heldTurn()
+      const wait = watched()
+
+      await turn()
+      expect(wait.landed).toBeUndefined()
+      edit.end({})
+
+      await expect.poll(() => wait.landed).toBe(true)
+    })
+
+    it('answers no for a turn that ended with nothing written', async () => {
+      const edit = heldTurn()
+      const wait = watched()
+
+      edit.end(null)
+
+      await expect.poll(() => wait.landed).toBe(false)
+    })
+
+    it('passes over a turn whose frame another session holds', async () => {
+      receiveClaims(liveStore, [CLAIM])
+      const edit = heldTurn()
+
+      expect(await writesLanded()).toBe(true)
+      edit.end(null)
+    })
+
+    it('stops waiting once another session claims the frame', async () => {
+      const edit = heldTurn()
+      const wait = watched()
+      await turn()
+
+      receiveClaims(liveStore, [CLAIM])
+
+      await expect.poll(() => wait.landed).toBe(true)
+      edit.end(null)
+    })
+
+    it('still waits for a write sent before the frame was claimed', async () => {
+      const edit = heldTurn()
+      const write = heldWrite('/api/frames/edit')
+      const wait = watched()
+
+      receiveClaims(liveStore, [CLAIM])
+      await turn()
+      expect(wait.landed).toBeUndefined()
+      await write.land()
+
+      await expect.poll(() => wait.landed).toBe(true)
+      edit.end({})
+    })
   })
 })
