@@ -64,7 +64,7 @@ async function fetchSectionImage(
   )
 }
 
-/** What the server reports after putting frames on the OS clipboard. */
+/** What the server reports after putting images on the OS clipboard. */
 export interface CopiedFrames {
   copied: number
   backend: string
@@ -83,6 +83,22 @@ export function copyFramesToClipboard(
   const body =
     Object.keys(themes).length > 0 ? { refs, theme, themes } : { refs, theme }
   return writeBoard<CopiedFrames>('/api/frames/clipboard', body, 'POST', send)
+}
+
+/** `copyFramesToClipboard` for sections of one page, one image each. */
+export function copySectionsToClipboard(
+  page: string,
+  sections: readonly string[],
+  theme: Theme,
+  themes: Readonly<Record<string, Theme>> = {},
+  send: typeof fetch = fetch,
+): Promise<CopiedFrames> {
+  return writeBoard<CopiedFrames>(
+    '/api/frames/clipboard',
+    { page, sections, theme, themes },
+    'POST',
+    send,
+  )
 }
 
 /** A frame to stitch, carrying `theme` only where it differs from the board. */

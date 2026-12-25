@@ -5,6 +5,7 @@ import {
   copyFrameImage,
   copyFramesToClipboard,
   copySectionImage,
+  copySectionsToClipboard,
   copyStitchedImage,
   readClipboardBackend,
   stitchLayout,
@@ -131,6 +132,36 @@ describe('stitchLayout', () => {
         { x: 8192, y: 0, width: 8192, height: 50 },
       ],
     })
+  })
+})
+
+describe('copySectionsToClipboard', () => {
+  it('posts the page, its sections, and the frames shown in another theme', async () => {
+    const sent: unknown[] = []
+    const send = (async (path: string, init?: RequestInit) => {
+      sent.push([path, JSON.parse(String(init?.body))])
+      return Response.json({ ok: true, data: { copied: 2, backend: 'wsl' } })
+    }) as typeof fetch
+
+    await copySectionsToClipboard(
+      'studio/home',
+      ['flow', 'signup'],
+      'light',
+      { 'studio/home/about': 'dark' },
+      send,
+    )
+
+    expect(sent).toEqual([
+      [
+        '/api/frames/clipboard',
+        {
+          page: 'studio/home',
+          sections: ['flow', 'signup'],
+          theme: 'light',
+          themes: { 'studio/home/about': 'dark' },
+        },
+      ],
+    ])
   })
 })
 
