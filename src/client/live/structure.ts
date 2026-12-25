@@ -221,6 +221,9 @@ export function createStructure(send: typeof fetch = fetch) {
       post<SectionRecord>('/api/section/rename', { page, section, name }),
     deleteSection: (page: string, section: string) =>
       post<{ deleted: string }>('/api/section/delete', { page, section }),
+    /** Deletes several sections of one page as one undo step, keeping their frames. */
+    deleteSections: (page: string, sections: readonly string[]) =>
+      post<{ deleted: string[] }>('/api/section/delete', { page, sections }),
     undo: () => post<StepAnswer>('/api/undo', {}),
     redo: () => post<StepAnswer>('/api/redo', {}),
   }

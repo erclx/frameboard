@@ -146,24 +146,55 @@ export async function readSection(
   return { page, section, frames }
 }
 
+/** `readSection` for one about to be drawn, refusing one that holds no visible frame. */
+export async function readDrawnSection(
+  root: string,
+  pageRef: string,
+  name: string,
+  options: RefOptions,
+): Promise<Awaited<ReturnType<typeof readSection>>> {
+  const shown = await readSection(root, pageRef, name, options)
+  if (shown.frames.length === 0) {
+    throw new FrameboardError(
+      'frame-not-found',
+      `${name} on ${shown.page.ref} holds no visible frame, so there is nothing to draw.`,
+      { page: shown.page.ref, section: name },
+    )
+  }
+  return shown
+}
+
 /** Removes the box alone, leaving every frame it held where it stands. */
 export async function deleteSection(
   root: string,
   pageRef: string,
   name: string,
-  { journal, ...options }: RefOptions & JournalOptions,
+  options: RefOptions & JournalOptions,
 ): Promise<{ deleted: string }> {
+  await deleteSections(root, pageRef, [name], options)
+  return { deleted: name }
+}
+
+/** Removes several of one page's sections in one write, or none when it lacks one named. */
+export async function deleteSections(
+  root: string,
+  pageRef: string,
+  names: readonly string[],
+  { journal, ...options }: RefOptions & JournalOptions,
+): Promise<{ deleted: string[] }> {
+  const deleted = [...new Set(names)]
   const page = await resolvePageRef(root, pageRef, options)
   await withLayouts(
     [page.path],
     async (layouts) => {
       const layout = layoutAt(layouts, page.path)
-      if (!layout.section(name)) throw notFound(page, name)
-      layout.removeSection(name)
+      const missing = deleted.find((name) => !layout.section(name))
+      if (missing !== undefined) throw notFound(page, missing)
+      for (const name of deleted) layout.removeSection(name)
     },
     journal,
   )
-  return { deleted: name }
+  return { deleted }
 }
 
 function assertFree(taken: string[], name: string): void {

@@ -239,6 +239,54 @@ describe('structureRoutes', () => {
       expect(sections().flow).toEqual({ ...BOX, order: 0 })
     })
 
+    const addNamed = async (...names: string[]) => {
+      for (const name of names) {
+        await post('/api/section/add', { page: 'studio/home', name, box: BOX })
+      }
+    }
+
+    it('deletes several sections as one step, which one undo brings back', async () => {
+      await addNamed('flow', 'signup', 'kept')
+
+      const response = await post('/api/section/delete', {
+        page: 'studio/home',
+        sections: ['flow', 'signup'],
+      })
+
+      expect(await response.json()).toEqual({
+        ok: true,
+        data: { deleted: ['flow', 'signup'] },
+      })
+      expect(Object.keys(sections())).toEqual(['kept'])
+      await history.undo()
+      expect(Object.keys(sections()).toSorted()).toEqual([
+        'flow',
+        'kept',
+        'signup',
+      ])
+    })
+
+    it('deletes none of several when one is unknown', async () => {
+      await addNamed('flow', 'signup')
+
+      const response = await post('/api/section/delete', {
+        page: 'studio/home',
+        sections: ['flow', 'nope', 'signup'],
+      })
+
+      expect(response.status).toBe(404)
+      expect(Object.keys(sections())).toEqual(['flow', 'signup'])
+    })
+
+    it('refuses an empty list of sections', async () => {
+      const response = await post('/api/section/delete', {
+        page: 'studio/home',
+        sections: [],
+      })
+
+      expect(response.status).toBe(400)
+    })
+
     it('answers section-not-found with 404', async () => {
       const response = await post('/api/section/delete', {
         page: 'studio/home',
