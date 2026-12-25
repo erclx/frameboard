@@ -14,6 +14,7 @@ import { TONE_WORD } from '@/shared/sections'
 import { boundsOf } from '../geometry/box'
 import { place } from '../geometry/draw'
 import { CHIP, SECTION_MARKS_Z, SECTION_STRIP_Z } from '../geometry/overlay'
+import { usePendingSections } from '../geometry/write'
 import { SECTION_CORNERS, type SectionCorner } from './corners'
 import { useFolded } from './folds'
 
@@ -43,7 +44,7 @@ const STRIP: Record<SectionTone | 'none', string> = {
  */
 export function SectionBoxes({
   page,
-  sections,
+  sections: stored,
   frames,
   findings,
 }: {
@@ -53,6 +54,7 @@ export function SectionBoxes({
   frames: readonly Pick<FrameRecord, 'ref' | 'name'>[]
   findings?: Readonly<Record<string, readonly Finding[]>>
 }) {
+  const sections = usePendingSections(page, stored)
   const selected = useSelection((state) => sectionsOn(state, page))
   const chosen = sections.filter(({ name }) => selected.includes(name))
   return (

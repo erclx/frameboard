@@ -102,7 +102,7 @@ const STEPS = [
 export function useBoardActions(): void {
   useEffect(() => {
     // Asked ahead, since a several-frame copy picks its path inside the key press.
-    void readClipboardBackend()
+    void readClipboardBackend().then(refreshActions)
     const unregister = registerActions(boardActions())
     const unsubscribeMode = modeStore.subscribe(refreshActions)
     const unsubscribeSelection = selectionStore.subscribe(refreshActions)
@@ -280,6 +280,8 @@ function boardActions(): Action[] {
     canvasView.attached() &&
     read().mode === 'edit' &&
     selected(selectionStore.getState().frames.length)
+  const nothingSelected = (count: number) =>
+    count === 0 && !selectionStore.getState().sections
   return [
     ...presentActions(),
     {
@@ -457,7 +459,7 @@ function boardActions(): Action[] {
         keys: [key],
         repeat: true,
         // An arrow nudges the selection instead, so it pans with nothing selected.
-        enabled: onCanvas((count) => count === 0),
+        enabled: onCanvas(nothingSelected),
         run: () => canvasView.panBy(dx * PAN_STEP, dy * PAN_STEP),
       },
       {
@@ -467,7 +469,7 @@ function boardActions(): Action[] {
         palette: false,
         keys: [`Shift+${key}`],
         repeat: true,
-        enabled: onCanvas((count) => count === 0),
+        enabled: onCanvas(nothingSelected),
         run: () => canvasView.panBy(dx * PAN_STEP_FAR, dy * PAN_STEP_FAR),
       },
     ]),

@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { type Action, registerActions } from '@/client/actions/registry'
 import { createLiveStore } from '@/client/live/store'
@@ -12,6 +12,7 @@ import { createThemeStore, flipFrame } from '@/client/theme/store'
 import type { SectionRecord } from '@/shared/records/list'
 import { frameOf } from '@/test/board'
 
+import { NUDGE_REST_MS } from '../geometry/actions'
 import { createModeStore } from '../mode'
 import {
   createSelectionStore,
@@ -67,6 +68,7 @@ function setup(
   live.setState({ canWrite: true })
   const { sent, calls } = fakeCalls()
   const writes: unknown[][] = []
+  const held: unknown[][] = []
   const copies: unknown[][] = []
   const theme = createThemeStore()
   const actions = sectionActions({
@@ -77,6 +79,9 @@ function setup(
     mode,
     live,
     calls,
+    hold: (...args) => {
+      held.push(args)
+    },
     write: async (...args) => {
       writes.push(args)
       return true
@@ -103,6 +108,7 @@ function setup(
     live,
     sent,
     writes,
+    held,
     copies,
     theme,
     calls,
@@ -116,6 +122,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('sectionActions', () => {
   afterEach(() => {
+    vi.useRealTimers()
     stopSectionRename()
     boxToolStore.setState({ tool: 'frame' })
   })
@@ -235,25 +242,45 @@ describe('sectionActions', () => {
     expect(enabled('section.copyPng')).toBe(false)
   })
 
-  it('nudges the selected section 10 px with its frames in one write', () => {
+  it('nudges the selected section with its frames in one write once the keys rest', () => {
+    vi.useFakeTimers()
     const { selection, writes, action } = setup()
     selectSection(selection, PAGE, 'flow')
 
     action('section.nudgeRightFar').run()
+    action('section.nudgeRight').run()
+    const before = writes.length
+    vi.advanceTimersByTime(NUDGE_REST_MS)
 
+    expect(before).toBe(0)
     expect(writes).toEqual([
       [
         PAGE,
         {
-          [A.ref]: { ...A.box, x: 10 },
-          [B.ref]: { ...B.box, x: 510 },
+          [A.ref]: { ...A.box, x: 11 },
+          [B.ref]: { ...B.box, x: 511 },
         },
         { [A.ref]: A.box, [B.ref]: B.box },
         undefined,
         {
-          boxes: { flow: { ...FLOW.box, x: -30 } },
+          boxes: { flow: { ...FLOW.box, x: -29 } },
           expected: { flow: FLOW.box },
         },
+      ],
+    ])
+  })
+
+  it('draws each press of a nudge before the run is sent', () => {
+    vi.useFakeTimers()
+    const { selection, held, action } = setup([A])
+    selectSection(selection, PAGE, 'flow')
+
+    action('section.nudgeUp').run()
+
+    expect(held).toEqual([
+      [
+        { [A.ref]: { ...A.box, y: -1 } },
+        { page: PAGE, boxes: { flow: { ...FLOW.box, y: -81 } } },
       ],
     ])
   })
@@ -294,9 +321,11 @@ describe('sectionActions', () => {
     })
 
     it('nudges them all with their frames in one write', () => {
+      vi.useFakeTimers()
       const { writes, action } = selecting(['left', 'right'])
 
       action('section.nudgeDown').run()
+      vi.advanceTimersByTime(NUDGE_REST_MS)
 
       expect(writes).toEqual([
         [
@@ -313,6 +342,19 @@ describe('sectionActions', () => {
           },
         ],
       ])
+    })
+
+    it('writes the open run before one added to them nudges', () => {
+      vi.useFakeTimers()
+      const { selection, writes, action } = selecting(['left'])
+      const moved = () =>
+        writes.map((args) => (args[4] as { boxes: object }).boxes)
+
+      action('section.nudgeDown').run()
+      selectSections(selection, PAGE, ['left', 'right'])
+      action('section.nudgeDown').run()
+
+      expect(moved().map((boxes) => Object.keys(boxes))).toEqual([['left']])
     })
 
     it('nudges none while one of them holds a locked frame', () => {

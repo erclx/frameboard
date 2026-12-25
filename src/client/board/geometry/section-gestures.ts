@@ -11,7 +11,7 @@ import type { Gesture, Mark } from './gesture-kinds'
 import { drawnAt, sectionStripAt } from './hit'
 import { type Corner, resizeBox, scaleBoxes } from './resize'
 import { snapMove } from './snap'
-import { withPending, type writeBoxes } from './write'
+import { withPending, withPendingSections, type writeBoxes } from './write'
 
 type SectionMark = Extract<Mark, { kind: 'section' }>
 type SectionPress = Extract<Gesture, { kind: 'section' }>
@@ -42,7 +42,8 @@ export function sectionGestures(
   },
 ) {
   const { selection } = stores
-  const onPage = () => target.sections?.() ?? []
+  const onPage = () =>
+    withPendingSections(target.page, target.sections?.() ?? [])
   const selectedNames = () => sectionsOn(selection.getState(), target.page)
   const selected = () => {
     const names = selectedNames()

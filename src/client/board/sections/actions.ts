@@ -26,8 +26,14 @@ import {
   copySectionImage,
   copySectionsToClipboard,
 } from '../copy-image'
+import { NUDGE_REST_MS } from '../geometry/actions'
 import type { Box } from '../geometry/box'
-import { withPending, writeBoxes } from '../geometry/write'
+import {
+  holdBoxes,
+  withPending,
+  withPendingSections,
+  writeBoxes,
+} from '../geometry/write'
 import { reportRefusal } from '../left-panel/page-actions'
 import { type ModeStore, modeStore } from '../mode'
 import {
@@ -83,6 +89,13 @@ function nameOf(sections: readonly SectionRecord[]): string {
   return only && more.length === 0 ? only.name : `${sections.length} sections`
 }
 
+function sameNames(
+  a: readonly SectionRecord[],
+  b: readonly SectionRecord[],
+): boolean {
+  return a.length === b.length && a.every(({ name }, i) => name === b[i]?.name)
+}
+
 const NUDGES = [
   { name: 'Left', key: 'ArrowLeft', dx: -1, dy: 0 },
   { name: 'Right', key: 'ArrowRight', dx: 1, dy: 0 },
@@ -100,6 +113,8 @@ export interface SectionContext {
   mode: ModeStore
   live: LiveStore
   calls: Structure
+  /** Draws the boxes a run of nudges has not sent yet. */
+  hold?: typeof holdBoxes
   /** Sends a section move with its frames, as a drag of it does. */
   write?: typeof writeBoxes
   theme?: ThemeStore
@@ -126,8 +141,11 @@ export function sectionActions(context: SectionContext): Action[] {
     return context.frames().filter((frame) => frames.includes(frame.ref))
   }
   const chosenSections = () => {
-    const names = sectionsOn(selection.getState(), context.page())
-    return context.sections().filter(({ name }) => names.includes(name))
+    const page = context.page()
+    const names = sectionsOn(selection.getState(), page)
+    return withPendingSections(page, context.sections()).filter(({ name }) =>
+      names.includes(name),
+    )
   }
   /** The one selected section, for an action that takes no more than one. */
   const chosenSection = () => {
@@ -207,30 +225,58 @@ export function sectionActions(context: SectionContext): Action[] {
       }),
     })
   }
-  // One nudge at a time, since the next starts from the boxes the board carries back.
-  let nudging = false
-  const nudge = (dx: number, dy: number) => {
-    const sections = chosenSections()
-    if (sections.length === 0 || nudging) return
-    const members = membersOf(sections)
+  // A run keeps where it started, so its one write and one undo step cover every press.
+  let run: {
+    page: string
+    sections: readonly SectionRecord[]
+    members: readonly FrameRecord[]
+    dx: number
+    dy: number
+  } | null = null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const moved = ({ sections, members, dx, dy }: NonNullable<typeof run>) => {
     const shift = (box: Box) => ({ ...box, x: box.x + dx, y: box.y + dy })
-    nudging = true
+    return {
+      frames: Object.fromEntries(
+        members.map(({ ref, box }) => [ref, shift(box)]),
+      ),
+      sections: Object.fromEntries(
+        sections.map(({ name, box }) => [name, shift(box)]),
+      ),
+    }
+  }
+  const flush = () => {
+    clearTimeout(timer)
+    const done = run
+    run = null
+    if (!done) return
+    const to = moved(done)
     void (context.write ?? writeBoxes)(
-      context.page(),
-      Object.fromEntries(members.map((frame) => [frame.ref, shift(frame.box)])),
-      Object.fromEntries(members.map((frame) => [frame.ref, frame.box])),
+      done.page,
+      to.frames,
+      Object.fromEntries(done.members.map(({ ref, box }) => [ref, box])),
       undefined,
       {
-        boxes: Object.fromEntries(
-          sections.map(({ name, box }) => [name, shift(box)]),
-        ),
+        boxes: to.sections,
         expected: Object.fromEntries(
-          sections.map(({ name, box }) => [name, box]),
+          done.sections.map(({ name, box }) => [name, box]),
         ),
       },
-    ).finally(() => {
-      nudging = false
-    })
+    )
+  }
+  const nudge = (dx: number, dy: number) => {
+    const page = context.page()
+    const sections = chosenSections()
+    if (run && (run.page !== page || !sameNames(run.sections, sections))) {
+      flush()
+    }
+    run ??= { page, sections, members: membersOf(sections), dx: 0, dy: 0 }
+    run.dx += dx
+    run.dy += dy
+    const to = moved(run)
+    ;(context.hold ?? holdBoxes)(to.frames, { page, boxes: to.sections })
+    clearTimeout(timer)
+    timer = setTimeout(flush, NUDGE_REST_MS)
   }
 
   return [

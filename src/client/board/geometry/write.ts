@@ -3,7 +3,11 @@ import { createStore } from 'zustand/vanilla'
 
 import type { LiveStore } from '@/client/live/store'
 import { writeBoard } from '@/client/live/write'
-import type { FrameRecord, ListResult } from '@/shared/records/list'
+import type {
+  FrameRecord,
+  ListResult,
+  SectionRecord,
+} from '@/shared/records/list'
 
 import { whenFree } from '../claims/waiting'
 import {
@@ -28,14 +32,19 @@ interface Pending {
 
 interface PendingState {
   byRef: Readonly<Record<string, Pending>>
+  /** The sections' own, by `sectionKey`. */
+  sections: Readonly<Record<string, Pending>>
 }
 
 /**
- * Boxes a hand edit sent and the board has not carried back yet. A frame
- * draws its pending box over its stored one, so a released move holds its
+ * Boxes a hand edit sent and the board has not carried back yet. A frame or
+ * a section draws its pending box over its stored one, so a released move holds its
  * place until the server's next board arrives rather than flashing back.
  */
-const pendingStore = createStore<PendingState>()(() => ({ byRef: {} }))
+const pendingStore = createStore<PendingState>()(() => ({
+  byRef: {},
+  sections: {},
+}))
 
 /** The box a frame draws at while a write of it is out. */
 export function usePendingBox(ref: string): Box | undefined {
@@ -79,6 +88,37 @@ export function withDrawn(frames: readonly FrameRecord[]): FrameRecord[] {
   return previewFrames(withPending(frames), previewsNow())
 }
 
+/** The page's sections as drawn, each pending box over its stored one, rereading on every change when used as a hook. */
+export function usePendingSections(
+  page: string,
+  sections: readonly SectionRecord[],
+): SectionRecord[] {
+  const pending = useStore(pendingStore, (state) => state.sections)
+  return drawnSections(page, sections, pending)
+}
+
+/** `usePendingSections` right now, for the box a gesture or an action starts from. */
+export function withPendingSections(
+  page: string,
+  sections: readonly SectionRecord[],
+): SectionRecord[] {
+  return drawnSections(page, sections, pendingStore.getState().sections)
+}
+
+function drawnSections(
+  page: string,
+  sections: readonly SectionRecord[],
+  pending: PendingState['sections'],
+): SectionRecord[] {
+  return sections.map((section) => {
+    const held = pending[sectionKey(page, section.name)]
+    return held ? { ...section, box: held.box } : section
+  })
+}
+
+// Neither a page ref nor a section name holds a line break.
+const sectionKey = (page: string, name: string) => `${page}\n${name}`
+
 function drawn(
   frames: readonly FrameRecord[],
   byRef: PendingState['byRef'],
@@ -94,7 +134,11 @@ function drawn(
  * the keys to rest, ending the preview of each frame named. The `writeBoxes`
  * that follows owns them from then on.
  */
-export function holdBoxes(boxes: Readonly<Record<string, Box>>): void {
+export function holdBoxes(
+  boxes: Readonly<Record<string, Box>>,
+  sections?: { page: string; boxes: Readonly<Record<string, Box>> },
+): void {
+  if (sections) setPendingSections(pendingOf(sections.page, sections.boxes))
   endPreview(Object.keys(boxes))
   setPending(Object.keys(boxes), (ref) => {
     const box = boxes[ref]
@@ -146,10 +190,9 @@ export async function writeBoxes(
     for (const [name, box] of Object.entries(
       waiting.owner.sections?.boxes ?? {},
     )) {
-      if (name in sectionBoxes) continue
-      sectionBoxes[name] = box
       const from = waiting.owner.sections?.expected[name]
       if (from) sectionsFrom[name] = from
+      if (!(name in sectionBoxes)) sectionBoxes[name] = box
     }
     for (const [other, box] of Object.entries(waiting.owner.boxes)) {
       if (other in boxes) continue
@@ -167,9 +210,12 @@ export async function writeBoxes(
     Object.entries(boxes).map(([ref, box]) => [ref, { box }]),
   )
   setPending(refs, (ref) => sent.get(ref))
-  // A later write of the same frame owns its own entry, so only this one's drop.
+  const sentSections = pendingOf(page, sectionBoxes)
+  setPendingSections(sentSections)
+  // A later write of the same frame or section owns its own entry, so only this one's drop.
   const drop = () => {
-    const { byRef } = pendingStore.getState()
+    const { byRef, sections: held } = pendingStore.getState()
+    keepSections(([key]) => held[key] !== sentSections[key])
     setPending(
       refs.filter((ref) => byRef[ref] === sent.get(ref)),
       () => undefined,
@@ -249,6 +295,11 @@ export function dropPending(refs: readonly string[]): void {
   setPending(refs, () => undefined)
 }
 
+/** `dropPending` for every section, since a step names only the frames it rewrote. */
+export function dropPendingSections(): void {
+  keepSections(() => false)
+}
+
 /** Drops each pending box a board the server sends already carries, returning the function that stops. */
 export function followPending(live: LiveStore): () => void {
   return live.subscribe((state, previous) => {
@@ -264,6 +315,19 @@ function settle(board: ListResult): void {
       ),
     ),
   )
+  const boxes = new Map(
+    board.projects.flatMap((project) =>
+      project.pages.flatMap((page) =>
+        page.sections.map(
+          ({ name, box }) => [sectionKey(page.ref, name), box] as const,
+        ),
+      ),
+    ),
+  )
+  keepSections(([key, pending]) => {
+    const box = boxes.get(key)
+    return box !== undefined && !sameBox(box, pending.box)
+  })
   const { byRef } = pendingStore.getState()
   const kept = Object.entries(byRef).filter(([ref, pending]) => {
     const box = stored.get(ref)
@@ -285,6 +349,31 @@ function setPending(
     else delete byRef[ref]
   }
   pendingStore.setState({ byRef })
+}
+
+function pendingOf(
+  page: string,
+  boxes: Readonly<Record<string, Box>>,
+): Record<string, Pending> {
+  return Object.fromEntries(
+    Object.entries(boxes).map(([name, box]) => [
+      sectionKey(page, name),
+      { box },
+    ]),
+  )
+}
+
+function setPendingSections(next: Readonly<Record<string, Pending>>): void {
+  if (Object.keys(next).length === 0) return
+  const { sections } = pendingStore.getState()
+  pendingStore.setState({ sections: { ...sections, ...next } })
+}
+
+function keepSections(keep: (entry: [string, Pending]) => boolean): void {
+  const entries = Object.entries(pendingStore.getState().sections)
+  const kept = entries.filter(keep)
+  if (kept.length === entries.length) return
+  pendingStore.setState({ sections: Object.fromEntries(kept) })
 }
 
 /** The route takes frame names on one page, and the board keys boxes by ref. */

@@ -210,6 +210,18 @@ describe('useBoardActions', () => {
     expect(board.pans).toEqual([[200, 0]])
   })
 
+  it('leaves the arrows to the nudge while a section is selected', () => {
+    const board = setup()
+    done = board.done
+
+    selectSection(selectionStore, 'studio/home', 'flow')
+
+    expect([
+      isEnabled(board.action('view.pan.left')),
+      isEnabled(board.action('view.pan.rightFar')),
+    ]).toEqual([false, false])
+  })
+
   it('leaves the arrows to the nudge while a frame is selected', () => {
     const board = setup()
     done = board.done

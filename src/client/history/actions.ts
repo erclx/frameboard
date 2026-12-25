@@ -10,7 +10,7 @@ import {
 import { type EditLabel, whenFree } from '@/client/board/claims/waiting'
 import { newTextStore } from '@/client/board/element/new-text'
 import { catchUpTree, readTree } from '@/client/board/element/tree'
-import { dropPending } from '@/client/board/geometry/write'
+import { dropPending, dropPendingSections } from '@/client/board/geometry/write'
 import { shownHash } from '@/client/board/inspector/element/write'
 import {
   awaitHash,
@@ -90,6 +90,7 @@ export function registerHistoryActions({
 }: HistoryDeps = {}): () => void {
   const follow = (answer: StepAnswer, before: ElementTree | null) => {
     dropPending(answer.frames)
+    dropPendingSections()
     // Keeps the element through the reload until the check below settles it.
     for (const [ref, written] of Object.entries(answer.hashes ?? {})) {
       rememberHash(ref, written)
