@@ -179,7 +179,7 @@ function plateHtml(
   )
 }
 
-/** The name on the plate's top edge, inside its tone's ribbon or on the plate's own color. */
+/** The name on the plate's top edge, inside its tone's ribbon or outlined on the plate's own color. */
 function stripHtml(
   { section }: ShownSection,
   bounds: Bounds,
@@ -196,16 +196,19 @@ function stripHtml(
   const color =
     tone === 'picked'
       ? picked.primaryForeground
-      : tone === 'current'
-        ? foreground
-        : mutedForeground
+      : tone === 'muted'
+        ? mutedForeground
+        : foreground
+  const outline = tone
+    ? ''
+    : `;box-shadow:inset 0 0 0 ${by}px ${tint(foreground, SECTION_TINT.outline)}`
   const radius = STRIP.radius * by
   const word = tone
     ? `<span style="font-weight:${tone === 'muted' ? 500 : 600}">${TONE_WORD[tone]}</span>`
     : ''
   return (
     // Opaque under its tint, since a frame reaching past the edge lies beneath.
-    `<div style="${placed(bounds.strip, bounds)};box-sizing:border-box;display:flex;align-items:center;gap:${STRIP.gap * by}px;padding:0 ${STRIP.pad * by}px;overflow:hidden;border-radius:${radius}px ${radius}px 0 0;background:linear-gradient(${fill},${fill}),${background};color:${color};font:${tone ? 400 : 500} ${STRIP.font * by}px/1.5 ${faceStack(FACES[0])};white-space:nowrap">` +
+    `<div style="${placed(bounds.strip, bounds)};box-sizing:border-box;display:flex;align-items:center;gap:${STRIP.gap * by}px;padding:0 ${STRIP.pad * by}px;overflow:hidden;border-radius:${radius}px ${radius}px 0 0;background:linear-gradient(${fill},${fill}),${background}${outline};color:${color};font:${tone ? 400 : 500} ${STRIP.font * by}px/1.5 ${faceStack(FACES[0])};white-space:nowrap">` +
     word +
     `<span style="overflow:hidden;text-overflow:ellipsis">${escapeText(name)}</span></div>`
   )

@@ -40,8 +40,13 @@ export const SECTION_COLORS: Record<
   },
 }
 
-/** How much of the foreground color, in percent, tints a section's plate, its plain strip, and each gray one. */
-export const SECTION_TINT = { plate: 5, current: 12, muted: 6 } as const
+/** How much of the foreground color, in percent, tints a section's plate, its plain strip and that strip's outline, and each gray one. */
+export const SECTION_TINT = {
+  plate: 5,
+  outline: 22,
+  current: 12,
+  muted: 6,
+} as const
 
 /** How far, in board pixels, a wrapped section reaches past its frames, more on top for their names. */
 export const WRAP_PAD = 40

@@ -10,7 +10,7 @@ import {
   type FixtureBoard,
 } from '../../test/support/fixture-board'
 import { type BoardServer, serveBoard } from '../support/board-server'
-import { liveCanvas } from '../support/canvas'
+import { liveCanvas, liveLayer } from '../support/canvas'
 import { LIVE_PAGE } from '../support/frames'
 
 const CLI = resolve('dist/cli.js')
@@ -249,6 +249,28 @@ test.describe('a note thread longer than the canvas', () => {
     expect(
       await messages.evaluate((list) => list.scrollHeight > list.clientHeight),
     ).toBe(true)
+  })
+
+  test('scrolls its messages under a wheel and leaves the board still', async ({
+    page,
+  }) => {
+    await longThreadOnHero(page)
+    await page.getByRole('button', { name: /^Note \d+ on hero$/ }).click()
+    const messages = page
+      .getByRole('region', { name: /^Note \d+$/ })
+      .getByRole('list', { name: 'Messages' })
+    await expect(messages.getByRole('listitem')).toHaveCount(9)
+    const scrolled = () => messages.evaluate((list) => list.scrollTop)
+    await expect.poll(scrolled).toBeGreaterThan(200)
+    const bottom = await scrolled()
+    const layer = liveLayer(page)
+    const before = await layer.getAttribute('style')
+
+    await messages.hover()
+    await page.mouse.wheel(0, -200)
+
+    await expect.poll(scrolled).toBe(bottom - 200)
+    expect(await layer.getAttribute('style')).toBe(before)
   })
 
   test('keeps its card inside the canvas as the board zooms out', async ({

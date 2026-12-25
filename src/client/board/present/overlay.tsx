@@ -16,7 +16,12 @@ import {
   useFrameOrigin,
 } from '@/client/live/frame-url'
 import { useLive } from '@/client/live/store'
-import { frameTheme, useFrameTheme } from '@/client/theme/store'
+import {
+  frameTheme,
+  toggleTheme,
+  useFrameTheme,
+  useShownTheme,
+} from '@/client/theme/store'
 import {
   bezelBox,
   insetsPage,
@@ -307,6 +312,7 @@ function Presenting({
   const canWrite = useLive((state) => state.canWrite)
   const { shown, wake } = useBarWake()
   const fullscreen = useLeaveWithFullscreen()
+  const theme = useShownTheme()
   useInertBehind(layer)
   useReturnFocus()
 
@@ -396,9 +402,11 @@ function Presenting({
         steps={steps}
         name={frame.name}
         fullscreen={fullscreen}
+        theme={theme}
         onPrevious={() => stepPresenting(-1)}
         onNext={() => stepPresenting(1)}
         onOverview={toggleOverview}
+        onTheme={() => toggleTheme()}
         onPresenter={openPresenter}
         onFullscreen={toggleFullscreen}
         onLeave={leavePresenting}

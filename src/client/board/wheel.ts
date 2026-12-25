@@ -39,6 +39,37 @@ export function panEase(t: number): number {
   return 1 - (1 - t) ** 3
 }
 
+/** How long the wheel rests before the next one reads as a new scroll, as Chromium reads it. */
+const RUN_REST_MS = 500
+
+/** The screen pixels the pointer moves before its next wheel reads as a new scroll, as Chromium reads it. */
+const RUN_SLOP_PX = 10
+
+/**
+ * Reads whether each wheel is the canvas's, false for one over a surface
+ * marked `data-keeps-wheel`. A run the canvas already has stays its own
+ * at the same spot, so a surface sliding under the pointer never stops a pan.
+ */
+export function createWheelRun(): (
+  event: Pick<WheelEvent, 'target' | 'clientX' | 'clientY' | 'timeStamp'>,
+) => boolean {
+  let run: { x: number; y: number; last: number } | null = null
+  return ({ target, clientX: x, clientY: y, timeStamp }) => {
+    if (
+      run &&
+      timeStamp - run.last < RUN_REST_MS &&
+      Math.hypot(x - run.x, y - run.y) < RUN_SLOP_PX
+    ) {
+      run.last = timeStamp
+      return true
+    }
+    const kept =
+      target instanceof Element && target.closest('[data-keeps-wheel]') !== null
+    run = kept ? null : { x, y, last: timeStamp }
+    return !kept
+  }
+}
+
 /** A page of the board or its presenter window, home being the one screen with no zoom of its own. */
 const BOARD_ROUTE = /^\/p\//
 

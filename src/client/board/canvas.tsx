@@ -124,7 +124,14 @@ import {
   reportZoom,
   reportZoomWritten,
 } from './view'
-import { isNotch, PAN_EASE_MS, panEase, wheelPixels, wheelZoom } from './wheel'
+import {
+  createWheelRun,
+  isNotch,
+  PAN_EASE_MS,
+  panEase,
+  wheelPixels,
+  wheelZoom,
+} from './wheel'
 import { LinkedBoxes } from './widths/linked-box'
 
 const SCALE_EXTENT: [number, number] = [0.02, 4]
@@ -403,6 +410,7 @@ export function Canvas({
         at && pointer({ clientX: at.x, clientY: at.y }, viewport),
       )
 
+    const takesWheel = createWheelRun()
     selection
       .call(zoomer)
       .on('dblclick.zoom', null)
@@ -410,6 +418,13 @@ export function Canvas({
       .on(
         'wheel.zoom',
         (event: WheelEvent) => {
+          if (!takesWheel(event)) {
+            // No note scrolls sideways, so a swipe over one would turn the browser back a page.
+            if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+              event.preventDefault()
+            }
+            return
+          }
           event.preventDefault()
           if (event.ctrlKey || event.metaKey) {
             const { clientX: x, clientY: y, deltaY, deltaMode } = event
@@ -432,6 +447,12 @@ export function Canvas({
       )
 
     let animation = 0
+    /** Where the travel under way ends, null with none. */
+    let heading: View | null = null
+    const stopTravel = () => {
+      cancelAnimationFrame(animation)
+      heading = null
+    }
     const panScreen = (dx: number, dy: number) => {
       if (dx === 0 && dy === 0) return
       const k = zoomTransform(viewport).k
@@ -447,7 +468,7 @@ export function Canvas({
     }
     const glideBy = (dx: number, dy: number) => {
       // The developer took the view from any travel under way.
-      cancelAnimationFrame(animation)
+      stopTravel()
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
         panScreen(dx, dy)
         return
@@ -519,17 +540,19 @@ export function Canvas({
     resize.observe(viewport)
 
     moveToRef.current = (target) => {
-      cancelAnimationFrame(animation)
+      stopTravel()
       stopGlide()
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
         apply(target)
         return
       }
+      heading = target
       const from = zoomTransform(viewport)
       const began = performance.now()
       const step = (now: number) => {
         const t = Math.min(1, (now - began) / FOCUS_MS)
         if (t === 1) {
+          heading = null
           apply(target)
           return
         }
@@ -682,16 +705,10 @@ export function Canvas({
         moveToRef.current?.(
           centerView(box, scale ?? zoomTransform(viewport).k, sizeOf(viewport)),
         ),
-      visible: () => {
-        const transform = zoomTransform(viewport)
+      visible: ({ landed = false } = {}) => {
+        const { x, y, k } = (landed && heading) || zoomTransform(viewport)
         const { width, height } = sizeOf(viewport)
-        const [x, y] = transform.invert([0, 0])
-        return {
-          x,
-          y,
-          width: width / transform.k,
-          height: height / transform.k,
-        }
+        return { x: -x / k, y: -y / k, width: width / k, height: height / k }
       },
     }
 

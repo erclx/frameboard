@@ -141,6 +141,17 @@ function colorAt(bytes: Buffer, x: number, y: number, scale: number): string {
   return `#${[...data.subarray(at, at + 3)].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`
 }
 
+/** The darkest gray in the first 100 px of a `BOX` section's name strip, off its edges, copied at 2x. */
+function darkestOnStrip(bytes: Buffer): string {
+  const { data, width } = PNG.sync.read(bytes)
+  const reds = Array.from({ length: 44 }, (_, row) => {
+    const from = ((row + 84) * width + 88) * 4
+    return data.subarray(from, from + 200 * 4).filter((_, at) => at % 4 === 0)
+  })
+  const darkest = Math.min(...reds.flatMap((row) => [...row]))
+  return `#${darkest.toString(16).padStart(2, '0').repeat(3)}`
+}
+
 describe.skipIf(shell === null)(
   'a rendered section',
   { timeout: SHELL_TEST_TIMEOUT_MS },
@@ -238,6 +249,40 @@ describe.skipIf(shell === null)(
       const image = await copy(shownOf(BOX, [HERO], 'picked'))
 
       expect(colorAt(image, 500, -13, 2)).toBe(SECTION_COLORS.light.primaryFill)
+    })
+
+    it('draws a plain name in the text color', async () => {
+      const image = await copy(shownOf(BOX, [HERO]))
+
+      expect(darkestOnStrip(image)).toBe(SECTION_COLORS.light.foreground)
+    })
+
+    it('outlines a plain strip inside its edge', async () => {
+      const image = await copy(shownOf(BOX, [HERO]))
+
+      // #1a1a1a at 22% over the fill, being #ececec under 5% of it.
+      expect([colorAt(image, 0, -13, 2), colorAt(image, 1, -13, 2)]).toEqual([
+        '#b5b5b5',
+        '#e1e1e1',
+      ])
+    })
+
+    it('grows the outline with the strip of a wide section', async () => {
+      const wide = { ...BOX, width: 2560 }
+
+      const image = await copy(shownOf(wide, [HERO]))
+
+      // A strip twice as high starts 26 px further up, so this reads its middle.
+      expect([colorAt(image, 1, 0, 2), colorAt(image, 2, 0, 2)]).toEqual([
+        '#b5b5b5',
+        '#e1e1e1',
+      ])
+    })
+
+    it('draws no outline on a toned strip', async () => {
+      const image = await copy(shownOf(BOX, [HERO], 'current'))
+
+      expect(colorAt(image, 0, -13, 2)).toBe(colorAt(image, 500, -13, 2))
     })
 
     it('hides a drawn control, as a copied frame does', async () => {

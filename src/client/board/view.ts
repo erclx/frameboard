@@ -22,7 +22,12 @@ export interface CanvasControls {
    */
   centerOn: (box: Box, scale?: number) => void
   /** The part of the canvas the viewport shows, in canvas coordinates. */
-  visible: () => Box
+  visible: (options?: VisibleOptions) => Box
+}
+
+export interface VisibleOptions {
+  /** Whether to answer the part shown once a travel under way lands, false when absent. */
+  landed?: boolean
 }
 
 /** A point in the board window's viewport, in CSS pixels. */
@@ -83,12 +88,13 @@ export const canvasView = {
   /** The board area the mounted canvas shows, null with none mounted. */
   visible: (): Box | null => controls?.visible() ?? null,
   /**
-   * Centers a box not wholly in view, fitting a larger one unless `fit` is
-   * false, and reports as a hand move, which stops Follow.
+   * Centers a box not wholly in view once any travel under way lands, fitting
+   * a larger one unless `fit` is false, and reports as a hand move, which
+   * stops Follow.
    */
   reveal: (box: Box, { fit = true }: { fit?: boolean } = {}): void => {
     if (!controls) return
-    const visible = controls.visible()
+    const visible = controls.visible({ landed: true })
     if (contains(visible, box)) return
     if (!fit && (box.width > visible.width || box.height > visible.height)) {
       return

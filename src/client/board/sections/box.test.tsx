@@ -129,6 +129,18 @@ describe('SectionBoxes', () => {
     },
   )
 
+  it('outlines a plain strip as the copied image does', () => {
+    const { container } = renderAt(1, [{ ...picked, tone: null }])
+    const probe = document.createElement('div')
+    probe.style.boxShadow = `inset 0 0 0 1px color-mix(in srgb, var(--foreground) ${SECTION_TINT.outline}%, transparent)`
+    container.append(probe)
+
+    // The strip's shadow opens with the empty layers its ring utilities leave.
+    expect(getComputedStyle(parts(container).strip).boxShadow).toContain(
+      getComputedStyle(probe).boxShadow,
+    )
+  })
+
   it('draws its strip over a frame it crosses, and a selection over both', () => {
     selectSection(selectionStore, 'studio/home', 'onboarding')
     const { container } = renderAt(1, [{ ...picked, tone: null }])

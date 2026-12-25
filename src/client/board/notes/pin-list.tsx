@@ -36,6 +36,7 @@ export function PinList({ title, notes, onPick, onClose }: PinListProps) {
     <section
       aria-label={title}
       data-note-card
+      data-keeps-wheel
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation()
@@ -52,7 +53,6 @@ export function PinList({ title, notes, onPick, onClose }: PinListProps) {
       }}
       // Kept from the canvas, whose drag pans and whose Note tool pins on a click.
       onPointerDown={(event) => event.stopPropagation()}
-      onWheel={(event) => event.stopPropagation()}
       className="pointer-events-auto flex min-h-0 w-[240px] flex-col overflow-hidden rounded-xl border border-border bg-card text-body text-card-foreground shadow-[0_12px_40px_rgba(0,0,0,.3)]"
     >
       <h2 className="px-3 pt-2.5 pb-1 font-normal text-muted-foreground">

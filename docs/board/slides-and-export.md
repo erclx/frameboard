@@ -24,7 +24,7 @@ A step is an element that waits for a press. Select one and the Slides tab's Pre
 
 ### Presenting
 
-The Present button in the toolbar plays the open page as slides.
+The Present button in the toolbar plays the open page as slides, and the bar's sun and moon button switches every slide between light and dark.
 
 - While presenting, the arrows reveal a slide's steps in order before moving on, and the bar shows a dot per step, or the count past six
 - G while presenting, or the bar's grid button, shows every slide, the one on stage badged Now and the arrows' place ringed. Enter, a click, or a typed number and Enter jumps to that slide's first step.

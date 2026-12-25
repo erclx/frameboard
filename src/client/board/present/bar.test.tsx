@@ -19,15 +19,56 @@ function barProps(
     steps: 0,
     name: 'inbox',
     fullscreen: false,
+    theme: 'light',
     onPrevious: () => {},
     onNext: () => {},
     onOverview: () => {},
+    onTheme: () => {},
     onPresenter: () => {},
     onFullscreen: () => {},
     onLeave: () => {},
     ...overrides,
   }
 }
+
+describe('PresentBar Theme', () => {
+  it('switches the theme on a press', async () => {
+    const onTheme = vi.fn()
+    render(<PresentBar {...barProps({ onTheme })} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Theme' }))
+
+    expect(onTheme).toHaveBeenCalledOnce()
+  })
+
+  it('sits before Presenter view, past the frame name', () => {
+    render(<PresentBar {...barProps()} />)
+
+    const names = screen
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label'))
+
+    expect(names.slice(-4)).toEqual([
+      'Theme',
+      'Presenter view',
+      'Full screen',
+      'Leave presenting',
+    ])
+  })
+
+  it.each([
+    ['sun', 'light'],
+    ['moon', 'dark'],
+  ] as const)('draws a %s in %s', (icon, theme) => {
+    render(<PresentBar {...barProps({ theme })} />)
+
+    const drawn = screen
+      .getByRole('button', { name: 'Theme' })
+      .querySelector('svg')
+
+    expect(drawn).toHaveClass(`lucide-${icon}`)
+  })
+})
 
 describe('PresentBar Rotate', () => {
   it('turns the shown slide on a press', async () => {
