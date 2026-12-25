@@ -26,7 +26,7 @@ import {
 import { toast } from '@/client/components/ui/toast'
 import { type LiveStore, liveStore } from '@/client/live/store'
 import { type StepAnswer, structure } from '@/client/live/structure'
-import { BoardWriteError } from '@/client/live/write'
+import { BoardWriteError, writesLanded } from '@/client/live/write'
 import { boardUrl } from '@/shared/board-urls'
 import type { ElementTree } from '@/shared/records/elements'
 
@@ -123,7 +123,7 @@ export function registerHistoryActions({
     const [project = '', page = ''] = answer.page.split('/')
     navigate(boardUrl(project, page))
   }
-  // One step out at a time, one press slotted, and a refusal emptying the slot, since a toast changes the next press.
+  // One step out at a time, one press slotted, and a refused step or write emptying the slot, since its toast changes the next press.
   let out = false
   let queued: (() => void) | null = null
   // Waits only once refused as claimed, since the board cannot name its frames.
@@ -132,12 +132,17 @@ export function registerHistoryActions({
     title: string,
     label: EditLabel,
   ) => {
-    const start = () => {
+    const start = async () => {
       out = true
+      if (!(await writesLanded())) {
+        out = false
+        queued = null
+        return
+      }
       let done = () => {}
       // Read before the step rewrites the bytes the answer is checked against.
       let before: ElementTree | null = null
-      // A step landing during the wait would be the one a bare undo takes, so it ends the wait.
+      // A step landing during the wait would be the one a bare undo takes, so it ends the wait. Read once the writes land, since each moves it.
       const counts = store.getState().history
       const moved = ({ history }: { history: typeof counts }) =>
         history.undo !== counts.undo || history.redo !== counts.redo
@@ -181,7 +186,7 @@ export function registerHistoryActions({
       )
     }
     return (trigger?: { repeat: boolean }) => {
-      if (!out) start()
+      if (!out) void start()
       else if (!trigger?.repeat) queued = start
     }
   }

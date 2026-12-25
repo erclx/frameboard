@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { liveStore } from './store'
-import { BoardWriteError, writeBoard } from './write'
+import { BoardWriteError, writeBoard, writesLanded } from './write'
 
 function answering(status: number, body: unknown): typeof fetch {
   return async () => Response.json(body, { status })
@@ -120,5 +120,154 @@ describe('writeBoard', () => {
     ).rejects.toMatchObject({
       code: 'internal',
     })
+  })
+})
+
+describe('writesLanded', () => {
+  /** A write whose answer waits until the test gives it. */
+  function heldWrite(path = '/api/frame/fit') {
+    let answer: (response: Response) => void = () => {}
+    let drop: (error: Error) => void = () => {}
+    const response = new Promise<Response>((resolve, reject) => {
+      answer = resolve
+      drop = reject
+    })
+    const sent = writeBoard(path, {}, 'POST', () => response).then(
+      () => {},
+      () => {},
+    )
+    return {
+      land: () => {
+        answer(Response.json({ ok: true, data: null }))
+        return sent
+      },
+      refuse: () => {
+        const error = { code: 'usage', message: 'Send a ref.' }
+        answer(Response.json({ ok: false, error }, { status: 400 }))
+        return sent
+      },
+      lose: () => {
+        drop(new TypeError('Failed to fetch'))
+        return sent
+      },
+    }
+  }
+
+  /** What the wait answered, undefined while it holds. */
+  function watched() {
+    const wait: { landed?: boolean } = {}
+    void writesLanded().then((landed) => {
+      wait.landed = landed
+    })
+    return wait
+  }
+
+  const turn = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+  it('answers yes with no write out', async () => {
+    expect(await writesLanded()).toBe(true)
+  })
+
+  it('ends with the last of two writes', async () => {
+    const first = heldWrite()
+    const second = heldWrite()
+    const wait = watched()
+
+    await first.land()
+    await turn()
+    expect(wait.landed).toBeUndefined()
+    await second.land()
+
+    await expect.poll(() => wait.landed).toBe(true)
+  })
+
+  it('starts over for a write sent as another lands', async () => {
+    const first = heldWrite()
+    let second: ReturnType<typeof heldWrite> | undefined
+    const wait = watched()
+
+    await first.land().then(() => {
+      second = heldWrite()
+    })
+    await turn()
+    expect(wait.landed).toBeUndefined()
+    await second?.land()
+
+    await expect.poll(() => wait.landed).toBe(true)
+  })
+
+  it('answers no after a refusal, though a later write landed', async () => {
+    const first = heldWrite()
+    const second = heldWrite()
+    const wait = watched()
+
+    await first.refuse()
+    await second.land()
+
+    await expect.poll(() => wait.landed).toBe(false)
+  })
+
+  it('answers no for a write sent and refused inside the wait', async () => {
+    const first = heldWrite()
+    const wait = watched()
+
+    await heldWrite().refuse()
+    await first.land()
+
+    await expect.poll(() => wait.landed).toBe(false)
+  })
+
+  it('answers no once the connection drops a write', async () => {
+    const write = heldWrite()
+    const wait = watched()
+
+    await write.lose()
+
+    await expect.poll(() => wait.landed).toBe(false)
+  })
+
+  it('forgets a write refused before the wait began', async () => {
+    await heldWrite().refuse()
+
+    expect(await writesLanded()).toBe(true)
+  })
+
+  it.each([
+    '/api/undo',
+    '/api/redo',
+    '/api/selection',
+    '/api/notes',
+    '/api/notes/n1/replies',
+    '/api/claims/release',
+    '/api/preview',
+    '/api/boards/start',
+    '/api/clipboard/copy',
+    '/api/frames/clipboard',
+    '/api/projects/studio/assets',
+    '/api/projects/studio/sourcing/save',
+    '/api/projects/studio/sourcing/models/save',
+    '/api/projects/studio/sourcing/generate',
+  ])('passes over %s, which no undo takes back', async (path) => {
+    const call = heldWrite(path)
+
+    expect(await writesLanded()).toBe(true)
+    await call.land()
+  })
+
+  it.each([
+    '/api/frames/edit',
+    '/api/clipboard/cut',
+    '/api/projects/studio/assets/logo.png',
+    '/api/projects/studio/assets/sourcing/generate',
+    '/api/projects/studio/sourcing/fonts/save',
+  ])('waits for %s, which an undo takes back', async (path) => {
+    const write = heldWrite(path)
+    const wait = watched()
+
+    await turn()
+    expect(wait.landed).toBeUndefined()
+    await write.land()
+
+    await expect.poll(() => wait.landed).toBe(true)
   })
 })

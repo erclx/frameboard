@@ -29,15 +29,60 @@ type Envelope<T> =
       }
     }
 
+/** The calls no undo takes back, the undo and redo calls among them. */
+const UNRECORDED = [
+  /^\/api\/(undo|redo|selection|author|clipboard\/copy|frames\/clipboard)$/,
+  /^\/api\/(notes|claims|access|preview|servers|boards)(\/|$)/,
+  /^\/api\/projects\/[^/]+\/(assets|sourcing\/(save|models\/save|generate))$/,
+]
+
+/** The writes sent and not yet answered that an undo could take back. */
+const out = new Set<Promise<unknown>>()
+let refused = 0
+
+/**
+ * Resolves once no write is out, answering whether every one that ended
+ * meanwhile landed. An undo waits on it, since a write records its step last
+ * and a sooner press would take the step under it.
+ */
+export async function writesLanded(): Promise<boolean> {
+  const before = refused
+  while (out.size > 0) {
+    await Promise.allSettled(out)
+    // Lets a write queued behind the one that landed go out first.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+  return refused === before
+}
+
 /**
  * The board's one write path, cookie-carrying and token-free, a 401 marking the
  * tab read-only, since its cookie no longer opens the server.
  */
-export async function writeBoard<T = unknown>(
+export function writeBoard<T = unknown>(
   path: string,
   body: unknown,
   method = 'POST',
   send: typeof fetch = fetch,
+): Promise<T> {
+  const answer = sendWrite<T>(path, body, method, send)
+  if (UNRECORDED.some((call) => call.test(path))) return answer
+  out.add(answer)
+  answer.then(
+    () => out.delete(answer),
+    () => {
+      out.delete(answer)
+      refused += 1
+    },
+  )
+  return answer
+}
+
+async function sendWrite<T>(
+  path: string,
+  body: unknown,
+  method: string,
+  send: typeof fetch,
 ): Promise<T> {
   // A form goes as given, so the browser writes the multipart boundary itself.
   const response = await send(
