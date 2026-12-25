@@ -7,6 +7,12 @@ import {
   ContextMenuItem,
   ContextMenuLabel,
 } from '@/client/components/ui/context-menu'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/client/components/ui/tooltip'
+import { cn } from '@/client/lib/cn'
 
 interface MenuRowProps {
   /** Undefined until its row registers it, which shows the item disabled. */
@@ -28,7 +34,8 @@ interface MenuRowProps {
 
 /**
  * One context menu row running an action, greyed while the action is
- * disabled, with its key drawn as one chip per part.
+ * disabled, saying why on hover where the action gives a reason, with its key
+ * drawn as one chip per part.
  */
 export function MenuRow({
   action,
@@ -43,11 +50,16 @@ export function MenuRow({
     useCharacterKeysOn(),
   )
   const parts = chips ?? (key ? keyParts(key) : [])
-  return (
+  const disabled = !action || !isEnabled(action)
+  const reason = disabled ? (action?.disabledReason?.() ?? null) : null
+  const row = (
     <ContextMenuItem
       variant={variant}
-      disabled={!action || !isEnabled(action)}
+      disabled={disabled}
       aria-keyshortcuts={keyName}
+      aria-description={reason ?? undefined}
+      // A greyed row takes no pointer, which its reason needs to show on hover.
+      className={cn(reason && 'data-disabled:pointer-events-auto')}
       onClick={() => action?.run()}
     >
       {children ?? action?.label}
@@ -65,6 +77,15 @@ export function MenuRow({
         </span>
       ) : null}
     </ContextMenuItem>
+  )
+  if (reason === null) return row
+  return (
+    <Tooltip>
+      <TooltipTrigger render={row} />
+      <TooltipContent side="right" sideOffset={6}>
+        {reason}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 

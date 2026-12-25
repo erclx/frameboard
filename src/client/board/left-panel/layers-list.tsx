@@ -173,6 +173,9 @@ export function LayersList({
     .flatMap((group) => group.rows)
     .filter((frame) => !frame.hidden)
     .map((frame) => frame.ref)
+  const shownSections = groups.flatMap(({ section }) =>
+    section ? [section.name] : [],
+  )
   // Read at the click, since a click just before may not have rendered yet.
   const spanFrom = (frame: FrameRecord) => {
     const { page: current, frames: held } = selectionStore.getState()
@@ -333,6 +336,7 @@ export function LayersList({
                 key={`${SECTION_LIST}${section.name}`}
                 section={section}
                 page={pageOfFrames(frames)}
+                listed={shownSections}
                 open={sectionOpen(group)}
                 onToggle={() =>
                   setCollapsed((shut) => {

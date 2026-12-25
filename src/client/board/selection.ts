@@ -116,6 +116,16 @@ export function toggleSection(
   )
 }
 
+/** What a right-click on a section selects: it alone, unless it is one of those already selected. */
+export function keepOrSelectSection(
+  store: SelectionStore,
+  page: string,
+  section: string,
+): void {
+  if (sectionsOn(store.getState(), page).includes(section)) return
+  selectSection(store, page, section)
+}
+
 const NO_SECTIONS: readonly string[] = []
 
 /** The sections selected on `page`, the last picked last, none while another page holds the selection. */

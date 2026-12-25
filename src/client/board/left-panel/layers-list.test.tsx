@@ -21,7 +21,13 @@ import { useMenuActions } from '../menus/actions'
 import { modeStore } from '../mode'
 import { enteredStore, leaveFrame } from '../play/entered'
 import { useSectionActions } from '../sections/actions'
-import { clear, select, selectElement, selectionStore } from '../selection'
+import {
+  clear,
+  select,
+  selectElement,
+  selectionStore,
+  selectSections,
+} from '../selection'
 import { useStructureActions } from '../structure/actions'
 import { attachCanvas } from '../view'
 import { LayersList } from './layers-list'
@@ -574,6 +580,107 @@ describe('a layers row picked with a modifier key', () => {
       expect(selected()).toEqual(refs('c'))
     },
   )
+})
+
+describe('a section row picked with a modifier key', () => {
+  const FRAMES = ['f', 'e', 'd', 'c', 'b', 'a'].map((name) => frameOf(name))
+  const section = (name: string, frames: string[]): SectionRecord => ({
+    name,
+    box: { x: 0, y: 0, width: 100, height: 100 },
+    order: 0,
+    tone: null,
+    frames,
+  })
+  /** Bottom first, so Layers lists Top, then a loose frame, Mid, and Low. */
+  const SECTIONS = [
+    section('Low', ['e', 'f']),
+    section('Mid', ['d']),
+    section('Top', ['a', 'b']),
+  ]
+  let detach = () => {}
+
+  afterEach(() => {
+    detach()
+    clear(selectionStore)
+  })
+
+  function renderRows() {
+    detach = attachView().detach
+    render(
+      <TooltipProvider>
+        <LayersList frames={FRAMES} sections={SECTIONS} />
+      </TooltipProvider>,
+    )
+  }
+
+  const row = (name: string) =>
+    screen.getByRole('button', { name: `Select section ${name}` })
+  const selected = () =>
+    [...(selectionStore.getState().sections ?? [])].toSorted()
+
+  async function clickWith(key: string, name: string) {
+    const user = userEvent.setup()
+    await user.keyboard(`{${key}>}`)
+    await user.click(row(name))
+    await user.keyboard(`{/${key}}`)
+  }
+
+  it('selects every section to a Shift-clicked one, and no frame between', async () => {
+    renderRows()
+    await userEvent.click(row('Top'))
+
+    await clickWith('Shift', 'Low')
+
+    expect(selected()).toEqual(['Low', 'Mid', 'Top'])
+    expect(selectionStore.getState().frames).toEqual([])
+  })
+
+  it('spans from the same section on a second Shift-click', async () => {
+    renderRows()
+    await userEvent.click(row('Mid'))
+    await clickWith('Shift', 'Low')
+
+    await clickWith('Shift', 'Top')
+
+    expect(selected()).toEqual(['Mid', 'Top'])
+  })
+
+  it('selects a Shift-clicked section alone while frames are selected', async () => {
+    renderRows()
+    await userEvent.click(screen.getByRole('button', { name: 'Select a' }))
+
+    await clickWith('Shift', 'Low')
+
+    expect([selected(), selectionStore.getState().frames]).toEqual([
+      ['Low'],
+      [],
+    ])
+  })
+
+  it.each(['Control', 'Meta'])(
+    'adds one section and takes it out again on %s-click',
+    async (key) => {
+      renderRows()
+      await userEvent.click(row('Top'))
+
+      await clickWith(key, 'Low')
+      const added = selected()
+      await clickWith(key, 'Top')
+
+      expect([added, selected()]).toEqual([['Low', 'Top'], ['Low']])
+    },
+  )
+
+  it('keeps the selected sections when the menu opens on one of them', async () => {
+    renderRows()
+    act(() => selectSections(selectionStore, 'studio/home', ['Top', 'Low']))
+
+    await userEvent.pointer({ keys: '[MouseRight]', target: row('Low') })
+
+    const menu = within(await screen.findByRole('menu'))
+    expect(menu.getAllByRole('group')[0]).toHaveAccessibleName('2 sections')
+    expect(selected()).toEqual(['Low', 'Top'])
+  })
 })
 
 describe("a frame row's menu", () => {
