@@ -73,6 +73,12 @@ function parts(container: HTMLElement, name = 'onboarding') {
   return { box: box.getBoundingClientRect(), strip }
 }
 
+function textWidth(node: Node): number {
+  const range = document.createRange()
+  range.selectNodeContents(node)
+  return range.getBoundingClientRect().width
+}
+
 describe('SectionBoxes', () => {
   it.each([
     { zoom: 1, tone: 'picked' },
@@ -258,6 +264,24 @@ describe('SectionBoxes', () => {
         .severity,
       strip.querySelector('[data-ribbon-findings]')?.textContent,
     ]).toEqual([null, '2 frames', 'error', '2'])
+  })
+
+  it('shortens the name before the tone word', () => {
+    const { container } = renderAt(0.12, [
+      { ...picked, name: 'onboarding-second-round' },
+    ])
+    const { strip } = parts(container, 'onboarding-second-round')
+    const [word, name] = [...strip.querySelectorAll('span > span')] as [
+      HTMLElement,
+      HTMLElement,
+    ]
+
+    expect([word.textContent, name.textContent]).toEqual([
+      'Picked',
+      'onboarding-second-round',
+    ])
+    expect(word.getBoundingClientRect().width).toBeCloseTo(textWidth(word), 1)
+    expect(name.scrollWidth).toBeGreaterThan(name.clientWidth)
   })
 
   it('drops the count before it shortens the section name', () => {

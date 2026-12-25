@@ -170,7 +170,7 @@ function Strip({
       {/* Clips to nothing before the findings badge beside it gives way. */}
       <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         {tone ? (
-          <span className="min-w-0 shrink-[0.01] truncate">
+          <span className="min-w-0 shrink-0 truncate @max-[96px]:shrink-[0.01]">
             {TONE_WORD[tone]}
           </span>
         ) : null}
