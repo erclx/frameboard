@@ -284,7 +284,7 @@ export function Canvas({
     const layer = layerRef.current
     if (viewport && layer) markCrowded(layer, rooms, zoomTransform(viewport).k)
   }, [rooms])
-  // Read the same way, folding a label that would cross its toned section's edge into the ribbon.
+  // Read the same way, folding a label that would cross its section's edge into the strip.
   const folds = useMemo(
     () => foldRooms(frames, page.sections),
     [frames, page.sections],
