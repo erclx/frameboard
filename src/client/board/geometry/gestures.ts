@@ -629,8 +629,7 @@ export function attachGestures(
       gesture = { ...mark, kind: 'section-resize', moved: false }
       return
     }
-    // The strip draws over every frame, so it takes the press before what lies under it.
-    // The plate is no handle, so a press there marquees across the section.
+    // Drawn over every frame, so it takes the press first, where the plate leaves one to a marquee.
     const section = mark
       ? undefined
       : sectionNamed(sectionStripAt(target.layer, event))

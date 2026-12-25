@@ -4,7 +4,8 @@ import type { ListResult } from '@/shared/records/list'
 
 import { wholeBoards } from '../../support/whole-boards'
 import type { CaptureCase } from '../types'
-import { elementsInFrame, sectionOnHome } from './editing'
+import { elementsInFrame } from './editing'
+import { sectionOnHome } from './sections'
 import {
   asWriter,
   AVATAR,
