@@ -18,6 +18,7 @@ Generating makes an image nobody licensed, on the developer's own server or key.
 
 - `image generate "<prompt>"` runs on the first ready provider and spends on its key at once, so `--dry-run` answers the provider and price first
 - A ComfyUI server at `FRAMEBOARD_COMFYUI_URL` goes first and charges nothing, running FLUX.2 klein 4B or the workflow `--workflow <file>` names
+- `--image <picture>` starts from a picture on that server alone, such as the same house at night, and the license file names it and carries its license forward
 - `image free` unloads that server's model once a batch of runs ends
 - `image doctor` reports the GPU, the ComfyUI server's version and the files each bundled workflow lacks, and which keys are set, printing setup steps and installing nothing
 

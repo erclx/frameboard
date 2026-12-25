@@ -13,14 +13,18 @@ Owns generating on the developer's own machine, being the ComfyUI client, the bu
 
 ### `src/server/sourcing/generate-model.ts`
 
-Owns planning and running a model generation, apart from `generate.ts` because a model runs on the developer's own server alone and takes a picture rather than a prompt.
+Owns planning and running a model generation, apart from `generate.ts` because a model runs on the developer's own server alone and takes a picture rather than a prompt. It refuses `no-provider` while `FRAMEBOARD_COMFYUI_URL` is unset.
+
+### `src/server/sourcing/picture.ts`
+
+Owns reading the picture a generation starts from, apart from both generate paths because an image and a model each take one.
 
 - It reads the picture from here, the project, or its `assets/`, and checks its bytes are a picture
-- It carries a project asset's own license origin forward, and refuses `no-provider` while `FRAMEBOARD_COMFYUI_URL` is unset
+- It carries a project asset's own license forward, and a generated picture's from its own source, so a credit owed survives a second generation
 
 ### `src/server/sourcing/doctor.ts`
 
-Owns `image doctor`'s reading, the GPU through `nvidia-smi` and ComfyUI's version and both bundled workflows' files, each tagged with its verb.
+Owns `image doctor`'s reading, the GPU through `nvidia-smi` and ComfyUI's version and the bundled workflows' files, each tagged with its verb.
 
 - It builds setup steps it prints and never runs
 - Its start command passes `--reserve-vram` at a tenth of the card, since Frameboard never starts the server and a run is capped at 90 percent
@@ -39,6 +43,7 @@ Owns talking to a ComfyUI server the developer starts, apart from the providers 
 Owns the workflows a run sends, filling their inputs from placeholders.
 
 - It fills `{{prompt}}`, `{{image}}`, `{{width}}`, `{{height}}`, and `{{seed}}`, a lone number placeholder as a number
-- It refuses `usage` for an image workflow with no `{{prompt}}` or a model one with no `{{image}}`
+- It refuses `usage` for an image workflow with no `{{prompt}}`, a model one with no `{{image}}`, and an image one whose `{{image}}` and `--image` do not match
 - `flux2-klein.json` beside it is the bundled FLUX.2 klein 4B workflow an image run takes without `--workflow`
+- `flux2-klein-reference.json` is the same graph with a picture as its reference, which `--image` runs, and a test holds both to the image files `doctor.ts` lists
 - `pixal3d.json` is the bundled Pixal3D workflow a model run takes, at 100,000 triangles and 2048 px textures, its four sampler seeds all `{{seed}}`

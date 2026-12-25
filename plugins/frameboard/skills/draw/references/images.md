@@ -25,6 +25,8 @@ Add `--credited` only when no public domain image fits, since a CC BY image owes
 - Run `frameboard image doctor --json` to see which keys are set before offering to generate
 - Run `frameboard image generate "<prompt>" --dry-run --json` first and tell the developer the provider and `priceUsd` it answers
 - Run it without `--dry-run` only once the developer agrees to that spend, or asked for a generated image in so many words. A `comfyui` answer at `priceUsd` 0 spends nothing, so generate at once.
+- Pass `--image <picture>` when the developer asks for a variation of a picture they hold, and say in the prompt what changes. It runs on `comfyui` alone, so never offer it on a paid provider.
+- Credit the source picture's creator in the frame when the new image's license file carries `by` under `picture`
 - On `no-provider`, tell the developer which key to set and use a found image meanwhile
 - Never print, log, or write a key, even when a refusal names one as unset
 
