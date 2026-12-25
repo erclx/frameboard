@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test'
+
 import type { CaptureCase, CaptureSection } from '../capture-types'
 
 /** Where a case flagged `evidence: true` writes its committed frames. */
@@ -17,8 +19,20 @@ const HOME_SECTIONS: CaptureSection[] = [
   { name: 'footer', selector: 'footer' },
 ]
 
-/** The version link moves with each release, so every frame paints over it. */
-const MASK = ['[data-version]']
+/** Writes one version into the link, whose width would move with each release. */
+async function pinVersion(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const link = document.querySelector('[data-version]')
+      if (link) link.textContent = 'Version 0.0.0'
+    })
+  })
+}
+
+async function dark(page: Page): Promise<void> {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await pinVersion(page)
+}
 
 export const CASES: CaptureCase[] = [
   {
@@ -27,15 +41,14 @@ export const CASES: CaptureCase[] = [
     route: '/',
     evidence: true,
     sections: HOME_SECTIONS,
-    mask: MASK,
+    setup: pinVersion,
   },
   {
     section: 'home',
     theme: 'dark',
     route: '/',
     sections: HOME_SECTIONS,
-    mask: MASK,
-    setup: (page) => page.emulateMedia({ colorScheme: 'dark' }),
+    setup: dark,
   },
   {
     section: 'dark-hero',
@@ -44,8 +57,7 @@ export const CASES: CaptureCase[] = [
     evidence: true,
     excludeViewports: ['320', '768', '1536'],
     sections: HOME_SECTIONS,
-    mask: MASK,
-    setup: (page) => page.emulateMedia({ colorScheme: 'dark' }),
+    setup: dark,
   },
   {
     section: 'film-open',
@@ -55,8 +67,9 @@ export const CASES: CaptureCase[] = [
     excludeViewports: ['768', '1536'],
     sections: [{ name: 'hero', selector: '#hero' }],
     // The film plays on, so its own picture is painted over.
-    mask: [...MASK, '#hero video'],
+    mask: ['#hero video'],
     setup: async (page) => {
+      await pinVersion(page)
       await page.addInitScript(() => {
         window.addEventListener('load', () => {
           // This case scrolls to the hero alone, and the harness waits on every image.
