@@ -5,8 +5,12 @@ import {
   type LucideIcon,
   Maximize,
   MonitorSpeaker,
+  Moon,
+  Sun,
   X,
 } from 'lucide-react'
+
+import type { Theme } from '@/shared/theme'
 
 import { RotateLabel } from '../device/poses'
 
@@ -23,9 +27,13 @@ interface PresentBarProps {
   name: string
   /** Whether this window is full screen, which the Full screen button shows pressed. */
   fullscreen: boolean
+  /** The board's theme, which the Theme button's icon shows. */
+  theme: Theme
   onPrevious: () => void
   onNext: () => void
   onOverview: () => void
+  /** Switches every slide, as the toolbar's button does. */
+  onTheme: () => void
   onPresenter: () => void
   onFullscreen: () => void
   onLeave: () => void
@@ -50,9 +58,11 @@ export function PresentBar({
   steps,
   name,
   fullscreen,
+  theme,
   onPrevious,
   onNext,
   onOverview,
+  onTheme,
   onPresenter,
   onFullscreen,
   onLeave,
@@ -103,6 +113,11 @@ export function PresentBar({
       <Separator />
       <span className="w-[150px] truncate px-2 text-[#aaa]">{name}</span>
       <Separator />
+      <BarButton
+        label="Theme"
+        icon={theme === 'dark' ? Moon : Sun}
+        onClick={onTheme}
+      />
       <BarButton
         label="Presenter view"
         icon={MonitorSpeaker}

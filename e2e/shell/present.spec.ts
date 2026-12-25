@@ -253,6 +253,36 @@ test.describe('a deck with a transition and a stepped slide', () => {
     await expect(bar(page)).toContainText('3 / 3')
   })
 
+  test('switches the theme from the bar, keeping the slide and its step', async ({
+    page,
+  }) => {
+    const root = arriving(page).contentFrame().locator('html')
+    await open(page)
+    await page.keyboard.press('Shift+P')
+    await page.keyboard.press('ArrowRight')
+    await expect(
+      bar(page).getByRole('img', { name: 'Step 0 of 2' }),
+    ).toBeAttached()
+    await page.keyboard.press('ArrowRight')
+    await expect(step(page, 'one')).toBeVisible()
+    await expect(root).toHaveAttribute('data-theme', 'light')
+
+    await page.mouse.move(200, 200)
+    await page.mouse.move(220, 210)
+    await bar(page).getByRole('button', { name: 'Theme' }).click()
+
+    await expect(root).toHaveAttribute('data-theme', 'dark')
+    await expect(arriving(page)).toHaveAttribute('title', 'about')
+    await expect(step(page, 'one')).toBeVisible()
+    await expect(step(page, 'two')).toBeHidden()
+
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+
+    await expect(arriving(page)).toHaveAttribute('title', 'closing')
+    await expect(root).toHaveAttribute('data-theme', 'dark')
+  })
+
   test("an agent's write to a stepped slide never blanks it, keeps its step, and steps on by key", async ({
     page,
   }) => {
