@@ -244,22 +244,54 @@ test.describe('themes clips', () => {
     expect(playing).toEqual([])
   })
 
-  test('a dark reader sees no clip and no control to play one', async ({
+  // Only a browser fetches a clip, so what each theme downloads is checked here.
+  async function clipsAskedFor(page: Page): Promise<Set<string>> {
+    const files = new Set<string>()
+    await page.route('**/themes/*.mp4', async (route) => {
+      files.add(route.request().url().split('/').at(-1) ?? '')
+      await route.continue()
+    })
+    return files
+  }
+
+  test('a dark reader gets the dark clips alone, and a switch swaps them', async ({
     page,
   }) => {
+    const asked = await clipsAskedFor(page)
     await page.emulateMedia({
       colorScheme: 'dark',
       reducedMotion: 'no-preference',
     })
     await page.goto('/')
-    // The steps turn on as the same script bundle runs, so the clips are wired.
-    await expect(page.locator('[data-walk][data-ready]')).toHaveCount(1)
+    await expect(page.locator('#themes button:visible')).toHaveCount(7)
 
     await page.locator('#themes ul').scrollIntoViewIfNeeded()
 
-    await expect(page.locator('#themes video:visible')).toHaveCount(0)
-    await expect(page.locator('#themes button:visible')).toHaveCount(0)
-    await expect(page.locator('#themes img:visible')).toHaveCount(6)
+    await expect.poll(() => asked.size).toBeGreaterThan(0)
+    expect([...asked].filter((file) => !file.endsWith('-dark.mp4'))).toEqual([])
+
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('button', { name: 'Switch to light theme' })
+      .click()
+
+    await expect
+      .poll(() => [...asked].some((file) => !file.endsWith('-dark.mp4')))
+      .toBe(true)
+  })
+
+  test('a light reader downloads no dark clip', async ({ page }) => {
+    const asked = await clipsAskedFor(page)
+    await page.emulateMedia({
+      colorScheme: 'light',
+      reducedMotion: 'no-preference',
+    })
+    await page.goto('/')
+
+    await page.locator('#themes ul').scrollIntoViewIfNeeded()
+
+    await expect.poll(() => asked.size).toBeGreaterThan(0)
+    expect([...asked].filter((file) => file.endsWith('-dark.mp4'))).toEqual([])
   })
 })
 

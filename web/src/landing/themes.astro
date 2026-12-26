@@ -141,11 +141,13 @@ const THEMES = [
                 sizes="(width < 64rem) 880px, 1184px"
                 loading="lazy"
               />
-              {/* Hidden from a reader as the button beside it names the clip. */}
+              {/* Hidden from a reader as the button beside it names the clip.
+              themes.ts sets the source, so only the shown theme's file loads. */}
               <video
-                class="absolute inset-0 h-full object-cover opacity-0 data-started:opacity-100 dark:hidden"
-                src={`/themes/${theme.stem}.mp4`}
-                width="1440"
+                class="absolute inset-0 size-full object-cover object-top opacity-0 data-started:opacity-100"
+                data-light={`/themes/${theme.stem}.mp4`}
+                data-dark={`/themes/${theme.stem}-dark.mp4`}
+                width={theme.isWide ? 1440 : 1008}
                 height="900"
                 muted
                 loop
