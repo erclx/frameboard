@@ -9,6 +9,22 @@ import { RECORDS } from '@/shared/records/index'
 
 import { cli } from '../../../test/support/cli'
 
+const TOP_TOPICS = ['verbs', 'exitCodes', 'records', 'checks']
+const CONTENT_TOPICS = [
+  'folders',
+  'names',
+  'frameSizes',
+  'layout',
+  'present',
+  'controls',
+  'kits',
+  'components',
+  'images',
+  'models',
+  'assets',
+  'look',
+]
+
 describe('docs', () => {
   let cwd: string
 
@@ -406,34 +422,134 @@ describe('docs', () => {
     expect(records.checkResult?.type).toBe('object')
   })
 
-  describe('without --json', () => {
-    it('prints a heading for every section the description names', async () => {
-      const { stdout, exitCode } = await cli(['docs'], { cwd })
+  describe('by topic', () => {
+    async function topic(name: string) {
+      const run = await cli(['docs', name, '--json'], { cwd })
+      return run.json().data as Record<string, Record<string, unknown>>
+    }
 
-      expect(exitCode).toBe(0)
-      for (const heading of [
-        'Verbs',
-        'Exit codes',
-        'Records',
-        'Content format',
-        'Check rules',
-        'Kits',
-      ]) {
-        expect(stdout).toMatch(new RegExp(`^${heading}$`, 'm'))
-      }
+    async function printed(...argv: string[]) {
+      const run = await cli(['docs', ...argv], { cwd })
+      expect(run.exitCode).toBe(0)
+      return run.stdout
+    }
+
+    it('lists every topic with a line on each when none is named', async () => {
+      const stdout = await printed()
+
+      const listed = [...stdout.matchAll(/^ {2}(\S+) {2,}\S.*\.$/gm)]
+      expect(listed.map(([, name]) => name)).toEqual([
+        ...TOP_TOPICS,
+        ...CONTENT_TOPICS,
+      ])
     })
 
-    it('carries an exit code, a record, a content format line, and a rule id', async () => {
-      const { stdout } = await cli(['docs'], { cwd })
+    it('covers every part of the whole document between its topics', async () => {
+      const { version, contentFormat, ...top } = (await docs()) as Awaited<
+        ReturnType<typeof docs>
+      > & { version: string }
+      const parts = await Promise.all(
+        [...TOP_TOPICS, ...CONTENT_TOPICS].map(topic),
+      )
 
-      expect(stdout).toMatch(/^ {2}server-not-running +3$/m)
-      expect(stdout).toContain('checkResult')
-      expect(stdout).toContain('A frame is any *.html file directly in a page')
-      expect(stdout).toMatch(/^ {2}outside-link {2}error, exact/m)
-      expect(stdout).toContain('A kit is a folder of plain files')
+      expect(version).toMatch(/^\d/)
+      expect(
+        Object.assign({}, ...parts.map((part) => part.contentFormat)),
+      ).toEqual(contentFormat)
+      const { contentFormat: _, ...rest } = Object.assign({}, ...parts)
+      expect(rest).toEqual(top)
+    })
+
+    it.each(TOP_TOPICS)(
+      'prints %s alone under its own key as JSON',
+      async (name) => {
+        expect(Object.keys(await topic(name))).toEqual([name])
+      },
+    )
+
+    it.each(CONTENT_TOPICS.filter((name) => name !== 'frameSizes'))(
+      'prints %s alone under contentFormat as JSON',
+      async (name) => {
+        const data = await topic(name)
+
+        expect(Object.keys(data)).toEqual(['contentFormat'])
+        expect(Object.keys(data.contentFormat ?? {})).toEqual([name])
+      },
+    )
+
+    it('carries the default size beside the frame sizes', async () => {
+      const data = await topic('frameSizes')
+
+      expect(Object.keys(data)).toEqual(['contentFormat'])
+      expect(data.contentFormat).toEqual({
+        frameSizes: expect.objectContaining({
+          phone: { width: 390, height: 844 },
+        }),
+        defaultFrameSize: 'desktop',
+      })
+    })
+
+    it.each([
+      ['folders', 'Folders'],
+      ['layout', 'Layout'],
+      ['present', 'Present'],
+      ['controls', 'Controls'],
+      ['kits', 'Kits'],
+      ['components', 'Components'],
+      ['images', 'Images'],
+      ['models', 'Models'],
+      ['look', 'Look'],
+    ])('prints every line of %s and no other topic', async (name, heading) => {
+      const lines = (await topic(name)).contentFormat?.[name] as string[]
+
+      expect(await printed(name)).toBe(
+        [heading, ...lines.map((line) => `  ${line}`), ''].join('\n'),
+      )
+    })
+
+    it.each([
+      ['exitCodes', 'Exit codes', /^ {2}server-not-running +3$/m],
+      ['records', 'Records', /^ {2}.*checkResult/m],
+      ['checks', 'Check rules', /^ {2}outside-link {2}error, exact/m],
+      ['names', 'Names', /^ {2}Match \^\[A-Za-z0-9\]/m],
+      ['frameSizes', 'Frame sizes', /phone 390 × 844.*defaulting to desktop$/m],
+      ['assets', 'Assets', /^ {2}A frame links files in its own page folder/m],
+    ])('prints %s alone', async (name, heading, line) => {
+      const stdout = await printed(name)
+
+      expect(stdout).toMatch(line)
+      expect(stdout.match(/^\S.*$/gm)).toEqual([heading])
+    })
+
+    it('prints each verb with its flags', async () => {
+      const stdout = await printed('verbs')
+
+      expect(stdout).toMatch(/^Verbs\n/)
       expect(stdout).toContain('frameboard open  ')
       expect(stdout).toContain(
         '--theme <theme>  the theme to capture (one of light, dark, both, default "both")',
+      )
+      expect(stdout).not.toMatch(/^Exit codes$/m)
+    })
+
+    // Claude Code shows about 30,000 characters of a command's output.
+    it.each(CONTENT_TOPICS)(
+      'keeps %s short enough for an agent to see whole',
+      async (name) => {
+        const json = await cli(['docs', name, '--json'], { cwd })
+
+        expect((await printed(name)).length).toBeLessThan(30_000)
+        expect(json.stdout.length).toBeLessThan(30_000)
+      },
+    )
+
+    it('refuses an unknown topic as usage and names the known ones', async () => {
+      const run = await cli(['docs', 'nope', '--json'], { cwd })
+
+      expect(run.exitCode).toBe(2)
+      expect(run.json().error?.code).toBe('usage')
+      expect(run.json().error?.message).toContain(
+        [...TOP_TOPICS, ...CONTENT_TOPICS].join(', '),
       )
     })
   })

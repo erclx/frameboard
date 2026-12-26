@@ -1,4 +1,4 @@
-import { Command, InvalidArgumentError } from 'commander'
+import { Command, Help, InvalidArgumentError } from 'commander'
 
 import { resolveBoard } from '@/server/board/root'
 import { version } from '@/shared/version'
@@ -130,9 +130,7 @@ export function act<O extends Pick<CommonOptions, 'json'>>(
     const options = self.opts<O>()
     const { data, human } = await run(self.args, options, self)
     io.stdout(
-      options.json
-        ? `${JSON.stringify({ ok: true, data }, null, 2)}\n`
-        : `${human}\n`,
+      options.json ? `${JSON.stringify({ ok: true, data })}\n` : `${human}\n`,
     )
   })
 }
@@ -155,6 +153,13 @@ export function createProgram(context: ProgramContext): Command {
     .configureOutput({
       writeOut: io.stdout,
       writeErr: (text) => (json ? undefined : io.stderr(text)),
+    })
+    // Commander leaves a required flag looking like any other in its help.
+    .configureHelp({
+      optionDescription(option) {
+        const description = Help.prototype.optionDescription.call(this, option)
+        return option.mandatory ? `${description} (required)` : description
+      },
     })
 
   // Getters, so only the verbs that read a folder pay to resolve it.

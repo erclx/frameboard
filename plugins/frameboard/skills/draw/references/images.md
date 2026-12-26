@@ -5,7 +5,7 @@ description: How a session finds or generates a photo or picture a frame shows, 
 
 # Images
 
-Read this when a frame needs a photo, an illustration, or any picture you did not draw in HTML and CSS. Take every flag, record, and refusal from the `image` verbs and the `images` block of `frameboard docs --json`, since they describe the installed version.
+Read this when a frame needs a photo, an illustration, or any picture you did not draw in HTML and CSS. Take every flag from the `--help` of each `image` verb, and every record and refusal from `frameboard docs images`, since they describe the installed version.
 
 ## Find before you generate
 

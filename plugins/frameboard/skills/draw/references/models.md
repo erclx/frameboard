@@ -5,7 +5,7 @@ description: When a frame shows a 3D model, finding one on Poly Haven or generat
 
 # Models
 
-Read this when a frame shows a 3D object the developer turns, such as a product on a landing page. Take the element, its script, its attributes, and the capture record from the `models` block of `frameboard docs --json`, since they describe the installed version.
+Read this when a frame shows a 3D object the developer turns, such as a product on a landing page. Take the element, its script, its attributes, and the capture record from `frameboard docs models`, since they describe the installed version.
 
 ## Reach for a model only when it turns
 
@@ -17,7 +17,7 @@ A model costs a script of about 1 MB in the project and a wait on every capture,
 
 ## Find a model before building one
 
-`frameboard model find <query>` searches Poly Haven's 522 public domain models and saves one into the project's `assets/` as a single `.glb` with its license file. Take the ranking and the flags from the `models` block of `frameboard docs --json`.
+`frameboard model find <query>` searches Poly Haven's 522 public domain models and saves one into the project's `assets/` as a single `.glb` with its license file. Take the ranking from `frameboard docs models` and the flags from `frameboard model find --help`.
 
 - Search for an everyday object, since the library is mostly props, furniture, plants, rocks, and industrial parts, with almost no named product such as a phone, a laptop, or a shoe
 - Answer a product search that comes back empty by building the shape from boxes, below, rather than searching again with other words

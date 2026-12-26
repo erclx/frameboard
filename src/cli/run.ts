@@ -28,7 +28,7 @@ export async function runCli(
         data === undefined
           ? { ok: false, error: failure }
           : { ok: false, data, error: failure }
-      io.stdout(`${JSON.stringify(envelope, null, 2)}\n`)
+      io.stdout(`${JSON.stringify(envelope)}\n`)
     } else if (!(error instanceof CommanderError)) {
       io.stderr(`frameboard: ${failure.message}\n`)
     }

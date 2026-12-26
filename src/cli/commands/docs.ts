@@ -1,4 +1,4 @@
-import type { Command } from 'commander'
+import { Argument, type Command } from 'commander'
 import { z } from 'zod'
 
 import { RULES } from '@/server/checks/run'
@@ -7,7 +7,8 @@ import { RECORDS } from '@/shared/records/index'
 import { version } from '@/shared/version'
 
 import { contentFormat } from '../docs/content-format'
-import { type DocsPayload, renderDocs } from '../docs/text'
+import { type DocsPayload, renderTopic, renderTopicList } from '../docs/text'
+import { TOPICS } from '../docs/topics'
 import {
   act,
   addVerb,
@@ -33,10 +34,14 @@ export function registerDocs(program: Command, context: ProgramContext): void {
     addVerb(
       program,
       'docs',
-      'Print the verbs, exit codes, record shapes, content format, and check rules',
+      'List the topics of the docs, print one topic, or print every topic under --json',
+    ).addArgument(
+      new Argument('[topic]', 'the one part to print').choices(
+        TOPICS.map(({ name }) => name),
+      ),
     ),
     context,
-    async () => {
+    async ([name]) => {
       const data: DocsPayload = {
         version,
         verbs: describeVerbs(program),
@@ -50,7 +55,10 @@ export function registerDocs(program: Command, context: ProgramContext): void {
         contentFormat: contentFormat(),
         checks: { rules: RULES },
       }
-      return { data, human: renderDocs(data) }
+      const topic = TOPICS.find((each) => each.name === name)
+      return topic
+        ? { data: topic.part(data), human: renderTopic(topic.name, data) }
+        : { data, human: renderTopicList(version) }
     },
   )
 }

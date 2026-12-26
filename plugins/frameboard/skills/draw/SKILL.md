@@ -9,17 +9,19 @@ A Frameboard board is a folder of projects, pages, and frames, where every frame
 
 ## Read the facts first
 
-- Run `frameboard docs --json` once per session, before the first verb
+- Run `frameboard docs` to list topics and `frameboard docs <topic>` for one
+- Read `folders`, `frameSizes`, `layout`, `look`, and `checks` before any frame
+- When an older CLI refuses a topic as `usage`, run `frameboard docs --json`
 - Read the version note the plugin's session hook prints, mention a mismatch to the developer once, and carry on
 - When `frameboard` is not on PATH, install it with `npm install -g frameboard` rather than running a checkout's `dist/`
-- Take every verb, flag, exit code, record shape, content rule, and check rule from that output rather than from memory, since it describes the installed version
+- Take a verb's flags from `frameboard <verb> --help` and a rule from its topic, never from memory, since both describe the installed version
 - Branch on the `ok` key of each envelope and on the exit code, never on the wording of a message
 
 ## Start or reuse the board
 
 - Run `frameboard serve --json` in the background. It creates a board in a folder that has none, and on a board already served it reports `reused: true` and binds nothing, so a second call is safe.
 - Run `frameboard list --json` to see the projects, pages, and frames before adding any.
-- Run `frameboard project add`, `rename`, or `delete` to manage projects, taking the arguments from `docs`, and reach for the rest of the `project` verbs as below
+- Run `frameboard project add`, `rename`, or `delete` to manage projects, taking the arguments from `--help`, and use the other `project` verbs as below
   - `project title <name> <title>` sets a free display title, and a blank one takes it off. It can move the folder to a name made from the title, so run `list --json` again before using an old path.
   - `project group <name> <folder>` files one under a home folder, and `--clear` takes it out
   - `project archive <name>` moves one to home's Archived section, and `--restore` brings it back
@@ -32,7 +34,7 @@ A Frameboard board is a folder of projects, pages, and frames, where every frame
    - Check the page's frames in that `list` output first, and treat a name already there as an existing frame to claim before you rewrite it, since a write over it lands unclaimed
    - Write the file before placing it, since `frame add` writes an empty skeleton when none exists and the developer watches a blank box until your write lands
 2. Place it with `frameboard frame add <page>/<frame> --json` straight after the write. It places the file as written and touches nothing in it.
-   - Pass the size name nearest the screen the developer described, from the `Frame sizes` block of `frameboard docs`, so it lands at its device width at once
+   - Pass the size name nearest the screen the developer described, from the `frameSizes` topic, so it lands at its device width at once
    - Pass `slide-16-9` or `slide-4-3` for a slide, `og-card` for a link preview card at 1200 × 630, and `linkedin-post` for a LinkedIn post at 1200 × 627
    - Pass `video-landscape` or `video-portrait` for a video scene at 1920 × 1080 or 1080 × 1920
    - A frame with no size hugs its content on both axes, and a size fixes its width alone, so leave the size off a component and let the running server measure it
@@ -44,7 +46,7 @@ A Frameboard board is a folder of projects, pages, and frames, where every frame
 
 ## Tidy the board
 
-When the developer asks to rearrange the board, run the verb for it rather than moving files or editing `layout.json`, and take its arguments from `docs`.
+When the developer asks to rearrange the board, run the verb for it rather than moving files or editing `layout.json`, and take its arguments from `--help`.
 
 - Run `frame hide` when they want a frame out of sight for now, and `frame lock` when they want one kept as it is
 - Run `frame move` to place a frame or carry it to another page, `frame order` when one covers another, and `frame rename`, `frame duplicate`, or `frame delete` when they ask for that
@@ -126,7 +128,7 @@ When the developer says "this", "the selected one", or points at something on th
 - Take one element out with `frameboard remove`, by the same index and hash, rather than rewriting the file around the gap
 - Treat `editable: false` in the inspect result as a frame `edit` refuses at every index, then rewrite the file instead of trying other indices
 - Inspect again after any rewrite, since indices follow document order and an old one can point at a different element
-- Read the `edit` entry of `frameboard docs` for its refusals, `stale-address` among them, then inspect again and redo the edit
+- Read `frameboard docs exitCodes` for the refusals `edit` makes, `stale-address` among them, then inspect again and redo the edit
 - Rewrite a whole frame only when the change reshapes it, and keep every value the developer set by hand.
 - A `style` attribute outranks every rule, and may hold a value the developer set by hand, so read it before changing a rule the element matches. With a server running, `check` warns as `outranked` when your write changed such a rule.
 

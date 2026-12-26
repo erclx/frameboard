@@ -13,7 +13,7 @@ It also rewrites a frame the developer edited by hand, or one another session ho
 
 ## Must
 
-- Every verb, flag, record shape, and rule comes from `frameboard docs` at run time, and no file in the skill restates them
+- Every verb, flag, record shape, and rule comes from `frameboard docs` or a verb's `--help` at run time, and no file in the skill restates them
 - A frame is written, placed, checked with a server up, and captured in both themes before it is handed back
 - A frame is claimed before a rewrite, and a value the developer set by hand survives the agent's change
 - The core loop stays in the body, and each feature past it sits in its own reference the body names with its trigger
@@ -26,7 +26,7 @@ It also rewrites a frame the developer edited by hand, or one another session ho
 
 ## Out of scope
 
-- The facts themselves, which `frameboard docs` prints from the code the verbs run on
+- The facts themselves, which `frameboard docs` and each verb's `--help` print from the code the verbs run on
 - Copying a page from a live site step by step, which `references/lift.md` owns
 - Presenting a page, which `references/slides.md` owns
 - Running images and models on the developer's own ComfyUI server, which `references/generate.md` owns

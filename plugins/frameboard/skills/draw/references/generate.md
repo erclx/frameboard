@@ -5,7 +5,7 @@ description: How a session gets images and 3D models running on the developer's 
 
 # Generate
 
-Read this when the developer asks to set up local generation, or a picture or a model should be made on their own ComfyUI server. Take every flag, record, and refusal from the `image` and `model` verbs and the `images` and `models` blocks of `frameboard docs --json`, since they describe the installed version.
+Read this when the developer asks to set up local generation, or a picture or a model should be made on their own ComfyUI server. Take every flag from the `--help` of each `image` and `model` verb, and every record and refusal from `frameboard docs images` and `frameboard docs models`, since they describe the installed version.
 
 ## Set the server up
 

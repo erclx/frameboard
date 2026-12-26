@@ -5,7 +5,7 @@ description: When a project keeps its accepted frames in a tracked folder, how r
 
 # Record
 
-Read this when a project keeps accepted frames in a folder its repository tracks, or the developer asks for a design record. Take the flags and refusals from the `references sync` entry of `frameboard docs --json`, since they describe the installed version.
+Read this when a project keeps accepted frames in a folder its repository tracks, or the developer asks for a design record. Take the flags and refusals from `frameboard references sync --help`, since they describe the installed version.
 
 ## Sync the folder
 
@@ -16,7 +16,7 @@ Read this when a project keeps accepted frames in a folder its repository tracks
 2. Look at what the folder holds before the first sync, since the run removes every file it did not write below the folder's first level.
 3. Run the sync, then look at the images it wrote.
 
-Render every PNG again after a token sheet or a kit changes, through the flag `docs` names, since a plain sync keeps the PNG of a frame that held still.
+Render every PNG again after a token sheet or a kit changes, through the flag that `--help` names, since a plain sync keeps the PNG of a frame that held still.
 
 ## Reach for capture instead
 

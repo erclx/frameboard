@@ -67,6 +67,7 @@ printf '%s\n' '<!doctype html><html><head><title>Hero</title></head><body style=
 
 node "$cli" check --json >check.json
 test "$(field check.json findings.length)" = "0"
-node "$cli" list --json | grep -q '"ref": "untitled/home/hero"'
+node "$cli" list --json >list.json
+test "$(field list.json 'projects[0].pages.find((page) => page.name === "home").frames[0].ref')" = "untitled/home/hero"
 
 echo "smoke-cli: ok"
