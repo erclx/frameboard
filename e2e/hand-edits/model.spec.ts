@@ -28,9 +28,9 @@ const SCRIPT =
   '<script type="module" src="../assets/model-viewer.min.js"></script>'
 
 /**
- * How long a fresh viewer gets to draw. With no GPU, Chromium draws WebGL in
- * software, and one core takes about 6 s to light and compile the first model,
- * holding the frame's thread, and the bridge's replies, until it is done.
+ * How long a fresh viewer gets to draw. With no GPU, one core takes about 6 s to
+ * light and compile a model in software, holding the frame's thread and, since
+ * this browser gives a frame no process of its own, the board's too.
  */
 const DRAW = { timeout: 20_000 }
 
@@ -273,7 +273,8 @@ test.describe('a 3D model placed by hand', () => {
 
     for (const before of steps.slice(0, -1).toReversed()) {
       await undo(page)
-      await expect.poll(read).toBe(before)
+      // An undo pressed while the last one's reload draws waits for that draw.
+      await expect.poll(read, DRAW).toBe(before)
     }
   })
 })
