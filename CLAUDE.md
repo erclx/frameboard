@@ -32,6 +32,5 @@ The design records the board UI is built against.
 - `canon/DESIGN.md`: visual intent, pointing at the stylesheet that holds the values
 - `web/canon/DESIGN.md`: the landing page's visual intent, which a change under `web/` reads in place of `canon/DESIGN.md`
 - `canon/drive/`: the drive basics script every app drive runs first, indexed in `canon/drive/index.md`
-- `canon/design/foundations/`: the chrome tokens, parts, colors, and logo as light and dark PNGs beside their frame HTML, captured by `bun run design:sync` from `.canon/board`
 - `canon/figma/`: Figma's documented canvas behavior per domain, each quote linked and dated beside Frameboard's, which a canvas gesture change reads first
 - `e2e/evidence/`: each surface's shipped look, which every capture run records again
