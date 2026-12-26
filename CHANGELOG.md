@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.79.0](https://github.com/erclx/frameboard/compare/v0.78.0...v0.79.0) (2026-12-26)
+
+
+### Features
+
+* **landing:** play dusk clips in dark and show dusk in the film ([#651](https://github.com/erclx/frameboard/issues/651)) ([b36289d](https://github.com/erclx/frameboard/commit/b36289d33d10c2f3437a85e75317d35035206bee))
+
 ## [0.78.0](https://github.com/erclx/frameboard/compare/v0.77.0...v0.78.0) (2026-12-26)
 
 
