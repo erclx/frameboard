@@ -5,7 +5,7 @@ description: How a session reuses a project's components, writes a main with its
 
 # Components
 
-Read this before drawing a part the project may already hold as a component, such as a button or a card, and when the developer asks to make one. Take every path, verb, and refusal from `frameboard docs components`, since it describes the installed version.
+Read this before drawing a part the project may already hold as a component, such as a button or a card, and when the developer asks to make one. Take the paths and verbs from `frameboard docs components`, and each verb's flags and refusals from its `--help`, since they describe the installed version.
 
 ## Reuse a listed component first
 
