@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.78.0](https://github.com/erclx/frameboard/compare/v0.77.0...v0.78.0) (2026-12-26)
+
+
+### Features
+
+* **cli:** read docs by topic and print JSON on one line ([#649](https://github.com/erclx/frameboard/issues/649)) ([54712f8](https://github.com/erclx/frameboard/commit/54712f89e2cf3d8e87415fefaa8ad4361b27367d))
+* **landing:** rebuild the page to the day and dusk design ([#647](https://github.com/erclx/frameboard/issues/647)) ([97eaf5d](https://github.com/erclx/frameboard/commit/97eaf5d607653d87c0743bba382a6ebe7c0e8d0b))
+* **present:** add a theme button and stop notes moving the board ([#644](https://github.com/erclx/frameboard/issues/644)) ([be0dcca](https://github.com/erclx/frameboard/commit/be0dcca438e5da84e91bfa15323d94250142895d))
+* **sections:** select several sections and act on them together ([#646](https://github.com/erclx/frameboard/issues/646)) ([ea7fef8](https://github.com/erclx/frameboard/commit/ea7fef8aa522fffe5d29915bb2caa83ad74e07aa))
+
+
+### Bug Fixes
+
+* **board:** keep renamed pages loaded and undo the change being saved ([#643](https://github.com/erclx/frameboard/issues/643)) ([5f790d0](https://github.com/erclx/frameboard/commit/5f790d0fdc5166f69dcd4492890ebf37e4ac53a4))
+
 ## [0.77.0](https://github.com/erclx/frameboard/compare/v0.76.1...v0.77.0) (2026-12-25)
 
 
