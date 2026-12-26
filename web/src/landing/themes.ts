@@ -17,9 +17,9 @@ interface Clip {
 }
 
 /**
- * Plays each `#themes` clip over its still while half of it shows. The clips
- * were filmed in light, so a dark page keeps the stills. The controls ship
- * hidden, so a page with no scripts shows no dead one.
+ * Plays each `#themes` clip over its still while half of it shows, in the
+ * page's theme. Only that theme's file loads until the reader switches. The
+ * controls ship hidden, so a page with no scripts shows no dead one.
  */
 export function wireThemes(root: ParentNode = document): void {
   const section = root.querySelector<HTMLButtonElement>(
@@ -36,7 +36,6 @@ export function wireThemes(root: ParentNode = document): void {
   })
   if (!section || clips.length === 0) return
   let held = prefersReducedMotion()
-  let dark = false
 
   const label = (clip: Clip, playing: boolean): void => {
     clip.button.setAttribute('aria-pressed', String(!playing))
@@ -48,9 +47,7 @@ export function wireThemes(root: ParentNode = document): void {
 
   const render = (clip: Clip): void => {
     const wanted =
-      !dark &&
-      clip.inView &&
-      (clip.choice === 'on' || (clip.choice === 'auto' && !held))
+      clip.inView && (clip.choice === 'on' || (clip.choice === 'auto' && !held))
     if (wanted && clip.video.paused) {
       // iOS Low Power Mode refuses play and leaves the still, so offer play.
       clip.video.play().catch(() => {
@@ -103,16 +100,27 @@ export function wireThemes(root: ParentNode = document): void {
   for (const clip of clips) observer.observe(clip.video)
 
   const followTheme = (): void => {
-    dark = currentTheme() === 'dark'
-    section.hidden = dark
+    const theme = currentTheme()
     for (const clip of clips) {
-      clip.button.hidden = dark
+      showTheme(clip.video, theme)
       render(clip)
     }
   }
   onThemeChange(followTheme)
   followTheme()
   renderSection()
+  section.hidden = false
+  for (const clip of clips) clip.button.hidden = false
+}
+
+/** Points a video at one theme's file, back on its still until that file plays. */
+function showTheme(video: HTMLVideoElement, theme: 'light' | 'dark'): void {
+  const src = video.dataset[theme]
+  // Setting the same address again would restart a playing clip.
+  if (!src || video.getAttribute('src') === src) return
+  video.pause()
+  delete video.dataset.started
+  video.src = src
 }
 
 function prefersReducedMotion(): boolean {

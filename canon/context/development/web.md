@@ -28,7 +28,8 @@ Owns the page's sections, each an Astro file beside the script it runs and that 
 - `latest-version.ts` reads the release marked latest as the page builds, the one the installer links serve. A refused or unanswered read drops the number and never fails the build.
 - `deploy.yml` passes a token to that read, and a build without one shares GitHub's hourly limit for its address
 - `themed-picture.astro` writes one source per theme, and `nav.ts` points the source at a stored theme. A reader whose stored theme differs from the system's downloads both.
-- `themes.ts` plays the gallery clips in light alone, since every clip was filmed in light, and a dark page keeps the stills
+- `themes.ts` points each gallery clip at the shown theme's file in `web/public/themes/`, so the other theme's file loads only on a switch
+- A clip crops from its top center, to the middle 80% of its width on a tablet, so what it shows has to sit inside that and above the fade
 
 ### `web/src/styles/global.css`
 

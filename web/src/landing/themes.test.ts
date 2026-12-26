@@ -15,7 +15,7 @@ function renderThemes(): HTMLElement {
         (stem) => `
         <div data-shot>
           <img alt="${stem} still" />
-          <video id="${stem}" muted loop playsinline preload="none"></video>
+          <video id="${stem}" data-light="/themes/${stem}.mp4" data-dark="/themes/${stem}-dark.mp4" muted loop playsinline preload="none"></video>
           <button type="button" hidden aria-pressed="true" aria-label="Play the ${stem} clip" data-clip="the ${stem} clip"></button>
         </div>`,
       ).join('')}
@@ -313,51 +313,115 @@ describe('the still under a clip', () => {
   })
 })
 
-describe('in dark', () => {
-  function controls(): HTMLElement[] {
-    return screen.queryAllByRole('button')
+describe('the theme shown', () => {
+  function switchTo(theme: 'light' | 'dark'): void {
+    document.documentElement.setAttribute('data-theme', theme)
   }
 
-  it('plays no clip and offers no control to a stored dark reader', () => {
-    document.documentElement.setAttribute('data-theme', 'dark')
+  it('plays the light clip to a light reader', () => {
     wireThemes(renderThemes())
 
     observer().show('slides', 1)
 
-    expect(playing()).toEqual([])
-    expect(controls()).toEqual([])
+    expect(playing()).toEqual(['slides'])
+    expect(clip('slides')).toHaveAttribute('src', '/themes/slides.mp4')
   })
 
-  it('plays no clip and offers no control to a dark system reader', () => {
+  it('plays the dark clip to a stored dark reader', () => {
+    switchTo('dark')
+    wireThemes(renderThemes())
+
+    observer().show('slides', 1)
+
+    expect(playing()).toEqual(['slides'])
+    expect(clip('slides')).toHaveAttribute('src', '/themes/slides-dark.mp4')
+  })
+
+  it('plays the dark clip to a dark system reader', () => {
     stubSystem({ dark: true })
     wireThemes(renderThemes())
 
     observer().show('slides', 1)
 
-    expect(playing()).toEqual([])
-    expect(controls()).toEqual([])
+    expect(playing()).toEqual(['slides'])
+    expect(clip('slides')).toHaveAttribute('src', '/themes/slides-dark.mp4')
   })
 
-  it('stops the clips and takes the controls away on a switch to dark', async () => {
+  it('offers the section pause and each clip button in dark', () => {
+    switchTo('dark')
     wireThemes(renderThemes())
-    observer().show('slides', 1)
 
-    document.documentElement.setAttribute('data-theme', 'dark')
-
-    await waitFor(() => expect(controls()).toEqual([]))
-    expect(playing()).toEqual([])
-  })
-
-  it('brings the clips and the controls back on a switch to light', async () => {
-    document.documentElement.setAttribute('data-theme', 'dark')
-    wireThemes(renderThemes())
-    observer().show('slides', 1)
-
-    document.documentElement.setAttribute('data-theme', 'light')
-
-    await waitFor(() => expect(playing()).toEqual(['slides']))
     expect(screen.getByRole('button', { name: 'Pause clips' })).toBeVisible()
-    expect(clipButton('devices')).toBeVisible()
+    expect(clipButton('slides')).toBeVisible()
+  })
+
+  it('swaps a playing clip for the other theme and keeps it playing', async () => {
+    wireThemes(renderThemes())
+    observer().show('slides', 1)
+
+    switchTo('dark')
+
+    await waitFor(() =>
+      expect(clip('slides')).toHaveAttribute('src', '/themes/slides-dark.mp4'),
+    )
+    expect(playing()).toEqual(['slides'])
+    expect(clipButton('slides')).toHaveAccessibleName('Pause the slides clip')
+  })
+
+  it('swaps back on a switch to light', async () => {
+    switchTo('dark')
+    wireThemes(renderThemes())
+    observer().show('slides', 1)
+
+    switchTo('light')
+
+    await waitFor(() =>
+      expect(clip('slides')).toHaveAttribute('src', '/themes/slides.mp4'),
+    )
+    expect(playing()).toEqual(['slides'])
+  })
+
+  it('keeps a clip paused by hand paused across a switch', async () => {
+    const user = userEvent.setup()
+    wireThemes(renderThemes())
+    observer().show('slides', 1)
+    observer().show('devices', 1)
+    await user.click(clipButton('slides'))
+
+    switchTo('dark')
+
+    await waitFor(() =>
+      expect(clip('slides')).toHaveAttribute('src', '/themes/slides-dark.mp4'),
+    )
+    expect(playing()).toEqual(['devices'])
+    expect(clipButton('slides')).toHaveAccessibleName('Play the slides clip')
+  })
+
+  it('keeps the section pause across a switch', async () => {
+    const user = userEvent.setup()
+    wireThemes(renderThemes())
+    observer().show('slides', 1)
+    await user.click(screen.getByRole('button', { name: 'Pause clips' }))
+
+    switchTo('dark')
+
+    await waitFor(() =>
+      expect(clip('slides')).toHaveAttribute('src', '/themes/slides-dark.mp4'),
+    )
+    expect(playing()).toEqual([])
+    expect(screen.getByRole('button', { name: 'Play clips' })).toBeVisible()
+  })
+
+  it('brings the still back until the other clip has a picture to show', async () => {
+    wireThemes(renderThemes())
+    observer().show('slides', 1)
+    clip('slides').dispatchEvent(new Event('playing'))
+
+    switchTo('dark')
+
+    await waitFor(() =>
+      expect(clip('slides')).not.toHaveAttribute('data-started'),
+    )
   })
 
   it('follows the system theme as it turns dark', () => {
@@ -367,7 +431,29 @@ describe('in dark', () => {
     stubSystem({ dark: true })
     for (const listener of systemThemeListeners) listener()
 
+    expect(playing()).toEqual(['slides'])
+    expect(clip('slides')).toHaveAttribute('src', '/themes/slides-dark.mp4')
+  })
+
+  it('leaves a started clip alone as the system turns under a stored theme', () => {
+    switchTo('light')
+    wireThemes(renderThemes())
+    observer().show('slides', 1)
+    clip('slides').dispatchEvent(new Event('playing'))
+
+    stubSystem({ dark: true })
+    for (const listener of systemThemeListeners) listener()
+
+    expect(clip('slides')).toHaveAttribute('src', '/themes/slides.mp4')
+    expect(clip('slides')).toHaveAttribute('data-started')
+  })
+
+  it('starts no dark clip under reduced motion', () => {
+    stubSystem({ reduce: true, dark: true })
+    wireThemes(renderThemes())
+
+    observer().show('slides', 1)
+
     expect(playing()).toEqual([])
-    expect(controls()).toEqual([])
   })
 })
