@@ -224,6 +224,7 @@ jobs:
     if: always() && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: write
       issues: write
     steps:
@@ -238,3 +239,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: bash scripts/check-release-installers.sh
+
+      # The landing page names the latest release as it builds, and a release
+      # changes nothing under web/, so only a dispatch refreshes it. A refused
+      # dispatch leaves the line one release behind, which fails no release.
+      - name: Refresh the Landing Page
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run deploy.yml --ref main

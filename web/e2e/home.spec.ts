@@ -31,74 +31,191 @@ test('the footer theme button switches the page and the nav label follows', asyn
   ).toBeVisible()
 })
 
-test.describe('hero picture', () => {
-  const heroPicture = (page: Page) =>
-    expect.poll(() =>
-      page
-        .locator('#hero img')
-        // Chromium reports an empty currentSrc while a swapped picture loads, so this polls past it.
-        .evaluate((img: HTMLImageElement) =>
-          img.currentSrc.replace(location.origin, ''),
-        ),
+test.describe('pictures by theme', () => {
+  // Each dark file is named dark or dusk, and each light one light or day.
+  async function picturesShown(page: Page): Promise<string[]> {
+    return page.locator('picture img').evaluateAll((images) =>
+      images.map((image) => {
+        if (!(image instanceof HTMLImageElement)) return 'not an image'
+        image.loading = 'eager'
+        const file = image.currentSrc.split('/').at(-1) ?? ''
+        if (/^(.*-)?(dark|dusk)\./.test(file)) return 'dark'
+        if (/^(.*-)?(light|day)\./.test(file)) return 'light'
+        return file
+      }),
+    )
+  }
+
+  const PICTURES = 15
+  const CASES = [
+    { name: 'a light system', system: 'light', stored: null, shows: 'light' },
+    { name: 'a dark system', system: 'dark', stored: null, shows: 'dark' },
+    {
+      name: 'a stored dark choice on a light system',
+      system: 'light',
+      stored: 'dark',
+      shows: 'dark',
+    },
+    {
+      name: 'a stored light choice on a dark system',
+      system: 'dark',
+      stored: 'light',
+      shows: 'light',
+    },
+  ] as const
+
+  for (const { name, system, stored, shows } of CASES) {
+    test(`${name} gets every photo and still in ${shows}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: system })
+      await page.addInitScript((theme) => {
+        if (theme) localStorage.setItem('theme', theme)
+      }, stored)
+
+      await page.goto('/')
+
+      await expect
+        .poll(() => picturesShown(page))
+        .toEqual(Array.from({ length: PICTURES }, () => shows))
+    })
+  }
+
+  test('a dark reader downloads no light picture', async ({ page }) => {
+    const light: string[] = []
+    page.on('request', (request) => {
+      const file = request.url().split('/').at(-1) ?? ''
+      if (/^(.*-)?(light|day)\..*webp$/.test(file)) light.push(file)
+    })
+    await page.emulateMedia({ colorScheme: 'dark' })
+
+    await page.goto('/', { waitUntil: 'networkidle' })
+
+    expect(light).toEqual([])
+  })
+})
+
+test.describe('the film', () => {
+  test('opens at 16:9 with Close above it, and Escape brings the picture back', async ({
+    page,
+  }) => {
+    // Tall enough for the film, Close, and the bar at once.
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/')
+    const picture = page.locator('#hero [data-film] img')
+    await expect(picture).toBeVisible()
+
+    await page.getByRole('link', { name: 'Watch the film' }).first().click()
+
+    const film = page.locator('#hero video')
+    const close = page.getByRole('button', { name: 'Close' })
+    await expect(film).toBeInViewport({ ratio: 1 })
+    await expect(close).toBeInViewport({ ratio: 1 })
+    const [filmBox, closeBox, barBox] = await Promise.all([
+      film.boundingBox(),
+      close.boundingBox(),
+      page.locator('[data-bar]').boundingBox(),
+    ])
+    if (!filmBox || !closeBox || !barBox) throw new Error('no box to measure')
+    expect(filmBox.width / filmBox.height).toBeCloseTo(16 / 9, 2)
+    expect(closeBox.y + closeBox.height).toBeLessThanOrEqual(filmBox.y)
+    expect(closeBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height)
+
+    await page.keyboard.press('Escape')
+
+    await expect(film).toHaveCount(0)
+    await expect(picture).toBeVisible()
+  })
+})
+
+test.describe('the command', () => {
+  test('a press on its words copies it', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.goto('/')
+
+    await page.locator('#hero [data-copy] code').click()
+
+    await expect(
+      page.locator('#hero').getByRole('button', { name: 'Copied' }),
+    ).toBeVisible()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      'npx frameboard serve',
+    )
+  })
+
+  // Only a real pointer drags out a selection, which a copy must not clear.
+  test('a drag across its words selects them and copies nothing', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const box = await page.locator('#hero [data-copy] code').boundingBox()
+    if (!box) throw new Error('the command has no box')
+    const y = box.y + box.height / 2
+
+    await page.mouse.move(box.x + 1, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, y, { steps: 5 })
+    await page.mouse.up()
+
+    expect(
+      await page.evaluate(() => window.getSelection()?.toString()),
+    ).toMatch(/^npx \w+/)
+    await expect(page.locator('#hero [data-copy]')).toHaveAttribute(
+      'data-state',
+      'ready',
+    )
+  })
+
+  test('a press on words already selected copies them', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.goto('/')
+    const words = page.locator('#hero [data-copy] code')
+    await words.evaluate((node) =>
+      window.getSelection()?.selectAllChildren(node),
     )
 
-  test('a dark reader with motion gets the dark loop', async ({ page }) => {
-    await page.emulateMedia({
-      colorScheme: 'dark',
-      reducedMotion: 'no-preference',
-    })
+    await words.click()
 
-    await page.goto('/')
-
-    await heroPicture(page).toBe('/hero-loop-dark.webp')
+    await expect(
+      page.locator('#hero').getByRole('button', { name: 'Copied' }),
+    ).toBeVisible()
   })
+})
 
-  test('a light reader with motion gets the light loop', async ({ page }) => {
-    await page.emulateMedia({
-      colorScheme: 'light',
-      reducedMotion: 'no-preference',
-    })
+test('the download section links the changelog under the version it serves', async ({
+  page,
+}) => {
+  await page.goto('/')
 
-    await page.goto('/')
+  // The number drops when GitHub refuses the build's read.
+  await expect(
+    page
+      .locator('#close')
+      .getByRole('link', { name: /^(Version \d+\.\d+\.\d+|Changelog)$/ }),
+  ).toHaveAttribute(
+    'href',
+    'https://github.com/erclx/frameboard/blob/main/CHANGELOG.md',
+  )
+})
 
-    await heroPicture(page).toBe('/hero-loop.webp')
+test('with scripts off the page shows its content and no dead control', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    javaScriptEnabled: false,
   })
+  const page = await context.newPage()
 
-  test('a dark reduced-motion reader gets the dark still', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await page.goto('/')
 
-    await page.goto('/')
-
-    await heroPicture(page).toBe('/hero-still-dark.png')
-  })
-
-  test('a light reduced-motion reader gets the light still', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
-
-    await page.goto('/')
-
-    await heroPicture(page).toBe('/hero-still.png')
-  })
-
-  // jsdom selects no source, so only a browser shows a matching source beating the pause.
-  test('pause holds a dark reader on the dark still and play brings the loop back', async ({
-    page,
-  }) => {
-    await page.emulateMedia({
-      colorScheme: 'dark',
-      reducedMotion: 'no-preference',
-    })
-    await page.goto('/')
-    await heroPicture(page).toBe('/hero-loop-dark.webp')
-
-    await page.getByRole('button', { name: 'Pause', exact: true }).click()
-    await heroPicture(page).toBe('/hero-still-dark.png')
-
-    await page.getByRole('button', { name: 'Play', exact: true }).click()
-    await heroPicture(page).toBe('/hero-loop-dark.webp')
-  })
+  await expect(page.locator('#hero [data-film] img')).toBeVisible()
+  await expect(page.locator('#walkthrough li p:visible')).toHaveCount(6)
+  await expect(page.locator('[data-installers] a:visible')).toHaveCount(5)
+  await expect(page.locator('button:enabled:visible')).toHaveCount(0)
+  await context.close()
 })
 
 test.describe('themes clips', () => {
@@ -125,6 +242,24 @@ test.describe('themes clips', () => {
         videos.filter((video) => !video.paused).map((video) => video.src),
       )
     expect(playing).toEqual([])
+  })
+
+  test('a dark reader sees no clip and no control to play one', async ({
+    page,
+  }) => {
+    await page.emulateMedia({
+      colorScheme: 'dark',
+      reducedMotion: 'no-preference',
+    })
+    await page.goto('/')
+    // The steps turn on as the same script bundle runs, so the clips are wired.
+    await expect(page.locator('[data-walk][data-ready]')).toHaveCount(1)
+
+    await page.locator('#themes ul').scrollIntoViewIfNeeded()
+
+    await expect(page.locator('#themes video:visible')).toHaveCount(0)
+    await expect(page.locator('#themes button:visible')).toHaveCount(0)
+    await expect(page.locator('#themes img:visible')).toHaveCount(6)
   })
 })
 
@@ -244,30 +379,8 @@ test.describe('stored theme', () => {
 
     await expect(page.locator('body')).toHaveCSS(
       'background-color',
-      'rgb(31, 31, 31)',
+      'rgb(13, 13, 14)',
     )
-  })
-
-  test('a stored dark choice on a light system gets the dark hero loop', async ({
-    page,
-  }) => {
-    await page.emulateMedia({
-      colorScheme: 'light',
-      reducedMotion: 'no-preference',
-    })
-    await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
-
-    await page.goto('/')
-
-    await expect
-      .poll(() =>
-        page
-          .locator('#hero img')
-          .evaluate((img: HTMLImageElement) =>
-            img.currentSrc.replace(location.origin, ''),
-          ),
-      )
-      .toBe('/hero-loop-dark.webp')
   })
 })
 

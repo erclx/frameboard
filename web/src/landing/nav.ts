@@ -33,7 +33,22 @@ export function wireThemeButtons(
   for (const button of buttons) button.addEventListener('click', toggle)
 }
 
-/** Draws the bar's bottom line once the page has scrolled at all. */
+/** Calls back each time the theme on screen may have changed. */
+export function onThemeChange(
+  callback: () => void,
+  root: HTMLElement = document.documentElement,
+): void {
+  new MutationObserver(callback).observe(root, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  })
+  matchMedia('(prefers-color-scheme: dark)').addEventListener(
+    'change',
+    callback,
+  )
+}
+
+/** Fills the bar and draws its bottom line once the page has scrolled at all. */
 export function wireBarLine(bar: HTMLElement): void {
   const edge = (): void => {
     bar.toggleAttribute('data-scrolled', window.scrollY > 0)
@@ -42,7 +57,10 @@ export function wireBarLine(bar: HTMLElement): void {
   edge()
 }
 
-function currentTheme(root: HTMLElement): Theme {
+/** The theme on screen, a stored choice beating the system's. */
+export function currentTheme(
+  root: HTMLElement = document.documentElement,
+): Theme {
   const stored = storedTheme(root)
   if (stored) return stored
   return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'

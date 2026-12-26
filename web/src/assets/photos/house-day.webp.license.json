@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "origin": "generated",
+  "provider": "comfyui",
+  "model": "flux-2-klein-4b-fp8",
+  "prompt": "Light redraw at denoise 0.25, 8 steps, from the enlarged cliff-house.webp",
+  "reference": "cliff-house.png",
+  "width": 2880,
+  "height": 1648,
+  "priceUsd": 0,
+  "seed": 77,
+  "savedAt": "2026-12-25T13:18:00.000Z",
+  "edited": "Enlarged from the original, then one overall color correction toward it"
+}

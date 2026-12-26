@@ -1,16 +1,23 @@
+---
+import Check from '../assets/icons/check.svg'
+import Copy from '../assets/icons/copy.svg'
+---
+
+{/* data-state arrives with the script, so the hand cursor and the button's room wait for it. */}
 <div
-  class="inline-flex items-center gap-4 rounded-lg bg-accent px-4 py-3.5 font-mono text-[14px] text-on-accent min-[361px]:gap-[18px] min-[361px]:px-[18px] min-[361px]:text-[16px]"
+  class="command group data-state:cursor-pointer data-state:pr-2 max-sm:w-full max-sm:max-w-[300px] max-sm:justify-between"
   data-copy
 >
-  <code class="font-mono whitespace-nowrap select-all">
-    npx frameboard serve
-  </code>
+  <code class="font-sans">npx frameboard serve</code>
   <button
-    class="cursor-pointer border-0 bg-transparent p-0 font-sans text-[13px] text-on-accent underline-offset-3 hover:underline focus-visible:underline focus-visible:outline-on-accent"
+    class="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 font-sans text-[14px] font-[550] text-inherit opacity-70 transition-[background-color,opacity] duration-150 group-hover:bg-bg/18 group-hover:opacity-100 focus-visible:rounded-lg focus-visible:opacity-100 focus-visible:outline-offset-0 focus-visible:outline-current group-data-[state=copied]:opacity-100 group-data-[state=manual]:px-2.5 group-data-[state=manual]:opacity-100 motion-reduce:transition-none"
     type="button"
+    aria-label="Copy the command"
     hidden
   >
-    Copy
+    <Copy class="hidden group-data-[state=ready]:block" aria-hidden="true" />
+    <Check class="hidden group-data-[state=copied]:block" aria-hidden="true" />
+    <span data-copy-key></span>
   </button>
   <span class="sr-only" role="status"></span>
 </div>

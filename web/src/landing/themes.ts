@@ -1,3 +1,5 @@
+import { currentTheme, onThemeChange } from './nav'
+
 /** A clip starts once this share of it shows, and stops below it. */
 const IN_VIEW = 0.5
 
@@ -15,20 +17,26 @@ interface Clip {
 }
 
 /**
- * Plays each `#themes` clip while half of it shows, the section starting held
- * under reduced motion. The controls ship hidden or disabled, so a page with no
- * scripts shows posters and no dead control.
+ * Plays each `#themes` clip over its still while half of it shows. The clips
+ * were filmed in light, so a dark page keeps the stills. The controls ship
+ * hidden, so a page with no scripts shows no dead one.
  */
 export function wireThemes(root: ParentNode = document): void {
-  const section = root.querySelector<HTMLButtonElement>('#themes .pause')
+  const section = root.querySelector<HTMLButtonElement>(
+    '#themes [data-pause-clips]',
+  )
   const clips: Clip[] = [
-    ...root.querySelectorAll<HTMLButtonElement>('#themes [data-clip]'),
-  ].flatMap((button) => {
-    const video = button.querySelector('video')
-    return video ? [{ button, video, inView: false, choice: 'auto' }] : []
+    ...root.querySelectorAll<HTMLElement>('#themes [data-shot]'),
+  ].flatMap((shot) => {
+    const button = shot.querySelector<HTMLButtonElement>('[data-clip]')
+    const video = shot.querySelector('video')
+    return button && video
+      ? [{ button, video, inView: false, choice: 'auto' }]
+      : []
   })
   if (!section || clips.length === 0) return
   let held = prefersReducedMotion()
+  let dark = false
 
   const label = (clip: Clip, playing: boolean): void => {
     clip.button.setAttribute('aria-pressed', String(!playing))
@@ -40,9 +48,11 @@ export function wireThemes(root: ParentNode = document): void {
 
   const render = (clip: Clip): void => {
     const wanted =
-      clip.inView && (clip.choice === 'on' || (clip.choice === 'auto' && !held))
+      !dark &&
+      clip.inView &&
+      (clip.choice === 'on' || (clip.choice === 'auto' && !held))
     if (wanted && clip.video.paused) {
-      // iOS Low Power Mode refuses play and leaves the poster, so offer play.
+      // iOS Low Power Mode refuses play and leaves the still, so offer play.
       clip.video.play().catch(() => {
         if (clip.video.paused) label(clip, false)
       })
@@ -67,7 +77,9 @@ export function wireThemes(root: ParentNode = document): void {
   })
 
   for (const clip of clips) {
-    clip.button.disabled = false
+    clip.video.addEventListener('playing', () => {
+      clip.video.dataset.started = ''
+    })
     clip.button.addEventListener('click', () => {
       clip.choice = clip.video.paused ? 'on' : 'off'
       render(clip)
@@ -90,7 +102,16 @@ export function wireThemes(root: ParentNode = document): void {
   )
   for (const clip of clips) observer.observe(clip.video)
 
-  section.hidden = false
+  const followTheme = (): void => {
+    dark = currentTheme() === 'dark'
+    section.hidden = dark
+    for (const clip of clips) {
+      clip.button.hidden = dark
+      render(clip)
+    }
+  }
+  onThemeChange(followTheme)
+  followTheme()
   renderSection()
 }
 

@@ -11,53 +11,86 @@
   --color-bg: var(--bg);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
-  --color-panel: var(--panel);
+  --color-quiet: var(--quiet);
+  --color-over-photo: var(--over-photo);
+  --color-lead-over-photo: var(--lead-over-photo);
   --color-line: var(--line);
   --color-accent: var(--accent);
-  --color-on-accent: var(--on-accent);
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
+  --radius-small: var(--radius-small);
+  --radius-control: var(--radius-control);
+  --radius-picture: var(--radius-picture);
 }
 
-/* The page's own light palette, a white page with neutral panels rather than
-   the board chrome's grey. The accent stays the board's blue. */
+/* The page's own palette, neutral and apart from the board chrome's. --panel
+   serves the social card alone, whose route reads this file. */
 :root {
   --bg: #ffffff;
-  --fg: #1a1a1a;
-  --muted: #5f5f5f;
+  --fg: #141414;
+  --muted: #5c5c5c;
+  --quiet: #707070;
+  --over-photo: #33302c;
+  --lead-over-photo: #3d3a36;
   --panel: #f7f7f7;
-  --line: #ebebeb;
+  --line: rgb(0 0 0 / 0.09);
+  --soft: rgb(0 0 0 / 0.055);
+  --soft-over-photo: rgb(255 255 255 / 0.62);
+  --soft-over-photo-hover: rgb(20 20 20 / 0.2);
+  --ring: rgb(0 0 0 / 0.1);
+  --drop:
+    0 40px 80px -28px rgb(20 24 30 / 0.34),
+    0 12px 28px -12px rgb(20 24 30 / 0.18);
+  --sky: linear-gradient(90deg, #e2ddd3, #d2d3d0 50%, #c0c3c4);
   --accent: #2a6fdb;
-  --on-accent: #ffffff;
   --font-sans: 'Geist Variable', Geist, system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+  --radius-small: 10px;
+  --radius-control: 12px;
+  --radius-picture: 14px;
   color-scheme: light;
 }
 
-/* The dark values twice: once for a system in dark with no stored choice, and
-   once for a stored dark choice, which public/theme-init.js sets as
-   data-theme before first paint. A stored light choice matches neither. */
+/* The dark values twice, for a system in dark and for the stored choice that
+   public/theme-init.js sets before first paint. The ground sits below the
+   board's own canvas grey, so a dark capture lifts off it. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #1f1f1f;
-    --fg: #e6e6e6;
-    --muted: #949494;
+    --bg: #0d0d0e;
+    --fg: #f0f0f0;
+    --muted: #a3a3a3;
+    --quiet: #7c7c7c;
+    --over-photo: #e3e8f2;
+    --lead-over-photo: #c5cde0;
     --panel: #2a2a2a;
-    --line: #353535;
+    --line: rgb(255 255 255 / 0.1);
+    --soft: rgb(255 255 255 / 0.09);
+    --soft-over-photo: rgb(255 255 255 / 0.13);
+    --soft-over-photo-hover: rgb(0 0 0 / 0.3);
+    --ring: rgb(255 255 255 / 0.13);
+    --drop:
+      0 40px 90px -24px rgb(0 0 0 / 0.8), 0 10px 24px -10px rgb(0 0 0 / 0.6);
+    --sky: linear-gradient(90deg, #273748, #304254 50%, #2d3a47);
     --accent: #4e92f6;
-    --on-accent: #1a1a1a;
     color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
-  --bg: #1f1f1f;
-  --fg: #e6e6e6;
-  --muted: #949494;
+  --bg: #0d0d0e;
+  --fg: #f0f0f0;
+  --muted: #a3a3a3;
+  --quiet: #7c7c7c;
+  --over-photo: #e3e8f2;
+  --lead-over-photo: #c5cde0;
   --panel: #2a2a2a;
-  --line: #353535;
+  --line: rgb(255 255 255 / 0.1);
+  --soft: rgb(255 255 255 / 0.09);
+  --soft-over-photo: rgb(255 255 255 / 0.13);
+  --soft-over-photo-hover: rgb(0 0 0 / 0.3);
+  --ring: rgb(255 255 255 / 0.13);
+  --drop:
+    0 40px 90px -24px rgb(0 0 0 / 0.8), 0 10px 24px -10px rgb(0 0 0 / 0.6);
+  --sky: linear-gradient(90deg, #273748, #304254 50%, #2d3a47);
   --accent: #4e92f6;
-  --on-accent: #1a1a1a;
   color-scheme: dark;
 }
 
@@ -85,23 +118,15 @@
     display: none !important;
   }
 
-  /* The fixed bar is 56 px tall, 64 px from sm up, so the body starts below
-     it and a focused or linked target scrolls clear of it with room to spare. */
+  /* The fixed bar is 56 px tall, 64 px from sm up, so a focused or linked
+     target scrolls clear of it with room to spare. */
   html {
     scroll-padding-top: 80px;
   }
 
-  body {
-    padding-top: 56px;
-  }
-
-  @media (width >= 40rem) {
+  @media (prefers-reduced-motion: no-preference) {
     html {
-      scroll-padding-top: 96px;
-    }
-
-    body {
-      padding-top: 64px;
+      scroll-behavior: smooth;
     }
   }
 
@@ -112,6 +137,7 @@
     font-family: var(--font-sans);
     font-size: 18px;
     line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
   }
 
   img,
@@ -128,53 +154,53 @@
 
   a:hover {
     text-decoration: underline;
-    text-underline-offset: 3px;
+    text-underline-offset: 4px;
   }
 
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
+    border-radius: 6px;
   }
 
   h1 {
-    font-size: 60px;
-    line-height: 1.04;
-    letter-spacing: -0.025em;
-    font-weight: 600;
     margin: 0 0 20px;
+    font-size: 64px;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    font-weight: 600;
+    text-wrap: balance;
   }
 
   h2 {
-    font-size: 36px;
-    line-height: 1.15;
-    letter-spacing: -0.015em;
-    font-weight: 600;
     margin: 0 0 12px;
+    max-width: 15em;
+    font-size: 40px;
+    line-height: 1.1;
+    letter-spacing: -0.028em;
+    font-weight: 600;
+    text-wrap: balance;
   }
 
   p {
-    margin: 0 0 16px;
+    margin: 0;
     color: var(--muted);
   }
 
-  ul {
-    margin: 0 0 24px;
-    padding-left: 20px;
-    color: var(--muted);
-    font-size: 16px;
-  }
-
-  li + li {
-    margin-top: 6px;
-  }
-
-  @media (max-width: 640px) {
+  @media (width < 64rem) {
     h1 {
-      font-size: 44px;
+      font-size: 52px;
+    }
+  }
+
+  @media (width < 40rem) {
+    h1 {
+      font-size: 42px;
     }
 
     h2 {
-      font-size: 30px;
+      margin-bottom: 10px;
+      font-size: 32px;
     }
   }
 }
@@ -187,64 +213,277 @@
   }
 
   .lead {
+    max-width: 31em;
     font-size: 20px;
-    max-width: 30em;
-    text-wrap: balance;
-    margin-bottom: 28px;
+    line-height: 1.5;
   }
 
-  /* Sections sit 96, 128 and 192 px apart, half of each gap on either side. */
   .sec {
-    padding: 48px 0;
+    padding: 128px 0 112px;
   }
 
-  @media (width >= 40rem) {
+  /* The three controls share a height and soft corners. The command is filled
+     and leads, and the soft one sits beside it. */
+  .command,
+  .soft {
+    display: inline-flex;
+    align-items: center;
+    height: 48px;
+    border-radius: var(--radius-control);
+    font-size: 16px;
+    font-weight: 550;
+    white-space: nowrap;
+  }
+
+  .command {
+    gap: 10px;
+    padding: 0 18px;
+    background: var(--fg);
+    color: var(--bg);
+    letter-spacing: -0.005em;
+  }
+
+  .soft {
+    padding: 0 20px;
+    border: 0;
+    background: var(--soft);
+    color: var(--fg);
+    font-family: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 150ms;
+  }
+
+  .over-photo .soft {
+    background: var(--soft-over-photo);
+  }
+
+  @media (hover: hover) {
+    .soft:hover {
+      background: color-mix(in srgb, var(--fg) 20%, transparent);
+      text-decoration: none;
+    }
+
+    .over-photo .soft:hover {
+      background: var(--soft-over-photo-hover);
+    }
+  }
+
+  /* A link whose line sits lighter than its words until the pointer meets it. */
+  .link {
+    color: var(--fg);
+    font-weight: 550;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* The photo hangs from the board window, so a wrapped headline moves the house
+     with it. --lift is the roof's height above the window and 0.2097 its drop
+     down the photo as a share of --photo. The box ends --tail below. */
+  .sky {
+    position: absolute;
+    inset: 0 0 calc(var(--tail) * -1);
+    z-index: 0;
+    overflow: clip;
+    background: var(--sky);
+    mask-image: linear-gradient(#000 66%, transparent);
+    --photo: max(1560px, 112vw);
+    --lift: 178px;
+    --tail: 383px;
+    --right: min(-60px, 50vw - 700px);
+  }
+
+  .sky img {
+    position: absolute;
+    top: calc(100% - var(--tail) - var(--lift) - var(--photo) * 0.2097);
+    right: var(--right);
+    width: var(--photo);
+    max-width: none;
+    mask-image: linear-gradient(transparent, #000 30%);
+  }
+
+  @media (width >= 1500px) {
+    .sky {
+      --photo: 106vw;
+      --lift: 214px;
+      --tail: 359px;
+    }
+  }
+
+  @media (width < 64rem) {
+    .sky {
+      --photo: max(1100px, calc(100vw + 150px));
+      --lift: 110px;
+      --tail: 282px;
+      --right: -150px;
+    }
+  }
+
+  @media (width < 40rem) {
+    .sky {
+      --photo: 860px;
+      --lift: 156px;
+      --tail: 151px;
+      --right: -90px;
+    }
+  }
+
+  /* The closing photo is held by its horizon, 0.326 of its width up from its
+     foot, which sits --horizon above the section's end at every width. */
+  .shore {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    background: var(--sky);
+    mask-image: linear-gradient(transparent, #000 24%);
+    --photo: max(1700px, 124vw);
+    --horizon: 250px;
+    --shift: -58%;
+  }
+
+  .shore img {
+    position: absolute;
+    bottom: calc(var(--horizon) - var(--photo) * 0.326);
+    left: 50%;
+    width: var(--photo);
+    max-width: none;
+    transform: translateX(var(--shift));
+    mask-image: linear-gradient(transparent, #000 30%);
+  }
+
+  @media (width < 64rem) {
+    .shore {
+      --photo: max(1200px, 126vw);
+      --shift: -60%;
+    }
+  }
+
+  @media (width < 40rem) {
+    .shore {
+      --photo: 900px;
+      --horizon: 170px;
+      --shift: -64%;
+    }
+  }
+
+  /* A window onto part of a capture, --x and --y its corner in the capture's
+     pixels, --w that width, and --k the zoom. A box too wide for the corner moves
+     the capture, never showing past --reach, a share of its width. */
+  .crop {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    border-radius: var(--radius-picture);
+    mask-image: linear-gradient(#000 var(--fade, 84%), transparent);
+  }
+
+  .crop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--ring);
+    pointer-events: none;
+  }
+
+  .crop img {
+    --left: var(--x);
+    --above: var(--y);
+    --scale: calc(var(--k) * var(--m, 1));
+    --drawn: max(calc(var(--w) * var(--scale) * 1px), 100%);
+    position: absolute;
+    top: calc(var(--above) * var(--scale) * -1px);
+    left: max(
+      calc(var(--left) * var(--scale) * -1px),
+      calc(100% - var(--drawn) * var(--reach, 1))
+    );
+    width: var(--drawn);
+    max-width: none;
+  }
+
+  @media (width < 40rem) {
+    .crop img {
+      --left: var(--phone-x, var(--x));
+      --above: var(--phone-y, var(--y));
+      --scale: calc(var(--phone-k, var(--k)) * var(--m, 1));
+    }
+  }
+
+  /* The step pictures shrink with a short window so the walkthrough can still
+     pin, and --m shrinks what they show by as much, so the fade never climbs
+     onto the part a step is about. */
+  .steps {
+    position: relative;
+    height: clamp(300px, 100vh - 330px, 540px);
+  }
+
+  @media (height < 870px) {
+    .steps {
+      --m: 0.88;
+    }
+  }
+
+  @media (height < 800px) {
+    .steps {
+      --m: 0.72;
+    }
+  }
+
+  @media (width < 64rem) {
+    .steps {
+      --m: 1;
+      height: clamp(300px, 100vh - 620px, 500px);
+    }
+  }
+
+  @media (width < 64rem) and (height < 1120px) {
+    .steps {
+      --m: 0.8;
+    }
+  }
+
+  @media (width < 64rem) and (height < 1020px) {
+    .steps {
+      --m: 0.62;
+    }
+  }
+
+  @media (width < 40rem) {
+    .steps {
+      --m: 1;
+      height: 226px;
+    }
+  }
+
+  @media (width < 64rem) {
     .sec {
-      padding: 64px 0;
+      padding: 96px 0 80px;
     }
   }
 
-  @media (width >= 64rem) {
-    .sec {
-      padding: 96px 0;
-    }
-  }
-
-  /* In light the card takes the board canvas grey its screenshots are cut
-     from, so the band and the screenshot read as one surface on the white
-     page. The walkthrough stills stay light in dark, so dark keeps the panel. */
-  .shot {
-    background: #ececec;
-    border: 1px solid #ececec;
-    border-radius: 12px;
-    padding: 8px;
-    box-shadow: 0 1px 2px rgba(26, 26, 26, 0.06);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) .shot {
-      background: var(--panel);
-      border-color: var(--line);
-    }
-  }
-
-  :root[data-theme='dark'] .shot {
-    background: var(--panel);
-    border-color: var(--line);
-  }
-
-  .shot img,
-  .shot video {
-    border-radius: 6px;
-  }
-
-  @media (max-width: 640px) {
+  @media (width < 40rem) {
     .wrap {
       padding: 0 20px;
     }
 
     .lead {
       font-size: 18px;
+    }
+
+    .sec {
+      padding: 80px 0 64px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .soft {
+      transition: none;
     }
   }
 }

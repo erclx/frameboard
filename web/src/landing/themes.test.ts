@@ -10,12 +10,14 @@ function renderThemes(): HTMLElement {
   // canon-allow-embedded: the themes section markup the playback wiring runs against, kept beside the test
   document.body.innerHTML = `
     <section id="themes">
-      <button type="button" class="pause" hidden aria-pressed="false">Pause clips</button>
+      <button type="button" data-pause-clips hidden aria-pressed="false">Pause clips</button>
       ${STEMS.map(
         (stem) => `
-        <button type="button" disabled aria-pressed="true" aria-label="Play the ${stem} clip" data-clip="the ${stem} clip">
+        <div data-shot>
+          <img alt="${stem} still" />
           <video id="${stem}" muted loop playsinline preload="none"></video>
-        </button>`,
+          <button type="button" hidden aria-pressed="true" aria-label="Play the ${stem} clip" data-clip="the ${stem} clip"></button>
+        </div>`,
       ).join('')}
     </section>`
   return document.body
@@ -50,9 +52,19 @@ function observer(): FakeObserver {
   return FakeObserver.current
 }
 
-function stubReducedMotion(reduce: boolean): void {
+const systemThemeListeners = new Set<() => void>()
+
+function stubSystem({
+  reduce = false,
+  dark = false,
+}: {
+  reduce?: boolean
+  dark?: boolean
+} = {}): void {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: reduce && query.includes('prefers-reduced-motion'),
+    matches: query.includes('prefers-reduced-motion') ? reduce : dark,
+    addEventListener: (_type: string, listener: () => void) =>
+      systemThemeListeners.add(listener),
   }))
 }
 
@@ -84,22 +96,26 @@ beforeEach(() => {
     Object.defineProperty(this, 'paused', { value: true, configurable: true })
   })
   vi.stubGlobal('IntersectionObserver', FakeObserver)
-  stubReducedMotion(false)
+  stubSystem()
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // Every page wired so far still watches the theme, so reset it before the stubs go.
+  document.documentElement.removeAttribute('data-theme')
+  await Promise.resolve()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   FakeObserver.current = undefined
+  systemThemeListeners.clear()
   document.body.innerHTML = ''
 })
 
 describe('wireThemes', () => {
-  it('shows the section pause and enables each clip button once scripts run', () => {
+  it('shows the section pause and each clip button once scripts run', () => {
     wireThemes(renderThemes())
 
     expect(screen.getByRole('button', { name: 'Pause clips' })).toBeVisible()
-    expect(clipButton('slides')).toBeEnabled()
+    expect(clipButton('slides')).toBeVisible()
   })
 
   it('plays a clip once half of it is in view', () => {
@@ -230,7 +246,7 @@ describe('a clip button', () => {
     expect(playing()).toEqual(['devices'])
   })
 
-  it('leaves the poster up when the browser refuses to play', async () => {
+  it('leaves the still up when the browser refuses to play', async () => {
     vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValue(
       new DOMException('refused', 'NotAllowedError'),
     )
@@ -259,7 +275,7 @@ describe('a clip button', () => {
 
 describe('under reduced motion', () => {
   it('starts no clip in view and reads the section control as play', () => {
-    stubReducedMotion(true)
+    stubSystem({ reduce: true })
     wireThemes(renderThemes())
 
     observer().show('slides', 1)
@@ -273,7 +289,7 @@ describe('under reduced motion', () => {
   })
 
   it('plays only the clip whose button is pressed', async () => {
-    stubReducedMotion(true)
+    stubSystem({ reduce: true })
     const user = userEvent.setup()
     wireThemes(renderThemes())
     observer().show('slides', 1)
@@ -282,5 +298,76 @@ describe('under reduced motion', () => {
     await user.click(clipButton('devices'))
 
     expect(playing()).toEqual(['devices'])
+  })
+})
+
+describe('the still under a clip', () => {
+  it('stays until its clip has a picture to show', () => {
+    wireThemes(renderThemes())
+    observer().show('slides', 1)
+
+    expect(clip('slides')).not.toHaveAttribute('data-started')
+    clip('slides').dispatchEvent(new Event('playing'))
+
+    expect(clip('slides')).toHaveAttribute('data-started')
+  })
+})
+
+describe('in dark', () => {
+  function controls(): HTMLElement[] {
+    return screen.queryAllByRole('button')
+  }
+
+  it('plays no clip and offers no control to a stored dark reader', () => {
+    document.documentElement.setAttribute('data-theme', 'dark')
+    wireThemes(renderThemes())
+
+    observer().show('slides', 1)
+
+    expect(playing()).toEqual([])
+    expect(controls()).toEqual([])
+  })
+
+  it('plays no clip and offers no control to a dark system reader', () => {
+    stubSystem({ dark: true })
+    wireThemes(renderThemes())
+
+    observer().show('slides', 1)
+
+    expect(playing()).toEqual([])
+    expect(controls()).toEqual([])
+  })
+
+  it('stops the clips and takes the controls away on a switch to dark', async () => {
+    wireThemes(renderThemes())
+    observer().show('slides', 1)
+
+    document.documentElement.setAttribute('data-theme', 'dark')
+
+    await waitFor(() => expect(controls()).toEqual([]))
+    expect(playing()).toEqual([])
+  })
+
+  it('brings the clips and the controls back on a switch to light', async () => {
+    document.documentElement.setAttribute('data-theme', 'dark')
+    wireThemes(renderThemes())
+    observer().show('slides', 1)
+
+    document.documentElement.setAttribute('data-theme', 'light')
+
+    await waitFor(() => expect(playing()).toEqual(['slides']))
+    expect(screen.getByRole('button', { name: 'Pause clips' })).toBeVisible()
+    expect(clipButton('devices')).toBeVisible()
+  })
+
+  it('follows the system theme as it turns dark', () => {
+    wireThemes(renderThemes())
+    observer().show('slides', 1)
+
+    stubSystem({ dark: true })
+    for (const listener of systemThemeListeners) listener()
+
+    expect(playing()).toEqual([])
+    expect(controls()).toEqual([])
   })
 })

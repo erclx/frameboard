@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "origin": "generated",
+  "provider": "comfyui",
+  "model": "flux-2-klein-4b-fp8",
+  "width": 2880,
+  "height": 1648,
+  "priceUsd": 0,
+  "savedAt": "2026-12-25T16:00:00.000Z",
+  "prompt": "An empty cliff in place of the house, masked",
+  "reference": "n-house-dusk.webp",
+  "seed": 22,
+  "edited": "Darkened with the same curve"
+}

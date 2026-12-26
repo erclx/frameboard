@@ -239,6 +239,19 @@ describe('wireWalkthrough', () => {
     expect(scrollTo).toHaveBeenCalledOnce()
   })
 
+  it('turns on the step buttons the page ships disabled', () => {
+    blockHeight(300)
+    const track = renderWalk()
+    for (const button of track.querySelectorAll('button')) {
+      button.disabled = true
+    }
+
+    wireWalkthrough(track)
+
+    expect(stepButton('Writes')).toBeEnabled()
+    expect(stepButton('Tweak')).toBeEnabled()
+  })
+
   it('keeps one step in the tab order, starting at the first', () => {
     blockHeight(300)
     const track = renderWalk()
