@@ -58,6 +58,7 @@ Holds the screenshot cases, whose setups run before the page loads and wait on a
 Holds the one test that runs a frame in a process of its own, as a desktop browser does, launching with `--site-per-process`.
 
 - Playwright's headless shell isolates no site, so every other spec runs its frames in the board's process
+- A 3D model there draws in software and stops the whole board for up to 7 s, so a check behind its reload waits the 20 s `DRAW` in `model.spec.ts`
 - With sites isolated, Playwright's `boundingBox` and `click` inside a frame drop the canvas scale, so a spec needing either there reads the iframe's own box and scales by hand
 
 ### `test/`
