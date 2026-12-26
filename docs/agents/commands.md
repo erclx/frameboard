@@ -5,7 +5,7 @@ description: The board commands an agent runs to edit, inspect, capture, size, a
 
 # Commands
 
-The commands a coding agent runs against the board, with every flag one `frameboard docs` away. Finding or generating an image, a 3D model, or a font is in [Assets](assets.md).
+The commands a coding agent runs against the board, with each command's flags one `--help` away. Finding or generating an image, a 3D model, or a font is in [Assets](assets.md).
 
 ## Editing and inspecting
 
@@ -15,7 +15,7 @@ The `project`, `page`, `section`, and `frame` commands manage the board on disk,
 - `remove` takes one element and everything inside it out of a frame, given the `--index` and `--hash` that `inspect` reports, and refuses with exit 7 once the file has changed
 - `frame add` with no size hugs the frame's content unless its name ends in a width, and `frame fit` sets a height to its content and keeps it hugging
 - `inspect` lists each rendered element with the index `edit` takes, its box, and its computed color and type
-- `frameboard docs` prints every command, flag, record shape, and exit code
+- `frameboard docs` lists its topics, such as `layout` and `exitCodes`, `frameboard docs <topic>` prints one, and `frameboard docs --json` prints every command, flag, record shape, and exit code
 
 `project title <name> <title>` gives a project a name a person reads, in any characters, and moves its folder to a safe name made from it. Name the folder `list --json` reports as `name` in the next command.
 

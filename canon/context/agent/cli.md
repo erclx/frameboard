@@ -18,7 +18,7 @@ The verbs that reshape the board folder are in `canon/context/agent/folder-verbs
 Owns the program and the conventions every verb shares, with `index.ts` bundled to `dist/cli.js` and `hook.ts` to `dist/hook.js`, the check hook's own entry. A failing verb that still has a result, as `check` does, answers it as `data` beside `error`.
 
 - Every verb takes `--json` and `--root`, exits with a stable code, and never prompts, because an agent cannot answer a prompt
-- With `--json`, stdout carries one envelope, `{ ok, data }` or `{ ok, error }`, even on a parse error, and each error code keeps one exit in `src/shared/errors.ts`
+- With `--json`, stdout carries one envelope on one line with no indentation, `{ ok, data }` or `{ ok, error }`, even on a parse error, and each error code keeps one exit in `src/shared/errors.ts`
 - A page ref is `<page>` or `<project>/<page>`, a frame ref adds `/<frame>`, and an argument ending in `.html` is the frame file itself
 - A verb given no project takes the board's only project, else fails `project-required`, since guessing would write to the wrong one
 - Every `edit` and `remove` refusal exits 7 with its reason as the code, so a script tells a refused write from a missing frame
@@ -32,6 +32,15 @@ Owns one module per verb group, with flags and JSON shapes in `frameboard docs`.
 - `serve` reads `dist/client` from source and the `client` folder beside a built bundle, and exits 3 with `client-not-built` when it holds no `index.html`. A live board's reuse skips the check.
 - `serve` records its address in the board folder, and a second `serve` on a live board prints that address with `reused: true` and binds nothing
 - A fresh `serve` waits up to one second for an old writing tab to reconnect, and opens one only when no writing tab is connected, so `opened` is true exactly when this call opened one
+
+### `src/cli/docs/`
+
+Owns what `docs` prints, `content-format.ts` building the content format, `topics.ts` naming each topic, and `text.ts` rendering one. `frameboard docs` lists the topics and `frameboard docs <topic>` prints one alone, since a whole print runs past the 30,000 or so characters Claude Code shows of a command's output.
+
+- A topic is named by its JSON key, and each content format block is its own, `frameSizes` carrying `defaultFrameSize`. A topic's `--json` keeps the path it has in the whole document.
+- `docs --json` with no topic keeps printing every part, since a draw skill older than the CLI still asks for it
+- A new content format block needs a row in `topics.ts`, and a test fails without one, since a block with no topic never reaches the plain docs
+- A verb's `--help` prints its docs entry and marks each required flag, so the draw skill reads flags there
 
 ### `src/cli/commands/open.ts`
 
