@@ -147,11 +147,11 @@ test.describe('the built CLI', () => {
   test('exits 0 with nothing on stderr when its reader closes the pipe early', async () => {
     const { stdout, stderr } = await run(
       'bash',
-      ['-c', `node "${CLI}" docs --json | head -1; echo "\${PIPESTATUS[0]}"`],
+      ['-c', `node "${CLI}" docs --json | head -c 1; echo "\${PIPESTATUS[0]}"`],
       { cwd },
     )
 
-    expect(stdout).toBe('{\n0\n')
+    expect(stdout).toBe('{0\n')
     expect(stderr).toBe('')
   })
 

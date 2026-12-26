@@ -39,6 +39,20 @@ describe('runCli', () => {
     expect(run.stderr).toBe('')
   })
 
+  it('prints a result as one JSON line with no indentation', async () => {
+    const run = await cli(['docs', '--json'], { cwd })
+
+    expect(run.stdout).toMatch(/^\{"ok":true,"data":\{"version":.*\}\n$/)
+  })
+
+  it('prints a refusal as one JSON line with no indentation', async () => {
+    const run = await cli(['list', '--json'], { cwd })
+
+    expect(run.stdout).toMatch(
+      /^\{"ok":false,"error":\{"code":"board-not-found",.*\}\n$/,
+    )
+  })
+
   it('leaves commander to print a parse error without --json', async () => {
     const run = await cli(['list', '--bogus'], { cwd })
 

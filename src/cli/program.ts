@@ -130,9 +130,7 @@ export function act<O extends Pick<CommonOptions, 'json'>>(
     const options = self.opts<O>()
     const { data, human } = await run(self.args, options, self)
     io.stdout(
-      options.json
-        ? `${JSON.stringify({ ok: true, data }, null, 2)}\n`
-        : `${human}\n`,
+      options.json ? `${JSON.stringify({ ok: true, data })}\n` : `${human}\n`,
     )
   })
 }
