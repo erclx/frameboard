@@ -5,7 +5,7 @@ description: How a session draws sliders beside an element so the developer tune
 
 # Drawn controls
 
-Read this when the developer asks for sliders or other controls that tune an element, such as a photo's brightness or a card's blur. Take every attribute, rule, and refusal from the `controls` block of `frameboard docs --json`, since it describes the installed version.
+Read this when the developer asks for sliders or other controls that tune an element, such as a photo's brightness or a card's blur. Take every attribute, rule, and refusal from `frameboard docs controls`, since it describes the installed version.
 
 ## Bind a control to a custom property
 

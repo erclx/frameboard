@@ -5,7 +5,7 @@ description: How a session reads the kit a frame names, sets or clears one on ch
 
 # Design kits
 
-Read this before drawing a frame whose `list --json` record carries `kit`, when the project holds `assets/kits/`, and when the developer asks for a look such as a sketch or a wireframe. Take every file name, verb, and refusal from the `kits` block of `frameboard docs --json`, since it describes the installed version.
+Read this before drawing a frame whose `list --json` record carries `kit`, when the project holds `assets/kits/`, and when the developer asks for a look such as a sketch or a wireframe. Take every file name, verb, and refusal from `frameboard docs kits`, since it describes the installed version.
 
 ## Know which frames take a kit
 

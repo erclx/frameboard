@@ -5,7 +5,7 @@ description: When a frame plays a clip or a sound, where the file lives, the fou
 
 # Video and audio
 
-Read this when a frame plays a clip or a sound, such as a product demo or a background loop. Take the content rules and the capture options from `frameboard docs --json`, since they describe the installed version.
+Read this when a frame plays a clip or a sound, such as a product demo or a background loop. Take the content rules from `frameboard docs assets` and `frameboard docs checks`, and the capture options from `frameboard capture --help`, since they describe the installed version.
 
 ## Keep the file in the project
 

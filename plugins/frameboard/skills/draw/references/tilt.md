@@ -5,7 +5,7 @@ description: How to tilt an element in 3D with perspective inside its own transf
 
 # Tilt
 
-Read this when the task turns a flat element in 3D, such as a card leaning toward the viewer or a screenshot laid at an angle. A model is for an object that must turn from every side, which is `models.md`. Take every other rule from `frameboard docs --json`.
+Read this when the task turns a flat element in 3D, such as a card leaning toward the viewer or a screenshot laid at an angle. A model is for an object that must turn from every side, which is `models.md`. Take every other rule from `frameboard docs look` and `frameboard docs checks`.
 
 ## Put the turn on the element
 

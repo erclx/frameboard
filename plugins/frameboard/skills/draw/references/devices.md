@@ -5,7 +5,7 @@ description: When a frame shows a device body, how its width picks a phone, tabl
 
 # Devices
 
-Read this when the developer wants a screen shown in a phone, a tablet, a laptop, or the foldable. Take the sizes, the body measures, and the refusals from the `showDevice`, `turn`, `foldable`, and `pose` entries of `frameboard docs --json`, since they describe the installed version.
+Read this when the developer wants a screen shown in a phone, a tablet, a laptop, or the foldable. Take the sizes, the body measures, and the refusals from the `showDevice`, `turn`, `foldable`, and `pose` entries of `frameboard docs layout`, since they describe the installed version.
 
 ## Show a device only when the body is the point
 
@@ -27,7 +27,7 @@ The frame's width names the device, so choose the size name for the screen first
 
 The foldable is the one device a width does not pick. A frame names it, and its pose sets the box.
 
-- Name it and fold it with `frameboard frame device`, taking the pose names from `docs`
+- Name it and fold it with `frameboard frame device`, taking the pose names from the `layout` topic
 - A pose sets the box's width and height to that screen and turns hugging off, so never resize a foldable by hand to reach a pose
 - One file shows every pose, so change the pose rather than copying the frame, and write the page to reflow at each width
 - Read the pose back from `list --json`, which reports it on a frame that names the foldable even while the body is hidden
@@ -40,11 +40,11 @@ The foldable is the one device a width does not pick. A frame names it, and its 
 - Never resize a phone to a landscape width by hand, since that width picks a tablet and draws no turned body
 - Lay a turned foldable's inner screen out at 890 by 626 sideways, 626 wide and 890 tall, and its cover screen at 678 by 466, since a fold keeps the turn
 - Read the turn back from `list --json`, which reports `turn` while the frame is turned and leaves it out upright
-- Take the refusals from the `turn` entry of `docs`, which names the devices and frames that do not turn
+- Take the refusals from the `turn` entry of the `layout` topic, which names the devices and frames that do not turn
 
 ## Leave the page's top alone
 
-While an upright phone shows, the board starts the page under a status bar it draws itself, and a turned one draws none. Never pad the top for it, and never state the page's height from the box, since the page's height follows the device and `docs` holds the measure.
+While an upright phone shows, the board starts the page under a status bar it draws itself, and a turned one draws none. Never pad the top for it, and never state the page's height from the box, since the page's height follows the device and the `layout` topic holds the measure.
 
 ## Check it
 

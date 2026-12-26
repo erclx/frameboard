@@ -5,7 +5,7 @@ description: How a session drawing a deck chooses between a step and a transitio
 
 # Slides and decks
 
-Read this when the task is about presenting a page, such as a deck, a slide's entrance, or an element a press reveals. Take every attribute, value, range, and refusal from the `present` block of `frameboard docs --json`, since it describes the installed version.
+Read this when the task is about presenting a page, such as a deck, a slide's entrance, or an element a press reveals. Take every attribute, value, range, and refusal from `frameboard docs present`, since it describes the installed version.
 
 ## Choose a step or a transition
 
@@ -27,15 +27,15 @@ A step plays at the block's default length with no wait, so write a time only wh
 
 ## Add a slide transition of the project's own
 
-- Write `assets/transitions/<name>.css` holding `@keyframes enter` and optionally `@keyframes leave`, as the `present` block of `frameboard docs` allows
+- Write `assets/transitions/<name>.css` holding `@keyframes enter` and optionally `@keyframes leave`, as `frameboard docs present` allows
 - Set it by name with `frameboard page transition <page> <name>`, or on one slide with `frameboard frame transition <page>/<frame> <name>`
-- Run `frameboard check` after the write, since a file breaking the block's rules is refused whole and reported as `transition-file`, and every slide naming it cuts
+- Run `frameboard check` after the write, since a file breaking the topic's rules is refused whole and reported as `transition-file`, and every slide naming it cuts
 
 ## Write speaker notes beside the slide
 
 A deck's words for the presenter belong in speaker notes, so keep them out of the slide's own text.
 
-- Set a note with `frameboard frame speaker-notes <page>/<frame> <text>`, which refuses text past the limit in the `present` block of `frameboard docs --json` rather than cutting it
+- Set a note with `frameboard frame speaker-notes <page>/<frame> <text>`, which refuses text past the limit in the `present` topic rather than cutting it
 - The note lives on the frame's layout entry and never enters the frame file, so a rewrite of the slide keeps it and a duplicate carries it
 - The presenter view's own window shows the note beside the slide, and the slide the audience sees never does, so a note is not a caption
 - Write a note for a slide whose point is spoken, and leave the rest bare
