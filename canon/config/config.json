@@ -2,8 +2,8 @@
   "covers": ["governance", "tooling"],
   "domains": {
     "governance": {
-      "version": "5.150.0",
-      "syncedAt": "2026-12-13T10:35:32.429Z",
+      "version": "5.164.0",
+      "syncedAt": "2026-12-26T02:27:27.934Z",
       "files": {
         ".claude/rules/canon/canon/context.md": "sha256:eb60bda0c63961205e7ab5aec76b98daf4fb4a121ce0b36d8dfcacce601404aa",
         ".claude/rules/canon/canon/git.md": "sha256:0c8ade0a4cd94857af333aa596000d609dbf09541b870a2e3b80e0c6427d16cb",
@@ -19,7 +19,7 @@
         ".claude/rules/canon/claude/rule.md": "sha256:0cbabefcf8052445450ef9b8127e861c6534239bde73a0c5b6c6f34464df2819",
         ".claude/rules/canon/code/routing.md": "sha256:a93685834ead806724898d9d679570c47c27d1fff30982ee203171d9772debac",
         ".claude/rules/canon/code/testing.md": "sha256:5466815d81bc323d7e4ecb0fb5fcd005ee05084a71322662e7386e2983920e74",
-        ".claude/rules/canon/framework/electron.md": "sha256:99f5c71f53e38f69c03c046f758caa4129f9f34e05abf45f8f02324a742ddf55",
+        ".claude/rules/canon/framework/electron.md": "sha256:f7f761129bb9bf8ec98707477acd41e21c61e1702d29c30ef6e2517d1ed4e9bb",
         ".claude/rules/canon/framework/react.md": "sha256:3687c622d09895472d21deb509fa113cb1400307acbd3fbfb9e3d52e5a4ca374",
         ".claude/rules/canon/framework/shadcn.md": "sha256:7023434a916714b739b187f25549b8a3ca2c40cb2f69af07e10afe6e35def6e2",
         ".claude/rules/canon/framework/tailwind.md": "sha256:dc7663818d2c93946159f1c09a9e11d5dccb5af148a5cda78965dc434b9fb765",
@@ -35,7 +35,6 @@
         ".claude/rules/canon/tooling/config-comments.md": "sha256:e1eb0e698b534d3842cd5c387a420b82475de6e1bf73908e714aa12629bf35d1",
         ".claude/rules/canon/tooling/dependencies.md": "sha256:eb4515306f2a8d2edd439493d13306052543827e96d5e9ea224a4477f0e3ba8e",
         ".claude/rules/canon/ui/craft.md": "sha256:af6455900b184c45bd50f79deda78eb98863bd6b438fbc796b757b62e3af8c63",
-        ".claude/rules/canon/ui/design-reference.md": "sha256:94068aba015dc90aef9f1975b53ccd1fdc0f79c9fa51c26cda60a7f398012fb2",
         ".claude/rules/canon/writing/markdown.md": "sha256:cf2b2748ecb54892bf23a7f1cd9106efe34dcef3043596527108851c8b146edb"
       },
       "chain": ["node"]

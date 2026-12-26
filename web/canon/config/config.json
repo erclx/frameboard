@@ -84,10 +84,6 @@
           "disposition": "declined",
           "reason": "The repository root holds this record"
         },
-        "canon/design/index.md": {
-          "disposition": "declined",
-          "reason": "The repository root holds this record"
-        },
         "card-src/pages/og-card.astro": {
           "disposition": "customized",
           "base": "sha256:d4f07a593e2400cc3c1ca497911af20b99f72fd352bbd175ffda8f20a48a7d2f"

@@ -79,10 +79,9 @@ Owns the git hooks.
 
 ### Other folders
 
-Test support and design references sit outside the folders above.
+Test support sits outside the folders above.
 
 - `src/test/` owns the `browser` project's setup file, the board records client tests build from, and helpers in plain JavaScript, since a `.ts` import of `vitest/browser` fails typecheck
-- `canon/design/` owns the accepted references, which only `references sync` writes, so `.prettierignore` and `.oxlintrc.json` keep it out of format and lint
 
 ## Gotchas
 

@@ -33,7 +33,7 @@ paths = [
 color = "0598bc"
 
 [domains.design]
-paths = ["canon/design/", "canon/DESIGN.md"]
+paths = ["canon/DESIGN.md"]
 color = "e16f24"
 
 [domains.documentation]

@@ -7,7 +7,7 @@ description: The scripts that capture and measure what the board renders, and th
 
 ## Overview
 
-Owns the commands that capture screenshots, drift, and design references, the one that measures the canvas and its frames' processes, the comparison CI runs on two commits, and the preview a drive reads from its copy.
+Owns the commands that capture screenshots and drift, the one that measures the canvas and its frames' processes, the comparison CI runs on two commits, and the preview a drive reads from its copy.
 
 The scripts that gate a change and serve the board are in `canon/context/development/local.md`, and the capture harness is in `canon/context/development/testing.md`.
 
@@ -22,7 +22,6 @@ These capture and measure what the board renders.
 | `bun run screenshot:drift` | Captures twice into `screenshots/drift/` and sorts evidence into noise, stale, equal, and failed                 |
 | `bun run evidence:pull`    | Copies a CI drift run's stale images into `e2e/evidence/`, given its run id                                      |
 | `bun run smoke:prod`       | Captures against `SCREENSHOT_BASE_URL`, failing on any console error                                             |
-| `bun run design:sync`      | Builds, then runs `references sync canon/design` over the main root's `.canon/board`                             |
 
 The capture scripts each carry a condition the table leaves out.
 
@@ -63,19 +62,6 @@ A case that throws is reported rather than ending a capture.
 - `screenshot` keeps going past it, lists each under `Failed capture cases:` at the end, and exits 1
 - `screenshot:drift` reads that list back, sorts what a failed case left unwritten as failed, and still exits 0
 - A capture exiting nonzero with no list ended before its loop, such as on a filter matching no case, so `screenshot:drift` exits 1
-
-`design:sync` carries more conditions than the other capture scripts.
-
-- Only `design:sync` writes `canon/design/` reference files. The `foundations.md` record beside its folder is hand-written, and `canon indexes regen canon/design` writes the list.
-- `design:sync --check` passes the flag to the verb, which writes nothing, exits 14 on a changed, missing, or stray file, and only warns on PNG bytes
-- A sync keeps a held PNG whose frame's HTML, assets, and size held still, since a re-render of the same HTML can land on other fonts
-- `design:sync -- --rerender` redraws every PNG, owed after a token sheet or kit edit, which the keep rule never reads, and after a capture change
-
-Where the sync reads from, and what moves every reference, follow.
-
-- It reads the design board at the main root's `.canon/board` from any worktree, through the path the script derives from `git rev-parse`
-- The verb's formatter options live in `src/server/references/format.ts`, and `.oxfmtrc.json` no longer reaches a reference
-- An oxfmt bump changes every reference's bytes, so the commit bumping it runs `design:sync` too
 
 `scripts/perf-compare/` measures two commits for `perf-compare.yml`, on a runner and never on a developer's machine. Start it with `gh workflow run perf-compare.yml -f base=<ref> -f head=<ref>` and read the run's summary page.
 
